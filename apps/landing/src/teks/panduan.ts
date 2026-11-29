@@ -134,7 +134,7 @@ export const panduan = {
     },
     iphone: {
       judul: 'Pasang di iPhone',
-      kenapa: 'Sulo belum ada di App Store, jadi aplikasinya dipasang dari laptop dengan Sideloadly, alat gratis yang menandatangani aplikasi memakai Apple ID-mu. Langkahnya lebih panjang daripada memasang dari toko, tetapi cukup sekali: dengan Apple ID gratis, Sideloadly memperpanjangnya sendiri tiap 7 hari.',
+      kenapa: 'Sulo belum ada di App Store. Untuk masuk ke sana, Apple meminta biaya US$99 per tahun, dan Sulo dibuat oleh seorang mahasiswa tanpa dana, jadi untuk sekarang belum sanggup. Karena itu aplikasinya dipasang dari laptop dengan Sideloadly, alat gratis yang menandatangani aplikasi memakai Apple ID-mu. Langkahnya lebih panjang daripada memasang dari toko, tetapi cukup sekali: dengan Apple ID gratis, Sideloadly memperpanjangnya sendiri tiap 7 hari.',
       waktu: 'Sekitar 10 menit',
       butuh: ['iPhone dengan iOS 16.4 ke atas', 'Laptop Windows atau Mac, dan kabel iPhone', 'Apple ID, yang gratis juga bisa'],
       penting: 'Dengan Apple ID gratis, pemasangan ini berlaku 7 hari, tetapi kamu tidak perlu memasang ulang: Sideloadly menyegarkannya sendiri selama empat syaratnya terpenuhi.',
@@ -340,7 +340,7 @@ export const panduan = {
     },
     iphone: {
       judul: 'Install on iPhone',
-      kenapa: 'Sulo is not on the App Store yet, so the app is installed from a laptop with Sideloadly, a free tool that signs apps with your Apple ID. It takes more steps than installing from a store, but only once: with a free Apple ID, Sideloadly renews it by itself every 7 days.',
+      kenapa: 'Sulo is not on the App Store yet. Apple charges US$99 a year to publish there, and Sulo is made by one student with no funding, so that is out of reach for now. Instead, the app is installed from a laptop with Sideloadly, a free tool that signs apps with your Apple ID. It takes more steps than installing from a store, but only once: with a free Apple ID, Sideloadly renews it by itself every 7 days.',
       waktu: 'About 10 minutes',
       butuh: ['An iPhone with iOS 16.4 or later', 'A Windows or Mac laptop, and an iPhone cable', 'An Apple ID, a free one works'],
       penting: 'With a free Apple ID, this install lasts 7 days, but you do not install it again: Sideloadly refreshes it by itself as long as four things hold.',
