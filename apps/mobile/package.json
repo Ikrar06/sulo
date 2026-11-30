@@ -46,7 +46,7 @@
     "ios:doctor": "node scripts/ios.mjs doctor"
   },
   "dependencies": {
-    "@capacitor/android": "8.6.2",
+    "@capacitor/android": "8.6.3",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.2",
     "@capacitor/ios": "8.6.2",
