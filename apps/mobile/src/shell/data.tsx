@@ -14,6 +14,7 @@ import { localParts } from '@sulo/core/reminders/zoned';
 import { loadDashboardData, type DashboardData } from '@sulo/core/view/dashboard-data';
 import { buildPopupView } from '@sulo/core/view/popup-view';
 import { scheduleReminders, SCHEDULED_KEY } from '../reminders';
+import { SHOWN_LOG_KEY } from '@sulo/core/reminders/shown-log';
 
 export const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -34,7 +35,21 @@ interface Ctx {
 const MobileDataContext = createContext<Ctx | null>(null);
 
 /** Keys whose change is not a data change (the reminder plan writes its own list). */
-const IGNORED = new Set([SCHEDULED_KEY]);
+const IGNORED = new Set([SCHEDULED_KEY, SHOWN_LOG_KEY]);
+
+/**
+ * Whether a changed key is a change of the data on screen. Not one: the reminder plan's own list, and the
+ * reminders' sent keys, which each plan writes (reminders.ts recordPlan); counting those would make every
+ * plan start the next one.
+ */
+export const isDataChange = (key: string): boolean => !IGNORED.has(key) && !/^u:\d+:notified$/.test(key);
+
+/** A burst of writes settles for this long before one reload. */
+export const RELOAD_SETTLE_MS = 120;
+/** At most one reload in this long: a sync writes for seconds, and each reload redraws the screen under the finger. */
+export const RELOAD_MIN_GAP_MS = 600;
+/** How long to wait before reloading, given when the last reload started. */
+export const reloadDelay = (nowMs: number, lastReloadMs: number): number => Math.max(RELOAD_SETTLE_MS, RELOAD_MIN_GAP_MS - (nowMs - lastReloadMs));
 
 /**
  * The same data a minute later, without reading storage: only what
@@ -60,18 +75,20 @@ export function MobileDataProvider({ platform, children }: { platform: Platform;
   const reloading = useRef<number | null>(null);
   const planning = useRef<number | null>(null);
 
+  const lastReload = useRef(0);
   const reload = useCallback(async () => {
+    lastReload.current = Date.now();
     setData(await loadDashboardData(platform.store, platform.clock, timeZone, navigator.onLine));
   }, [platform]);
 
   useEffect(() => {
     void reload();
     const stop = platform.store.watch((changes) => {
-      const keys = Object.keys(changes).filter((k) => !IGNORED.has(k));
+      const keys = Object.keys(changes).filter(isDataChange);
       if (keys.length === 0) return;
       // A sync writes several keys: one reload, and one new reminder plan a moment later.
       if (reloading.current !== null) window.clearTimeout(reloading.current);
-      reloading.current = window.setTimeout(() => void reload(), 120);
+      reloading.current = window.setTimeout(() => void reload(), reloadDelay(Date.now(), lastReload.current));
       if (planning.current !== null) window.clearTimeout(planning.current);
       planning.current = window.setTimeout(() => void scheduleReminders(platform).catch(() => 0), 1500);
     });

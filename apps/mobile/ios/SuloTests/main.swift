@@ -216,5 +216,42 @@ check(CalendarEventInput.taskLink("https://evil.test/mod/assign/view.php?id=1") 
 check(CalendarEventInput.taskLink("https://sikola-v2.unhas.ac.id/login/index.php?id=1") == nil, "a task page only")
 check(CalendarEventInput(title: "a", startAt: 1, endAt: 2, notes: "", url: "javascript:alert(1)")?.url == nil, "a bad link is dropped, the event stays")
 
+// AttendanceLink: the shared vectors (packages/core/src/sikola/attendance-link-vectors.json), the same file
+// TypeScript and Kotlin run, so the scanner opens exactly what core allows.
+do {
+    var dir = URL(fileURLWithPath: #file).deletingLastPathComponent()
+    var vectors: URL?
+    for _ in 0..<8 {
+        let candidate = dir.appendingPathComponent("packages/core/src/sikola/attendance-link-vectors.json")
+        if FileManager.default.fileExists(atPath: candidate.path) { vectors = candidate; break }
+        dir = dir.deletingLastPathComponent()
+    }
+    let data = vectors.flatMap { try? Data(contentsOf: $0) }
+    let cases = (data.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any])?["cases"] as? [[String: Any]] ?? []
+    check(cases.count > 25, "the attendance link vectors were found")
+    for c in cases {
+        let expected = c["url"] as? String
+        check(AttendanceLink.urlFor(c["in"] as? String ?? "") == expected, "attendance link: \(c["name"] as? String ?? "?")")
+    }
+}
+
+// AttendanceVisit (Android's AttendanceVisitTest.kt)
+check(AttendanceVisit.mayOpen("\(base)/mod/attendance/attendance.php?qrpass=abc&sessid=7"), "visit: the scan page")
+check(AttendanceVisit.mayOpen("\(base)/mod/attendance/view.php?id=12"), "visit: the attendance page")
+for no in ["\(base)/my/", "\(base)/course/view.php?id=3", "\(base)/mod/attendance/take.php?id=1", "\(base)/mod/assign/view.php?id=1", "\(base)/login/logout.php?sesskey=abc", "\(base)/login/index.php",
+           "http://sikola-v2.unhas.ac.id/mod/attendance/view.php?id=1", "https://example.org/mod/attendance/view.php?id=1", "https://sikola-v2.unhas.ac.id.example.org/mod/attendance/view.php?id=1",
+           "https://x@sikola-v2.unhas.ac.id/mod/attendance/view.php?id=1", "https://sikola-v2.unhas.ac.id:8443/mod/attendance/view.php?id=1", "javascript:alert(1)", ""] {
+    check(!AttendanceVisit.mayOpen(no), "visit: refuses \(no)")
+}
+check(!AttendanceVisit.mayOpen(nil), "visit: refuses nothing")
+check(AttendanceVisit.isLogin("\(base)/login/index.php"), "visit: the login page means the session ended")
+check(!AttendanceVisit.isLogin("https://example.org/login/index.php"), "visit: another host's login is nothing")
+check(AttendanceVisit.landedOn("\(base)/mod/attendance/view.php?id=12") == "12", "visit: landed on an activity")
+check(AttendanceVisit.landedOn("\(base)/mod/attendance/view.php?mode=1&id=12") == "12", "visit: id after another parameter")
+check(AttendanceVisit.landedOn("\(base)/mod/attendance/view.php?id=abc") == nil, "visit: an id that is not a number")
+check(AttendanceVisit.landedOn("\(base)/mod/attendance/attendance.php?sessid=7") == nil, "visit: the scan page is not the landing")
+check(AttendanceVisit.viewURL("12") == "\(base)/mod/attendance/view.php?id=12", "visit: a code typed by hand starts from the activity's page")
+for no in ["0", "-1", "1 2", "1&x=2", "abc", ""] { check(AttendanceVisit.viewURL(no) == nil, "visit: no page for \(no)") }
+
 print("ios-test: \(count - failures) dari \(count) lolos")
 exit(failures == 0 ? 0 : 1)

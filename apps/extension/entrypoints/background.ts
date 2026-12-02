@@ -33,6 +33,7 @@ import { readPrefs } from '@sulo/core/prefs';
 import { changeUrl } from '@sulo/core/radar/describe';
 import { countPopupOpen } from '@sulo/core/radar/log';
 import { noteStart } from '@sulo/core/feedback/ask';
+import { recordShown } from '@sulo/core/reminders/shown-log';
 import { parseNotificationId, runNotifyCycle, type Notifier } from '@sulo/core/reminders/run';
 import { createSingleFlight, isSyncRunning } from '@sulo/core/sync/lock';
 import { bumpUsage } from '@sulo/core/stats/usage';
@@ -346,6 +347,7 @@ export default defineBackground(() => {
     const prefs = await readPrefs(local);
     const m = messagesFor(resolveLocale(prefs.locale, browser.i18n.getUILanguage()));
     await notifier.show(`test|${clock.now()}`, { title: m.notify.testTitle, message: m.notify.testBody, icon: 'idle', buttons: [] });
+    await recordShown(local, [{ at: clock.now(), kind: 'test' }]).catch(() => undefined);
     return { ok: true };
   };
 

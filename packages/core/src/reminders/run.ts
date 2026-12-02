@@ -27,6 +27,7 @@ import { readCourseMap } from '../neosia/course-map';
 import { holidayRanges } from '../neosia/schedule';
 import { neosiaNudges } from '../neosia/nudges';
 import { noticeView, type NotificationView } from './text';
+import { recordShown, shownEntry, type ShownEntry } from './shown-log';
 import { isOwnTask, withOwnTasks } from '../tasks/own';
 
 /** Recorded keys are kept this long, then pruned, unless what they belong to is still there. */
@@ -176,16 +177,23 @@ export async function runNotifyCycle(deps: CycleDeps): Promise<{ nextAt: UnixSec
 
   let shown = 0;
   const shownKinds: Notice['kind'][] = [];
+  const shownLog: ShownEntry[] = [];
   for (const notice of plan.send) {
-    if ((await currentUser(store)) !== userId) return { nextAt: null, shown, shownKinds };
+    if ((await currentUser(store)) !== userId) {
+      await recordShown(store, shownLog).catch(() => undefined);
+      return { nextAt: null, shown, shownKinds };
+    }
     try {
       await deps.notifier.show(notificationId(notice), noticeView(notice, { now, timeZone, m, courseName, courseNameById }));
       shown += 1;
       shownKinds.push(notice.kind);
+      shownLog.push(shownEntry(notice, now));
     } catch {
       const stats = await readUser(store, userId, 'stats');
       await writeUserIfCurrent(store, userId, 'stats', { ...stats, notifyFailures: stats.notifyFailures + 1, lastNotifyFailureAt: now });
     }
   }
+  // For the bug report: kinds and times only (shown-log.ts).
+  await recordShown(store, shownLog).catch(() => undefined);
   return { nextAt: plan.nextAt, shown, shownKinds };
 }

@@ -33,7 +33,7 @@ export function scanConfirmFor(courseId: number | null, now: number): string {
   return lastConfirm !== null && courseId === lastConfirm.courseId && now - lastConfirm.at <= CONFIRM_SHOWN_SEC ? lastConfirm.text : '';
 }
 
-/** Whether the scanner is offered here: Android, the config says on, and not the read-only view. */
+/** Whether the scanner is offered here: Android (and the web build, whose stand-in scanner closes at once), the config says on, and not the read-only view. */
 export function useScanAllowed(): boolean {
   const { platform, data } = useMobileData();
   const [allowed, setAllowed] = useState(false);
@@ -41,7 +41,7 @@ export function useScanAllowed(): boolean {
   useEffect(() => {
     let alive = true;
     void readRemoteConfig(platform.store)
-      .then((c) => alive && setAllowed(Capacitor.getPlatform() === 'android' && !isReadOnly() && attendanceScanAllowed(c)))
+      .then((c) => alive && setAllowed((Capacitor.getPlatform() === 'android' || __SULO_WEB_FAKE__) && !isReadOnly() && attendanceScanAllowed(c)))
       .catch(() => undefined);
     return () => {
       alive = false;

@@ -31,7 +31,7 @@ import { ScreenRefreshProvider } from './screen-refresh';
 import { TabBar } from './TabBar';
 import { TaskDateProvider } from './task-date';
 import { effectiveScroll, HEAD_P_RANGE, HEAD_Q_RANGE, HEAD_S_RANGE, headProgress, useCssScrollTimeline } from './head-progress';
-import { Screens } from '../screens/Screens';
+import { preloadLaterScreens, Screens } from '../screens/Screens';
 import { REFRESHED_EVENT } from '../events';
 import { LineSlot, SyncStatusLine, SyncUiContext } from './SyncStatusLine';
 import { IDLE, type SyncUi } from './sync-status';
@@ -319,6 +319,17 @@ export function AppShell(props: ShellProps) {
   const user = data?.user ?? null;
   const dataNow = data?.now ?? 0;
   const overdue = useMemo(() => (user ? buildTaskItems(user).filter((i) => i.status === 'pending' && i.task.dueAt !== null && i.task.dueAt < dataNow).length : 0), [user, dataNow]);
+
+  // After the first screen is on, the other screens' code is fetched while nothing else happens.
+  const hasData = data !== null;
+  useEffect(() => {
+    if (!hasData) return;
+    const idle = (window as unknown as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const t = idle ? idle(() => preloadLaterScreens(), { timeout: 4000 }) : window.setTimeout(preloadLaterScreens, 2500);
+    return () => {
+      if (!idle) window.clearTimeout(t);
+    };
+  }, [hasData]);
 
   if (!data) return null;
   const detail = nav.stack.length > 0;

@@ -31,4 +31,9 @@ describe('bug report', () => {
     expect(on).toContain('NEOSIA: on, last data 2026-');
     expect(on).not.toMatch(/ipk|ips|nilai|grade|sks|krs/i);
   });
+
+  it('lists the last notifications by time, kind and stage, never their words', () => {
+    const text = buildBugReport({ version: '1.2.0', userAgent: 'Chrome/158', lastSyncAt: null, lastAttemptAt: null, lastOutcome: null, log: [], notifications: [{ at: 1_796_170_080, kind: 'task', stage: '180' }, { at: 1_796_170_020, kind: 'summary' }] });
+    expect(text).toContain('Last 2 notifications:\n2026-12-02T00:08:00Z task 180\n2026-12-02T00:07:00Z summary');
+  });
 });

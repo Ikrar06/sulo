@@ -4,6 +4,24 @@ User-facing changes to Sulo. The format follows [Keep a Changelog](https://keepa
 
 ## [Unreleased]
 
+### Added
+
+- **Scan attendance** (Android, turned on later from Sulo's public settings): point the camera at your lecturer's QR code and SIKOLA's own attendance page opens with the account you are already signed in to, so a code that changes every few seconds does not run out while you sign in again. SIKOLA records your attendance; Sulo chooses no status and presses nothing. A code can also be typed on the course's own attendance page. Sulo asks for the camera at your first scan, reads the code on the phone, and keeps neither the picture nor the code. Afterwards Sulo reads the course's attendance again and tells you what SIKOLA holds.
+- **A quiet ask for feedback.** Now and then Sulo may ask how it is doing, with a button that opens the feedback form. "Maybe later" hides it for a week; "No, thanks" ends it. Nothing is sent by Sulo itself.
+- The bug report's technical info now lists the last notifications shown (time, kind and reminder stage, never a task or course) and the status code of a failed request.
+
+### Fixed
+
+- **Reminders no longer fire for what only just became possible.** Turning on a reminder stage, undoing "done", following a course or adding your own task used to send a notification at once for stages whose time had already passed. They are now recorded quietly; later stages still come. A new install starts quietly too.
+- **The phone no longer repeats a reminder** after it was shown: opening the app or a sync planned passed reminders again a few seconds later.
+- **Old news is not announced again** about a month later.
+- **Task grades keep filling in** when one course's grade page cannot be read: it no longer stops the other courses, and is tried last next time.
+- A task you add yourself gets its reminder scheduled at once in the extension.
+
+### Changed
+
+- Pull to refresh follows your finger on the phone, and the screen is redrawn less often while Sulo updates.
+
 ## [1.1.0] - 2026-11-28
 
 ### Added

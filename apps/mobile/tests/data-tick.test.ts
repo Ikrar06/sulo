@@ -7,7 +7,7 @@ vi.mock('../src/session', () => ({ SuloSession: {} }));
 
 const { loadDashboardData } = await import('@sulo/core/view/dashboard-data');
 const { SYNC_LOCK_KEY } = await import('@sulo/core/sync/lock');
-const { tickData } = await import('../src/shell/data');
+const { tickData, isDataChange, reloadDelay, RELOAD_MIN_GAP_MS, RELOAD_SETTLE_MS } = await import('../src/shell/data');
 
 const ZONE = 'Asia/Makassar';
 // 2 Dec 2026 10:00 WITA.
@@ -60,5 +60,18 @@ describe('the minute tick moves only the time', () => {
     const before = await loadDashboardData(store, clockAt(T0), ZONE, true);
     expect(before.input.syncing).toBe(true);
     expect(tickData(before, T0 + 60, ZONE, true)).toBeNull();
+  });
+});
+
+describe('which storage changes reload the screen and plan reminders again', () => {
+  it('data does; the plan\'s own writes do not, or every plan would start the next one', () => {
+    for (const key of ['u:7:tasks', 'u:7:taskState', 'u:7:presensi', 'global:prefs', 'global:remoteConfig']) expect(isDataChange(key)).toBe(true);
+    for (const key of ['mobile:scheduledReminders', 'u:7:notified', 'global:notifyLog']) expect(isDataChange(key)).toBe(false);
+  });
+
+  it('a burst settles briefly, and reloads keep a gap while a sync writes for seconds', () => {
+    expect(reloadDelay(10_000, 0)).toBe(RELOAD_SETTLE_MS);
+    expect(reloadDelay(10_000, 9_900)).toBe(RELOAD_MIN_GAP_MS - 100);
+    expect(reloadDelay(10_000, 9_400)).toBe(RELOAD_SETTLE_MS);
   });
 });
