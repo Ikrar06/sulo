@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUDGET_KEY } from '@sulo/core/moodle/budget';
-import type { MoodleClient } from '@sulo/core/moodle/client';
+import type { MoodleClient, PageOutcome } from '@sulo/core/moodle/client';
 import { SESSION_KEY } from '@sulo/core/moodle/session';
 import { CURRENT_USER_KEY, userKey } from '@sulo/core/storage';
 import { reserveRequest } from '@sulo/core/moodle/budget';
@@ -17,14 +17,17 @@ const course = (id: number, active = true): CourseRecord => ({
 const report = (cmid: number) =>
   `<div class="popover-region" data-userid="5"></div><table class="user-grade"><tr><th class="column-itemname"><a href="/mod/assign/view.php?id=${cmid}">T</a></th><td class="column-grade">80,00</td></tr></table>`;
 
-function setup(courses: CourseRecord[], extra: Record<string, unknown> = {}) {
+const reportPath = (id: number) => `/grade/report/user/index.php?id=${id}`;
+
+/** `answer`: what a page answers instead of its report (undefined: the report). */
+function setup(courses: CourseRecord[], extra: Record<string, unknown> = {}, answer: (path: string) => PageOutcome | undefined = () => undefined) {
   const store = memoryStore({ [CURRENT_USER_KEY]: 5, [userKey(5, 'courses')]: courses, [userKey(5, 'tasks')]: [], [SESSION_KEY]: { state: 'OK', userId: 5, checkedAt: NOW }, ...extra });
   const paths: string[] = [];
   const client: MoodleClient = {
     callBatch: async () => ({ kind: 'network_error' }),
     fetchPage: async (path) => {
       paths.push(path);
-      return { kind: 'ok', html: report(Number(path.split('=')[1]) * 10) };
+      return answer(path) ?? { kind: 'ok', html: report(Number(path.split('=')[1]) * 10) };
     },
   };
   let now = NOW;
@@ -86,5 +89,46 @@ describe('grades without a tap: opening Tugas, and each sync', () => {
     expect(reportDue({ fetchedAt: null, requestAt: NOW, unreadable: true }, NOW + 99_999)).toBe(false);
     expect(reportDue({ fetchedAt: null, requestAt: NOW - 60, }, NOW)).toBe(false);
     expect(reportDue({ fetchedAt: NOW - COURSE_SWEEP_FRESH_SEC, requestAt: NOW - COURSE_SWEEP_FRESH_SEC }, NOW)).toBe(true);
+  });
+  it('a course whose report answers with an HTTP error does not stop the others', async () => {
+    const { paths, deps } = setup([course(1), course(2), course(3)], {}, (path) => (path === reportPath(1) ? { kind: 'http_error', status: 403 } : undefined));
+    expect((await gradeSweep(deps, SWEEP_OPEN)).read).toBe(2);
+    expect(paths).toEqual([reportPath(1), reportPath(2), reportPath(3)]);
+  });
+  it('the course that failed is tried last in the next sweep, not first', async () => {
+    const { paths, deps, later } = setup([course(1), course(2), course(3)], {}, (path) => (path === reportPath(1) ? { kind: 'http_error', status: 500 } : undefined));
+    await gradeSweep(deps, SWEEP_OPEN);
+    later(COURSE_SWEEP_FRESH_SEC + SWEEP_GAP_SEC);
+    expect((await gradeSweep(deps, SWEEP_OPEN)).read).toBe(2);
+    expect(paths.slice(3)).toEqual([reportPath(2), reportPath(3), reportPath(1)]);
+  });
+  it('a course read fine before that fails now goes last too; one never tried goes first', async () => {
+    let failing = false;
+    const { paths, deps, later, store } = setup([course(1), course(2), course(3)], {}, (path) => (failing && path === reportPath(1) ? { kind: 'http_error', status: 502 } : undefined));
+    await gradeSweep(deps, SWEEP_OPEN);
+    failing = true;
+    later(COURSE_SWEEP_FRESH_SEC + SWEEP_GAP_SEC);
+    await gradeSweep(deps, SWEEP_OPEN);
+    // Its last good read is kept: only the order changes.
+    expect(((await store.get(userKey(5, 'gradeReads'))) as Record<string, { fetchedAt: number | null }>)['1']?.fetchedAt).toBe(NOW);
+    await store.set(userKey(5, 'courses'), [course(1), course(2), course(3), course(4)]);
+    later(COURSE_SWEEP_FRESH_SEC + SWEEP_GAP_SEC);
+    await gradeSweep(deps, SWEEP_OPEN);
+    expect(paths.slice(6)).toEqual([reportPath(4), reportPath(2), reportPath(3), reportPath(1)]);
+  });
+  it('no connection stops the sweep at once: the courses after it are not asked', async () => {
+    for (const kind of ['network_error', 'timeout'] as const) {
+      const { paths, deps } = setup([course(1), course(2), course(3)], {}, (path) => (path === reportPath(2) ? { kind } : undefined));
+      expect((await gradeSweep(deps, SWEEP_OPEN)).read).toBe(1);
+      expect(paths).toEqual([reportPath(1), reportPath(2)]);
+    }
+  });
+  it('a refusal by the client stops the sweep; so does an ended session', async () => {
+    const refused = setup([course(1), course(2), course(3)], {}, () => ({ kind: 'refused', reason: 'BACKING_OFF' }));
+    expect((await gradeSweep(refused.deps, SWEEP_OPEN)).read).toBe(0);
+    expect(refused.paths).toEqual([reportPath(1)]);
+    const ended = setup([course(1), course(2), course(3)], {}, () => ({ kind: 'login_required' }));
+    expect((await gradeSweep(ended.deps, SWEEP_OPEN)).read).toBe(0);
+    expect(ended.paths).toEqual([reportPath(1)]);
   });
 });

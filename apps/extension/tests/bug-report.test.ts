@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { statusOf } from '@sulo/core/net/tech-log';
 import { browserName, buildBugReport } from '@sulo/core/support/bug-report';
 
 describe('bug report', () => {
@@ -15,6 +16,12 @@ describe('bug report', () => {
     expect(text.split('\n').filter((l) => l.endsWith('core_calendar_get_action_events_by_timesort'))).toHaveLength(20);
     // No task count, no ids, no names: only status words and function names.
     expect(text).not.toMatch(/tasks|sesskey|userid/i);
+  });
+
+  it('shows the status code of a request that met an HTTP error', () => {
+    const log = [{ at: 1_794_000_000, fn: 'page', status: statusOf({ kind: 'http_error', status: 403 }) }];
+    const text = buildBugReport({ version: '1.2.0', userAgent: 'Chrome/142.0', lastSyncAt: null, lastAttemptAt: null, lastOutcome: null, log });
+    expect(text.split('\n').at(-1)).toBe('2026-11-06T21:20:00Z http_error 403 page');
   });
 
   it('says only whether NEOSIA is on and when its data last came, never its data', () => {
