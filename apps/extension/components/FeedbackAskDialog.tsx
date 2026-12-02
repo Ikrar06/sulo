@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { answerAsk, askToShow, type FeedbackAsk } from '@sulo/core/feedback/ask';
 import { feedbackWords } from '@sulo/core/i18n/feedback';
-import { CHROME_STORE_URL, FEEDBACK_FORM_URL, isShownLink } from '@sulo/core/links';
+import { CHROME_STORE_URL, FEEDBACK_ASK_URL, isShownLink } from '@sulo/core/links';
 import type { KeyValueStore } from '@sulo/core/types';
 import { useI18n } from '@sulo/ui/i18n';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@sulo/ui/ui/alert-dialog';
@@ -29,7 +29,7 @@ export function FeedbackAskDialog({ store, now, onboarded, problem }: { store: K
     let timer: ReturnType<typeof setTimeout> | null = null;
     void askToShow(store, now, { onboarded, releaseNotice: false, problem })
       .then((a) => {
-        if (!alive || a === null || !isShownLink(FEEDBACK_FORM_URL)) return;
+        if (!alive || a === null || !isShownLink(FEEDBACK_ASK_URL)) return;
         setAsk(a);
         timer = setTimeout(() => alive && setOpen(true), ASK_OPEN_DELAY_MS);
       })
@@ -55,7 +55,7 @@ export function FeedbackAskDialog({ store, now, onboarded, problem }: { store: K
         <AlertDialogDescription className="mt-2">{ask.text ? (locale === 'en' ? ask.text.en : ask.text.id) : w.text}</AlertDialogDescription>
         <div className="mt-4 flex flex-col gap-2">
           <Button asChild>
-            <a href={FEEDBACK_FORM_URL} target="_blank" rel="noopener noreferrer" onClick={() => answer('opened')}>
+            <a href={FEEDBACK_ASK_URL} target="_blank" rel="noopener noreferrer" onClick={() => answer('opened')}>
               {w.open}
             </a>
           </Button>

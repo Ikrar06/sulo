@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FAQ, HOW_IT_WORKS } from '@sulo/core/help/content';
-import { CREATOR_LINKS, FEEDBACK_FORM_URL, isShownLink, TRAKTEER_URL } from '@sulo/core/links';
+import { CREATOR_LINKS, FEEDBACK_ASK_URL, FEEDBACK_FORM_URL, isShownLink, TRAKTEER_URL } from '@sulo/core/links';
 import { bump, bumpUsage, exportUsage, readUsage, USAGE_COUNTERS, USAGE_KEY } from '@sulo/core/stats/usage';
 import { memoryStore } from './helpers';
 
@@ -49,6 +49,8 @@ describe('outside links', () => {
     expect(isShownLink(TRAKTEER_URL)).toBe(true);
     // The public short link, never an editor link (leak-rules blocks /edit).
     expect(FEEDBACK_FORM_URL).toBe('https://forms.gle/XsBuWXGHNR4pPTs17');
+    // The ask for feedback has a form of its own (1.2.0).
+    expect(FEEDBACK_ASK_URL).toBe('https://forms.gle/ecKY4eAGKLnMKqjL6');
     expect(isShownLink(FEEDBACK_FORM_URL)).toBe(true);
     expect(isShownLink('')).toBe(false);
     expect(CREATOR_LINKS.map((l) => [l.id, l.url])).toEqual([

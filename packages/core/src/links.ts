@@ -50,6 +50,13 @@ export const CREATOR_LINKS: readonly { id: CreatorLinkId; label: string; url: st
  */
 export const FEEDBACK_FORM_URL = 'https://forms.gle/XsBuWXGHNR4pPTs17';
 
+/**
+ * "Pengalamanmu dengan Sulo" (Google Form, 1.2.0): where the ask for feedback leads (feedback/ask.ts). A short
+ * form of its own (how helpful, on which device, what helps, what is missing), apart from the bug and idea form
+ * above, so the answers stay a clean measure. The public link only. Empty hides the ask.
+ */
+export const FEEDBACK_ASK_URL = 'https://forms.gle/ecKY4eAGKLnMKqjL6';
+
 /** Sulo's listing in the Chrome Web Store (the extension's ask for a review, feedback/ask.ts). */
 export const CHROME_STORE_URL = 'https://chromewebstore.google.com/detail/mpemdmllhhomdkbjmoakagjpealajmnb';
 

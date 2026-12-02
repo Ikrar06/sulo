@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { answerAsk, askNow, type FeedbackAsk } from '@sulo/core/feedback/ask';
 import { feedbackWords } from '@sulo/core/i18n/feedback';
-import { FEEDBACK_FORM_URL, isShownLink } from '@sulo/core/links';
+import { FEEDBACK_ASK_URL, isShownLink } from '@sulo/core/links';
 import { useI18n } from '@sulo/ui/i18n';
 import { PillButton } from '@sulo/ui/mobile/controls';
 import { Sheet } from '@sulo/ui/mobile/sheet';
@@ -51,7 +51,7 @@ export function FeedbackAskSheet({ releaseNotice, problem, trace = '' }: { relea
       .then(({ verdict, ask: a }) => {
         if (!alive) return;
         if (a === null) return note(verdict);
-        if (!isShownLink(FEEDBACK_FORM_URL)) return note('no_form_link');
+        if (!isShownLink(FEEDBACK_ASK_URL)) return note('no_form_link');
         setAsk(a);
         note('waiting');
         timer = setTimeout(() => {
@@ -84,7 +84,7 @@ export function FeedbackAskSheet({ releaseNotice, problem, trace = '' }: { relea
           full
           kind="primary"
           onPress={() => {
-            actions.openExternal(FEEDBACK_FORM_URL);
+            actions.openExternal(FEEDBACK_ASK_URL);
             answer('opened');
           }}
         >
