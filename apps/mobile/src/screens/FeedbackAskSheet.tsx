@@ -10,12 +10,20 @@ import { useI18n } from '@sulo/ui/i18n';
 import { PillButton } from '@sulo/ui/mobile/controls';
 import { Sheet } from '@sulo/ui/mobile/sheet';
 import { openSheetCount } from '@sulo/ui/mobile/sheet-motion';
+import { readSavedFlow } from '../onboarding/data';
 import { useMobileData } from '../shell/data';
 
 /** The screen's own entrance is over before the sheet rises (ms). */
 export const ASK_RISE_DELAY_MS = 700;
 
 type Answer = 'opened' | 'later' | 'never';
+
+/**
+ * Whether the phone's onboarding is over. The phone never writes the extension's `onboarding.completedAt`: its
+ * own flow is saved under mobile:onboarding and ends at the step "finished" (found on the owner's iPhone, 2 Dec
+ * 2026: the ask judged every phone as still in onboarding and never showed). Either mark counts.
+ */
+export const phoneOnboarded = (setupDone: boolean, savedStep: string | undefined): boolean => setupDone || savedStep === 'finished';
 
 /** Debug builds: the last decision, for the dev screen ("why does the ask not show?"). No data, only the reasons. */
 export const ASK_TRACE_KEY = 'mobile:dev:askTrace';
@@ -27,7 +35,8 @@ export function FeedbackAskSheet({ releaseNotice, problem, trace = '' }: { relea
   const [ask, setAsk] = useState<FeedbackAsk | null>(null);
   const [open, setOpen] = useState(false);
   const answered = useRef(false);
-  const onboarded = data?.user?.onboarding.completedAt != null;
+  // The extension's mark of a finished setup; the phone keeps its own (see phoneOnboarded).
+  const setupDone = data?.user?.onboarding.completedAt != null;
 
   // Decided once per visit of the screen.
   useEffect(() => {
@@ -36,7 +45,9 @@ export function FeedbackAskSheet({ releaseNotice, problem, trace = '' }: { relea
     const note = (step: string) => {
       if (__SULO_DEV__) void platform.store.set(ASK_TRACE_KEY, { step, trace, at: platform.clock.now() }).catch(() => undefined);
     };
-    void askNow(platform.store, platform.clock.now(), { onboarded, releaseNotice, problem })
+    void readSavedFlow(platform)
+      .catch(() => null)
+      .then((saved) => askNow(platform.store, platform.clock.now(), { onboarded: phoneOnboarded(setupDone, saved?.step), releaseNotice, problem }))
       .then(({ verdict, ask: a }) => {
         if (!alive) return;
         if (a === null) return note(verdict);
@@ -56,7 +67,7 @@ export function FeedbackAskSheet({ releaseNotice, problem, trace = '' }: { relea
       if (timer !== null) clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [platform, onboarded, releaseNotice, problem]);
+  }, [platform, setupDone, releaseNotice, problem]);
 
   if (ask === null) return null;
   const answer = (kind: Answer) => {
