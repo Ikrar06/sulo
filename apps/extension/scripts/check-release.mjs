@@ -21,6 +21,8 @@ const ALLOWED_HOSTS = new Set([
   'www.unhas.ac.id',
   'teer.id',
   'forms.gle',
+  // Sulo's own listing, offered beside the feedback form when the public config says so (1.2.0, feedback/ask.ts).
+  'chromewebstore.google.com',
   'calendar.google.com',
   'outlook.office.com',
   'www.instagram.com',
