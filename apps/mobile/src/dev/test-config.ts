@@ -97,7 +97,7 @@ export async function applyFakeFeatures(platform: Platform): Promise<void> {
   const now = platform.clock.now();
   const current = (await platform.store.get<RemoteConfig>(REMOTE_CONFIG_KEY)) ?? DEFAULT_REMOTE_CONFIG;
   const mobile = typeof current.mobile === 'object' && current.mobile !== null ? (current.mobile as Record<string, unknown>) : {};
-  await platform.store.set(REMOTE_CONFIG_KEY, { ...current, enabled: true, mobile: { ...mobile, attendanceScan: { enabled: true } }, announcement: { id: 'uji-1.2.0' }, fetchedAt: now });
+  await platform.store.set(REMOTE_CONFIG_KEY, { ...current, enabled: true, mobile: { ...mobile, attendanceScan: { enabled: true } }, announcement: { id: 'uji-1-2-0' }, fetchedAt: now });
   // The ask waits 3 days on a new install and stays answered once answered: for the test it is due now, unanswered.
   await platform.store.set(FIRST_OPENED_KEY, { at: now, existing: true });
   await platform.store.remove(ASK_STATE_KEY);
