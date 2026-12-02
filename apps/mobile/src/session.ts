@@ -6,6 +6,18 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 
 export type SessionStatus = 'none' | 'connected' | 'expired';
 
+/** The attendance screen's own words, from core's dictionary (the app's language). */
+export interface AttendanceLabels {
+  close: string;
+  offline: string;
+  scanTitle: string;
+  hint: string;
+  notSikola: string;
+  torchOn: string;
+  torchOff: string;
+  opening: string;
+}
+
 export interface BatchReply {
   /** Present when the request reached SIKOLA. */
   httpStatus?: number;
@@ -49,6 +61,13 @@ export interface SuloSessionPlugin {
    * The bar's words come from the app.
    */
   login(labels?: { close: string; offline: string; retry: string }): Promise<{ status: 'connected' | 'cancelled' | 'offline' }>;
+  /**
+   * "Pindai presensi" (1.2.0, Android's AttendanceActivity): the camera, then SIKOLA's own attendance page with
+   * the session Sulo holds. With `cmid` the camera is skipped and that activity's attendance page opens (a code
+   * typed by hand). Answers how the screen ended and, after a page, the activity SIKOLA landed on; never the
+   * scanned code or anything the page said.
+   */
+  attendance(options: AttendanceLabels & { cmid?: string }): Promise<{ status: 'visited' | 'cancelled' | 'no_camera' | 'login_required' | 'busy'; cmid?: string | null }>;
   status(): Promise<{ status: SessionStatus }>;
   /**
    * The session is over for sure: core asked twice and SIKOLA said "log in"

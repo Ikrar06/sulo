@@ -39,6 +39,7 @@ import { KrsReadinessCard, NeosiaSetupCard, StudiCard, TodayClassCard } from './
 import { MkpkCard } from './neosia/MkpkCard';
 import { SipakamaseInviteCard } from './sipakamase/SipakamaseInvite';
 import { FeedbackAskCard } from './FeedbackAskCard';
+import { AttendanceScanCard } from './AttendanceScan';
 import { ReleaseCard, useReleaseNotice } from './ReleaseNotice';
 import { URGENCY_TEXT } from './Tugas';
 
@@ -166,6 +167,8 @@ export function RingkasanScreen({ go }: { go: (s: Screen) => void }) {
       <ReleaseCard notice={release.notice} onDismiss={() => void release.dismiss()} />
       <NeosiaSetupCard />
       <FeedbackAskCard releaseNotice={release.notice.kind !== 'none'} problem={banner !== undefined && banner !== 'syncing'} />
+      {/* The lecturer's QR code, scanned here (off unless the public config says on). "Masukkan kode" goes to Presensi to pick the class. */}
+      <AttendanceScanCard go={go} onPick={() => go({ name: 'presensi', detail: null })} />
       <SipakamaseInviteCard />
       <KrsReadinessCard />
 

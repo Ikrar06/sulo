@@ -94,6 +94,13 @@ export const MOBILE_PRIVACY_SECTIONS: Section[] = [
           en: 'Add to the phone’s calendar opens the new-event screen of your calendar app, and you save it there. Sulo neither reads nor writes the calendar itself, and asks for no calendar permission.',
         },
       },
+      {
+        kind: 'p',
+        text: {
+          id: 'Pindai presensi (Android, kalau fitur ini dinyalakan): Sulo meminta izin kamera saat kamu pertama kali memindai, dan hanya membaca kode QR dari gambar langsung di HP ini. Gambar dan kodenya tidak disimpan, tidak dicatat, dan tidak dikirim ke mana pun selain alamat presensi SIKOLA yang dibukanya. Tanpa izin kamera, bagian lain Sulo tetap berjalan.',
+          en: 'Scan attendance (Android, when this feature is turned on): Sulo asks for the camera the first time you scan, and only reads the QR code from the live picture on this phone. Neither the picture nor the code is kept, logged or sent anywhere but the SIKOLA attendance address it opens. Without the camera permission the rest of Sulo keeps working.',
+        },
+      },
     ],
   },
   {
@@ -117,8 +124,8 @@ export const MOBILE_PRIVACY_SECTIONS: Section[] = [
         kind: 'ul',
         items: [
           {
-            id: 'sikola-v2.unhas.ac.id: masuk di halaman SIKOLA sendiri, lalu membaca tugas, kalender, mata kuliah, kabar, dan presensi. Hanya membaca; Sulo tidak mengubah apa pun di SIKOLA. Permintaan menyebut dirinya Sulo dan versinya.',
-            en: 'sikola-v2.unhas.ac.id: you sign in on SIKOLA’s own page, then Sulo reads tasks, the calendar, courses, updates and attendance. Read only; Sulo changes nothing on SIKOLA. Requests name themselves as Sulo and its version.',
+            id: 'sikola-v2.unhas.ac.id: masuk di halaman SIKOLA sendiri, lalu membaca tugas, kalender, mata kuliah, kabar, dan presensi. Permintaan Sulo sendiri hanya membaca dan tidak mengubah apa pun di SIKOLA; permintaan itu menyebut dirinya Sulo dan versinya. Satu hal yang berbeda: saat kamu memindai kode QR presensi, Sulo membuka halaman presensi SIKOLA itu sendiri dengan akunmu, seperti browser. Yang mencatat kehadiran adalah SIKOLA; Sulo tidak memilih status dan tidak menekan apa pun di halaman itu, dan tidak pernah membukanya sendiri tanpa kamu memindai.',
+            en: 'sikola-v2.unhas.ac.id: you sign in on SIKOLA’s own page, then Sulo reads tasks, the calendar, courses, updates and attendance. Sulo’s own requests only read and change nothing on SIKOLA; they name themselves as Sulo and its version. One thing is different: when you scan an attendance QR code, Sulo opens that SIKOLA attendance page itself with your account, like a browser. SIKOLA records the attendance; Sulo chooses no status and presses nothing on that page, and never opens it by itself without your scan.',
           },
           {
             id: 'ikrar06.github.io: repo data publik Sulo, untuk dua berkas data saja, yaitu pengaturan jarak jauh (termasuk apakah pemantauan sedang dimatikan pengelola) dan kalender akademik terbaru. Kalender dibaca paling sering sekali sehari, ditambah saat aplikasi dibuka kalau bacaan terakhir lebih dari 6 jam. Pengaturan jarak jauh dibaca paling sering tiap 6 jam, oleh aplikasi saat dibuka atau oleh pemantauan latar belakang kalau menyala. Permintaannya tidak membawa cookie atau apa pun yang mengenali kamu.',

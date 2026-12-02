@@ -30,6 +30,9 @@ import { Private, usePrivacy } from '@sulo/ui/private';
 import { timeZone, useMobileData } from '../shell/data';
 import type { Screen } from '../shell/nav';
 import { useScreenRefresh } from '../shell/screen-refresh';
+import { attendanceScanWords } from '@sulo/core/i18n/attendance-scan';
+import { AttendanceScanCard, scanConfirmFor, useAttendanceScan, useScanAllowed } from './AttendanceScan';
+import { PillButton } from '@sulo/ui/mobile/controls';
 import { refreshPresensi } from '../sync';
 
 const pct = (v: number, locale: string) => v.toLocaleString(locale === 'en' ? 'en-US' : 'id-ID', { maximumFractionDigits: 1 });
@@ -73,6 +76,9 @@ export function PresensiScreen({ courseId, go }: { courseId: number | null; go: 
     return line;
   };
   useScreenRefresh(() => ask(true));
+  const scanAllowed = useScanAllowed();
+  const scan = useAttendanceScan(go);
+  const sw = attendanceScanWords(locale);
 
   const opened = useRef<string | null>(null);
   useEffect(() => {
@@ -90,12 +96,31 @@ export function PresensiScreen({ courseId, go }: { courseId: number | null; go: 
     return (
       <div className="space-y-3">
         <CourseHeader course={course} color={colors.get(course.id) ?? null} row={row} d={d} locale={locale} when={note || when} />
+        {/* "Masukkan kode": this activity's attendance page on SIKOLA itself, signed in, for a code typed by hand. */}
+        {scanAllowed && row && (
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-2">
+              <PillButton small kind="primary" disabled={scan.busy} onPress={() => void scan.open()}>
+                {sw.scan}
+              </PillButton>
+              <PillButton small disabled={scan.busy} onPress={() => void scan.open(row.cmid)}>
+                {sw.byCode}
+              </PillButton>
+            </div>
+            {(scan.line || scanConfirmFor(courseId, data!.now)) && (
+              <p className="text-m13" role="status">
+                {scan.line || scanConfirmFor(courseId, data!.now)}
+              </p>
+            )}
+          </div>
+        )}
         <Sessions sessions={detail?.sessions ?? null} loading={busy && !detail} d={d} locale={locale} />
       </div>
     );
 
   return (
     <div className="space-y-3">
+      <AttendanceScanCard go={go} />
       {summary ? (
         <Card hero>
           {/* The ring and the numbers side by side while the numbers have room, the numbers under the ring when not. */}
