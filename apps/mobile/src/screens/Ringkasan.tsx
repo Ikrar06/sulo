@@ -168,7 +168,7 @@ export function RingkasanScreen({ go }: { go: (s: Screen) => void }) {
       {/* NEOSIA (M8d): connect, the checklist, or a calm line; then Sipakamase's invite (1.1.0), and Kesiapan KRS in its window. */}
       <ReleaseCard notice={release.notice} onDismiss={() => void release.dismiss()} />
       <NeosiaSetupCard />
-      <FeedbackAskSheet releaseNotice={release.notice.kind !== 'none'} problem={banner !== undefined && banner !== 'syncing'} />
+      <FeedbackAskSheet releaseNotice={release.notice.kind !== 'none'} problem={banner !== undefined && banner !== 'syncing'} trace={__SULO_DEV__ ? `banner=${banner ?? 'none'} rilis=${release.notice.kind}` : ''} />
       <SipakamaseInviteCard />
       <KrsReadinessCard />
 

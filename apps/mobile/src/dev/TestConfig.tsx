@@ -20,6 +20,14 @@ export function TestConfig({ platform }: { platform: Platform }) {
   const [url, setUrl] = useState(`${TEST_CONFIG_PREFIX}mobile-keepalive/config.json`);
   const [active, setActive] = useState<string | null>(null);
   const [line, setLine] = useState('');
+  const [askTrace, setAskTrace] = useState('');
+  // What Ringkasan last decided about the ask for feedback, and why (FeedbackAskSheet writes it in debug builds).
+  useEffect(() => {
+    void platform.store
+      .get<{ step: string; trace: string; at: number }>('mobile:dev:askTrace')
+      .then((t) => setAskTrace(t ? `${t.step} (${t.trace}), ${Math.max(0, platform.clock.now() - t.at)} detik lalu` : 'belum pernah diputuskan'))
+      .catch(() => setAskTrace('tidak terbaca'));
+  }, [platform]);
   useEffect(() => void readTestConfig(platform).then((t) => setActive(t?.url ?? null)), [platform]);
 
   const apply = async () => {
@@ -71,6 +79,7 @@ export function TestConfig({ platform }: { platform: Platform }) {
           </PillButton>
         )}
       </div>
+      <p className="text-m12 text-muted-foreground">Ajakan masukan, keputusan terakhir di Ringkasan: {askTrace}</p>
       {line && (
         <p role="status" className="text-m13">
           {line}

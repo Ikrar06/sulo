@@ -3,7 +3,7 @@
 // another sheet. Closing it any other way (the scrim, Back, a drag) counts as "Nanti saja". The button opens the
 // form in the phone's browser; nothing is sent by Sulo. The phone has no store to review Sulo in, so the form only.
 import { useEffect, useRef, useState } from 'react';
-import { answerAsk, askToShow, type FeedbackAsk } from '@sulo/core/feedback/ask';
+import { answerAsk, askNow, type FeedbackAsk } from '@sulo/core/feedback/ask';
 import { feedbackWords } from '@sulo/core/i18n/feedback';
 import { FEEDBACK_FORM_URL, isShownLink } from '@sulo/core/links';
 import { useI18n } from '@sulo/ui/i18n';
@@ -17,7 +17,10 @@ export const ASK_RISE_DELAY_MS = 700;
 
 type Answer = 'opened' | 'later' | 'never';
 
-export function FeedbackAskSheet({ releaseNotice, problem }: { releaseNotice: boolean; problem: boolean }) {
+/** Debug builds: the last decision, for the dev screen ("why does the ask not show?"). No data, only the reasons. */
+export const ASK_TRACE_KEY = 'mobile:dev:askTrace';
+
+export function FeedbackAskSheet({ releaseNotice, problem, trace = '' }: { releaseNotice: boolean; problem: boolean; /** Debug builds: what Ringkasan shows beside it (banner and release kinds). */ trace?: string }) {
   const { locale } = useI18n();
   const w = feedbackWords(locale);
   const { platform, actions, data } = useMobileData();
@@ -30,17 +33,29 @@ export function FeedbackAskSheet({ releaseNotice, problem }: { releaseNotice: bo
   useEffect(() => {
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    void askToShow(platform.store, platform.clock.now(), { onboarded, releaseNotice, problem })
-      .then((a) => {
-        if (!alive || a === null || !isShownLink(FEEDBACK_FORM_URL)) return;
+    const note = (step: string) => {
+      if (__SULO_DEV__) void platform.store.set(ASK_TRACE_KEY, { step, trace, at: platform.clock.now() }).catch(() => undefined);
+    };
+    void askNow(platform.store, platform.clock.now(), { onboarded, releaseNotice, problem })
+      .then(({ verdict, ask: a }) => {
+        if (!alive) return;
+        if (a === null) return note(verdict);
+        if (!isShownLink(FEEDBACK_FORM_URL)) return note('no_form_link');
         setAsk(a);
-        timer = setTimeout(() => alive && openSheetCount() === 0 && setOpen(true), ASK_RISE_DELAY_MS);
+        note('waiting');
+        timer = setTimeout(() => {
+          if (!alive) return;
+          if (openSheetCount() !== 0) return note('another_sheet_open');
+          note('opened');
+          setOpen(true);
+        }, ASK_RISE_DELAY_MS);
       })
       .catch(() => undefined);
     return () => {
       alive = false;
       if (timer !== null) clearTimeout(timer);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [platform, onboarded, releaseNotice, problem]);
 
   if (ask === null) return null;

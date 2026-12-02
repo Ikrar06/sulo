@@ -66,15 +66,24 @@ export interface AskInput {
   problem: boolean;
 }
 
-export function shouldAsk(input: AskInput): boolean {
+/** Why the ask shows or does not, in the order the rules are checked. */
+export type AskVerdict = 'show' | 'no_ask' | 'no_first_open' | 'not_onboarded' | 'release_notice' | 'problem' | 'new_install' | 'done' | 'later';
+
+export function askVerdict(input: AskInput): AskVerdict {
   const { ask, first, now } = input;
-  if (ask === null || first === null || !input.onboarded || input.releaseNotice || input.problem) return false;
-  if (!first.existing && now - first.at < NEW_INSTALL_WAIT_SEC) return false;
+  if (ask === null) return 'no_ask';
+  if (first === null) return 'no_first_open';
+  if (!input.onboarded) return 'not_onboarded';
+  if (input.releaseNotice) return 'release_notice';
+  if (input.problem) return 'problem';
+  if (!first.existing && now - first.at < NEW_INSTALL_WAIT_SEC) return 'new_install';
   const answer = input.state[ask.id];
-  if (!answer) return true;
-  if (answer.done) return false;
-  return answer.laterAt === null || now - answer.laterAt >= LATER_SEC;
+  if (!answer) return 'show';
+  if (answer.done) return 'done';
+  return answer.laterAt === null || now - answer.laterAt >= LATER_SEC ? 'show' : 'later';
 }
+
+export const shouldAsk = (input: AskInput): boolean => askVerdict(input) === 'show';
 
 const answerOk = (v: unknown): v is AskAnswer =>
   isObject(v) && (v.laterAt === null || typeof v.laterAt === 'number') && typeof v.laters === 'number' && typeof v.done === 'boolean';
@@ -123,10 +132,15 @@ export async function noteStart(store: KeyValueStore, now: UnixSeconds): Promise
   return (await readFirstOpened(store)) ?? noteFirstOpen(store, now, await hadSync(store));
 }
 
-/** The ask to show right now, or null (reads the stored config, the answers and the first open). */
-export async function askToShow(store: KeyValueStore, now: UnixSeconds, ctx: Pick<AskInput, 'onboarded' | 'releaseNotice' | 'problem'>): Promise<FeedbackAsk | null> {
+/** The verdict for right now, with the ask when it shows (reads the stored config, the answers and the first open). */
+export async function askNow(store: KeyValueStore, now: UnixSeconds, ctx: Pick<AskInput, 'onboarded' | 'releaseNotice' | 'problem'>): Promise<{ verdict: AskVerdict; ask: FeedbackAsk | null }> {
   const ask = askFrom(await readRemoteConfig(store));
-  if (ask === null) return null;
   const [state, first] = await Promise.all([readAskState(store), readFirstOpened(store)]);
-  return shouldAsk({ ask, state, first, now, ...ctx }) ? ask : null;
+  const verdict = askVerdict({ ask, state, first, now, ...ctx });
+  return { verdict, ask: verdict === 'show' ? ask : null };
+}
+
+/** The ask to show right now, or null. */
+export async function askToShow(store: KeyValueStore, now: UnixSeconds, ctx: Pick<AskInput, 'onboarded' | 'releaseNotice' | 'problem'>): Promise<FeedbackAsk | null> {
+  return (await askNow(store, now, ctx)).ask;
 }
