@@ -1,0 +1,38 @@
+{
+  "comment": "Shared by TypeScript (apps/extension/tests/attendance-link.test.ts), Kotlin (AttendanceLinkTest.kt) and Swift (AttendanceLink in SikolaRules.swift). in: what a QR code held. url: the address Sulo may open, or null when it is refused. All codes here are made up.",
+  "cases": [
+    { "name": "rotating code", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=Ab3dEf9hJk2mNp7&sessid=48213", "url": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=Ab3dEf9hJk2mNp7&sessid=48213" },
+    { "name": "session without a password", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=48213", "url": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=48213" },
+    { "name": "parameters in the other order are rebuilt in one order", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=7&qrpass=hadir", "url": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=hadir&sessid=7" },
+    { "name": "spaces around the text are dropped", "in": "  https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=7\n", "url": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=7" },
+    { "name": "a typed password with a space and a symbol is encoded", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=kelas A<1>&sessid=7", "url": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=kelas%20A%3C1%3E&sessid=7" },
+    { "name": "a password with letters outside ASCII is encoded as UTF-8", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=kelasé&sessid=7", "url": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=kelas%C3%A9&sessid=7" },
+    { "name": "what is already encoded stays as it is", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=a%20b+c=d&sessid=7", "url": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=a%20b+c=d&sessid=7" },
+    { "name": "an empty password counts as none", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=&sessid=7", "url": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=7" },
+
+    { "name": "empty", "in": "", "url": null },
+    { "name": "not a link", "in": "hadir kelas A", "url": null },
+    { "name": "http", "in": "http://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=7", "url": null },
+    { "name": "another host", "in": "https://example.org/mod/attendance/attendance.php?sessid=7", "url": null },
+    { "name": "a host that only starts like SIKOLA", "in": "https://sikola-v2.unhas.ac.id.example.org/mod/attendance/attendance.php?sessid=7", "url": null },
+    { "name": "a user part before the host", "in": "https://sikola-v2.unhas.ac.id@example.org/mod/attendance/attendance.php?sessid=7", "url": null },
+    { "name": "a port", "in": "https://sikola-v2.unhas.ac.id:8443/mod/attendance/attendance.php?sessid=7", "url": null },
+    { "name": "upper case host is not the constant", "in": "https://SIKOLA-V2.unhas.ac.id/mod/attendance/attendance.php?sessid=7", "url": null },
+    { "name": "another SIKOLA page", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/view.php?id=7", "url": null },
+    { "name": "a path that climbs", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/../../login/logout.php?sessid=7", "url": null },
+    { "name": "the teacher's take page", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/take.php?id=7&sessionid=7", "url": null },
+    { "name": "no parameters", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php", "url": null },
+    { "name": "no session", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=abc", "url": null },
+    { "name": "a session that is not a number", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=7a", "url": null },
+    { "name": "a session of zero", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=0", "url": null },
+    { "name": "a session too long", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=12345678901", "url": null },
+    { "name": "an extra parameter", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=7&sesskey=abc", "url": null },
+    { "name": "a status slipped in", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=7&status=1", "url": null },
+    { "name": "the session twice", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=7&sessid=8", "url": null },
+    { "name": "a fragment", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=7#x", "url": null },
+    { "name": "a parameter without a value sign", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid", "url": null },
+    { "name": "a line break inside", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=a\nb&sessid=7", "url": null },
+    { "name": "a password too long", "in": "https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?qrpass=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&sessid=7", "url": null },
+    { "name": "javascript", "in": "javascript:alert(1)//https://sikola-v2.unhas.ac.id/mod/attendance/attendance.php?sessid=7", "url": null }
+  ]
+}
