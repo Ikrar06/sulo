@@ -83,3 +83,19 @@ export async function applyFakeRelease(platform: Platform, kind: 'available' | '
   await platform.store.set(REMOTE_CONFIG_KEY, { ...current, mobile: { ...mobile, release, ios: { release: ios } }, fetchedAt: now });
   await platform.store.set(TEST_CONFIG_KEY, { url: FAKE_RELEASE_URL(kind), at: now });
 }
+
+/** The label the dev screen shows while the 1.2.0 features are switched on locally. */
+export const FAKE_FEATURES_URL = 'fitur-uji:1.2.0';
+
+/**
+ * "Fitur 1.2.0" (the owner's test before the public switch): the attendance scanner and the ask for feedback
+ * turned on in the stored config, with no request anywhere. Shown as the active test config, so "Kembali ke
+ * config resmi" removes it; the next official read (6 hours) replaces it too, and the button can be pressed again.
+ */
+export async function applyFakeFeatures(platform: Platform): Promise<void> {
+  const now = platform.clock.now();
+  const current = (await platform.store.get<RemoteConfig>(REMOTE_CONFIG_KEY)) ?? DEFAULT_REMOTE_CONFIG;
+  const mobile = typeof current.mobile === 'object' && current.mobile !== null ? (current.mobile as Record<string, unknown>) : {};
+  await platform.store.set(REMOTE_CONFIG_KEY, { ...current, enabled: true, mobile: { ...mobile, attendanceScan: { enabled: true } }, announcement: { id: 'uji-1.2.0' }, fetchedAt: now });
+  await platform.store.set(TEST_CONFIG_KEY, { url: FAKE_FEATURES_URL, at: now });
+}

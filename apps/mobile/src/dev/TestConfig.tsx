@@ -7,7 +7,7 @@ import { PillButton } from '@sulo/ui/mobile/controls';
 import { Input } from '@sulo/ui/ui/input';
 import { refreshPublicData } from '../public-data';
 import { applyWatchPlan } from '../watch-native';
-import { applyFakeRelease, applyTestConfig, clearTestConfig, FAKE_RELEASE_URL, readTestConfig, TEST_CONFIG_PREFIX } from './test-config';
+import { applyFakeFeatures, applyFakeRelease, applyTestConfig, clearTestConfig, FAKE_FEATURES_URL, FAKE_RELEASE_URL, readTestConfig, TEST_CONFIG_PREFIX } from './test-config';
 
 const REASONS = {
   prefix: `URL ditolak: harus diawali ${TEST_CONFIG_PREFIX}`,
@@ -34,6 +34,11 @@ export function TestConfig({ platform }: { platform: Platform }) {
     setActive(FAKE_RELEASE_URL(kind));
     setLine('Rilis palsu 9.1.0 ditulis. Tutup Sulo lalu buka lagi untuk melihat layarnya.');
   };
+  const features = async () => {
+    await applyFakeFeatures(platform);
+    setActive(FAKE_FEATURES_URL);
+    setLine('Pindai presensi dan ajakan masukan dinyalakan di HP ini. Buka Ringkasan atau Presensi. Kalau tombolnya hilang (config resmi terbaca lagi), tekan sekali lagi.');
+  };
   const reset = async () => {
     await clearTestConfig(platform);
     setActive(null);
@@ -56,6 +61,9 @@ export function TestConfig({ platform }: { platform: Platform }) {
         </PillButton>
         <PillButton small onPress={() => void fake('required')}>
           Rilis palsu: wajib
+        </PillButton>
+        <PillButton small onPress={() => void features()}>
+          Fitur 1.2.0: nyalakan
         </PillButton>
         {active && (
           <PillButton small onPress={() => void reset()}>
