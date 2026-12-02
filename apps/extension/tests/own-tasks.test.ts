@@ -83,7 +83,10 @@ describe('own tasks: where they show', () => {
   it('get the same reminders, named as the student\'s own task', async () => {
     const shown: { id: string; title: string; message: string }[] = [];
     const notifier: Notifier = { show: async (id, view) => void shown.push({ id, title: view.title, message: view.message }) };
-    await runNotifyCycle({ store: store(), now: NOW, timeZone: 'Asia/Makassar', uiLanguage: 'id', notifier });
+    // An account whose cycle has run before; the stage falls exactly now.
+    const s = store();
+    await s.set('u:5:notified', { 'meta:cycle': NOW - 60 });
+    await runNotifyCycle({ store: s, now: NOW, timeZone: 'Asia/Makassar', uiLanguage: 'id', notifier });
     expect(shown).toEqual([{ id: `task|-9|t:-9:180:${NOW + 3 * H}`, title: 'Presentasi, 3 jam lagi', message: 'Tugas sendiri. Tenggat hari ini 15.00.' }]);
   });
 });

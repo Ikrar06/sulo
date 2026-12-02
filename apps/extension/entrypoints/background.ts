@@ -32,6 +32,7 @@ import { CURRENT_USER_KEY, currentUser, NOTICE_KEY, NOTICE_VERSION, pruneOrphanU
 import { readPrefs } from '@sulo/core/prefs';
 import { changeUrl } from '@sulo/core/radar/describe';
 import { countPopupOpen } from '@sulo/core/radar/log';
+import { noteStart } from '@sulo/core/feedback/ask';
 import { parseNotificationId, runNotifyCycle, type Notifier } from '@sulo/core/reminders/run';
 import { createSingleFlight, isSyncRunning } from '@sulo/core/sync/lock';
 import { bumpUsage } from '@sulo/core/stats/usage';
@@ -67,7 +68,7 @@ const SESSKEY_KEY = 'sesskey';
 /** The one rolling alarm for every notification (docs/ARCHITECTURE.md section 9). */
 const NOTIFY_ALARM = 'notify';
 /** Storage changes that can move the next reminder. Not notified or stats (written by the cycle itself). */
-const REMINDER_INPUTS = /^(u:\d+:(tasks|taskState|courses|changes)|global:(prefs|session|currentUser|accountPending|calendar|neosia)|neosia:snap:checkJadwalBelanjaKRS)$/;
+const REMINDER_INPUTS = /^(u:\d+:(tasks|ownTasks|taskState|courses|changes)|global:(prefs|session|currentUser|accountPending|calendar|neosia)|neosia:snap:checkJadwalBelanjaKRS)$/;
 /** The popup opens on this panel once (a click on an update summary). */
 const POPUP_PANEL_KEY = 'global:popupPanel';
 const SNOOZE_FROM_NOTIFICATION = 3600;
@@ -676,6 +677,8 @@ export default defineBackground(() => {
   // while the browser was closed or the computer slept. Orphaned keys from an
   // earlier account are removed first.
   void pruneOrphanUserKeys(local).then(runReminders);
+  // The first run of this version here: whether Sulo was already in use decides when feedback is asked for (feedback/ask.ts).
+  void noteStart(local, clock.now()).catch(() => undefined);
   reconcileNeosia();
   void sipakamase.reconcile();
   // Endpoints dropped from the allowlist leave no data behind.

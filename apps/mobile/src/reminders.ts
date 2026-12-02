@@ -5,7 +5,7 @@
 // planner's rules hold as in the extension (stages, quiet hours, calendar),
 // with the session notice estimated locally while watching is off.
 
-import { runNotifyCycle } from '@sulo/core/reminders/run';
+import { COVERED_KEY, CYCLE_KEY, runNotifyCycle } from '@sulo/core/reminders/run';
 import type { NotificationView } from '@sulo/core/reminders/text';
 import { readPending } from '@sulo/core/account/pending';
 import type { Platform } from '@sulo/core/platform';
@@ -13,7 +13,7 @@ import type { KeyValueStore, UnixSeconds } from '@sulo/core/types';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { notificationsAllowed, numericId, scheduleOnChannels } from './platform/notifications';
 import { applyNotifyChannels } from './notify-sound';
-import { currentUser, readUser } from '@sulo/core/storage';
+import { currentUser, readUser, writeUserIfCurrent } from '@sulo/core/storage';
 import { readRemoteConfig } from '@sulo/core/remote/remote-config';
 import { keepAliveFrom } from '@sulo/core/remote/keep-alive';
 import { WATCH_KEY } from './watch';
@@ -109,11 +109,15 @@ export async function planReminders(store: KeyValueStore, now: UnixSeconds, time
   await sim.set('global:session', await sessionForReminders(store, now));
   const out: PlannedReminder[] = [];
   const end = now + HORIZON_DAYS * 86_400;
+  // What the last plan handed to the system reaches this far: a reminder whose time has come inside it
+  // was already shown, and is not planned "due now" a second time (core reminders/plan.ts).
+  const userId = await currentUser(store);
+  const covered = userId === null ? null : ((await readUser(store, userId, 'notified'))[COVERED_KEY] ?? null);
   let at: UnixSeconds | null = now;
   for (let guard = 0; at !== null && at <= end && out.length < MAX_SCHEDULED && guard < 500; guard++) {
     const when: UnixSeconds = at;
     // The phone's morning summary is the full one: overdue, today, tomorrow, today's events (reminders/morning.ts).
-    const result = await runNotifyCycle({ store: sim, now: when, timeZone, uiLanguage, morningStyle: 'full', morningClasses: true, sessionInMorning: true, relogin, notifier: { show: async (id, view) => void out.push({ at: when, id, view }) } });
+    const result = await runNotifyCycle({ store: sim, now: when, timeZone, uiLanguage, morningStyle: 'full', morningClasses: true, sessionInMorning: true, relogin, deliveredUntil: guard === 0 ? covered : null, notifier: { show: async (id, view) => void out.push({ at: when, id, view }) } });
     at = result.nextAt !== null && result.nextAt > when ? result.nextAt : null;
   }
   return out.slice(0, MAX_SCHEDULED);
@@ -153,7 +157,22 @@ export async function scheduleReminders(platform: Platform): Promise<number> {
   await scheduleOnChannels(platform.store, notifications);
   const refresh = await scheduleRefreshNotice(platform, timeZone);
   await platform.store.set(SCHEDULED_KEY, [...notifications.map((n) => n.id), ...refresh]);
+  await recordPlan(platform, planned);
   return notifications.length;
+}
+
+/**
+ * Remembers this plan among the sent keys: when it was made, and how far its scheduled notifications
+ * reach (the whole horizon, or the last one when the plan was cut at MAX_SCHEDULED). The next plan then
+ * knows what the system has already shown. Only after the notifications were really scheduled.
+ */
+async function recordPlan(platform: Platform, planned: readonly PlannedReminder[]): Promise<void> {
+  const userId = await currentUser(platform.store);
+  if (userId === null) return;
+  const now = platform.clock.now();
+  const covered = planned.length >= MAX_SCHEDULED ? planned[planned.length - 1]!.at : now + HORIZON_DAYS * 86_400;
+  const notified = await readUser(platform.store, userId, 'notified');
+  await writeUserIfCurrent(platform.store, userId, 'notified', { ...notified, [CYCLE_KEY]: now, [COVERED_KEY]: covered });
 }
 
 /**
