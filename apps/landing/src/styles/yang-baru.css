@@ -142,6 +142,16 @@
   font-size: 0.8125rem;
   font-weight: 500;
 }
+/* What kind of change it is, before the devices: outlined, so it does not read as one more device. A fix is quiet; a new feature takes the accent. */
+.baru-perangkat li.baru-jenis {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--garis);
+  color: var(--abu);
+}
+.baru-perangkat li.baru-jenis--baru {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--primary) 55%, var(--garis));
+  color: var(--tinta);
+}
 .baru-tautan {
   margin: 16px 0 0;
 }

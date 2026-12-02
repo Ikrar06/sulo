@@ -12,11 +12,11 @@ User-facing changes to Sulo. The format follows [Keep a Changelog](https://keepa
 
 ### Fixed
 
-- **The mascot on iPhone no longer freezes and snaps.** When it hopped (a tap, a ticked task, a finished sync), the flame stood still and then jumped to its new shape. It now moves all the way through.
-- **Reminders no longer fire for what only just became possible.** Turning on a reminder stage, undoing "done", following a course or adding your own task used to send a notification at once for stages whose time had already passed. They are now recorded quietly; later stages still come. A new install starts quietly too.
+- **The mascot on iPhone no longer stutters.** When it hopped (a tap, a ticked task, a finished update), its flame stood still and then jumped to its new shape. It now moves smoothly all the way.
+- **Reminders come at the right time.** Sulo sometimes sent a reminder whose time had already passed, right after you turned on a reminder option, unmarked a task as done, started following a course or added your own task. Now only reminders that are actually due show up, and the next ones still come on time. A new install starts quietly too.
 - **The phone no longer repeats a reminder** after it was shown: opening the app or a sync planned passed reminders again a few seconds later.
 - **Old news is not announced again** about a month later.
-- **Task grades keep filling in** when one course's grade page cannot be read: it no longer stops the other courses, and is tried last next time.
+- **Task grades no longer stop** when one course's grade page cannot be read: it no longer stops the other courses, and is tried last next time.
 - A task you add yourself gets its reminder scheduled at once in the extension.
 
 ### Changed

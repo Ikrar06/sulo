@@ -85,6 +85,7 @@ const fitur = [...t.fitur.filter((f) => f.sorot), ...t.fitur.filter((f) => !f.so
                 <div class="baru-judul">
                   <h2 id={`judul-${f.id}`}>{f.judul}</h2>
                   <ul class="baru-perangkat" role="list" aria-label={t.untuk}>
+                    <li class:list={['baru-jenis', `baru-jenis--${f.jenis}`]}>{t.jenis[f.jenis]}</li>
                     {URUT.filter((x) => f.perangkat.includes(x)).map((x) => <li>{t.perangkat[x]}</li>)}
                   </ul>
                 </div>

@@ -3,7 +3,7 @@
 // session Sulo holds; SIKOLA records, never Sulo. Here: the remote switch (off unless the public config says
 // on), a short explanation before the first scan, and a confirmation taken from the course's attendance
 // detail read again, never from a guess.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { attendanceScanWords } from '@sulo/core/i18n/attendance-scan';
 import { linkedMeetings } from '@sulo/core/neosia/linked';
@@ -41,9 +41,17 @@ export function scanConfirmFor(courseId: number | null, now: number): string {
   return lastConfirm !== null && courseId === lastConfirm.courseId && now - lastConfirm.at <= CONFIRM_SHOWN_SEC ? lastConfirm.text : '';
 }
 
+/**
+ * The landing site draws the apps' screens once, at build time, with sample data: no effect runs there, so the
+ * switch below is never read. Inside this context the scanner counts as on, and `now` (optional) is the minute
+ * "Kelas sekarang" is drawn for. The apps never provide it.
+ */
+export const ScanPreviewContext = createContext<{ now?: number } | null>(null);
+
 /** Whether the scanner is offered here: the phone apps (and the web build, whose stand-in scanner closes at once), the config says on, and not the read-only view. */
 export function useScanAllowed(): boolean {
   const { platform, data } = useMobileData();
+  const preview = useContext(ScanPreviewContext);
   const [allowed, setAllowed] = useState(false);
   // Read again with the data (the config is re-read at most once a day; a switch turned off reaches the card).
   useEffect(() => {
@@ -55,7 +63,7 @@ export function useScanAllowed(): boolean {
       alive = false;
     };
   }, [platform, data?.now]);
-  return allowed;
+  return allowed || preview !== null;
 }
 
 /** Opens the scanner (or one activity's attendance page with `cmid`), then says what SIKOLA holds. */
@@ -190,12 +198,13 @@ export function ClassNowCard({ go }: { go: (s: Screen) => void }) {
   const { data } = useMobileData();
   const neo = useNeosia();
   const allowed = useScanAllowed();
+  const preview = useContext(ScanPreviewContext);
   const scan = useScanStart(go);
   const user = data?.user ?? null;
   const meetings = useMemo(() => linkedMeetings(classMeetings(neo.snapshots), user?.courses ?? [], neo.courseMap), [neo.snapshots, neo.courseMap, user?.courses]);
   const holidays = useMemo(() => holidayRanges(data!.calendar), [data]);
   if (!allowed || !neo.enabled) return null;
-  const parts = localParts(data!.now, timeZone);
+  const parts = localParts(preview?.now ?? data!.now, timeZone);
   const cls = classNow(meetings, parts.dateKey, parts.minuteOfDay, holidays);
   if (!cls) return scan.intro;
   const cmid = cls.course ? user?.presensi?.recap?.rows.find((r) => r.courseId === cls.course!.id)?.cmid : undefined;
