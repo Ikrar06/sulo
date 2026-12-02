@@ -1,3 +1,4 @@
+import { noteStart } from '@sulo/core/feedback/ask';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
@@ -41,6 +42,10 @@ if (Capacitor.getPlatform() === 'ios') {
 }
 
 const platform = createMobilePlatform();
+
+// The first run of this version on this phone, noted before any sync: whether Sulo was already in use
+// decides when feedback is asked for (core feedback/ask.ts). Never waited for.
+void noteStart(platform.store, platform.clock.now()).catch(() => undefined);
 
 // The performance tier before the first frame, so nothing starts in the
 // wrong mode; never waits more than 250 ms (full until then).

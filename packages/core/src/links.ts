@@ -50,6 +50,9 @@ export const CREATOR_LINKS: readonly { id: CreatorLinkId; label: string; url: st
  */
 export const FEEDBACK_FORM_URL = 'https://forms.gle/XsBuWXGHNR4pPTs17';
 
+/** Sulo's listing in the Chrome Web Store (the extension's ask for a review, feedback/ask.ts). */
+export const CHROME_STORE_URL = 'https://chromewebstore.google.com/detail/mpemdmllhhomdkbjmoakagjpealajmnb';
+
 /** True for a link that may be shown: https and not empty. */
 export function isShownLink(url: string): boolean {
   return /^https:\/\/\S+$/.test(url);

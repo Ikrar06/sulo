@@ -27,6 +27,8 @@ export const remoteConfigSchema = z.object({
   extension: z.unknown().optional(),
   // Per campus system (1.1.0): sources.sipakamase, sources.neosia (remote/sources.ts).
   sources: z.unknown().optional(),
+  // The ask for feedback (1.2.0), read field by field (feedback/ask.ts): anything odd is no ask.
+  announcement: z.unknown().optional(),
 }).refine((c) => switchesReadable(c), { message: 'a config switch must be a boolean (remote/switches.ts)' });
 
 export const DEFAULT_REMOTE_CONFIG: RemoteConfig = {
@@ -92,5 +94,6 @@ function stripFetchedAt(config: RemoteConfig): Omit<RemoteConfig, 'fetchedAt'> {
     ...(config.mobile !== undefined ? { mobile: config.mobile } : {}),
     ...(config.extension !== undefined ? { extension: config.extension } : {}),
     ...(config.sources !== undefined ? { sources: config.sources } : {}),
+    ...(config.announcement !== undefined ? { announcement: config.announcement } : {}),
   };
 }

@@ -38,6 +38,7 @@ import { useSyncUi } from '../shell/SyncStatusLine';
 import { KrsReadinessCard, NeosiaSetupCard, StudiCard, TodayClassCard } from './neosia/RingkasanNeosia';
 import { MkpkCard } from './neosia/MkpkCard';
 import { SipakamaseInviteCard } from './sipakamase/SipakamaseInvite';
+import { FeedbackAskCard } from './FeedbackAskCard';
 import { ReleaseCard, useReleaseNotice } from './ReleaseNotice';
 import { URGENCY_TEXT } from './Tugas';
 
@@ -164,6 +165,7 @@ export function RingkasanScreen({ go }: { go: (s: Screen) => void }) {
       {/* NEOSIA (M8d): connect, the checklist, or a calm line; then Sipakamase's invite (1.1.0), and Kesiapan KRS in its window. */}
       <ReleaseCard notice={release.notice} onDismiss={() => void release.dismiss()} />
       <NeosiaSetupCard />
+      <FeedbackAskCard releaseNotice={release.notice.kind !== 'none'} problem={banner !== undefined && banner !== 'syncing'} />
       <SipakamaseInviteCard />
       <KrsReadinessCard />
 
