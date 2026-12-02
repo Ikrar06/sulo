@@ -8,11 +8,11 @@ User-facing changes to Sulo. The format follows [Keep a Changelog](https://keepa
 
 - **Scan attendance** (Android, turned on later from Sulo's public settings): point the camera at your lecturer's QR code and SIKOLA's own attendance page opens with the account you are already signed in to, so a code that changes every few seconds does not run out while you sign in again. SIKOLA records your attendance; Sulo chooses no status and presses nothing. While a class from your NEOSIA schedule is running, the overview shows it as "Class now" with the scanner one tap away; for a class off its schedule, the Attendance page has the same button. A code can also be typed: the small keypad button beside it opens that class's attendance page on SIKOLA. Sulo asks for the camera at your first scan, reads the code on the phone, and keeps neither the picture nor the code. Afterwards Sulo reads the course's attendance again and tells you what SIKOLA holds.
 - **An ask for feedback.** Now and then Sulo may ask how it is doing, in a small dialog with a button that opens the feedback form. "Maybe later" hides it for a week; "No, thanks" ends it. Nothing is sent by Sulo itself.
-- **The mascot on iPhone no longer freezes and snaps.** When it hopped (a tap, a ticked task, a finished sync), the flame stood still and then jumped to its new shape. It now moves all the way through.
 - The bug report's technical info now lists the last notifications shown (time, kind and reminder stage, never a task or course) and the status code of a failed request.
 
 ### Fixed
 
+- **The mascot on iPhone no longer freezes and snaps.** When it hopped (a tap, a ticked task, a finished sync), the flame stood still and then jumped to its new shape. It now moves all the way through.
 - **Reminders no longer fire for what only just became possible.** Turning on a reminder stage, undoing "done", following a course or adding your own task used to send a notification at once for stages whose time had already passed. They are now recorded quietly; later stages still come. A new install starts quietly too.
 - **The phone no longer repeats a reminder** after it was shown: opening the app or a sync planned passed reminders again a few seconds later.
 - **Old news is not announced again** about a month later.
