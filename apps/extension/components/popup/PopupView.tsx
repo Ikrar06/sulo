@@ -27,7 +27,7 @@ const UpdatesPanel = lazy(() => import('@sulo/ui/updates/UpdatesPanel').then((mo
 import type { UpdateSettings } from '@sulo/core/radar/settings';
 import { StatusLine } from '@sulo/ui/status-line';
 import { MismatchScreen } from './AccountScreens';
-import { PopupFeedbackAsk } from './FeedbackAsk';
+import { FeedbackAskDialog } from '../FeedbackAskDialog';
 import type { KeyValueStore } from '@sulo/core/types';
 import { useFlip } from '@/lib/ui/flip';
 import { Group, type DoneLinger } from './TaskRows';
@@ -320,7 +320,7 @@ export function PopupView(props: PopupViewProps) {
               </p>
             )}
             {/* Only on a calm popup: signed in, no problem line, no other account waiting, not the sample. */}
-            {view.onboarded && !props.sample && !view.banner && !mismatch && props.store && <PopupFeedbackAsk store={props.store} now={now} />}
+            {view.onboarded && !props.sample && !view.banner && !mismatch && props.store && <FeedbackAskDialog store={props.store} now={now} onboarded problem={false} />}
             {view.onboarded && view.reviewSuggestedCount > 0 && (
               <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-raised px-3 py-2.5 text-[13px] leading-snug">
                 <span>{t.reviewCourses(view.reviewSuggestedCount)}</span>

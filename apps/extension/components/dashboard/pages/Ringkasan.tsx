@@ -27,7 +27,7 @@ import { dismissInvite, showInvite } from '@sulo/core/neosia/invite';
 import { dismissSipakamaseInvite, mkpkCardShown, showSipakamaseInvite } from '@sulo/core/sipakamase/invite';
 import { completion, sourceStatuses } from '@sulo/core/neosia/sources';
 import { local } from '../data';
-import { FeedbackAskLine } from '../FeedbackAskLine';
+import { FeedbackAskDialog } from '../../FeedbackAskDialog';
 import { courseAlias } from '@sulo/core/courses/display-name';
 import { attendanceSummary } from '@sulo/core/presensi/service';
 import { useNeosiaConnect } from '../neosia-connect';
@@ -134,7 +134,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
       {!neosiaOn && invite && <NeosiaInvite onConnect={consent.start} onLater={() => void dismissInvite(local, data.now, data.today)} />}
       {neosiaOn && <NeosiaOverviewChecklist snapshots={snapshots} now={data.now} />}
       {sipInvite && <SipakamaseInvite onConnect={sipConnect.start} onLater={() => void dismissSipakamaseInvite(local, data.now)} />}
-      <FeedbackAskLine now={data.now} onboarded={data.user?.onboarding.completedAt != null} problem={banner !== undefined && banner !== 'syncing'} />
+      <FeedbackAskDialog store={local} now={data.now} onboarded={data.user?.onboarding.completedAt != null} problem={banner !== undefined && banner !== 'syncing'} />
       {consent.dialog}
       {sipConnect.dialog}
       {surveyOpen && <SurveyLine />}

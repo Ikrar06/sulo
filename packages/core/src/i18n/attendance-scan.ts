@@ -7,17 +7,16 @@ import type { AttendanceStatus } from '../presensi/types';
 const id = {
   scan: 'Pindai presensi',
   byCode: 'Masukkan kode',
-  card: 'Presensi kelas',
-  cardBody: 'Pindai kode QR dari dosen. Halaman presensi SIKOLA terbuka dengan akunmu yang sudah masuk.',
-  // First use, before the camera permission is asked.
+  now: 'Kelas sekarang',
+  // First use, before the camera permission is asked: three short lines.
   introTitle: 'Pindai presensi lewat Sulo',
   intro: [
-    'Sulo membuka halaman presensi SIKOLA dengan akunmu yang sudah masuk, jadi kamu tidak perlu masuk lagi.',
-    'Yang mencatat kehadiran tetap SIKOLA, bukan Sulo. Sulo tidak memilih status dan tidak menekan apa pun di halaman itu.',
-    'Gunakan hanya untuk kelas yang sedang kamu hadiri. Sulo meminta izin kamera untuk membaca kodenya, dan tidak menyimpan gambar maupun kodenya.',
+    'Halaman presensi SIKOLA terbuka dengan akunmu, tanpa masuk lagi.',
+    'Yang mencatat kehadiran tetap SIKOLA. Sulo tidak menyimpan kodenya.',
+    'Pakai hanya di kelas yang sedang kamu hadiri.',
   ],
   unofficial: 'Sulo tidak resmi dan tidak berafiliasi dengan Universitas Hasanuddin.',
-  introGo: 'Lanjut memindai',
+  introGo: 'Lanjut',
   introCancel: 'Batal',
   // The native screen's own words.
   scanTitle: 'Pindai presensi',
@@ -46,16 +45,15 @@ export type AttendanceScanWords = typeof id;
 const en: AttendanceScanWords = {
   scan: 'Scan attendance',
   byCode: 'Enter a code',
-  card: 'Class attendance',
-  cardBody: 'Scan the lecturer\'s QR code. SIKOLA\'s attendance page opens with the account you are already signed in to.',
+  now: 'Class now',
   introTitle: 'Scan attendance with Sulo',
   intro: [
-    'Sulo opens SIKOLA\'s attendance page with the account you are already signed in to, so you do not sign in again.',
-    'SIKOLA records your attendance, not Sulo. Sulo chooses no status and presses nothing on that page.',
-    'Use it only for a class you are attending. Sulo asks for the camera to read the code, and keeps neither the picture nor the code.',
+    'SIKOLA\'s attendance page opens with your account, no second sign-in.',
+    'SIKOLA records your attendance. Sulo does not keep the code.',
+    'Use it only in a class you are attending.',
   ],
   unofficial: 'Sulo is unofficial and not affiliated with Universitas Hasanuddin.',
-  introGo: 'Continue to scan',
+  introGo: 'Continue',
   introCancel: 'Cancel',
   scanTitle: 'Scan attendance',
   hint: 'Point the camera at the attendance QR code',
