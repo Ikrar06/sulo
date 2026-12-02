@@ -128,7 +128,7 @@ export const yangBaru: Record<Bahasa, Halaman> = {
         judul: 'Ceritakan pengalamanmu',
         perangkat: ['ekstensi', 'android', 'iphone'],
         isi: ['Sesekali Sulo menanyakan pengalamanmu lewat satu dialog kecil. Tombolnya membuka formulir singkat di browser, dan Sulo sendiri tidak mengirim data apa pun.'],
-        poin: ['Kalau kamu memilih Nanti saja, Sulo bertanya lagi seminggu kemudian.', 'Kalau kamu memilih Tidak, terima kasih, Sulo tidak bertanya lagi.'],
+        poin: ['Kalau kamu memilih Nanti saja, Sulo bertanya sekali lagi tiga hari kemudian.', 'Kalau kamu memilih Tidak, terima kasih, Sulo tidak bertanya lagi.'],
       },
     ],
     kecil: {
@@ -262,7 +262,7 @@ export const yangBaru: Record<Bahasa, Halaman> = {
         judul: 'Tell us how it goes',
         perangkat: ['ekstensi', 'android', 'iphone'],
         isi: ['Now and then Sulo asks about your experience in one small dialog. Its button opens a short form in your browser, and Sulo itself sends no data.'],
-        poin: ['If you choose Maybe later, Sulo asks again a week later.', 'If you choose No, thanks, Sulo does not ask again.'],
+        poin: ['If you choose Maybe later, Sulo asks once more three days later.', 'If you choose No, thanks, Sulo does not ask again.'],
       },
     ],
     kecil: {

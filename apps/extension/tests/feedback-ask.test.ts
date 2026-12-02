@@ -54,8 +54,9 @@ describe('who is asked, and when', () => {
     expect(shouldAsk({ ask, state: none, first: existing, now: NOW, ...ok, problem: true })).toBe(false);
   });
 
-  it('"Nanti" hides it for 7 days, then it shows once more; a second "Nanti" ends it', () => {
+  it('"Nanti" hides it for 3 days, then it shows once more; a second "Nanti" ends it', () => {
     const once: AskState = { 'ulasan-1': { laterAt: NOW, laters: 1, done: false } };
+    expect(LATER_SEC).toBe(3 * 86_400);
     expect(shouldAsk({ ask, state: once, first: existing, now: NOW + LATER_SEC - 1, ...ok })).toBe(false);
     expect(shouldAsk({ ask, state: once, first: existing, now: NOW + LATER_SEC, ...ok })).toBe(true);
     const twice: AskState = { 'ulasan-1': { laterAt: NOW + LATER_SEC, laters: 2, done: true } };

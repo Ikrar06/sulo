@@ -5,7 +5,7 @@
 //
 // Who is asked: someone who already used Sulo before this version, at once (the next open after the release
 // notice); a new install after 3 days. Never during onboarding, beside a release notice or a problem line,
-// and never as a notification. "Nanti" hides it 7 days, then it shows once more; "Tidak, terima kasih" and
+// and never as a notification. "Nanti" hides it 3 days, then it shows once more; "Tidak, terima kasih" and
 // opening the form end it for that id. Emptying `announcement` in the config stops it everywhere. Pure, plus
 // small store helpers.
 
@@ -15,7 +15,8 @@ import type { KeyValueStore, RemoteConfig, UnixSeconds } from '../types';
 
 export const ASK_STATE_KEY = 'global:feedbackAsk';
 export const FIRST_OPENED_KEY = 'global:firstOpenedAt';
-export const LATER_SEC = 7 * 86_400;
+/** "Nanti saja" hides the ask this long (owner, 3 Dec 2026: 3 days, not 7; the answers are wanted soon and it still shows at most twice). */
+export const LATER_SEC = 3 * 86_400;
 /** A new install is asked after this long (owner, 2 Dec 2026: 3 days). */
 export const NEW_INSTALL_WAIT_SEC = 3 * 86_400;
 const ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
