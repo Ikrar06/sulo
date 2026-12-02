@@ -1,6 +1,7 @@
 // The app's data, the dashboard's way (packages/core/src/view/dashboard-data.ts):
-// read from the phone's storage in one go, again whenever it changes and
-// once a minute for relative times. Opening a screen never contacts SIKOLA.
+// read from the phone's storage in one go and again whenever it changes.
+// Once a minute only the time moves on (relative times), from what is already
+// in memory. Opening a screen never contacts SIKOLA.
 // Writes go through compare-and-set, so nothing lands in an account that is
 // no longer current. Every data change plans the next 7 days of reminders.
 
@@ -9,7 +10,9 @@ import { readPending } from '@sulo/core/account/pending';
 import type { Platform } from '@sulo/core/platform';
 import { writePrefs, type Prefs } from '@sulo/core/prefs';
 import { currentUser, readUser, writeUserIfCurrent, type UserData } from '@sulo/core/storage';
+import { localParts } from '@sulo/core/reminders/zoned';
 import { loadDashboardData, type DashboardData } from '@sulo/core/view/dashboard-data';
+import { buildPopupView } from '@sulo/core/view/popup-view';
 import { scheduleReminders, SCHEDULED_KEY } from '../reminders';
 
 export const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -33,8 +36,27 @@ const MobileDataContext = createContext<Ctx | null>(null);
 /** Keys whose change is not a data change (the reminder plan writes its own list). */
 const IGNORED = new Set([SCHEDULED_KEY]);
 
+/**
+ * The same data a minute later, without reading storage: only what
+ * loadDashboardData works out from the clock moves (now, the view built from
+ * it), everything else is kept by reference. Null when the time alone cannot
+ * say what a fresh read would: a new local day (the request budget starts
+ * over, `today` changes) or a sync lock that may have run out meanwhile.
+ */
+export function tickData(data: DashboardData, now: number, zone: string, online: boolean): DashboardData | null {
+  if (now === data.now) return data;
+  if (data.input.syncing || localParts(now, zone).dateKey !== data.today) return null;
+  const input = { ...data.input, now };
+  return { ...data, now, input, view: buildPopupView({ ...input, online }) };
+}
+
 export function MobileDataProvider({ platform, children }: { platform: Platform; children: ReactNode }) {
   const [data, setData] = useState<DashboardData | null>(null);
+  // What is shown now, for the minute tick (set after each commit).
+  const latest = useRef<DashboardData | null>(null);
+  useEffect(() => {
+    latest.current = data;
+  }, [data]);
   const reloading = useRef<number | null>(null);
   const planning = useRef<number | null>(null);
 
@@ -53,8 +75,16 @@ export function MobileDataProvider({ platform, children }: { platform: Platform;
       if (planning.current !== null) window.clearTimeout(planning.current);
       planning.current = window.setTimeout(() => void scheduleReminders(platform).catch(() => 0), 1500);
     });
-    // Every minute while the app is in front (times move on); nothing in the background.
-    const tick = window.setInterval(() => document.visibilityState !== 'hidden' && void reload(), 60_000);
+    // Every minute while the app is in front (times move on); nothing in the background. No storage read,
+    // unless the time alone is not enough (tickData).
+    const tick = window.setInterval(() => {
+      const shown = latest.current;
+      if (document.visibilityState === 'hidden' || !shown) return;
+      const next = tickData(shown, platform.clock.now(), timeZone, navigator.onLine);
+      if (next === null) return void reload();
+      // Not over a read that landed in between.
+      setData((d) => (d === shown ? next : d));
+    }, 60_000);
     const onOnline = () => void reload();
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOnline);
