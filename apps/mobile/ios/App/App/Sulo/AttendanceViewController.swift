@@ -5,7 +5,7 @@ import WebKit
 /// "Pindai presensi" on iOS (1.2.0), the counterpart of Android's AttendanceActivity: the camera reads the
 /// lecturer's QR code, then SIKOLA's own attendance page opens with the session Sulo holds.
 ///
-/// - Only the live camera: no photo, no gallery, no pasted or shared link. The code is read on the phone by
+/// - Only the live camera (with zoom for a code far away): no photo, no gallery, no pasted or shared link. The code is read on the phone by
 ///   AVFoundation; a link that is not SIKOLA's attendance page (`AttendanceLink`) is refused and the camera
 ///   keeps looking.
 /// - The page is SIKOLA's own, in a plain WKWebView: no user script, no evaluateJavaScript, no message
@@ -39,6 +39,9 @@ final class AttendanceViewController: UIViewController, WKNavigationDelegate, AV
         case busy
     }
 
+    /// The zoom steps the button walks through; a pinch reaches anything between, up to the last.
+    private static let zoomSteps: [CGFloat] = [1, 2, 3, 5]
+
     /// A refusal stays on screen this long, and is not repeated sooner.
     private static let refusalShown: TimeInterval = 2
 
@@ -56,6 +59,9 @@ final class AttendanceViewController: UIViewController, WKNavigationDelegate, AV
     private var preview: AVCaptureVideoPreviewLayer?
     private var hintLabel: UILabel?
     private var torchButton: UIButton?
+    private var zoomButton: UIButton?
+    /// The zoom when a pinch began.
+    private var pinchStart: CGFloat = 1
     private let cameraQueue = DispatchQueue(label: "dev.ikrar.sulo.attendance.camera")
 
     /// Set once a link was accepted or the screen is closing: later frames are ignored.
@@ -166,6 +172,8 @@ final class AttendanceViewController: UIViewController, WKNavigationDelegate, AV
         let session = AVCaptureSession()
         let output = AVCaptureMetadataOutput()
         guard session.canAddInput(input), session.canAddOutput(output) else { return finish(.noCamera) }
+        // The most detail the phone gives: a code across the room is still a few pixels per square.
+        if session.canSetSessionPreset(.hd1920x1080) { session.sessionPreset = .hd1920x1080 }
         session.addInput(input)
         session.addOutput(output)
         guard output.availableMetadataObjectTypes.contains(.qr) else { return finish(.noCamera) }
@@ -199,7 +207,17 @@ final class AttendanceViewController: UIViewController, WKNavigationDelegate, AV
         torch.isHidden = !camera.hasTorch
         torchButton = torch
 
-        for v in [frame, hint, torch] as [UIView] {
+        // A code far away (the back of a lecture hall): the button steps the zoom, a pinch sets anything between.
+        var zoomLook = look
+        zoomLook.title = Self.zoomTitle(1)
+        let zoom = UIButton(configuration: zoomLook)
+        zoom.addTarget(self, action: #selector(zoomTapped), for: .touchUpInside)
+        zoom.isHidden = maxZoom(camera) < 2
+        zoom.accessibilityLabel = "Zoom"
+        zoomButton = zoom
+        body.addGestureRecognizer(UIPinchGestureRecognizer(target: self, action: #selector(pinched(_:))))
+
+        for v in [frame, hint, torch, zoom] as [UIView] {
             v.translatesAutoresizingMaskIntoConstraints = false
             body.addSubview(v)
         }
@@ -216,6 +234,9 @@ final class AttendanceViewController: UIViewController, WKNavigationDelegate, AV
             hint.bottomAnchor.constraint(equalTo: torch.topAnchor, constant: -20),
             hint.leadingAnchor.constraint(greaterThanOrEqualTo: g.leadingAnchor, constant: 24),
             hint.trailingAnchor.constraint(lessThanOrEqualTo: g.trailingAnchor, constant: -24),
+            zoom.centerXAnchor.constraint(equalTo: body.centerXAnchor),
+            zoom.bottomAnchor.constraint(equalTo: hint.topAnchor, constant: -12),
+            zoom.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
         ])
         cameraQueue.async { session.startRunning() }
     }
@@ -240,6 +261,40 @@ final class AttendanceViewController: UIViewController, WKNavigationDelegate, AV
         device.torchMode = device.torchMode == .on ? .off : .on
         torchButton?.configuration?.title = device.torchMode == .on ? labels.torchOff : labels.torchOn
         device.unlockForConfiguration()
+    }
+
+    // MARK: Zoom
+
+    private static func zoomTitle(_ factor: CGFloat) -> String {
+        let rounded = (factor * 10).rounded() / 10
+        return rounded == rounded.rounded() ? "\(Int(rounded))×" : "\(rounded)×"
+    }
+
+    /// As far as the button and a pinch go on this camera.
+    private func maxZoom(_ camera: AVCaptureDevice) -> CGFloat {
+        min(camera.activeFormat.videoMaxZoomFactor, Self.zoomSteps.last ?? 1)
+    }
+
+    private func setZoom(_ factor: CGFloat) {
+        guard let device, (try? device.lockForConfiguration()) != nil else { return }
+        let to = max(1, min(factor, maxZoom(device)))
+        device.videoZoomFactor = to
+        device.unlockForConfiguration()
+        zoomButton?.configuration?.title = Self.zoomTitle(to)
+    }
+
+    /// The next step up, and back to 1× after the last one this camera reaches.
+    @objc private func zoomTapped() {
+        guard let device else { return }
+        let now = device.videoZoomFactor
+        let next = Self.zoomSteps.first { $0 > now + 0.05 && $0 <= maxZoom(device) + 0.01 } ?? 1
+        setZoom(next)
+    }
+
+    @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
+        guard let device, !settled else { return }
+        if pinch.state == .began { pinchStart = device.videoZoomFactor }
+        if pinch.state == .began || pinch.state == .changed { setZoom(pinchStart * pinch.scale) }
     }
 
     func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {
@@ -280,6 +335,8 @@ final class AttendanceViewController: UIViewController, WKNavigationDelegate, AV
         for v in body.subviews { v.removeFromSuperview() }
         hintLabel = nil
         torchButton = nil
+        zoomButton = nil
+        for g in body.gestureRecognizers ?? [] { body.removeGestureRecognizer(g) }
     }
 
     // MARK: SIKOLA's page

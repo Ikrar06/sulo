@@ -37,7 +37,7 @@ export function TestConfig({ platform }: { platform: Platform }) {
   const features = async () => {
     await applyFakeFeatures(platform);
     setActive(FAKE_FEATURES_URL);
-    setLine('Pindai presensi dan ajakan masukan dinyalakan di HP ini. Buka Ringkasan atau Presensi. Kalau tombolnya hilang (config resmi terbaca lagi), tekan sekali lagi.');
+    setLine('Pindai presensi dan ajakan masukan dinyalakan di HP ini. Buka Ringkasan (ajakan masukan muncul di sana) atau Presensi. Kalau tombolnya hilang (config resmi terbaca lagi), tekan sekali lagi.');
   };
   const reset = async () => {
     await clearTestConfig(platform);

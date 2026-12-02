@@ -7,6 +7,7 @@
 // forgets it and reads the official file again.
 // scripts/check-no-dev-code.mjs fails a release build that carries this.
 
+import { ASK_STATE_KEY, FIRST_OPENED_KEY } from '@sulo/core/feedback/ask';
 import type { Platform } from '@sulo/core/platform';
 import { DEFAULT_REMOTE_CONFIG, REMOTE_CONFIG_FILE_KEY, REMOTE_CONFIG_KEY, remoteConfigSchema } from '@sulo/core/remote/remote-config';
 import type { RemoteConfig } from '@sulo/core/types';
@@ -89,7 +90,7 @@ export const FAKE_FEATURES_URL = 'fitur-uji:1.2.0';
 
 /**
  * "Fitur 1.2.0" (the owner's test before the public switch): the attendance scanner and the ask for feedback
- * turned on in the stored config, with no request anywhere. Shown as the active test config, so "Kembali ke
+ * turned on in the stored config (the ask due at once, as for someone who updated), with no request anywhere. Shown as the active test config, so "Kembali ke
  * config resmi" removes it; the next official read (6 hours) replaces it too, and the button can be pressed again.
  */
 export async function applyFakeFeatures(platform: Platform): Promise<void> {
@@ -97,5 +98,8 @@ export async function applyFakeFeatures(platform: Platform): Promise<void> {
   const current = (await platform.store.get<RemoteConfig>(REMOTE_CONFIG_KEY)) ?? DEFAULT_REMOTE_CONFIG;
   const mobile = typeof current.mobile === 'object' && current.mobile !== null ? (current.mobile as Record<string, unknown>) : {};
   await platform.store.set(REMOTE_CONFIG_KEY, { ...current, enabled: true, mobile: { ...mobile, attendanceScan: { enabled: true } }, announcement: { id: 'uji-1.2.0' }, fetchedAt: now });
+  // The ask waits 3 days on a new install and stays answered once answered: for the test it is due now, unanswered.
+  await platform.store.set(FIRST_OPENED_KEY, { at: now, existing: true });
+  await platform.store.remove(ASK_STATE_KEY);
   await platform.store.set(TEST_CONFIG_KEY, { url: FAKE_FEATURES_URL, at: now });
 }

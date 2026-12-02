@@ -13,6 +13,8 @@ import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.WindowInsets
 import android.webkit.CookieManager
@@ -81,6 +83,7 @@ class AttendanceActivity : ComponentActivity() {
     private lateinit var body: FrameLayout
     private var preview: PreviewView? = null
     private var hint: TextView? = null
+    private var zoomPill: TextView? = null
     private var webView: WebView? = null
     private var camera: Camera? = null
     private var provider: ProcessCameraProvider? = null
@@ -206,6 +209,30 @@ class AttendanceActivity : ComponentActivity() {
             }
         }
         body.addView(torch, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply { bottomMargin = dp(32) })
+        // A code far away (the back of a lecture hall): the pill steps the zoom, a pinch sets anything between.
+        val zoom = pill(zoomTitle(1f)).apply {
+            isClickable = true
+            isFocusable = true
+            contentDescription = "Zoom"
+            setOnClickListener {
+                val now = camera?.cameraInfo?.zoomState?.value?.zoomRatio ?: return@setOnClickListener
+                setZoom(ZOOM_STEPS.firstOrNull { it > now + 0.05f && it <= maxZoom() + 0.01f } ?: 1f)
+            }
+        }
+        zoomPill = zoom
+        body.addView(zoom, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM).apply { bottomMargin = dp(160) })
+        val pinch = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                val now = camera?.cameraInfo?.zoomState?.value?.zoomRatio ?: return true
+                setZoom(now * detector.scaleFactor)
+                return true
+            }
+        })
+        view.setOnTouchListener { v, event ->
+            pinch.onTouchEvent(event)
+            if (event.actionMasked == MotionEvent.ACTION_UP) v.performClick()
+            true
+        }
 
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
@@ -218,8 +245,24 @@ class AttendanceActivity : ComponentActivity() {
                 p.unbindAll()
                 camera = p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, shown, frames)
                 if (camera?.cameraInfo?.hasFlashUnit() != true) torch.visibility = View.GONE
+                if (maxZoom() < 2f) zoom.visibility = View.GONE
             }.onFailure { finishWith(STATUS_NO_CAMERA) }
         }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun zoomTitle(ratio: Float): String {
+        val rounded = Math.round(ratio * 10f) / 10f
+        return if (rounded == Math.round(rounded).toFloat()) "${rounded.toInt()}×" else "$rounded×"
+    }
+
+    /** As far as the pill and a pinch go on this camera. */
+    private fun maxZoom(): Float = minOf(camera?.cameraInfo?.zoomState?.value?.maxZoomRatio ?: 1f, ZOOM_STEPS.last())
+
+    private fun setZoom(ratio: Float) {
+        val cam = camera ?: return
+        val to = ratio.coerceIn(1f, maxZoom())
+        cam.cameraControl.setZoomRatio(to)
+        zoomPill?.text = zoomTitle(to)
     }
 
     /** One camera frame: its brightness plane, read for a QR code on the phone itself. */
@@ -269,6 +312,7 @@ class AttendanceActivity : ComponentActivity() {
         body.removeAllViews()
         preview = null
         hint = null
+        zoomPill = null
     }
 
     // ---------- SIKOLA's page ----------
@@ -446,6 +490,8 @@ class AttendanceActivity : ComponentActivity() {
         const val STATUS_BUSY = "busy"
         private const val REQUEST_CAMERA = 41
         private const val REFUSAL_SHOWN_MS = 2_000L
+        /** The zoom steps the pill walks through; a pinch reaches anything between, up to the last. */
+        private val ZOOM_STEPS = listOf(1f, 2f, 3f, 5f)
         /** A sync in flight ends within seconds; a rotating code does not wait longer than this anyway. */
         private const val LOCK_WAIT_MS = 10_000L
         /** The lock is never kept longer than this, whatever the screen does. */
