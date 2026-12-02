@@ -13,7 +13,7 @@ public class SuloSessionPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "SuloSessionPlugin"
     public let jsName = "SuloSession"
     public let pluginMethods: [CAPPluginMethod] = [
-        "deviceInfo", "haptic", "login", "status", "endSession", "suspect", "note", "ready", "diagLog", "request", "page", "logout",
+        "deviceInfo", "haptic", "login", "attendance", "status", "endSession", "suspect", "note", "ready", "diagLog", "request", "page", "logout",
         "discardSession", "watchReset", "lockAvailable", "unlock", "openAppSettings", "secure",
         "watchApply", "watchTake", "watchStatus", "watchTakeOpen", "watchRunNow", "watchSimulate", "devTestBudget", "profileExpiry", "textScale", "share",
     ].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
@@ -83,6 +83,25 @@ public class SuloSessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
             }
             self.bridge?.viewController?.present(login, animated: true)
+        }
+    }
+
+    /// "Pindai presensi" (1.2.0, AttendanceViewController): the camera, then SIKOLA's own attendance page with the
+    /// session Sulo holds. With `cmid` the camera is skipped and that activity's attendance page opens (a code
+    /// typed by hand). Answers how the screen ended and, after a page, the activity SIKOLA landed on; never the
+    /// code or anything the page said.
+    @objc func attendance(_ call: CAPPluginCall) {
+        let labels = AttendanceViewController.Labels(
+            close: call.getString("close") ?? "Tutup", offline: call.getString("offline") ?? "", scanTitle: call.getString("scanTitle") ?? "Pindai presensi",
+            hint: call.getString("hint") ?? "", notSikola: call.getString("notSikola") ?? "", torchOn: call.getString("torchOn") ?? "",
+            torchOff: call.getString("torchOff") ?? "", opening: call.getString("opening") ?? ""
+        )
+        let cmid = call.getString("cmid")
+        DispatchQueue.main.async {
+            let screen = AttendanceViewController(labels: labels, cmid: cmid) { status, landed in
+                call.resolve(["status": status.rawValue, "cmid": landed ?? NSNull()])
+            }
+            self.bridge?.viewController?.present(screen, animated: true)
         }
     }
 

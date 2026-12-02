@@ -36,6 +36,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Sulo memakai kamera untuk membaca kode QR presensi saat kamu memindainya. Gambar dan kodenya tidak disimpan.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Sulo menambahkan tugas ke Kalender iPhone saat kamu memintanya. Sulo tidak membaca kalendermu.</string>
 	<key>NSFaceIDUsageDescription</key>

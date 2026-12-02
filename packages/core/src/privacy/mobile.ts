@@ -97,8 +97,8 @@ export const MOBILE_PRIVACY_SECTIONS: Section[] = [
       {
         kind: 'p',
         text: {
-          id: 'Pindai presensi (Android, kalau fitur ini dinyalakan): Sulo meminta izin kamera saat kamu pertama kali memindai, dan hanya membaca kode QR dari gambar langsung di HP ini. Gambar dan kodenya tidak disimpan, tidak dicatat, dan tidak dikirim ke mana pun selain alamat presensi SIKOLA yang dibukanya. Tanpa izin kamera, bagian lain Sulo tetap berjalan.',
-          en: 'Scan attendance (Android, when this feature is turned on): Sulo asks for the camera the first time you scan, and only reads the QR code from the live picture on this phone. Neither the picture nor the code is kept, logged or sent anywhere but the SIKOLA attendance address it opens. Without the camera permission the rest of Sulo keeps working.',
+          id: 'Pindai presensi (kalau fitur ini dinyalakan): Sulo meminta izin kamera saat kamu pertama kali memindai, dan hanya membaca kode QR dari gambar langsung di HP ini. Gambar dan kodenya tidak disimpan, tidak dicatat, dan tidak dikirim ke mana pun selain alamat presensi SIKOLA yang dibukanya. Tanpa izin kamera, bagian lain Sulo tetap berjalan.',
+          en: 'Scan attendance (when this feature is turned on): Sulo asks for the camera the first time you scan, and only reads the QR code from the live picture on this phone. Neither the picture nor the code is kept, logged or sent anywhere but the SIKOLA attendance address it opens. Without the camera permission the rest of Sulo keeps working.',
         },
       },
     ],

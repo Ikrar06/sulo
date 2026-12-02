@@ -1,4 +1,4 @@
-// "Pindai presensi" (1.2.0): "Kelas sekarang" on Ringkasan and the two buttons on Presensi that open the native scanner (Android's AttendanceActivity), and what
+// "Pindai presensi" (1.2.0): "Kelas sekarang" on Ringkasan and the two buttons on Presensi that open the native scanner (Android's AttendanceActivity, iOS's AttendanceViewController), and what
 // Sulo says afterwards. The native screen reads the QR code and shows SIKOLA's own attendance page with the
 // session Sulo holds; SIKOLA records, never Sulo. Here: the remote switch (off unless the public config says
 // on), a short explanation before the first scan, and a confirmation taken from the course's attendance
@@ -41,7 +41,7 @@ export function scanConfirmFor(courseId: number | null, now: number): string {
   return lastConfirm !== null && courseId === lastConfirm.courseId && now - lastConfirm.at <= CONFIRM_SHOWN_SEC ? lastConfirm.text : '';
 }
 
-/** Whether the scanner is offered here: Android (and the web build, whose stand-in scanner closes at once), the config says on, and not the read-only view. */
+/** Whether the scanner is offered here: the phone apps (and the web build, whose stand-in scanner closes at once), the config says on, and not the read-only view. */
 export function useScanAllowed(): boolean {
   const { platform, data } = useMobileData();
   const [allowed, setAllowed] = useState(false);
@@ -49,7 +49,7 @@ export function useScanAllowed(): boolean {
   useEffect(() => {
     let alive = true;
     void readRemoteConfig(platform.store)
-      .then((c) => alive && setAllowed((Capacitor.getPlatform() === 'android' || __SULO_WEB_FAKE__) && !isReadOnly() && attendanceScanAllowed(c)))
+      .then((c) => alive && setAllowed((Capacitor.isNativePlatform() || __SULO_WEB_FAKE__) && !isReadOnly() && attendanceScanAllowed(c)))
       .catch(() => undefined);
     return () => {
       alive = false;
