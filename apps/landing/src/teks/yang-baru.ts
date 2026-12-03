@@ -66,7 +66,7 @@ export const yangBaru: Record<Bahasa, Halaman> = {
     jenis: { baru: 'Fitur baru', perbaikan: 'Perbaikan' },
     versi: (v) => `Versi ${v}`,
     tanggal: (t) => `Terbit ${t}`,
-    terbit: 'Desember 2026',
+    terbit: '3 Desember 2026',
     ringkas: 'Versi ini memperbaiki hal yang paling sering kamu laporkan: pengingat yang muncul berulang, nilai tugas yang berhenti terisi, dan tampilan yang patah-patah di HP. Ada juga satu fitur baru di HP, yaitu pindai presensi, yang baru diaktifkan setelah selesai diuji di kelas.',
     tersedia: { judul: 'Tersedia untuk', ket: { ekstensi: 'Chrome dan Edge, di laptop', android: 'Android 8 ke atas', iphone: 'iOS 16.4 ke atas, lewat Sideloadly' } },
     fitur: [
@@ -200,7 +200,7 @@ export const yangBaru: Record<Bahasa, Halaman> = {
     jenis: { baru: 'New', perbaikan: 'Fix' },
     versi: (v) => `Version ${v}`,
     tanggal: (t) => `Released ${t}`,
-    terbit: 'December 2026',
+    terbit: '3 December 2026',
     ringkas: 'This version fixes what you reported most: reminders that came more than once, task grades that stopped appearing, and a phone app that felt jerky. There is also one new feature on the phone, scanning attendance, which is switched on once it has been tested in a class.',
     tersedia: { judul: 'Available for', ket: { ekstensi: 'Chrome and Edge, on a laptop', android: 'Android 8 or later', iphone: 'iOS 16.4 or later, with Sideloadly' } },
     fitur: [
