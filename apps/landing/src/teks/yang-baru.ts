@@ -67,7 +67,7 @@ export const yangBaru: Record<Bahasa, Halaman> = {
     versi: (v) => `Versi ${v}`,
     tanggal: (t) => `Terbit ${t}`,
     terbit: '3 Desember 2026',
-    ringkas: 'Versi ini memperbaiki hal yang paling sering kamu laporkan: pengingat yang muncul berulang, nilai tugas yang berhenti terisi, dan tampilan yang patah-patah di HP. Ada juga satu fitur baru di HP, yaitu pindai presensi, yang baru diaktifkan setelah selesai diuji di kelas.',
+    ringkas: 'Versi ini memperbaiki hal yang paling sering kamu laporkan: pengingat yang muncul berulang, nilai tugas yang berhenti terisi, dan tampilan yang patah-patah di HP. Ada juga satu fitur baru di HP, yaitu pindai presensi.',
     tersedia: { judul: 'Tersedia untuk', ket: { ekstensi: 'Chrome dan Edge, di laptop', android: 'Android 8 ke atas', iphone: 'iOS 16.4 ke atas, lewat Sideloadly' } },
     fitur: [
       {
@@ -79,7 +79,6 @@ export const yangBaru: Record<Bahasa, Halaman> = {
         isi: [
           'Arahkan kamera ke kode QR dari dosen, lalu halaman presensi SIKOLA langsung terbuka dengan akunmu. Kamu tidak perlu masuk lagi ke SIKOLA, jadi kode yang berganti tiap beberapa detik tidak keburu hangus.',
           'Kehadiranmu tetap dicatat oleh SIKOLA, bukan oleh Sulo. Sulo tidak memilih status dan tidak menekan tombol apa pun di halaman itu.',
-          'Fitur ini baru diaktifkan setelah selesai diuji di kelas, jadi tombolnya mungkin belum muncul di HP-mu.',
         ],
         poin: [
           'Kalau ada kelas yang sedang berlangsung menurut jadwal NEOSIA-mu, Ringkasan menampilkan kartu Kelas sekarang dengan tombol Pindai presensi.',
@@ -201,7 +200,7 @@ export const yangBaru: Record<Bahasa, Halaman> = {
     versi: (v) => `Version ${v}`,
     tanggal: (t) => `Released ${t}`,
     terbit: '3 December 2026',
-    ringkas: 'This version fixes what you reported most: reminders that came more than once, task grades that stopped appearing, and a phone app that felt jerky. There is also one new feature on the phone, scanning attendance, which is switched on once it has been tested in a class.',
+    ringkas: 'This version fixes what you reported most: reminders that came more than once, task grades that stopped appearing, and a phone app that felt jerky. There is also one new feature on the phone, scanning attendance.',
     tersedia: { judul: 'Available for', ket: { ekstensi: 'Chrome and Edge, on a laptop', android: 'Android 8 or later', iphone: 'iOS 16.4 or later, with Sideloadly' } },
     fitur: [
       {
@@ -213,7 +212,6 @@ export const yangBaru: Record<Bahasa, Halaman> = {
         isi: [
           'Point the camera at your lecturer’s QR code, and SIKOLA’s attendance page opens right away with your account. You do not have to sign in to SIKOLA again, so a code that changes every few seconds does not expire while you do.',
           'SIKOLA records your attendance, not Sulo. Sulo does not choose a status and does not press any button on that page.',
-          'This feature is switched on only after it has been tested in a class, so the button may not be on your phone yet.',
         ],
         poin: [
           'When a class is in session by your NEOSIA schedule, the overview shows a Class now card with a Scan attendance button.',

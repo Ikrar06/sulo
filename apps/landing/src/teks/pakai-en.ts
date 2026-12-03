@@ -53,7 +53,7 @@ export const pakaiEn: KataPakai = {
       daftar: [
         'It never asks for, reads or keeps your SIKOLA, NEOSIA or Sipakamase password.',
         'It changes nothing on SIKOLA, NEOSIA or Sipakamase. Sulo only reads.',
-        'It does not hand in tasks, and does not fill in KRS, surveys or attendance.',
+        'It does not hand in tasks, does not fill in KRS or surveys, and never records attendance on its own.',
         'It sends your data to no server. No ads and no tracking.',
         'It is not an official Unhas app. For anything that matters, check SIKOLA, NEOSIA and the official campus documents.',
       ],
@@ -396,12 +396,14 @@ export const pakaiEn: KataPakai = {
           'See your average attendance and the course with the lowest percentage.',
           'See the percentage, sessions and points of each course.',
           'Tap a course to see the status of each session: Present, Late, Excused or Absent.',
+          'Tap Scan attendance, then point the camera at your lecturer’s QR code. SIKOLA’s attendance page opens with your account, with no second sign-in.',
+          'Tap the keypad button when your lecturer gives a code to type, then type it on SIKOLA’s page.',
         ],
         gambar: [
           { jenis: 'hp', nama: 'presensi', ket: "The Attendance tab: the average and each course's percentage." },
           { jenis: 'hp', nama: 'presensi-rincian', ket: "One course's attendance: the status of each session." },
         ],
-        catatan: 'Sulo only reads attendance. Recording your attendance still happens on SIKOLA.',
+        catatan: 'SIKOLA records your attendance on its own page. Sulo chooses no status and presses nothing on that page.',
       },
       {
         id: 'lainnya',
