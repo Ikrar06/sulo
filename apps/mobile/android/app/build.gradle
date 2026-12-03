@@ -103,6 +103,13 @@ dependencies {
     implementation "androidx.work:work-runtime:2.12.0"
     // M8d: WebViewCompat.addDocumentStartJavaScript and addWebMessageListener (the NEOSIA screen).
     implementation "androidx.webkit:webkit:1.15.0"
+    // The attendance scanner (1.2.0): the camera preview and frames (CameraX, about 1 MB), and reading the QR
+    // code on the phone itself (ZXing core, about 0.5 MB, Apache 2.0). Neither sends anything anywhere; no
+    // Google Play services, no ML Kit (both report usage to Google). Pinned.
+    implementation "androidx.camera:camera-camera2:1.7.0"
+    implementation "androidx.camera:camera-lifecycle:1.7.0"
+    implementation "androidx.camera:camera-view:1.7.0"
+    implementation "com.google.zxing:core:3.5.4"
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
     // org.json for JVM unit tests (Android's own copy is a stub off-device).

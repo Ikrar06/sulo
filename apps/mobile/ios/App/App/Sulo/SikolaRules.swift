@@ -190,3 +190,110 @@ enum SikolaPage {
         return replace(sesskey, in: out, with: "$1removed")
     }
 }
+
+/**
+ The one SIKOLA address the attendance scanner may open (1.2.0): what a lecturer's QR code holds,
+ `/mod/attendance/attendance.php?qrpass=<code>&sessid=<number>` (`qrpass` is absent for a session
+ without a password). Anything else is refused before anything opens, and the address is rebuilt
+ from its checked parts, never passed through as scanned. The same plain text rules as
+ packages/core/src/sikola/attendance-link.ts and Android's AttendanceLink.kt, run on the same
+ vectors (attendance-link-vectors.json). The code is a secret for the seconds it lives: never
+ stored, never logged.
+ */
+enum AttendanceLink {
+    static let page = "\(Sikola.origin)/mod/attendance/attendance.php"
+    static let linkMax = 400
+    static let passMax = 100
+    private static let kept = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!$'()*+,;:@/?%=".unicodeScalars)
+
+    private static func isSession(_ s: String) -> Bool {
+        let digits = Array(s.unicodeScalars)
+        guard (1...10).contains(digits.count), digits[0].value >= 0x31, digits[0].value <= 0x39 else { return false }
+        return digits.allSatisfy { $0.value >= 0x30 && $0.value <= 0x39 }
+    }
+
+    /** The code with everything outside the kept set written as UTF-8 percent bytes; nil for a control character. */
+    private static func encodePass(_ pass: String) -> String? {
+        var out = ""
+        for scalar in pass.unicodeScalars {
+            if scalar.value < 0x20 || scalar.value == 0x7f { return nil }
+            if kept.contains(scalar) {
+                out.unicodeScalars.append(scalar)
+            } else {
+                for byte in String(scalar).utf8 { out += String(format: "%%%02X", byte) }
+            }
+        }
+        return out
+    }
+
+    /** The address to open for what a QR code held, or nil. */
+    static func urlFor(_ scanned: String) -> String? {
+        let text = scanned.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.unicodeScalars.count <= linkMax, text.hasPrefix("\(page)?") else { return nil }
+        let query = String(text.dropFirst(page.count + 1))
+        if query.contains("#") { return nil }
+        var sessid: String?
+        var qrpass: String?
+        for pair in query.split(separator: "&", omittingEmptySubsequences: false) {
+            guard let eq = pair.firstIndex(of: "=") else { return nil }
+            let key = pair[..<eq]
+            let value = String(pair[pair.index(after: eq)...])
+            if key == "sessid", sessid == nil, isSession(value) {
+                sessid = value
+            } else if key == "qrpass", qrpass == nil, value.unicodeScalars.count <= passMax {
+                qrpass = value
+            } else {
+                return nil
+            }
+        }
+        guard let id = sessid else { return nil }
+        guard let pass = qrpass, !pass.isEmpty else { return "\(page)?sessid=\(id)" }
+        guard let encoded = encodePass(pass) else { return nil }
+        return "\(page)?qrpass=\(encoded)&sessid=\(id)"
+    }
+}
+
+/**
+ Where SIKOLA's attendance pages may go inside the scanner's page screen, and what Sulo learns
+ from where it went (Android's AttendanceVisit.kt). Sulo never reads the page: it only watches
+ the address.
+ */
+enum AttendanceVisit {
+    static let viewPage = "/mod/attendance/view.php"
+    private static let scanPage = "/mod/attendance/attendance.php"
+
+    private static func onSikola(_ url: String?) -> URLComponents? {
+        guard let url, let c = URLComponents(string: url), c.scheme == "https", c.host == Sikola.host, c.port == nil || c.port == 443, c.user == nil, c.password == nil else { return nil }
+        return c
+    }
+
+    /** Whether the screen may go to this address: the attendance activity's student pages and nothing else. */
+    static func mayOpen(_ url: String?) -> Bool {
+        guard let path = onSikola(url)?.path else { return false }
+        return path == scanPage || path == viewPage
+    }
+
+    /** SIKOLA sent the student to sign in: the session Sulo holds has ended. */
+    static func isLogin(_ url: String?) -> Bool {
+        guard let path = onSikola(url)?.path else { return false }
+        return path == "/login" || path.hasPrefix("/login/")
+    }
+
+    private static func isNumber(_ s: String) -> Bool {
+        let d = Array(s.unicodeScalars)
+        return (1...10).contains(d.count) && d[0].value >= 0x31 && d[0].value <= 0x39 && d.allSatisfy { $0.value >= 0x30 && $0.value <= 0x39 }
+    }
+
+    /** The activity id of the attendance page the visit landed on (`view.php?id=<number>`), or nil. */
+    static func landedOn(_ url: String?) -> String? {
+        guard let c = onSikola(url), c.path == viewPage else { return nil }
+        guard let id = c.percentEncodedQuery?.split(separator: "&").first(where: { $0.hasPrefix("id=") })?.dropFirst(3) else { return nil }
+        return isNumber(String(id)) ? String(id) : nil
+    }
+
+    /** The attendance page of one activity, for typing a code by hand; nil for anything but a number. */
+    static func viewURL(_ cmid: String?) -> String? {
+        guard let cmid, isNumber(cmid) else { return nil }
+        return "\(Sikola.origin)\(viewPage)?id=\(cmid)"
+    }
+}

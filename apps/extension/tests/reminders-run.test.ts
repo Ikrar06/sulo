@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { notificationId, parseNotificationId, pruneSent, runNotifyCycle, type Notifier } from '@sulo/core/reminders/run';
+import { CYCLE_KEY, notificationId, parseNotificationId, pruneSent, runNotifyCycle, type Notifier } from '@sulo/core/reminders/run';
 import { SESSION_KEY } from '@sulo/core/moodle/session';
 import { CURRENT_USER_KEY, pruneOrphanUserKeys, userKey, writeUserIfCurrent } from '@sulo/core/storage';
 import type { CourseRecord, Task } from '@sulo/core/types';
@@ -23,6 +23,9 @@ function setup() {
     [userKey(5, 'tasks')]: [task],
     [userKey(5, 'courses')]: [course],
     [SESSION_KEY]: { state: 'OK', userId: 5, checkedAt: NOW },
+    // An account whose cycle has run before (a first cycle records passed stages silently, reminders-absorb.test.ts).
+    // The task's "3 jam" stage falls exactly now.
+    [userKey(5, 'notified')]: { [CYCLE_KEY]: NOW - 60 },
   });
 }
 
@@ -33,7 +36,7 @@ describe('notification cycle', () => {
     const notifier: Notifier = {
       show: async (id, view) => {
         const notified = (await store.get<Record<string, number>>(userKey(5, 'notified'))) ?? {};
-        shown.push({ id, title: view.title, message: view.message, recordedFirst: Object.keys(notified).length > 0 });
+        shown.push({ id, title: view.title, message: view.message, recordedFirst: `t:7:180:${NOW + 3 * H}` in notified });
       },
     };
     const result = await runNotifyCycle({ store, now: NOW, timeZone: 'Asia/Makassar', uiLanguage: 'id', notifier });
@@ -127,7 +130,7 @@ describe('account switch during a reminder cycle', () => {
     const shown: string[] = [];
     await runNotifyCycle({ store: switching, now: NOW, timeZone: 'Asia/Makassar', uiLanguage: 'id', notifier: { show: async (id) => void shown.push(id) } });
     expect(shown).toEqual([]);
-    expect(await store.get(userKey(5, 'notified'))).toBeUndefined();
+    expect(await store.get(userKey(5, 'notified'))).toEqual({ [CYCLE_KEY]: NOW - 60 });
   });
 
   it('does not show the next notification once the account changed', async () => {

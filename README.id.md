@@ -76,7 +76,7 @@ Kebijakan lengkap ekstensi ada di [PRIVACY.md](PRIVACY.md) (Inggris). Halaman pu
 
 ## Cara pasang
 
-Versi 1.1.0 sudah terbit. Cara termudah lewat [sulo.ikrar.dev](https://sulo.ikrar.dev): halaman itu memberi berkas yang cocok untuk perangkatmu dan menuntun tiap langkahnya. Berkasnya sendiri ada di halaman [Releases](https://github.com/Ikrar06/sulo/releases) repo ini, tidak di tempat lain.
+Versi 1.2.0 sudah terbit. Cara termudah lewat [sulo.ikrar.dev](https://sulo.ikrar.dev): halaman itu memberi berkas yang cocok untuk perangkatmu dan menuntun tiap langkahnya. Berkasnya sendiri ada di halaman [Releases](https://github.com/Ikrar06/sulo/releases) repo ini, tidak di tempat lain.
 
 **Ekstensi (Chrome dan Edge)**
 

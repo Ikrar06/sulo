@@ -7,7 +7,8 @@
 // - At most one sweep every SWEEP_GAP_SEC whatever started it (owner: opening Tugas again and again sends nothing
 //   more). Its pages stay outside the loop guard's count (moodle/budget.ts, source 'assign'), so reading every
 //   course never pauses Sulo; the day keeps DAY_SPARE requests for syncs. A refusal, an ended session or no
-//   connection stops it; the rest waits for the next one.
+//   connection stops it; the rest waits for the next one. One course whose report answers with an HTTP error is
+//   passed over, and tried after the others next time (it never holds the line).
 // Through the same client and service as "Lihat nilai" (tasks/grade-service.ts): allowlist, budget, queue,
 // backoff, the account check, grades only (never comments). Never throws.
 
@@ -46,6 +47,22 @@ export function reportDue(read: GradeRead | undefined, now: UnixSeconds, fresh: 
   return now - read.fetchedAt >= fresh;
 }
 
+/** The last request for this report did not end in a read (a good read sets both times to the same moment). */
+const lastFailed = (read: GradeRead): boolean => read.fetchedAt !== read.requestAt;
+
+/**
+ * The order of a sweep: courses never tried, then the oldest read first, then the ones whose last request failed
+ * (oldest attempt first), so one course that keeps failing is never at the head of the line.
+ */
+export function sweepOrder(a: GradeRead | undefined, b: GradeRead | undefined): number {
+  const rank = (r: GradeRead | undefined) => (!r ? 0 : lastFailed(r) ? 2 : 1);
+  const when = (r: GradeRead | undefined) => (!r ? 0 : lastFailed(r) ? r.requestAt : (r.fetchedAt ?? 0));
+  return rank(a) - rank(b) || when(a) - when(b);
+}
+
+/** What `courseGradesForCurrent` answers when the report page came back with an HTTP error status (PageOutcome's kind). */
+const HTTP_ERROR_REASON = 'http_error';
+
 /** Every followed course whose report is due, all at once (SWEEP_OPEN when Tugas opens, SWEEP_SYNC in a sync). */
 export async function gradeSweep(deps: TaskGradeDeps, options: { fresh: number }): Promise<SweepResult> {
   try {
@@ -61,7 +78,7 @@ export async function gradeSweep(deps: TaskGradeDeps, options: { fresh: number }
     const reads = (await readUser(deps.store, userId, 'gradeReads')) ?? {};
     const due = courses
       .filter((c) => followed.has(c.id) && reportDue(reads[String(c.id)], now, options.fresh))
-      .sort((a, b) => (reads[String(a.id)]?.fetchedAt ?? 0) - (reads[String(b.id)]?.fetchedAt ?? 0))
+      .sort((a, b) => sweepOrder(reads[String(a.id)], reads[String(b.id)]))
       .slice(0, room);
     if (due.length === 0) return NONE;
     await writeUserIfCurrent(deps.store, userId, 'gradeSweep', { at: now });
@@ -75,8 +92,9 @@ export async function gradeSweep(deps: TaskGradeDeps, options: { fresh: number }
         markedDone += outcome.markedDone.length;
         continue;
       }
-      // One course whose report Sulo cannot read does not stop the others; anything else waits for next time.
-      if (outcome.status !== 'failed' || outcome.reason !== 'REPORT_UNREADABLE') break;
+      // One course whose report Sulo cannot read, or that SIKOLA answers with an HTTP error, does not stop the
+      // others; anything else (a refusal, an ended session, no connection) waits for next time.
+      if (outcome.status !== 'failed' || (outcome.reason !== 'REPORT_UNREADABLE' && outcome.reason !== HTTP_ERROR_REASON)) break;
     }
     return { read, markedDone };
   } catch {

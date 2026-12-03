@@ -30,6 +30,7 @@ import { Private, usePrivacy } from '@sulo/ui/private';
 import { timeZone, useMobileData } from '../shell/data';
 import type { Screen } from '../shell/nav';
 import { useScreenRefresh } from '../shell/screen-refresh';
+import { AttendanceActions, scanConfirmFor } from './AttendanceScan';
 import { refreshPresensi } from '../sync';
 
 const pct = (v: number, locale: string) => v.toLocaleString(locale === 'en' ? 'en-US' : 'id-ID', { maximumFractionDigits: 1 });
@@ -90,12 +91,16 @@ export function PresensiScreen({ courseId, go }: { courseId: number | null; go: 
     return (
       <div className="space-y-3">
         <CourseHeader course={course} color={colors.get(course.id) ?? null} row={row} d={d} locale={locale} when={note || when} />
+        {/* This course's attendance page on SIKOLA itself, signed in: by the QR code, or for a code typed by hand. */}
+        {row && <AttendanceActions go={go} cmid={row.cmid} confirm={scanConfirmFor(courseId, data!.now)} />}
         <Sessions sessions={detail?.sessions ?? null} loading={busy && !detail} d={d} locale={locale} />
       </div>
     );
 
   return (
     <div className="space-y-3">
+      {/* Any class, on or off its schedule. */}
+      <AttendanceActions go={go} classes={followed.flatMap((c) => (rows.has(c.id) ? [{ cmid: rows.get(c.id)!.cmid, name: courseAlias(c) }] : []))} />
       {summary ? (
         <Card hero>
           {/* The ring and the numbers side by side while the numbers have room, the numbers under the ring when not. */}

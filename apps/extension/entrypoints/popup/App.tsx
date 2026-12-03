@@ -227,6 +227,7 @@ export default function App({ startedAt }: { startedAt: number }) {
         onUseNewAccount={() => void send({ type: 'account/useNew' }).then(() => window.close())}
         onDeferAccount={() => void send({ type: 'account/defer' })}
         onOpenDashboard={(hash) => void browser.tabs.create({ url: browser.runtime.getURL(`/dashboard.html${hash}`) })}
+        store={local}
         onTestNotification={async () => {
           await send({ type: 'notify/test' });
         }}

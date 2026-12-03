@@ -13,6 +13,8 @@ let status: SessionStatus = param('session') === 'ended' ? 'expired' : param('se
 
 export function fakeSession(): SuloSessionPlugin {
   return {
+    // The web build has no camera screen: the scanner closes at once.
+    attendance: async () => ({ status: 'cancelled' as const }),
     login: async () => {
       // ?signin=cancel or ?signin=offline: the sign-in page closed without signing in (screenshots).
       const signin = param('signin');

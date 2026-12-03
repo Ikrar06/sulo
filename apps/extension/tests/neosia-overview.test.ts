@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { showInvite } from '@sulo/core/neosia/invite';
-import { classesToday, nextClass } from '@sulo/core/neosia/today';
+import { classNow, classesToday, nextClass } from '@sulo/core/neosia/today';
 import type { ClassMeeting } from '@sulo/core/neosia/view';
 
 const m = (weekday: number, start: string, end: string, name = 'X'): ClassMeeting => ({ code: null, name, shortName: null, className: null, sks: 2, weekday, start, end, room: null, lecturers: [] });
@@ -15,6 +15,27 @@ describe('Kuliah hari ini', () => {
   });
   it('shows nothing on an academic-calendar holiday', () => {
     expect(classesToday(meetings, '2026-11-16', 6 * 60, [{ mulai: '2026-11-16', selesai: '2026-11-16', nama: 'Libur' }])).toEqual([]);
+  });
+});
+
+describe('Kelas sekarang', () => {
+  // 2026-11-16 is a Monday.
+  const meetings = [m(1, '07:30', '10:00', 'pagi'), m(1, '09:30', '11:00', 'tumpuk'), m(1, '13:00', '14:40', 'siang'), m(2, '08:00', '10:00', 'selasa')];
+  const at = (h: number, min: number, holidays: { mulai: string; selesai: string; nama: string }[] = []) => classNow(meetings, '2026-11-16', h * 60 + min, holidays)?.name ?? null;
+  it('is the class running at this minute, from ten minutes before it starts until it ends', () => {
+    expect(at(7, 19)).toBe(null);
+    expect(at(7, 20)).toBe('pagi');
+    expect(at(9, 0)).toBe('pagi');
+    expect(at(14, 39)).toBe('siang');
+    expect(at(14, 40)).toBe(null);
+    expect(at(12, 0)).toBe(null);
+  });
+  it('picks the one that started last when two overlap', () => {
+    expect(at(9, 45)).toBe('tumpuk');
+  });
+  it('is nothing on a holiday or another day', () => {
+    expect(at(9, 0, [{ mulai: '2026-11-16', selesai: '2026-11-16', nama: 'Libur' }])).toBe(null);
+    expect(classNow(meetings, '2026-11-18', 9 * 60, [])).toBe(null);
   });
 });
 

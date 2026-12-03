@@ -15,4 +15,12 @@ describe('technical log', () => {
     expect(statusOf({ kind: 'refused', reason: 'BACKING_OFF' })).toBe('refused:BACKING_OFF');
     expect(statusOf({ kind: 'ok' })).toBe('ok');
   });
+  it('an HTTP error carries its status code, and nothing else', () => {
+    expect(statusOf({ kind: 'http_error', status: 403 })).toBe('http_error 403');
+    expect(statusOf({ kind: 'http_error' })).toBe('http_error');
+    // Only a whole number of an HTTP status ever joins the line.
+    expect(statusOf({ kind: 'http_error', status: Number.NaN })).toBe('http_error');
+    expect(statusOf({ kind: 'http_error', status: 40_300 })).toBe('http_error');
+    expect(statusOf({ kind: 'ok', status: 200 })).toBe('ok');
+  });
 });

@@ -82,6 +82,8 @@ export interface RemoteConfig {
   extension?: unknown;
   /** Per campus system (remote/sources.ts validates it on read). */
   sources?: unknown;
+  /** The quiet ask for feedback (1.2.0, feedback/ask.ts validates it on read). */
+  announcement?: unknown;
 }
 
 export type ClientRefusal =

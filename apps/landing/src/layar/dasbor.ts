@@ -63,6 +63,8 @@ interface Hp {
   rincian?: Rincian;
   neosia?: boolean;
   baru?: boolean;
+  /** 1.2.0: the attendance scanner shown as on (it is off until the public switch); a number is the hours after the sample's 07.30 that "Kelas sekarang" is drawn for. */
+  pindai?: true | number;
 }
 
 export const LAYAR_HP = {
@@ -81,6 +83,8 @@ export const LAYAR_HP = {
   'neosia-jadwal': { layar: 'jadwal', neosia: true },
   'neosia-nilai': { layar: 'nilai', neosia: true },
   'baru-tugas': { layar: 'tugas', baru: true },
+  // Wednesday 13.20 in the sample: the 13.00 class is running.
+  'baru-kelas': { layar: 'ringkasan', neosia: true, pindai: 5 + 50 / 60 },
 } as const satisfies Record<string, Hp>;
 export type LayarHpNama = keyof typeof LAYAR_HP;
 export const hp = (nama: LayarHpNama): Hp => LAYAR_HP[nama];

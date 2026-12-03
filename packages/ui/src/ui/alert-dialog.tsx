@@ -10,12 +10,13 @@ function AlertDialog(props: React.ComponentProps<typeof AlertDialogPrimitive.Roo
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
 }
 
-function AlertDialogContent({ className, children, ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Content>) {
+/** `scrim="dark"` dims the page behind in black instead of the page color: for a dialog that must stand out. */
+function AlertDialogContent({ className, children, scrim = "page", ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & { scrim?: "page" | "dark" }) {
   return (
     <AlertDialogPrimitive.Portal>
       <AlertDialogPrimitive.Overlay
         data-slot="alert-dialog-overlay"
-        className="fixed inset-0 z-50 bg-background/70 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0"
+        className={cn("fixed inset-0 z-50 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0", scrim === "dark" ? "bg-black/45" : "bg-background/70")}
       />
       <AlertDialogPrimitive.Content
         data-slot="alert-dialog-content"

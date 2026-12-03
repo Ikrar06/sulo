@@ -21,6 +21,19 @@ import { Card } from '@sulo/ui/mobile/cards';
 import { PillButton } from '@sulo/ui/mobile/controls';
 
 // Pages under "Lainnya" load when first opened.
+/**
+ * The screens under "Lainnya" are separate chunks. Once the app has painted and is idle they are fetched in
+ * the background (from the app's own bundle, no network), so a first visit does not wait for its code.
+ */
+const LATER_SCREENS = [() => import('./Kabar'), () => import('./MataKuliah'), () => import('./Pengaturan'), () => import('./Bantuan'), () => import('./Tentang'), () => import('./Privasi'), () => import('./neosia/Jadwal'), () => import('./neosia/Nilai')];
+let preloaded = false;
+export function preloadLaterScreens(): void {
+  if (preloaded) return;
+  preloaded = true;
+  // One after another, so the main thread is never busy with several at once.
+  void LATER_SCREENS.reduce((p, load) => p.then(() => load().then(() => undefined, () => undefined)), Promise.resolve());
+}
+
 const KabarScreen = lazy(() => import('./Kabar').then((m) => ({ default: m.KabarScreen })));
 const MataKuliahScreen = lazy(() => import('./MataKuliah').then((m) => ({ default: m.MataKuliahScreen })));
 const PengaturanScreen = lazy(() => import('./Pengaturan').then((m) => ({ default: m.PengaturanScreen })));
