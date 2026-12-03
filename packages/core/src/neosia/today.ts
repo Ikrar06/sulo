@@ -33,3 +33,17 @@ export function nextClass<M extends ClassMeeting>(meetings: readonly M[], today:
   }
   return null;
 }
+
+/** Minutes before a class starts from which it already counts as "now": the code is often shown as people sit down. */
+export const CLASS_NOW_LEAD_MIN = 10;
+
+/**
+ * "Kelas sekarang": the class running at this minute (from CLASS_NOW_LEAD_MIN before its start until its end),
+ * none on an academic-calendar holiday. When two overlap, the one that started last. null when none.
+ */
+export function classNow<M extends Pick<ClassMeeting, 'weekday' | 'start' | 'end'>>(meetings: readonly M[], today: string, minuteOfDay: number, holidays: readonly { mulai: string; selesai: string; nama: string }[]): M | null {
+  if (holidayOn(holidays, today) !== null) return null;
+  const wd = weekday(today);
+  const running = meetings.filter((m) => m.weekday === wd && minutes(m.start) - CLASS_NOW_LEAD_MIN <= minuteOfDay && minuteOfDay < minutes(m.end));
+  return [...running].sort((a, b) => b.start.localeCompare(a.start))[0] ?? null;
+}

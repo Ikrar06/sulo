@@ -7,7 +7,7 @@
 // screen. Updating happens only when the user asks (pull, Perbarui) or opens
 // the app after 15 minutes (App.tsx); after Perbarui a short snackbar.
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { App as CapApp } from '@capacitor/app';
 import { formatAgo } from '@sulo/core/format/time';
 import { mobileDash, mobileWords } from '@sulo/core/i18n/mobile';
@@ -31,7 +31,7 @@ import { ScreenRefreshProvider } from './screen-refresh';
 import { TabBar } from './TabBar';
 import { TaskDateProvider } from './task-date';
 import { effectiveScroll, HEAD_P_RANGE, HEAD_Q_RANGE, HEAD_S_RANGE, headProgress, useCssScrollTimeline } from './head-progress';
-import { Screens } from '../screens/Screens';
+import { preloadLaterScreens, Screens } from '../screens/Screens';
 import { REFRESHED_EVENT } from '../events';
 import { LineSlot, SyncStatusLine, SyncUiContext } from './SyncStatusLine';
 import { IDLE, type SyncUi } from './sync-status';
@@ -315,9 +315,24 @@ export function AppShell(props: ShellProps) {
     toast.show({ message: w.connected.updated(formatAgo(now, now, m)), duration: 2500 });
   }, [newsSeq]);
 
+  // Above the early return, like every hook here: the task list is built again only when the data or the time changes.
+  const user = data?.user ?? null;
+  const dataNow = data?.now ?? 0;
+  const overdue = useMemo(() => (user ? buildTaskItems(user).filter((i) => i.status === 'pending' && i.task.dueAt !== null && i.task.dueAt < dataNow).length : 0), [user, dataNow]);
+
+  // After the first screen is on, the other screens' code is fetched while nothing else happens.
+  const hasData = data !== null;
+  useEffect(() => {
+    if (!hasData) return;
+    const idle = (window as unknown as { requestIdleCallback?: (fn: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const t = idle ? idle(() => preloadLaterScreens(), { timeout: 4000 }) : window.setTimeout(preloadLaterScreens, 2500);
+    return () => {
+      if (!idle) window.clearTimeout(t);
+    };
+  }, [hasData]);
+
   if (!data) return null;
   const detail = nav.stack.length > 0;
-  const overdue = data.user ? buildTaskItems(data.user).filter((i) => i.status === 'pending' && i.task.dueAt !== null && i.task.dueAt < data.now).length : 0;
   const title = top.name === 'tugas' && top.detail !== null ? w.app.taskTitle : top.name === 'presensi' && top.detail !== null ? w.app.presensiCourse : top.name === 'lainnya' ? w.app.lainnya : top.name === 'privasi' ? w.app.privasi : d.nav[top.name];
   const dataScreen = !NO_DATA_SCREENS.has(top.name);
   const stale = dataScreen && props.lastSyncAt !== null && data.now - props.lastSyncAt > STALE_SHOWN_SEC ? w.connected.updated(formatAgo(props.lastSyncAt, data.now, m)) : null;
@@ -384,7 +399,8 @@ export function AppShell(props: ShellProps) {
           {/* Scroll-edge fade just under the bar, its opacity tied to the scroll. */}
           <span aria-hidden="true" className="m-fade-top pointer-events-none absolute inset-x-0 top-full h-5" />
         </header>
-        <PullToRefresh disabled={!dataScreen || props.expired || props.readOnly === true || props.busy || paused !== null} onRefresh={() => void refresh()} labels={{ pull: w.app.pull, release: w.app.release }} scroller={scroller}>
+        {/* Not on a task's detail: its bottom bar is fixed, and the pull's transform would carry it along. Perbarui in the header stays. */}
+        <PullToRefresh disabled={(top.name === 'tugas' && top.detail !== null) || !dataScreen || props.expired || props.readOnly === true || props.busy || paused !== null} onRefresh={() => void refresh()} labels={{ pull: w.app.pull, release: w.app.release }} scroller={scroller}>
           <ScreenFrame key={`${top.name}/${top.detail ?? ''}`} motion={motion} className={`mx-auto max-w-2xl px-4 pt-1 ${showTabs ? 'pb-[calc(var(--m-bar-h)+36px+var(--m-bar-inset))]' : 'pb-[calc(24px+env(safe-area-inset-bottom))]'} ${syncUi.phase === 'done' ? 'm-data-in' : ''}`}>{/* lint-ui-allow: the floating tab bar's height (64) plus 24, over the safe area */}
       {/* The session line is the sign-in button itself (one calm line, the words of the hard rule); offline and stale are plain status. */}
             <LineSlot>

@@ -1,3 +1,4 @@
 /* Sulo: the permission texts iOS shows, in English. */
 "NSFaceIDUsageDescription" = "Sulo uses Face ID to unlock the app, when you turn on the app lock.";
 "NSCalendarsUsageDescription" = "Sulo adds a task to the iPhone’s Calendar when you ask it to. Sulo never reads your calendar.";
+"NSCameraUsageDescription" = "Sulo uses the camera to read the attendance QR code when you scan it. Neither the picture nor the code is kept.";

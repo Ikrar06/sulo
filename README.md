@@ -76,7 +76,7 @@ The extension's full policy is in [PRIVACY.md](PRIVACY.md). The public page cove
 
 ## Install
 
-Version 1.1.0 is out. The easiest way is [sulo.ikrar.dev](https://sulo.ikrar.dev): it gives the right file for your device and walks through each step. The files themselves are on this repository's [Releases](https://github.com/Ikrar06/sulo/releases) page and nowhere else.
+Version 1.2.0 is out. The easiest way is [sulo.ikrar.dev](https://sulo.ikrar.dev): it gives the right file for your device and walks through each step. The files themselves are on this repository's [Releases](https://github.com/Ikrar06/sulo/releases) page and nowhere else.
 
 **Extension (Chrome and Edge)**
 

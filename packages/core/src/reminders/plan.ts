@@ -14,7 +14,7 @@ import { lastStage, type ReminderSettings } from './settings';
 import { morningCounts, pendingForMorning, type MorningCounts } from './morning';
 import { classesToday } from '../neosia/today';
 import { addDays, inWindow, localParts, nextLocalTime, windowEnd, zonedToUnix } from './zoned';
-import { followsTask } from '../tasks/own';
+import { followsTask, isOwnTask } from '../tasks/own';
 
 /** The morning summary is skipped when the browser opens more than this after its time. */
 export const MORNING_GRACE = 3 * 3600;
@@ -22,6 +22,9 @@ export const MORNING_GRACE = 3 * 3600;
 export const SESSION_REPEAT_AFTER = 24 * 3600;
 /** A session notice only once the last good data is older than this; fresher data gets the on-screen notice only. */
 export const SESSION_NOTIFY_DATA_AGE = 24 * 3600;
+
+/** News older than this is recorded without a notification: it is no longer news. */
+export const CHANGE_NOTIFY_MAX_AGE = 7 * 86_400;
 
 export type SentKeys = Readonly<Record<string, UnixSeconds>>;
 
@@ -33,6 +36,19 @@ export interface PlanInput {
   activeCourseIds: ReadonlySet<CourseId>;
   settings: ReminderSettings;
   sent: SentKeys;
+  /**
+   * When the previous cycle ran (1.2.0). A task reminder whose time had already come by then, for a task
+   * Sulo already knew, was not missed: it only just became possible (a stage turned on, "selesai" undone,
+   * a course followed, a task the student added). It is recorded without a notification; later stages
+   * still come. null: the account's first cycle, which records every passed stage silently (the student
+   * is looking at the list). Omitted: no such rule (an account from before 1.2.0, once).
+   */
+  lastCycleAt?: UnixSeconds | null;
+  /**
+   * The phone: reminders up to this time were handed to the system as scheduled notifications by the
+   * last plan, so one whose time has come was already shown and is recorded silently.
+   */
+  deliveredUntil?: UnixSeconds | null;
   /**
    * dataAt: the last good sync (the data on screen). An expired session
    * notifies only once that data is older than 24 hours. Task, calendar and
@@ -107,29 +123,29 @@ export const changeKey = (entry: ChangeLogEntry) => `c:${entry.id}`;
  * Update notices. Quiet hours apply in full (no exception): during them
  * nothing is sent, and whatever was held goes out as one summary when they
  * end. Disabled kinds are recorded as handled, so turning them on later does
- * not replay old updates.
+ * not replay old updates; so is news older than a week.
  */
 function planChanges(input: PlanInput): { send: Notice[]; mark: string[]; nextAt: UnixSeconds | null } {
   const settings = input.updates ?? DEFAULT_UPDATES;
   const pending = (input.changes ?? []).filter((e) => e.notify && !(changeKey(e) in input.sent));
   if (pending.length === 0) return { send: [], mark: [], nextAt: null };
-  const allowed = pending.filter((e) => {
+  const fresh = pending.filter((e) => {
     const category = categoryOf(e.change);
-    return category !== null && settings[category];
+    return category !== null && settings[category] && input.now - e.at <= CHANGE_NOTIFY_MAX_AGE;
   });
-  const disabled = pending.filter((e) => !allowed.includes(e)).map(changeKey);
-  if (allowed.length === 0) return { send: [], mark: disabled, nextAt: null };
+  const disabled = pending.filter((e) => !fresh.includes(e)).map(changeKey);
+  if (fresh.length === 0) return { send: [], mark: disabled, nextAt: null };
 
   const { quiet } = input.settings;
   if (quiet.enabled && inWindow(input.now, quiet, input.timeZone)) {
     return { send: [], mark: disabled, nextAt: windowEnd(input.now, quiet, input.timeZone) };
   }
-  const held = quiet.enabled && allowed.some((e) => inWindow(e.at, quiet, input.timeZone));
+  const held = quiet.enabled && fresh.some((e) => inWindow(e.at, quiet, input.timeZone));
   const groups = new Map<CourseId | null, ChangeLogEntry[]>();
-  for (const e of allowed) groups.set(e.change.courseId, [...(groups.get(e.change.courseId) ?? []), e]);
-  const mark = [...disabled, ...allowed.map(changeKey)];
+  for (const e of fresh) groups.set(e.change.courseId, [...(groups.get(e.change.courseId) ?? []), e]);
+  const mark = [...disabled, ...fresh.map(changeKey)];
   if (held || groups.size > MAX_COURSE_NOTICES) {
-    return { send: [{ kind: 'changes_summary', key: `chs:${input.now}`, count: allowed.length, courses: groups.size }], mark, nextAt: null };
+    return { send: [{ kind: 'changes_summary', key: `chs:${input.now}`, count: fresh.length, courses: groups.size }], mark, nextAt: null };
   }
   const send: Notice[] = [...groups.entries()].map(([courseId, entries]) => ({
     kind: 'changes',
@@ -372,6 +388,23 @@ function morning(input: PlanInput, tasks: readonly Task[]): { notice: Notice | n
   return { notice: { kind: 'morning', key, today: todayCount, week: weekCount, nearest }, mark: [key], nextAt };
 }
 
+/**
+ * Whether a due stage reminder was never missed (PlanInput.lastCycleAt). A snoozed reminder always
+ * comes; so does one for a task a sync found after the last cycle, one that quiet hours were holding
+ * at the last cycle, and one whose time fell after the last cycle and after what the phone had scheduled.
+ */
+function onlyJustPossible(c: Candidate, exempt: boolean, input: PlanInput): boolean {
+  const last = input.lastCycleAt;
+  if (last === undefined || c.snoozed) return false;
+  if (last === null) return true;
+  if (!isOwnTask(c.task) && c.task.firstSeenAt > last) return false;
+  // The phone's system showed it at its time, quiet hours included (the plan had scheduled it past them).
+  if (input.deliveredUntil != null && c.at <= input.deliveredUntil) return true;
+  const { quiet } = input.settings;
+  if (quiet.enabled && !exempt && inWindow(last, quiet, input.timeZone)) return false;
+  return c.at <= last;
+}
+
 export function planReminders(input: PlanInput): Plan {
   const { now } = input;
   const tasks = remindable(input);
@@ -388,6 +421,11 @@ export function planReminders(input: PlanInput): Plan {
         const releaseAt = quietAdjusted(now, exempt, input);
         if (releaseAt > now) {
           upcoming.push(releaseAt);
+          continue;
+        }
+        // Not missed, only just possible (or already shown by the phone): recorded, not announced.
+        if (onlyJustPossible(c, exempt, input)) {
+          markSent.push(c.key, ...c.covers);
           continue;
         }
         due.set(c.task.eventId, [...(due.get(c.task.eventId) ?? []), c]);

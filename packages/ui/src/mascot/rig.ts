@@ -76,6 +76,13 @@ export interface RigOptions {
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 const path = (d: string) => `path("${d}")`;
+/**
+ * Whether the browser can animate a path's shape (the CSS `d` property). WebKit cannot (Safari, every iPhone
+ * browser, 2026): an animation of `d` there plays nothing, so during a move the flame stood still and snapped
+ * to its new shape when the move ended. Where it cannot, the rig writes the shape itself, frame by frame, for
+ * as long as a move plays (shapeByHand). No CSS object at all (tests) counts as able.
+ */
+export const animatesPathShape = (): boolean => typeof CSS === 'undefined' || typeof CSS.supports !== 'function' || CSS.supports('d', 'path("M0 0L1 1")');
 const holds = (a: Animation) => {
   const fill = a.effect?.getComputedTiming().fill;
   return fill === 'forwards' || fill === 'both';
@@ -105,6 +112,12 @@ export class MascotRig {
   private nextSpark = 0;
   /** The idle timer, and what it moves besides the flame: what drifts off it (a z), a pure function of its age. */
   private ticking = 0;
+  /** The browser cannot animate a path's shape: a move's shapes are written frame by frame (animatesPathShape). */
+  private readonly byHand = !animatesPathShape();
+  /** The frame request of that writing, 0 when none is waiting. */
+  private shaping = 0;
+  /** The clock time the move being written by hand ends. */
+  private shapeUntil = 0;
   private floating: { el: SVGElement; born: number; life: number; at: (u: number) => { transform: string; opacity: number } }[] = [];
   private nextFloat = 0;
   private idleTimers = new Set<number>();
@@ -279,6 +292,8 @@ export class MascotRig {
     this.ticking = 0;
     cancelAnimationFrame(this.raf);
     this.raf = 0;
+    cancelAnimationFrame(this.shaping);
+    this.shaping = 0;
     this.unlisten();
     // The clock starts from zero next time: nothing timed on it is kept.
     this.machine = initialState(this.machine.mood);
@@ -299,6 +314,7 @@ export class MascotRig {
     const rest = MOOD[this.machine.mood].pose;
     parts.back.setAttribute('d', backPath(rest));
     parts.front.setAttribute('d', frontPath(rest));
+    if (this.byHand) parts.face.setAttribute('d', facePath(rest));
   }
 
   destroy() {
@@ -315,6 +331,8 @@ export class MascotRig {
       a.cancel();
     }
     this.body = [];
+    cancelAnimationFrame(this.shaping);
+    this.shaping = 0;
     if (!this.moving) return;
     const busy = busyFor(this.motion, this.now());
     if (busy > 0) this.bake(busy);
@@ -353,9 +371,15 @@ export class MascotRig {
       if (!el || values.every((v) => v === values[0])) return;
       this.body.push(this.track(el.animate({ [property]: values }, timing)));
     };
-    play(parts.back, 'd', back);
-    play(parts.front, 'd', front);
-    play(parts.face, 'd', face);
+    if (this.byHand) {
+      // The transforms below still play as animations; the three shapes follow them from the same clock.
+      this.shapeUntil = now + span;
+      this.shape();
+    } else {
+      play(parts.back, 'd', back);
+      play(parts.front, 'd', front);
+      play(parts.face, 'd', face);
+    }
     play(parts.eyes, 'transform', eyes);
     play(parts.root, 'transform', root);
     play(parts.shadow, 'transform', shadow);
@@ -366,6 +390,19 @@ export class MascotRig {
     if (this.body[0]) this.body[0].onfinish = next;
     else this.after(span, next, this.idleTimers);
     this.lastBakeMs = performance.now() - began;
+  }
+
+  /** Where shapes cannot be animated: the flame and the face written for "now", every frame until the move is over. */
+  private shape() {
+    this.shaping = 0;
+    if (!this.moving) return;
+    const now = this.now();
+    const f = frameAt(this.motion, now, this.gain);
+    const { parts } = this;
+    parts.back.setAttribute('d', backPath(f.pose));
+    parts.front.setAttribute('d', frontPath(f.pose));
+    parts.face.setAttribute('d', facePath(f.core));
+    if (now < this.shapeUntil) this.shaping = requestAnimationFrame(() => this.shape());
   }
 
   /** One write of the idle life, and the next one booked. Real time between writes stays the same at any clock speed. */
@@ -381,10 +418,13 @@ export class MascotRig {
   private draw() {
     const now = this.now();
     const { parts } = this;
-    if (this.body.length === 0) {
-      const pose = frameAt(this.motion, now, this.gain).pose;
-      parts.back.setAttribute('d', backPath(pose));
-      parts.front.setAttribute('d', frontPath(pose));
+    // A move covers the flame: its animations where shapes animate, shape() where they do not.
+    if (this.body.length === 0 && this.shaping === 0) {
+      const frame = frameAt(this.motion, now, this.gain);
+      parts.back.setAttribute('d', backPath(frame.pose));
+      parts.front.setAttribute('d', frontPath(frame.pose));
+      // Written by hand, the face has no animation to fall back from: it is put at rest with the flame.
+      if (this.byHand) parts.face.setAttribute('d', facePath(frame.core));
     }
     // Smiling eyes do not blink; they bob.
     if (MOOD[this.machine.face].idle.bob) parts.drawn.setAttribute('transform', `translate(0 ${(-3.5 + 3.5 * Math.cos((2 * Math.PI * now) / 1.5)).toFixed(2)})`);

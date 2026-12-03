@@ -152,6 +152,32 @@ class SuloSessionPlugin : Plugin() {
         }
     }
 
+    /**
+     * "Pindai presensi" (1.2.0, AttendanceActivity): the camera, then SIKOLA's own attendance page. With `cmid`
+     * the camera is skipped and that activity's attendance page opens (a code typed by hand). Answers how the
+     * screen ended and, after a page, the activity SIKOLA landed on; never the code or anything the page said.
+     */
+    @PluginMethod
+    fun attendance(call: PluginCall) {
+        val intent = Intent(context, AttendanceActivity::class.java)
+        for ((key, extra) in mapOf(
+            "close" to AttendanceActivity.EXTRA_CLOSE, "offline" to AttendanceActivity.EXTRA_OFFLINE, "scanTitle" to AttendanceActivity.EXTRA_SCAN_TITLE,
+            "hint" to AttendanceActivity.EXTRA_HINT, "notSikola" to AttendanceActivity.EXTRA_NOT_SIKOLA, "torchOn" to AttendanceActivity.EXTRA_TORCH_ON,
+            "torchOff" to AttendanceActivity.EXTRA_TORCH_OFF, "opening" to AttendanceActivity.EXTRA_OPENING,
+        )) call.getString(key)?.let { intent.putExtra(extra, it) }
+        call.getString("cmid")?.let { intent.putExtra(AttendanceActivity.EXTRA_CMID, it) }
+        startActivityForResult(call, intent, "onAttendanceResult")
+        @Suppress("DEPRECATION")
+        if (android.os.Build.VERSION.SDK_INT < 34) activity.overridePendingTransition(dev.ikrar.sulo.R.anim.sulo_slide_up, dev.ikrar.sulo.R.anim.sulo_stay)
+    }
+
+    @ActivityCallback
+    private fun onAttendanceResult(call: PluginCall?, @Suppress("UNUSED_PARAMETER") result: ActivityResult) {
+        call ?: return
+        val (status, cmid) = AttendanceResult.take()
+        call.resolve(JSObject().put("status", status).put("cmid", cmid))
+    }
+
     /** Debug builds: the session's event log (times and event codes only, see Diag). */
     @PluginMethod
     fun diagLog(call: PluginCall) {

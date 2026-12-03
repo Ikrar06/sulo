@@ -324,3 +324,43 @@ describe('simpler when small', () => {
     rig.destroy();
   });
 });
+
+describe("where the browser cannot animate a path's shape (WebKit: Safari and every iPhone browser)", () => {
+  beforeEach(() => vi.stubGlobal('CSS', { supports: (property: string) => property !== 'd' }));
+
+  it('a tap moves the flame and the face every frame, by writing them, and the hop itself still plays as an animation', () => {
+    const { rig, s } = make();
+    rig.setActive(true);
+    vi.advanceTimersByTime(200);
+    const before = flameWrites(s);
+    const shapes = new Set<string>();
+    rig.react('tap');
+    for (let i = 0; i < 30; i += 1) {
+      vi.advanceTimersByTime(16);
+      shapes.add(s.front.attrs.get('d') ?? '');
+    }
+    // About one write per frame for half a second (the idle timer alone would write 15), each a new shape.
+    expect(flameWrites(s) - before).toBeGreaterThanOrEqual(28);
+    expect(shapes.size).toBeGreaterThanOrEqual(25);
+    expect(s.face.writes.get('d') ?? 0).toBeGreaterThanOrEqual(28);
+    // No animation is asked to carry a shape; the body's hop is one.
+    expect([s.back, s.front, s.face].flatMap((el) => el.animations)).toEqual([]);
+    expect(s.root.animations.length).toBeGreaterThan(0);
+  });
+
+  it('goes back to the idle timer once the move is over, and leaves nothing waiting when removed mid-move', () => {
+    const { rig, s } = make();
+    rig.setActive(true);
+    rig.react('tap');
+    vi.advanceTimersByTime(4000);
+    const settled = flameWrites(s);
+    vi.advanceTimersByTime(1000);
+    const perSecond = flameWrites(s) - settled;
+    expect(perSecond).toBeGreaterThanOrEqual(IDLE_HZ - 2);
+    expect(perSecond).toBeLessThanOrEqual(IDLE_HZ + 2);
+    rig.react('tap');
+    vi.advanceTimersByTime(100);
+    rig.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});

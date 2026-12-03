@@ -78,3 +78,19 @@ describe('made-up release (debug screen, the update test)', () => {
     await clearTestConfig(platform);
   });
 });
+
+describe('"Fitur 1.2.0: nyalakan" (debug screen)', () => {
+  it('turns the scanner on and makes the ask for feedback due at once, even on a new install that already answered', async () => {
+    prefs.clear();
+    const platform = createMobilePlatform();
+    const { applyFakeFeatures } = await import('../src/dev/test-config');
+    const { askToShow, answerAsk, noteFirstOpen } = await import('@sulo/core/feedback/ask');
+    const { attendanceScanAllowed } = await import('@sulo/core/remote/attendance-scan');
+    const now = platform.clock.now();
+    await noteFirstOpen(platform.store, now, false);
+    await answerAsk(platform.store, 'uji-1-2-0', 'never', now);
+    await applyFakeFeatures(platform);
+    expect(attendanceScanAllowed(await readRemoteConfig(platform.store))).toBe(true);
+    expect(await askToShow(platform.store, platform.clock.now(), { onboarded: true, releaseNotice: false, problem: false })).toMatchObject({ id: 'uji-1-2-0' });
+  });
+});

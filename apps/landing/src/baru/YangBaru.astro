@@ -1,9 +1,9 @@
 ---
-// "Yang baru di Sulo" (/yang-baru/, 1.1.0): what each version changed, newest first, from teks/yang-baru.ts.
+// "Yang baru di Sulo" (/yang-baru/): what each version changed, newest first, from teks/yang-baru.ts.
 // The user guide's frame (breadcrumb, title, a list of the page's parts that stays in view, then the parts),
 // each feature with the devices that get it, its words, what you can do, and the apps' own screen with sample
 // data (pakai/Layar.astro) or, for the iPhone's own add-event sheet that no app screen shows, a drawing in the
-// guides' style. Then the smaller changes, what Sulo now reads, how to update, and the version before.
+// guides' style. Then the smaller changes, what Sulo now reads, how to update, and the versions before.
 import { MASUKAN, PRIVASI_APLIKASI, pathPakai, pathPasang, pathRumah, pathYangBaru, rilisGithub } from '../data/alamat';
 import { yangBaru, type FiturBaru, type PerangkatBaru } from '../teks/yang-baru';
 import { pakai } from '../teks/pakai-semua';
@@ -31,7 +31,7 @@ const URUT: readonly PerangkatBaru[] = ['ekstensi', 'android', 'iphone'];
 const tautan = (ke: NonNullable<FiturBaru['tautan']>['ke']) => (ke === 'pasang-iphone' ? pathPasang(bahasa, 'iphone') : ke === 'panduan-hp' ? pathPakai(bahasa, 'android') : PRIVASI_APLIKASI[bahasa]);
 // One upright picture (a phone screen, the drawing) sits beside its words on a wide screen; a dashboard goes below.
 const samping = (f: FiturBaru) => f.ilustrasi !== undefined || f.gambar?.jenis === 'hp';
-const daftar = [...[...t.fitur.filter((f) => f.sorot), ...t.fitur.filter((f) => !f.sorot)].map((f) => ({ id: f.id, judul: f.judul })), { id: t.kecil.id, judul: t.kecil.judul }, { id: t.dibaca.id, judul: t.dibaca.judul }, { id: t.perbarui.id, judul: t.perbarui.judul }, { id: t.sebelumnya.id, judul: t.sebelumnya.judul }];
+const daftar = [...[...t.fitur.filter((f) => f.sorot), ...t.fitur.filter((f) => !f.sorot)].map((f) => ({ id: f.id, judul: f.judul })), { id: t.kecil.id, judul: t.kecil.judul }, { id: t.dibaca.id, judul: t.dibaca.judul }, { id: t.perbarui.id, judul: t.perbarui.judul }, ...t.sebelumnya.map((v) => ({ id: v.id, judul: v.judul }))];
 const k = t.kalender;
 const fitur = [...t.fitur.filter((f) => f.sorot), ...t.fitur.filter((f) => !f.sorot)];
 ---
@@ -85,6 +85,7 @@ const fitur = [...t.fitur.filter((f) => f.sorot), ...t.fitur.filter((f) => !f.so
                 <div class="baru-judul">
                   <h2 id={`judul-${f.id}`}>{f.judul}</h2>
                   <ul class="baru-perangkat" role="list" aria-label={t.untuk}>
+                    <li class:list={['baru-jenis', `baru-jenis--${f.jenis}`]}>{t.jenis[f.jenis]}</li>
                     {URUT.filter((x) => f.perangkat.includes(x)).map((x) => <li>{t.perangkat[x]}</li>)}
                   </ul>
                 </div>
@@ -158,18 +159,20 @@ const fitur = [...t.fitur.filter((f) => f.sorot), ...t.fitur.filter((f) => !f.so
             </div>
           </section>
 
-          <section class="pakai-bagian" id={t.sebelumnya.id} aria-labelledby="judul-sebelumnya">
-            <div class="pakai-teks">
-              <div class="pakai-kepala">
-                <h2 id="judul-sebelumnya">{t.sebelumnya.judul}</h2>
-                <p class="baru-tanggal">{t.sebelumnya.tanggal}</p>
-                <p>{t.sebelumnya.isi}</p>
+          {t.sebelumnya.map((v) => (
+            <section class="pakai-bagian" id={v.id} aria-labelledby={`judul-${v.id}`}>
+              <div class="pakai-teks">
+                <div class="pakai-kepala">
+                  <h2 id={`judul-${v.id}`}>{v.judul}</h2>
+                  <p class="baru-tanggal">{v.tanggal}</p>
+                  <p>{v.isi}</p>
+                </div>
+                <ul class="pakai-bisa">{v.daftar.map((x) => <li>{x}</li>)}</ul>
               </div>
-              <ul class="pakai-bisa">{t.sebelumnya.daftar.map((x) => <li>{x}</li>)}</ul>
-            </div>
-          </section>
+            </section>
+          ))}
 
-          <p class="pakai-contoh">{t.dataContoh}</p>
+          {fitur.some((f) => f.gambar) && <p class="pakai-contoh">{t.dataContoh}</p>}
           <section class="pakai-akhir" aria-label={t.teknis}>
             <div>
               <ul role="list">

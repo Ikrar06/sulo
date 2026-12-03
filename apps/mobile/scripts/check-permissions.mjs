@@ -10,6 +10,7 @@ export const PERMISSIONS = {
   'android.permission.INTERNET': 'reading SIKOLA and Sulo\'s public data repository',
   'android.permission.ACCESS_NETWORK_STATE': 'watching waits for a connection (WorkManager)',
   'android.permission.USE_BIOMETRIC': 'the optional app lock',
+  'android.permission.CAMERA': 'the attendance scanner, asked at the first scan (1.2.0)',
   'android.permission.POST_NOTIFICATIONS': 'reminders and new updates',
   'android.permission.RECEIVE_BOOT_COMPLETED': 'reminders and checks rescheduled after a restart (WorkManager, local-notifications)',
   'android.permission.WAKE_LOCK': "WorkManager's own, while one job runs",

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		F822381A88DC2578F92EADDD /* AttendanceViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90C6432AB02C7450D0394CD1 /* AttendanceViewController.swift */; };
 		4F680D8DCDF49C7103D6A6C8 /* SuloCalendarPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9411B42C8F217A87E651D1D /* SuloCalendarPlugin.swift */; };
 		3246FC43CA0878B6C44A27D7 /* CalendarRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB360A2AC32A2D57B92AAFCB /* CalendarRules.swift */; };
 		36160C3E78679885ECDE1058 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9FC6AB958B0D214130160348 /* InfoPlist.strings */; };
@@ -45,6 +46,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		90C6432AB02C7450D0394CD1 /* AttendanceViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sulo/AttendanceViewController.swift; sourceTree = "<group>"; };
 		F9411B42C8F217A87E651D1D /* SuloCalendarPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sulo/SuloCalendarPlugin.swift; sourceTree = "<group>"; };
 		CB360A2AC32A2D57B92AAFCB /* CalendarRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sulo/CalendarRules.swift; sourceTree = "<group>"; };
 		A3E9A3761298037FB6EF6F50 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -117,6 +119,7 @@
 		504EC3061FED79650016851F /* App */ = {
 			isa = PBXGroup;
 			children = (
+				90C6432AB02C7450D0394CD1 /* AttendanceViewController.swift */,
 				F9411B42C8F217A87E651D1D /* SuloCalendarPlugin.swift */,
 				CB360A2AC32A2D57B92AAFCB /* CalendarRules.swift */,
 				9FC6AB958B0D214130160348 /* InfoPlist.strings */,
@@ -243,6 +246,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F822381A88DC2578F92EADDD /* AttendanceViewController.swift in Sources */,
 				4F680D8DCDF49C7103D6A6C8 /* SuloCalendarPlugin.swift in Sources */,
 				3246FC43CA0878B6C44A27D7 /* CalendarRules.swift in Sources */,
 				14EFADF9806DCB6A88563881 /* ScreenGuard.swift in Sources */,
@@ -415,14 +419,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10100;
+				CURRENT_PROJECT_VERSION = 10200;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.0;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.ikrar.sulo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -437,14 +441,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10100;
+				CURRENT_PROJECT_VERSION = 10200;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = dev.ikrar.sulo;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";

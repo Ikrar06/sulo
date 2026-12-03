@@ -35,6 +35,14 @@
             android:theme="@style/AppTheme.NoActionBar" />
 
         <!-- NEOSIA's own pages (M8d), opened from a tap only; the capture script never on its login page. -->
+        <!-- "Pindai presensi" (1.2.0): the camera reads a lecturer's QR code, then SIKOLA's own attendance page
+             opens with the session Sulo holds. Portrait: the frame and the page are laid out for it. -->
+        <activity
+            android:name=".session.AttendanceActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/AppTheme.NoActionBar" />
+
         <activity
             android:name=".neosia.NeosiaActivity"
             android:exported="false"
@@ -60,6 +68,11 @@
          (SuloRequestService was removed on 20 Nov 2026: the session loss it guarded
          against came from Capacitor's CookieHandler, not from cut-off requests). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <!-- The attendance scanner (1.2.0): asked the first time the student scans, never before; the rest of Sulo
+         works without it. Only the live picture is read, on the phone, and nothing of it is kept. A phone
+         without a camera can still install Sulo. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- The optional app lock (off by default): the phone's own biometrics or screen lock. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Reminders may be a few minutes late: no exact alarms (declared by the

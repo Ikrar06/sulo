@@ -2,7 +2,26 @@
 
 User-facing changes to Sulo. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.0] - 2026-12-03
+
+### Added
+
+- **Scan attendance** (Android and iPhone, turned on later from Sulo's public settings): point the camera at your lecturer's QR code and SIKOLA's own attendance page opens with the account you are already signed in to, so a code that changes every few seconds does not run out while you sign in again. SIKOLA records your attendance; Sulo chooses no status and presses nothing. While a class from your NEOSIA schedule is running, the overview shows it as "Class now" with the scanner one tap away; for a class off its schedule, the Attendance page has the same button. A code can also be typed: the small keypad button beside it opens that class's attendance page on SIKOLA. A code far away can be zoomed in on, with the zoom button or a pinch. Sulo asks for the camera at your first scan, reads the code on the phone, and keeps neither the picture nor the code. Afterwards Sulo reads the course's attendance again and tells you what SIKOLA holds.
+- **An ask for feedback.** Now and then Sulo may ask how it is doing, in a small dialog with a button that opens the feedback form. "Maybe later" hides it for three days, then it asks once more; "No, thanks" ends it. Nothing is sent by Sulo itself.
+- The bug report's technical info now lists the last notifications shown (time, kind and reminder stage, never a task or course) and the status code of a failed request.
+
+### Fixed
+
+- **The mascot on iPhone no longer stutters.** When it hopped (a tap, a ticked task, a finished update), its flame stood still and then jumped to its new shape. It now moves smoothly all the way.
+- **Reminders come at the right time.** Sulo sometimes sent a reminder whose time had already passed, right after you turned on a reminder option, unmarked a task as done, started following a course or added your own task. Now only reminders that are actually due show up, and the next ones still come on time. A new install starts quietly too.
+- **The phone no longer repeats a reminder** after it was shown: opening the app or a sync planned passed reminders again a few seconds later.
+- **Old news is not announced again** about a month later.
+- **Task grades no longer stop** when one course's grade page cannot be read: it no longer stops the other courses, and is tried last next time.
+- A task you add yourself gets its reminder scheduled at once in the extension.
+
+### Changed
+
+- Pull to refresh follows your finger on the phone, and the screen is redrawn less often while Sulo updates.
 
 ## [1.1.0] - 2026-11-28
 
