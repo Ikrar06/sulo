@@ -60,14 +60,14 @@ Sulo membaca apa yang bisa kamu baca sendiri di SIKOLA, lalu menyusunnya supaya 
 - **Di browser**, Sulo memakai login SIKOLA yang sudah ada di browsermu (sesi). Masuk ke SIKOLA seperti biasa, dan Sulo langsung mengenalinya. Tidak ada akun Sulo.
 - **Di HP** (Android atau iPhone), kamu masuk di halaman SIKOLA sendiri di dalam aplikasi. Yang disimpan Sulo sesinya, bukan password-nya.
 - **Semuanya disimpan di perangkatmu.** Tidak ada server Sulo yang menampungnya.
-- **Sulo hanya membaca.** Sulo tidak bisa mengumpulkan tugas, mengisi presensi, atau mengubah apa pun di SIKOLA, NEOSIA, maupun Sipakamase.
+- **Sulo hanya membaca.** Sulo tidak bisa mengumpulkan tugas atau mengubah apa pun di SIKOLA, NEOSIA, maupun Sipakamase. Satu hal di HP bekerja berbeda: saat kamu memindai kode QR presensi dari dosen, Sulo membuka halaman presensi SIKOLA dengan akunmu, dan SIKOLA yang mencatat kehadiranmu di sana. Sulo tidak memilih status dan tidak menekan apa pun.
 
 Saat SIKOLA mengeluarkanmu, Sulo tetap menampilkan data terakhir dan memintamu masuk lagi. Sulo tidak pernah masuk atas namamu.
 
 ## Privasi
 
 - **Tanpa password.** Sulo tidak pernah meminta, membaca, atau menyimpan username dan password-mu.
-- **Hanya membaca.** Tidak mengumpulkan tugas, tidak menandai sudah dibaca, tidak mengisi presensi, tidak mengisi KRS, tidak mengonversi atau mengklaim. Sulo tidak mengirim permintaan apa pun ke NEOSIA: Sulo hanya mencatat apa yang dimuat halaman NEOSIA sendiri. Di Sipakamase, Sulo membaca lima halaman MKPK-mu yang tetap, tidak lebih.
+- **Hanya membaca.** Tidak mengumpulkan tugas, tidak menandai sudah dibaca, tidak mengisi KRS, tidak mengonversi atau mengklaim, dan Sulo tidak pernah mencatat presensi sendiri: pemindai di HP hanya membuka halaman SIKOLA untuk kode yang baru saja kamu pindai dengan kamera. Sulo tidak mengirim permintaan apa pun ke NEOSIA: Sulo hanya mencatat apa yang dimuat halaman NEOSIA sendiri. Di Sipakamase, Sulo membaca lima halaman MKPK-mu yang tetap, tidak lebih.
 - **Datamu tetap di perangkatmu.** Tanpa server Sulo, tanpa analitik, tanpa iklan. Di Android, sesi SIKOLA dienkripsi dengan kunci di Android Keystore dan tidak ikut cadangan perangkat. Di iPhone, sesi disimpan di Keychain khusus iPhone itu, dan berkas Sulo tidak ikut cadangan iCloud maupun komputer.
 - **Hanya tujuan yang perlu.** Sulo terhubung ke SIKOLA, ke repo data publiknya sendiri untuk satu berkas pengaturan kecil serta kalender akademik, dan ke Sipakamase hanya kalau kamu menghubungkannya. Permintaan itu tidak membawa apa pun tentangmu. Tautan lain (Google Kalender, PDF kalender resmi, formulir masukan) hanya terbuka di tab baru saat kamu mengekliknya.
 - **Hal sensitif tersembunyi sejak awal.** Nilai dan IPK tidak pernah muncul di notifikasi, ekspor, maupun daftar yang disalin.
@@ -114,7 +114,7 @@ Berkas .ipa tidak ditandatangani (Sideloadly yang menandatanganinya di laptopmu)
 
 **Ini dari kampus?** Bukan. Sulo dibuat oleh satu mahasiswa Unhas di waktu luangnya. Tenggat, nilai, dan aturan yang berlaku tetap yang ada di SIKOLA, NEOSIA, dan dari dosen PA-mu.
 
-**Bisakah Sulo mengumpulkan tugas, mengisi presensi, atau mengisi KRS untukku?** Tidak, dan tidak akan pernah. Sulo hanya membaca.
+**Bisakah Sulo mengumpulkan tugas, mengisi presensi, atau mengisi KRS untukku?** Tidak, dan tidak akan pernah. Di HP, memindai kode QR dari dosen membuka halaman presensi SIKOLA dengan akunmu, dan SIKOLA yang mencatat kehadiranmu di sana. Sulo tidak pernah mencatatnya sendiri, terjadwal, atau untuk orang lain.
 
 **Apakah Sulo melihat password-ku?** Tidak. Kamu masuk di halaman SIKOLA sendiri. Sulo hanya memakai sesi yang dihasilkan dari situ.
 

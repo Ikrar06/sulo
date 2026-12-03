@@ -60,14 +60,14 @@ Sulo reads what you could read yourself in SIKOLA and lays it out so nothing get
 - **In the browser** it uses the sign-in your browser already has with SIKOLA (the session). Sign in to SIKOLA as usual, and Sulo picks it up. There is no Sulo account.
 - **On a phone** (Android or iPhone) you sign in on SIKOLA's own page inside the app. Sulo keeps the session, never the password.
 - **Everything is kept on your device.** There is no Sulo server for it to go to.
-- **It only reads.** Sulo cannot hand in work, fill in attendance or change anything in SIKOLA, NEOSIA or Sipakamase.
+- **It only reads.** Sulo cannot hand in work or change anything in SIKOLA, NEOSIA or Sipakamase. One thing on the phone works differently: when you scan your lecturer's attendance QR code, Sulo opens SIKOLA's own attendance page with your account, and SIKOLA records your attendance there. Sulo chooses no status and presses nothing.
 
 When SIKOLA signs you out, Sulo keeps showing the last data it has and asks you to sign in again. It never does that for you.
 
 ## Privacy
 
 - **No password.** Sulo never asks for, reads or stores your username or password.
-- **Read only.** No submitting, no marking as read, no attendance, no KRS, no converting or claiming. Sulo sends no request to NEOSIA at all: it only notes what NEOSIA's own page loads. In Sipakamase it reads five fixed pages of your MKPK data and nothing else.
+- **Read only.** No submitting, no marking as read, no KRS, no converting or claiming, and attendance is never recorded by Sulo itself: the phone's scanner only opens SIKOLA's own page for a code you have just scanned with the live camera. Sulo sends no request to NEOSIA at all: it only notes what NEOSIA's own page loads. In Sipakamase it reads five fixed pages of your MKPK data and nothing else.
 - **Your data stays on your device.** No Sulo server, no analytics, no ads. On Android the SIKOLA session is encrypted with a key held in the Android Keystore and is left out of device backups. On iPhone it is kept in the Keychain for that iPhone only, and Sulo's files are left out of iCloud and computer backups.
 - **Only the places it needs.** Sulo talks to SIKOLA, to its own public data repository for a small settings file and the academic calendar, and to Sipakamase only if you connect it. Those requests carry nothing about you. Every other link (Google Calendar, the official calendar PDF, the feedback form) opens in a new tab only when you click it.
 - **Sensitive things are hidden by default.** Grades and GPA never appear in notifications, exports or copied lists.
@@ -114,7 +114,7 @@ The .ipa is unsigned (Sideloadly signs it on your laptop) and is built by this r
 
 **Is this from the university?** No. Sulo is made by one Unhas student, on their own time. Deadlines, grades and rules in SIKOLA, NEOSIA and from your academic advisor are the ones that count.
 
-**Can Sulo hand in a task, or fill in attendance or KRS for me?** No, and it never will. Sulo only reads.
+**Can Sulo hand in a task, or fill in attendance or KRS for me?** No, and it never will. On the phone, scanning your lecturer's QR code opens SIKOLA's own attendance page with your account, and SIKOLA records your attendance there. Sulo never records it on its own, on a schedule, or for someone else.
 
 **Does Sulo see my password?** No. You sign in on SIKOLA's own page. Sulo only uses the session that sign-in creates.
 

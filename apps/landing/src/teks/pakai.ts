@@ -117,7 +117,7 @@ export const pakaiId: KataPakai = {
       daftar: [
         'Tidak meminta, membaca, atau menyimpan password SIKOLA, NEOSIA, maupun Sipakamase.',
         'Tidak mengubah apa pun di SIKOLA, NEOSIA, atau Sipakamase. Sulo hanya membaca.',
-        'Tidak mengumpulkan tugas, tidak mengisi KRS, survei, atau presensi.',
+        'Tidak mengumpulkan tugas, tidak mengisi KRS atau survei, dan tidak pernah mencatat presensi sendiri.',
         'Tidak mengirim datamu ke server mana pun. Tidak ada iklan dan pelacakan.',
         'Bukan aplikasi resmi Unhas. Untuk hal penting, tetap cek SIKOLA, NEOSIA, dan dokumen resmi kampus.',
       ],
@@ -466,12 +466,14 @@ export const pakaiId: KataPakai = {
           'Melihat rata-rata presensi dan mata kuliah dengan persentase terendah.',
           'Melihat persentase, jumlah sesi, dan poin tiap mata kuliah.',
           'Mengetuk sebuah mata kuliah untuk melihat status tiap pertemuan: Hadir, Terlambat, Izin, atau Alpa.',
+          'Mengetuk Pindai presensi lalu mengarahkan kamera ke kode QR dari dosen. Halaman presensi SIKOLA terbuka dengan akunmu, tanpa masuk lagi.',
+          'Mengetuk tombol keypad kalau dosen memberi kode untuk diketik, lalu mengetik kodenya di halaman SIKOLA.',
         ],
         gambar: [
           { jenis: 'hp', nama: 'presensi', ket: 'Tab Presensi: rata-rata dan persentase tiap mata kuliah.' },
           { jenis: 'hp', nama: 'presensi-rincian', ket: 'Rincian presensi satu mata kuliah: status tiap pertemuan.' },
         ],
-        catatan: 'Sulo hanya membaca presensi. Mengisi presensi tetap dilakukan di SIKOLA.',
+        catatan: 'Kehadiranmu dicatat oleh SIKOLA di halamannya sendiri. Sulo tidak memilih status dan tidak menekan apa pun di halaman itu.',
       },
       {
         id: 'lainnya',

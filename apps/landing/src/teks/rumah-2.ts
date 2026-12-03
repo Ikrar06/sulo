@@ -30,7 +30,7 @@ export const rumah2 = {
       },
       tidak: {
         judul: 'Yang tidak pernah Sulo lakukan',
-        isi: ['Meminta atau menyimpan kata sandi', 'Mengisi presensi atau mengubah KRS', 'Mengirim tugas atau mengubah apa pun di SIKOLA', 'Mengirim datamu ke server mana pun'],
+        isi: ['Meminta atau menyimpan kata sandi', 'Mencatat presensi sendiri atau mengubah KRS', 'Mengirim tugas atau mengubah apa pun di SIKOLA', 'Mengirim datamu ke server mana pun'],
       },
       alamat: {
         judul: 'Alamat yang dihubungi Sulo',
@@ -151,7 +151,7 @@ export const rumah2 = {
       },
       tidak: {
         judul: 'What Sulo never does',
-        isi: ['Ask for or store your password', 'Fill in attendance or change your KRS', 'Submit work or change anything on SIKOLA', 'Send your data to any server'],
+        isi: ['Ask for or store your password', 'Record attendance on its own or change your KRS', 'Submit work or change anything on SIKOLA', 'Send your data to any server'],
       },
       alamat: {
         judul: 'The addresses Sulo contacts',
