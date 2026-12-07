@@ -57,12 +57,12 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@wxt-dev/module-react": "^1.2.2",
-    "playwright": "1.65.1",
-    "shadcn": "4.23.1",
+    "playwright": "1.65.2",
+    "shadcn": "4.24.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2",
-    "web-ext": "^10.8.0",
+    "web-ext": "^10.9.0",
     "wxt": "^0.21.5"
   }
 }
