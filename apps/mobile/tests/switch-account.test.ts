@@ -49,6 +49,9 @@ vi.mock('../src/session', async () => {
   };
 });
 
+// The home-screen widgets: only whether they were emptied (widget-native.test.ts covers the rest).
+vi.mock('../src/widget-native', () => ({ clearWidget: async () => void calls.push('clearWidget') }));
+
 const { createMobilePlatform } = await import('../src/platform');
 const { syncNow } = await import('../src/sync');
 const { applyWatchPlan } = await import('../src/watch-native');
@@ -119,6 +122,8 @@ describe('another account on the phone', () => {
     expect((await readPrefs(platform.store)).reminders.enabled).toBe(true);
     expect(prefs.has(`sulo:${ACCOUNT_PENDING_KEY}`) || [...prefs.keys()].some((k) => k.endsWith(ACCOUNT_PENDING_KEY))).toBe(false);
     expect(calls).toContain('watchReset');
+    // Nothing of the previous account stays on the home screen.
+    expect(calls).toContain('clearWidget');
     later();
     // No notification of the previous account is left to show.
     expect(pending.size).toBe(0);

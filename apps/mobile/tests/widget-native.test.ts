@@ -7,10 +7,10 @@ const sent: unknown[] = [];
 const platform = { name: 'android' };
 vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => platform.name !== 'web', getPlatform: () => platform.name },
-  registerPlugin: () => ({ setTasks: async (p: unknown) => void sent.push(p), clear: async () => undefined }),
+  registerPlugin: () => ({ setTasks: async (p: unknown) => void sent.push(p), clear: async () => void sent.push('clear') }),
 }));
 
-const { focusWords, listWords, sendToWidget, widgetTasks, WIDGET_MAX } = await import('../src/widget-native');
+const { clearWidget, focusWords, listWords, resetWidgetState, resyncWidget, sendToWidget, syncWidget, widgetTasks, WIDGET_MAX } = await import('../src/widget-native');
 const { messagesFor } = await import('@sulo/core/i18n');
 const { widgetWords } = await import('@sulo/core/i18n/widget');
 
@@ -80,5 +80,77 @@ describe('focusWords', () => {
     expect(id.open).toBe('Buka');
     expect(Object.keys(id.phrases)).toHaveLength(12);
     expect(id.locale).toBe('id');
+  });
+});
+
+describe('syncWidget and the app lock', () => {
+  const store = (locked: boolean) => ({ get: async <T,>(key: string) => (key === 'mobile:lockEnabled' ? (locked as T) : undefined) });
+  const rows = [{ eventId: 1, title: 'Tugas 1', course: 'Mekanika Fluida', dueAt: NOW + 60, color: 1 }];
+  const en = messagesFor('en');
+
+  beforeEach(() => {
+    sent.length = 0;
+    platform.name = 'android';
+    resetWidgetState();
+  });
+
+  it('writes the tasks once, and not again while nothing changed', async () => {
+    await syncWidget(store(false), rows, 'en', en);
+    await syncWidget(store(false), rows, 'en', en);
+    expect(sent).toHaveLength(1);
+    expect((sent[0] as { tasks: unknown }).tasks).toEqual(rows);
+  });
+
+  it('empties the widgets while the app lock is on, and puts the tasks back once it is off', async () => {
+    await syncWidget(store(true), rows, 'en', en);
+    expect(sent).toEqual(['clear']);
+    await resyncWidget(store(false));
+    expect(sent).toHaveLength(2);
+    expect((sent[1] as { tasks: unknown }).tasks).toEqual(rows);
+  });
+
+  it('turning the lock on empties widgets that showed tasks', async () => {
+    await syncWidget(store(false), rows, 'en', en);
+    await resyncWidget(store(true));
+    expect(sent.at(-1)).toBe('clear');
+  });
+
+  it('after a clear (another account), the next list is written again even if it is the same', async () => {
+    await syncWidget(store(false), rows, 'en', en);
+    await clearWidget();
+    await syncWidget(store(false), rows, 'en', en);
+    expect(sent).toHaveLength(3);
+    expect(sent[1]).toBe('clear');
+  });
+
+  it('after an account switch, turning the lock off brings back nothing of the previous account', async () => {
+    await syncWidget(store(true), rows, 'en', en);
+    await clearWidget();
+    sent.length = 0;
+    await resyncWidget(store(false));
+    expect(sent).toEqual([]);
+  });
+
+  it('a write that started unlocked cannot land after the lock was turned on', async () => {
+    let locked = false;
+    const live = { get: async <T,>(key: string) => (key === 'mobile:lockEnabled' ? (locked as T) : undefined) };
+    const first = syncWidget(live, rows, 'en', en);
+    locked = true;
+    const second = resyncWidget(live);
+    await Promise.all([first, second]);
+    expect(sent.at(-1)).toBe('clear');
+  });
+
+  it('a lock that cannot be read counts as locked', async () => {
+    const broken = { get: async () => Promise.reject(new Error('store')) };
+    await syncWidget(broken, rows, 'en', en);
+    expect(sent).toEqual(['clear']);
+  });
+
+  it('does nothing off Android', async () => {
+    platform.name = 'ios';
+    await syncWidget(store(false), rows, 'en', en);
+    await clearWidget();
+    expect(sent).toHaveLength(0);
   });
 });

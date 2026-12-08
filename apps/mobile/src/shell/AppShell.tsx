@@ -38,7 +38,7 @@ import { IDLE, type SyncUi } from './sync-status';
 import { useSipakamase } from '../sipakamase/SipakamaseProvider';
 import { useNeosiaIfAny } from '../neosia/NeosiaProvider';
 import { endedSources } from '../relogin';
-import { hasWidget, sendToWidget, widgetTasks } from '../widget-native';
+import { hasWidget, syncWidget, widgetTasks } from '../widget-native';
 
 /** The data's age shows under the header only past an hour. */
 export const STALE_SHOWN_SEC = 3600;
@@ -321,17 +321,14 @@ export function AppShell(props: ShellProps) {
   const dataNow = data?.now ?? 0;
   const overdue = useMemo(() => (user ? buildTaskItems(user).filter((i) => i.status === 'pending' && i.task.dueAt !== null && i.task.dueAt < dataNow).length : 0), [user, dataNow]);
 
-  // The home-screen widgets (widget-native.ts): their tasks written again only when they or the language change.
+  // The home-screen widgets (widget-native.ts): written again only when the tasks or the language change, and
+  // emptied while the app lock is on.
   const ownLabel = d.tugas.own;
   const widgetRows = useMemo(() => (user ? widgetTasks(user, ownLabel) : null), [user, ownLabel]);
-  const widgetSent = useRef('');
   useEffect(() => {
     if (!widgetRows || !hasWidget()) return;
-    const key = `${locale}|${JSON.stringify(widgetRows)}`;
-    if (key === widgetSent.current) return;
-    widgetSent.current = key;
-    void sendToWidget(widgetRows, locale, m);
-  }, [widgetRows, locale, m]);
+    void syncWidget(platform.store, widgetRows, locale, m);
+  }, [widgetRows, locale, m, platform]);
 
   // After the first screen is on, the other screens' code is fetched while nothing else happens.
   const hasData = data !== null;

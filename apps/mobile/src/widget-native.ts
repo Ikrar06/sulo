@@ -8,7 +8,9 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { buildTaskItems, DEFAULT_TASK_FILTER, filterTasks } from '@sulo/core/dashboard/tasks';
 import type { Locale, Messages } from '@sulo/core/i18n';
 import { widgetWords } from '@sulo/core/i18n/widget';
+import type { KeyValueStore } from '@sulo/core/types';
 import type { UserData } from '@sulo/core/storage';
+import { LOCK_KEY } from './lock-key';
 
 export interface WidgetTask {
   eventId: number;
@@ -84,4 +86,87 @@ export const hasWidget = (): boolean => Capacitor.getPlatform() === 'android';
 export async function sendToWidget(tasks: WidgetTask[], locale: Locale, m: Pick<Messages, 'time'>): Promise<void> {
   if (!hasWidget()) return;
   await SuloWidget.setTasks({ tasks, words: listWords(locale), focusWords: focusWords(m, locale) }).catch(() => undefined);
+}
+
+// What the widgets last received, so an unchanged list is not written again, and the last list asked for, so
+// turning the app lock off can put it back without waiting for the next data change. Module state, not storage:
+// after a restart the first sync writes it once more, which is harmless.
+const CLEARED = 'cleared';
+let sentKey = '';
+let last: { tasks: WidgetTask[]; locale: Locale; m: Pick<Messages, 'time'> } | null = null;
+// Every widget write runs after the one before it: a write that read "unlocked" can never land after a later clear.
+let queue: Promise<void> = Promise.resolve();
+const serial = (task: () => Promise<void>): Promise<void> => (queue = queue.then(task, task));
+
+/** Reads the app lock. A failed read counts as locked: the widgets stay empty rather than show the account. */
+async function isLocked(store: Pick<KeyValueStore, 'get'>): Promise<boolean> {
+  try {
+    return (await store.get<boolean>(LOCK_KEY)) === true;
+  } catch {
+    return true;
+  }
+}
+
+async function clearNow(): Promise<void> {
+  if (!hasWidget()) return;
+  try {
+    await SuloWidget.clear();
+    sentKey = CLEARED;
+  } catch {
+    // Not cleared: the next write tries again.
+    sentKey = '';
+  }
+}
+
+/**
+ * Empties both widgets ("Buka Sulo untuk memuat tugas.") and forgets the last list, so turning the app lock off
+ * later cannot bring back an earlier account's tasks. Used on an account switch.
+ */
+export function clearWidget(): Promise<void> {
+  return serial(async () => {
+    last = null;
+    await clearNow();
+  });
+}
+
+/**
+ * The app's one way to update the widgets: the tasks, unless the app lock is on. With the lock on nothing of the
+ * account shows on the home screen, the same as the app itself behind its lock screen.
+ */
+export function syncWidget(store: Pick<KeyValueStore, 'get'>, tasks: WidgetTask[], locale: Locale, m: Pick<Messages, 'time'>): Promise<void> {
+  if (!hasWidget()) return Promise.resolve();
+  return serial(async () => {
+    last = { tasks, locale, m };
+    await writeLatest(store);
+  });
+}
+
+/** After the app lock was turned on or off: the widgets follow at once. */
+export function resyncWidget(store: Pick<KeyValueStore, 'get'>): Promise<void> {
+  if (!hasWidget()) return Promise.resolve();
+  return serial(() => writeLatest(store));
+}
+
+/** Inside the queue: the lock read just before the write, then the last list or nothing. */
+async function writeLatest(store: Pick<KeyValueStore, 'get'>): Promise<void> {
+  if (await isLocked(store)) {
+    if (sentKey !== CLEARED) await clearNow();
+    return;
+  }
+  if (!last) return;
+  const key = `${last.locale}|${JSON.stringify(last.tasks)}`;
+  if (key === sentKey) return;
+  try {
+    await SuloWidget.setTasks({ tasks: last.tasks, words: listWords(last.locale), focusWords: focusWords(last.m, last.locale) });
+    sentKey = key;
+  } catch {
+    // Not written: the widgets keep what they had, and the next change tries again.
+  }
+}
+
+/** Tests only: forget what was sent. */
+export function resetWidgetState(): void {
+  sentKey = '';
+  last = null;
+  queue = Promise.resolve();
 }

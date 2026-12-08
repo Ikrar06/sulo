@@ -26,6 +26,7 @@ import { notificationsAllowed, scheduleOnChannels } from '../platform/notificati
 import { scheduleReminders } from '../reminders';
 import { applyWatchPlan } from '../watch-native';
 import { LOCK_KEY } from '../account';
+import { resyncWidget } from '../widget-native';
 import { setAnimationPref } from '../perf';
 import { SuloSession } from '../session';
 import { timeZone, useMobileData } from '../shell/data';
@@ -109,6 +110,8 @@ export function PengaturanScreen({ onSignedOut, section = null }: { onSignedOut:
     if (!lock && !(await SuloSession.unlock()).unlocked) return;
     await platform.store.set(LOCK_KEY, !lock);
     setLock(!lock);
+    // The home-screen widgets follow at once: empty while locked, the tasks again once unlocked.
+    void resyncWidget(platform.store);
   };
   const openBug = async () => {
     const [log, status] = await Promise.all([readTechLog(platform.store), readSyncStatus(platform.store)]);

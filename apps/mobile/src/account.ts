@@ -4,8 +4,7 @@ import { clearScheduledReminders } from './reminders';
 import { ONBOARDING_KEY } from './onboarding/data';
 import { SuloSession } from './session';
 
-/** The app lock is off by default; this key holds the user's choice. */
-export const LOCK_KEY = 'mobile:lockEnabled';
+export { LOCK_KEY } from './lock-key';
 
 /** "Keluar dan hapus data": the native session and its Keystore key, every Sulo key here, every scheduled reminder. */
 export async function signOutEverything(platform: Platform): Promise<void> {
