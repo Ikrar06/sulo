@@ -12,6 +12,10 @@ updates:
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
     groups:
+      # Capacitor's core, platforms and plugins move together: a plugin on a
+      # newer major than @capacitor/core breaks the native build.
+      capacitor:
+        patterns: ["@capacitor/*"]
       dev-dependencies:
         dependency-type: development
         update-types: [minor, patch]
