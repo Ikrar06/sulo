@@ -16,6 +16,7 @@ import { Card } from '@sulo/ui/mobile/cards';
 import { PillButton, Toggle } from '@sulo/ui/mobile/controls';
 import { Sheet, afterSheetClosed } from '@sulo/ui/mobile/sheet';
 import { LOCK_KEY } from '../account';
+import { resyncWidget } from '../widget-native';
 import { readKeepAlive } from '../public-data';
 import { SuloSession } from '../session';
 import { useMobileData } from '../shell/data';
@@ -65,6 +66,7 @@ export function WatchSettings({ lock, lockAvailable, onLockOn, after }: { lock: 
     // Turning the lock on asks for the phone's lock once, so nobody locks themselves out.
     if (!(await SuloSession.unlock()).unlocked) return;
     await platform.store.set(LOCK_KEY, true);
+    void resyncWidget(platform.store);
     onLockOn();
   };
   const lastOk = [...timings].reverse().find((x) => x.outcome === 'ok')?.ranAt ?? null;

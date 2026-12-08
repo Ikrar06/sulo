@@ -25,6 +25,7 @@ import type { SyncOutcome } from '@sulo/core/types';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { clearScheduledReminders } from './reminders';
 import { SuloSession } from './session';
+import { clearWidget } from './widget-native';
 
 /** The confirmation is due: the sync saw another account, or one is still waiting from before the app was closed. */
 export async function switchPending(platform: Platform, outcome?: SyncOutcome): Promise<boolean> {
@@ -46,6 +47,8 @@ export async function useOtherAccount(platform: Platform): Promise<boolean> {
   const { notifications } = await LocalNotifications.getPending().catch(() => ({ notifications: [] as { id: number }[] }));
   if (notifications.length > 0) await LocalNotifications.cancel({ notifications: notifications.map((n) => ({ id: n.id })) }).catch(() => undefined);
   await SuloSession.watchReset().catch(() => undefined);
+  // The home-screen widgets: none of the previous account's tasks stay on the home screen.
+  await clearWidget();
   // The previous account's NEOSIA data goes too (encrypted, its own file; M8d B2).
   const previous = await currentUser(platform.store);
   if (previous !== null) await SuloNeosia.wipe({ user: previous }).catch(() => undefined);

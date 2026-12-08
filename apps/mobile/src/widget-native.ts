@@ -8,7 +8,9 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { buildTaskItems, DEFAULT_TASK_FILTER, filterTasks } from '@sulo/core/dashboard/tasks';
 import type { Locale, Messages } from '@sulo/core/i18n';
 import { widgetWords } from '@sulo/core/i18n/widget';
+import type { KeyValueStore } from '@sulo/core/types';
 import type { UserData } from '@sulo/core/storage';
+import { LOCK_KEY } from './lock-key';
 
 export interface WidgetTask {
   eventId: number;
@@ -84,4 +86,47 @@ export const hasWidget = (): boolean => Capacitor.getPlatform() === 'android';
 export async function sendToWidget(tasks: WidgetTask[], locale: Locale, m: Pick<Messages, 'time'>): Promise<void> {
   if (!hasWidget()) return;
   await SuloWidget.setTasks({ tasks, words: listWords(locale), focusWords: focusWords(m, locale) }).catch(() => undefined);
+}
+
+/** Empties both widgets ("Buka Sulo untuk memuat tugas."); a failure only leaves them as they were. */
+export async function clearWidget(): Promise<void> {
+  sentKey = CLEARED;
+  if (!hasWidget()) return;
+  await SuloWidget.clear().catch(() => undefined);
+}
+
+// What the widgets last received, so an unchanged list is not written again, and the last list asked for, so
+// turning the app lock off can put it back without waiting for the next data change. Module state, not storage:
+// after a restart the first sync writes it once more, which is harmless.
+const CLEARED = 'cleared';
+let sentKey = '';
+let last: { tasks: WidgetTask[]; locale: Locale; m: Pick<Messages, 'time'> } | null = null;
+
+/**
+ * The app's one way to update the widgets: the tasks, unless the app lock is on. With the lock on nothing of the
+ * account shows on the home screen, the same as the app itself behind its lock screen.
+ */
+export async function syncWidget(store: Pick<KeyValueStore, 'get'>, tasks: WidgetTask[], locale: Locale, m: Pick<Messages, 'time'>): Promise<void> {
+  if (!hasWidget()) return;
+  last = { tasks, locale, m };
+  const locked = (await store.get<boolean>(LOCK_KEY).catch(() => null)) === true;
+  const key = locked ? CLEARED : `${locale}|${JSON.stringify(tasks)}`;
+  if (key === sentKey) return;
+  if (locked) await clearWidget();
+  else {
+    sentKey = key;
+    await sendToWidget(tasks, locale, m);
+  }
+}
+
+/** After the app lock was turned on or off: the widgets follow at once. */
+export async function resyncWidget(store: Pick<KeyValueStore, 'get'>): Promise<void> {
+  if (last) await syncWidget(store, last.tasks, last.locale, last.m);
+  else if ((await store.get<boolean>(LOCK_KEY).catch(() => null)) === true) await clearWidget();
+}
+
+/** Tests only: forget what was sent. */
+export function resetWidgetState(): void {
+  sentKey = '';
+  last = null;
 }
