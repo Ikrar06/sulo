@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <!-- The widgets' words in the widget picker for a phone in English (values/strings.xml is Indonesian). Once the
+         app has sent its tasks, the widgets use the app's own language instead (core i18n/widget.ts). -->
+    <string name="widget_tasks_label">Upcoming tasks</string>
+    <string name="widget_tasks_description">The SIKOLA tasks due soonest, with the time left.</string>
+    <string name="widget_tasks_signed_out">Open Sulo to load your tasks.</string>
+    <string name="widget_focus_label">Task focus</string>
+    <string name="widget_focus_description">The single most urgent task, with its time left in large type.</string>
+</resources>

@@ -51,6 +51,7 @@ Sulo puts your SIKOLA tasks, deadlines and attendance and the Unhas academic cal
 - **Optional: Sipakamase.** Your MKPK progress in one card: activity credits not converted yet, passed courses not yet in NEOSIA, and reminders before the grade-entry deadline. Sulo only reads, and you sign in on Sipakamase's own page. Off until you connect it.
 - **Watch for new tasks** (optional): the extension checks SIKOLA every 15 minutes while your computer is in use and each time you open it; the Android app checks in the background. On iPhone, new tasks show when you open Sulo.
 - **On Android and iPhone:** the same on your phone, plus an optional app lock.
+- **Home-screen widgets on Android:** "Upcoming tasks" lists your nearest tasks with the time left, and "Task focus" shows the most urgent one in large type. Tap a task to open it.
 - Light and dark themes, Indonesian and English.
 
 ## How it works

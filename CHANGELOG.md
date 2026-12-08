@@ -2,6 +2,12 @@
 
 User-facing changes to Sulo. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Home-screen widgets on Android.** "Upcoming tasks" lists up to five of your nearest unfinished tasks with their course and the time left, in the app's urgency colours; it shows more rows the taller you make it. "Task focus" shows the most urgent task like the big card on the overview: its course, the time left in large type, the due date and an Open button, with the mascot sounding the alarm once it is late. Tapping a task opens it in Sulo. The widgets show what the app last loaded and make no request of their own; signing out clears them.
+
 ## [1.2.0] - 2026-12-03
 
 ### Added

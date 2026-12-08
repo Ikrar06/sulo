@@ -36,6 +36,8 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(dev.ikrar.sulo.sipakamase.SuloSipakamasePlugin.class);
         // 1.1.0: a task into the phone's own calendar app (its insert screen, no permission).
         registerPlugin(dev.ikrar.sulo.calendar.SuloCalendarPlugin.class);
+        // The home-screen widget "Tugas terdekat": the app writes its nearest tasks (src/widget-native.ts).
+        registerPlugin(dev.ikrar.sulo.widget.SuloWidgetPlugin.class);
         // The launch screen (res/values/styles.xml): kept until the first frame, then gone without a flash.
         webReady = false;
         final long shownAt = android.os.SystemClock.uptimeMillis();

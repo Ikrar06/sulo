@@ -2,4 +2,21 @@
 <resources>
     <!-- The app's screen colour (the light screen token, packages/ui tokens/palette.css): the launch screen and the WebView behind the first frame. -->
     <color name="sulo_screen">#F1F1F4</color>
+    <!-- The "Tugas terdekat" widget: the light card, text and muted tokens (ui/Palette.kt) and the urgency tokens (palette.css). -->
+    <color name="widget_card">#FFFFFF</color>
+    <color name="widget_text">#111114</color>
+    <color name="widget_muted">#5F5F6B</color>
+    <color name="widget_urgency_overdue">#B91C1C</color>
+    <color name="widget_urgency_soon">#735C00</color>
+    <color name="widget_urgency_week">#1D4ED8</color>
+    <!-- The focus widget's course chips: each course colour at 16% over the card (ui mobile/tint.ts tintBg); 0 is none (muted). -->
+    <color name="widget_course_0">#E5E5E7</color>
+    <color name="widget_course_1">#FDECEC</color>
+    <color name="widget_course_2">#FBEFE2</color>
+    <color name="widget_course_3">#F2F3E1</color>
+    <color name="widget_course_4">#E5F5EC</color>
+    <color name="widget_course_5">#D6F5F7</color>
+    <color name="widget_course_6">#E5F3FE</color>
+    <color name="widget_course_7">#F1EFFE</color>
+    <color name="widget_course_8">#FAECF7</color>
 </resources>

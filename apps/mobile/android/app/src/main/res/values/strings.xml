@@ -1,5 +1,12 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="package_name">dev.ikrar.sulo</string>
-    <string name="custom_url_scheme">dev.ikrar.sulo</string>
+    <string name="package_name" translatable="false">dev.ikrar.sulo</string>
+    <string name="custom_url_scheme" translatable="false">dev.ikrar.sulo</string>
+    <!-- The "Tugas terdekat" widget: its name and description in the widget picker, and what it shows before the
+         app first sends its tasks (then the app's own words, in its language, src/widget-native.ts). -->
+    <string name="widget_tasks_label">Tugas terdekat</string>
+    <string name="widget_tasks_description">Tugas SIKOLA yang paling dekat tenggatnya, dengan sisa waktunya.</string>
+    <string name="widget_tasks_signed_out">Buka Sulo untuk memuat tugas.</string>
+    <string name="widget_focus_label">Fokus tugas</string>
+    <string name="widget_focus_description">Satu tugas paling mendesak, dengan sisa waktunya besar-besar.</string>
 </resources>
