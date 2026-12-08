@@ -395,6 +395,8 @@ class SuloSessionPlugin : Plugin() {
                 // Keluar also ends background watching: no check, no queue, no plan.
                 { dev.ikrar.sulo.watch.WatchScheduler.stop(context) },
                 { dev.ikrar.sulo.watch.WatchStore(context).clear() },
+                // The home-screen widgets' tasks: nothing of the account stays on the home screen.
+                { dev.ikrar.sulo.widget.Widgets.clearAll(context) },
             ),
         ).run { call.resolve(JSObject().put("status", "none")) }
     }

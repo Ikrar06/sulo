@@ -2,4 +2,20 @@
 <resources>
     <!-- The dark screen token (packages/ui tokens/palette.css). -->
     <color name="sulo_screen">#0B0B0E</color>
+    <!-- The "Tugas terdekat" widget in dark mode (ui/Palette.kt, palette.css). -->
+    <color name="widget_card">#17171C</color>
+    <color name="widget_text">#F2F2F5</color>
+    <color name="widget_muted">#8A8A96</color>
+    <color name="widget_urgency_overdue">#F87171</color>
+    <color name="widget_urgency_soon">#FACC15</color>
+    <color name="widget_urgency_week">#60A5FA</color>
+    <color name="widget_course_0">#292930</color>
+    <color name="widget_course_1">#3A292D</color>
+    <color name="widget_course_2">#382C23</color>
+    <color name="widget_course_3">#2F3023</color>
+    <color name="widget_course_4">#22332D</color>
+    <color name="widget_course_5">#133338</color>
+    <color name="widget_course_6">#22303F</color>
+    <color name="widget_course_7">#2F2C3F</color>
+    <color name="widget_course_8">#372938</color>
 </resources>

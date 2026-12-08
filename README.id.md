@@ -51,6 +51,7 @@ Sulo mengumpulkan tugas, tenggat, dan presensi dari SIKOLA serta kalender akadem
 - **Opsional: Sipakamase.** Progres MKPK dalam satu kartu: SKS kegiatan yang belum dikonversi, mata kuliah lulus yang belum masuk NEOSIA, dan pengingat sebelum batas penginputan nilai. Sulo hanya membaca, dan kamu masuk di halaman Sipakamase sendiri. Mati sampai kamu menghubungkannya.
 - **Pantau tugas baru** (pilihan): ekstensi mengecek SIKOLA tiap 15 menit selama komputermu dipakai dan tiap kali kamu membukanya; aplikasi Android mengecek di latar belakang. Di iPhone, tugas baru terlihat saat Sulo dibuka.
 - **Di Android dan iPhone:** hal yang sama di HP-mu, ditambah pilihan kunci aplikasi.
+- **Widget layar utama di Android:** "Tugas terdekat" menampilkan tugas terdekatmu beserta sisa waktunya, dan "Fokus tugas" menampilkan yang paling mendesak dengan huruf besar. Ketuk tugas untuk membukanya.
 - Tema terang dan gelap, bahasa Indonesia dan Inggris.
 
 ## Cara kerjanya
