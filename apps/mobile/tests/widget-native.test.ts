@@ -123,6 +123,30 @@ describe('syncWidget and the app lock', () => {
     expect(sent[1]).toBe('clear');
   });
 
+  it('after an account switch, turning the lock off brings back nothing of the previous account', async () => {
+    await syncWidget(store(true), rows, 'en', en);
+    await clearWidget();
+    sent.length = 0;
+    await resyncWidget(store(false));
+    expect(sent).toEqual([]);
+  });
+
+  it('a write that started unlocked cannot land after the lock was turned on', async () => {
+    let locked = false;
+    const live = { get: async <T,>(key: string) => (key === 'mobile:lockEnabled' ? (locked as T) : undefined) };
+    const first = syncWidget(live, rows, 'en', en);
+    locked = true;
+    const second = resyncWidget(live);
+    await Promise.all([first, second]);
+    expect(sent.at(-1)).toBe('clear');
+  });
+
+  it('a lock that cannot be read counts as locked', async () => {
+    const broken = { get: async () => Promise.reject(new Error('store')) };
+    await syncWidget(broken, rows, 'en', en);
+    expect(sent).toEqual(['clear']);
+  });
+
   it('does nothing off Android', async () => {
     platform.name = 'ios';
     await syncWidget(store(false), rows, 'en', en);

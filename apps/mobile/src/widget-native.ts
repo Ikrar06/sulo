@@ -88,45 +88,85 @@ export async function sendToWidget(tasks: WidgetTask[], locale: Locale, m: Pick<
   await SuloWidget.setTasks({ tasks, words: listWords(locale), focusWords: focusWords(m, locale) }).catch(() => undefined);
 }
 
-/** Empties both widgets ("Buka Sulo untuk memuat tugas."); a failure only leaves them as they were. */
-export async function clearWidget(): Promise<void> {
-  sentKey = CLEARED;
-  if (!hasWidget()) return;
-  await SuloWidget.clear().catch(() => undefined);
-}
-
 // What the widgets last received, so an unchanged list is not written again, and the last list asked for, so
 // turning the app lock off can put it back without waiting for the next data change. Module state, not storage:
 // after a restart the first sync writes it once more, which is harmless.
 const CLEARED = 'cleared';
 let sentKey = '';
 let last: { tasks: WidgetTask[]; locale: Locale; m: Pick<Messages, 'time'> } | null = null;
+// Every widget write runs after the one before it: a write that read "unlocked" can never land after a later clear.
+let queue: Promise<void> = Promise.resolve();
+const serial = (task: () => Promise<void>): Promise<void> => (queue = queue.then(task, task));
+
+/** Reads the app lock. A failed read counts as locked: the widgets stay empty rather than show the account. */
+async function isLocked(store: Pick<KeyValueStore, 'get'>): Promise<boolean> {
+  try {
+    return (await store.get<boolean>(LOCK_KEY)) === true;
+  } catch {
+    return true;
+  }
+}
+
+async function clearNow(): Promise<void> {
+  if (!hasWidget()) return;
+  try {
+    await SuloWidget.clear();
+    sentKey = CLEARED;
+  } catch {
+    // Not cleared: the next write tries again.
+    sentKey = '';
+  }
+}
+
+/**
+ * Empties both widgets ("Buka Sulo untuk memuat tugas.") and forgets the last list, so turning the app lock off
+ * later cannot bring back an earlier account's tasks. Used on an account switch.
+ */
+export function clearWidget(): Promise<void> {
+  return serial(async () => {
+    last = null;
+    await clearNow();
+  });
+}
 
 /**
  * The app's one way to update the widgets: the tasks, unless the app lock is on. With the lock on nothing of the
  * account shows on the home screen, the same as the app itself behind its lock screen.
  */
-export async function syncWidget(store: Pick<KeyValueStore, 'get'>, tasks: WidgetTask[], locale: Locale, m: Pick<Messages, 'time'>): Promise<void> {
-  if (!hasWidget()) return;
-  last = { tasks, locale, m };
-  const locked = (await store.get<boolean>(LOCK_KEY).catch(() => null)) === true;
-  const key = locked ? CLEARED : `${locale}|${JSON.stringify(tasks)}`;
-  if (key === sentKey) return;
-  if (locked) await clearWidget();
-  else {
-    sentKey = key;
-    await sendToWidget(tasks, locale, m);
-  }
+export function syncWidget(store: Pick<KeyValueStore, 'get'>, tasks: WidgetTask[], locale: Locale, m: Pick<Messages, 'time'>): Promise<void> {
+  if (!hasWidget()) return Promise.resolve();
+  return serial(async () => {
+    last = { tasks, locale, m };
+    await writeLatest(store);
+  });
 }
 
 /** After the app lock was turned on or off: the widgets follow at once. */
-export async function resyncWidget(store: Pick<KeyValueStore, 'get'>): Promise<void> {
-  if (last) await syncWidget(store, last.tasks, last.locale, last.m);
-  else if ((await store.get<boolean>(LOCK_KEY).catch(() => null)) === true) await clearWidget();
+export function resyncWidget(store: Pick<KeyValueStore, 'get'>): Promise<void> {
+  if (!hasWidget()) return Promise.resolve();
+  return serial(() => writeLatest(store));
+}
+
+/** Inside the queue: the lock read just before the write, then the last list or nothing. */
+async function writeLatest(store: Pick<KeyValueStore, 'get'>): Promise<void> {
+  if (await isLocked(store)) {
+    if (sentKey !== CLEARED) await clearNow();
+    return;
+  }
+  if (!last) return;
+  const key = `${last.locale}|${JSON.stringify(last.tasks)}`;
+  if (key === sentKey) return;
+  try {
+    await SuloWidget.setTasks({ tasks: last.tasks, words: listWords(last.locale), focusWords: focusWords(last.m, last.locale) });
+    sentKey = key;
+  } catch {
+    // Not written: the widgets keep what they had, and the next change tries again.
+  }
 }
 
 /** Tests only: forget what was sent. */
 export function resetWidgetState(): void {
   sentKey = '';
   last = null;
+  queue = Promise.resolve();
 }
