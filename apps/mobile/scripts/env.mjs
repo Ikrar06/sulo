@@ -9,7 +9,7 @@ export const ROOT = new URL('../../..', import.meta.url).pathname;
 export const ANDROID = join(MOBILE, 'android');
 export const VERSION = JSON.parse(readFileSync(join(MOBILE, 'package.json'), 'utf8')).version;
 export const DEBUG_APK = join(ROOT, '.output', `sulo-${VERSION}-android-debug.apk`);
-export const NEEDED = { platform: 'platforms;android-36', buildTools: 'build-tools;36.0.0', java: 21 };
+export const NEEDED = { platform: 'platforms;android-37', buildTools: 'build-tools;37.0.0', java: 21 };
 
 /** ANDROID_HOME, else ANDROID_SDK_ROOT, else Homebrew's location, when it exists. */
 export function sdkRoot() {
