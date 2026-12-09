@@ -197,8 +197,9 @@ public class SuloSessionPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func request(_ call: CAPPluginCall) {
         guard let body = call.getString("body") else { return call.reject("body missing") }
-        guard let functions = SikolaRequest.allowedFunctions(body) else { return call.reject("not allowlisted") }
         let userInitiated = call.getBool("userInitiated") ?? false
+        // Reads, or one write from the user's own tap (owner decision 9 Dec 2026; core moodle/write-calls.ts).
+        guard let functions = SikolaRequest.allowedFunctions(body) ?? (userInitiated ? SikolaRequest.allowedWrite(body).map { [$0] } : nil) else { return call.reject("not allowlisted") }
         let fresh = call.getBool("fresh") ?? false
         if deferIfClosing(call) { return }
         protected("sulo-request") { self.batch(call, body: body, functions: functions, userInitiated: userInitiated, fresh: fresh) }
@@ -222,7 +223,7 @@ public class SuloSessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
             }
             var keeper = CookieKeeper(current, vault: vault)
-            var reply = try http.postJSON(SikolaRequest.batchURL(sesskey: current.sesskey!, functions: functions, userInitiated: userInitiated), cookie: current.moodleSession, body: body, fresh: fresh)
+            var reply = try http.postJSON(SikolaRequest.batchURL(sesskey: current.sesskey!, functions: functions, userInitiated: userInitiated), cookie: current.moodleSession, body: SikolaRequest.withSesskey(body, sesskey: current.sesskey!), fresh: fresh)
             keeper.seen(reply.cookie)
             keeper.settle(SikolaRequest.sessionAnswered(reply.body, functions: functions))
             current = keeper.session
@@ -234,7 +235,7 @@ public class SuloSessionPlugin: CAPPlugin, CAPBridgedPlugin {
                 case .none: return call.resolve(["networkError": "NoSesskey", "sessionStatus": vault.status()])
                 }
                 keeper = CookieKeeper(current, vault: vault)
-                reply = try http.postJSON(SikolaRequest.batchURL(sesskey: current.sesskey!, functions: functions, userInitiated: true), cookie: current.moodleSession, body: body, fresh: fresh)
+                reply = try http.postJSON(SikolaRequest.batchURL(sesskey: current.sesskey!, functions: functions, userInitiated: true), cookie: current.moodleSession, body: SikolaRequest.withSesskey(body, sesskey: current.sesskey!), fresh: fresh)
                 keeper.seen(reply.cookie)
                 keeper.settle(SikolaRequest.sessionAnswered(reply.body, functions: functions))
             }

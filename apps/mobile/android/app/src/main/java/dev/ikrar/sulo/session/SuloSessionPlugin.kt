@@ -261,7 +261,10 @@ class SuloSessionPlugin : Plugin() {
         val userInitiated = call.getBoolean("userInitiated") ?: false
         // A new connection, closed after: core's second ask before a session ends.
         val fresh = call.getBoolean("fresh") ?: false
-        val functions = SikolaRequest.allowedFunctions(body) ?: return call.reject("not allowlisted")
+        // Reads, or one write from the user's own tap (owner decision 9 Dec 2026; core moodle/write-calls.ts).
+        val functions = SikolaRequest.allowedFunctions(body)
+            ?: SikolaRequest.allowedWrite(body)?.takeIf { userInitiated }?.let { listOf(it) }
+            ?: return call.reject("not allowlisted")
         if (deferIfClosing(call)) return
         io.execute {
             val answered = SikolaLock.hold(context, LOCK_WAIT_MS) { batch(call, body, functions, userInitiated, fresh) }
@@ -288,7 +291,7 @@ class SuloSessionPlugin : Plugin() {
                 }
             }
             val kept = keeper(current)
-            var reply = http.postJson(SikolaRequest.batchUrl(current.sesskey!!, functions, userInitiated), current.moodleSession, body, kept, fresh)
+            var reply = http.postJson(SikolaRequest.batchUrl(current.sesskey!!, functions, userInitiated), current.moodleSession, SikolaRequest.withSesskey(body, current.sesskey!!), kept, fresh)
             kept.settle(SikolaRequest.sessionAnswered(reply.body, functions))
             current = kept.session
             if (SikolaRequest.invalidSesskey(reply.body, functions) && userInitiated) {
@@ -298,7 +301,7 @@ class SuloSessionPlugin : Plugin() {
                     Refresh.None -> return call.resolve(JSObject().put("networkError", "NoSesskey").put("sessionStatus", vault.status()))
                 }
                 val again = keeper(current)
-                reply = http.postJson(SikolaRequest.batchUrl(current.sesskey!!, functions, true), current.moodleSession, body, again, fresh)
+                reply = http.postJson(SikolaRequest.batchUrl(current.sesskey!!, functions, true), current.moodleSession, SikolaRequest.withSesskey(body, current.sesskey!!), again, fresh)
                 again.settle(SikolaRequest.sessionAnswered(reply.body, functions))
             }
             if (reply.status in 300..399 && reply.location?.contains("/login/") == true) return toLogin(call, "batch")

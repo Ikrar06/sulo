@@ -17,8 +17,8 @@ func check(_ ok: Bool, _ name: String, file: String = #file, line: Int = #line) 
 let base = "https://sikola-v2.unhas.ac.id"
 
 // SikolaText
-check(SikolaText.sesskey(#"<form><input type="hidden" name="sesskey" value="AbC123xyZ0"></form>"#) == "AbC123xyZ0", "sesskey from a hidden input")
-check(SikolaText.sesskey(#"<input value="AbC123xyZ0" name="sesskey" type="hidden">"#) == "AbC123xyZ0", "sesskey with value first")
+check(SikolaText.sesskey(#"<form><input type="hidden" name="sesskey" value="SESSKEY1234"></form>"#) == "SESSKEY1234", "sesskey from a hidden input")
+check(SikolaText.sesskey(#"<input value="SESSKEY1234" name="sesskey" type="hidden">"#) == "SESSKEY1234", "sesskey with value first")
 check(SikolaText.sesskey(#"<a href="https://sikola-v2.unhas.ac.id/login/logout.php?sesskey=Q1w2E3r4T5">Keluar</a>"#) == "Q1w2E3r4T5", "sesskey from a link")
 check(SikolaText.sesskey(#"<form action="/login/index.php"><input name="password" type="password"></form>"#) == nil, "no sesskey on the login page")
 check(SikolaText.sesskey(#"<input name="sesskey" value="short">"#) == nil, "too short is not a sesskey")
@@ -79,15 +79,15 @@ for path in ["/my/", "/mod/attendance/take.php?id=1", "/mod/attendance/sessions.
 }
 
 let page = """
-<html><head><title>x</title><script>M.cfg = {"sesskey":"AbC123xyZ0"};</script></head>
+<html><head><title>x</title><script>M.cfg = {"sesskey":"SESSKEY1234"};</script></head>
 <body><div class="popover-region" data-userid="42"></div>
-<a href="\(base)/login/logout.php?sesskey=AbC123xyZ0">Keluar</a>
-<form action="/x"><input type="hidden" name="sesskey" value="AbC123xyZ0"></form>
+<a href="\(base)/login/logout.php?sesskey=SESSKEY1234">Keluar</a>
+<form action="/x"><input type="hidden" name="sesskey" value="SESSKEY1234"></form>
 <script src="/y.js"></script><style>.a{}</style><!-- note -->
 <section id="region-main"><table class="generaltable"></table></section></body></html>
 """
 let out = SikolaPage.forJS(page)
-check(!out.contains("AbC123xyZ0"), "no sesskey in the page")
+check(!out.contains("SESSKEY1234"), "no sesskey in the page")
 check(out.range(of: "<script", options: .caseInsensitive) == nil, "no script")
 check(out.range(of: "<head", options: .caseInsensitive) == nil, "no head")
 check(out.range(of: "<form", options: .caseInsensitive) == nil, "no form")
@@ -252,6 +252,31 @@ check(AttendanceVisit.landedOn("\(base)/mod/attendance/view.php?id=abc") == nil,
 check(AttendanceVisit.landedOn("\(base)/mod/attendance/attendance.php?sessid=7") == nil, "visit: the scan page is not the landing")
 check(AttendanceVisit.viewURL("12") == "\(base)/mod/attendance/view.php?id=12", "visit: a code typed by hand starts from the activity's page")
 for no in ["0", "-1", "1 2", "1&x=2", "abc", ""] { check(AttendanceVisit.viewURL(no) == nil, "visit: no page for \(no)") }
+
+// Writes (owner decision 9 Dec 2026): the shared vectors (packages/core/src/moodle/write-vectors.json),
+// the same file core and Kotlin run, so the native gate lets through exactly what core allows.
+do {
+    var dir = URL(fileURLWithPath: #file).deletingLastPathComponent()
+    var vectors: URL?
+    for _ in 0..<8 {
+        let candidate = dir.appendingPathComponent("packages/core/src/moodle/write-vectors.json")
+        if FileManager.default.fileExists(atPath: candidate.path) { vectors = candidate; break }
+        dir = dir.deletingLastPathComponent()
+    }
+    let root = vectors.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+    let cases = root?["cases"] as? [[String: Any]] ?? []
+    check(root?["marker"] as? String == SikolaRequest.sesskeyMarker, "write: the same sesskey marker as core")
+    check(cases.count > 20, "write: the vectors were found")
+    for c in cases {
+        check(SikolaRequest.allowedWrite(c["body"] as? String ?? "") == c["allowed"] as? String, "write: \(c["name"] as? String ?? "?")")
+    }
+    if let calendar = cases.first(where: { $0["name"] as? String == "calendar user event" })?["body"] as? String {
+        let out = SikolaRequest.withSesskey(calendar, sesskey: "SESSKEY1234")
+        check(out.contains("sesskey=SESSKEY1234") && !out.contains(SikolaRequest.sesskeyMarker), "write: the real sesskey goes into the calendar form")
+    }
+    let read = #"[{"index":0,"methodname":"core_session_time_remaining","args":{}}]"#
+    check(SikolaRequest.withSesskey(read, sesskey: "SESSKEY1234") == read, "write: a read body is left as it is")
+}
 
 print("ios-test: \(count - failures) dari \(count) lolos")
 exit(failures == 0 ? 0 : 1)

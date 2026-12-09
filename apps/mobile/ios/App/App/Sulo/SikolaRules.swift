@@ -82,6 +82,72 @@ enum SikolaRequest {
         return "\(Sikola.origin)/lib/ajax/service.php?sesskey=\(sesskey)&info=\(info)\(tail)"
     }
 
+    /** What JavaScript puts where the calendar form's sesskey goes (core NATIVE_SESSKEY); replaced here only. */
+    static let sesskeyMarker = "SESSKEYNATIVE"
+
+    /**
+     * A write body (owner decision 9 Dec 2026; core moodle/write-calls.ts writeOfBody, shared
+     * write-vectors.json; Android SikolaRequest.allowedWrite): one call, exactly core's keys, an
+     * allowed write with valid arguments, the calendar form's sesskey only as the marker.
+     */
+    static func allowedWrite(_ body: String) -> String? {
+        guard let data = body.data(using: .utf8), let array = (try? JSONSerialization.jsonObject(with: data)) as? [Any], array.count == 1,
+              let item = array[0] as? [String: Any], Set(item.keys) == ["index", "methodname", "args"],
+              let index = int(item["index"]), index == 0,
+              let name = item["methodname"] as? String, let args = item["args"] as? [String: Any] else { return nil }
+        let keys = Set(args.keys)
+        let ok: Bool
+        switch name {
+        case "core_message_mark_notification_read":
+            ok = keys == ["notificationid", "timeread"] && (int(args["notificationid"]) ?? 0) > 0 && (int(args["timeread"]) ?? -1) >= 0
+        case "core_completion_update_activity_completion_status_manually":
+            ok = keys == ["cmid", "completed"] && (int(args["cmid"]) ?? 0) > 0 && bool(args["completed"]) != nil
+        case "core_calendar_submit_create_update_form":
+            ok = keys == ["formdata"] && calendarForm(args["formdata"])
+        case "core_calendar_delete_calendar_events":
+            if keys == ["events"], let events = args["events"] as? [Any], events.count == 1, let e = events[0] as? [String: Any] {
+                ok = Set(e.keys) == ["eventid", "repeat"] && (int(e["eventid"]) ?? 0) > 0 && bool(e["repeat"]) == false
+            } else { ok = false }
+        default:
+            ok = false
+        }
+        return ok ? name : nil
+    }
+
+    /** The calendar form with the real sesskey in place of the marker; the body is checked by allowedWrite first. */
+    static func withSesskey(_ body: String, sesskey: String) -> String {
+        guard let data = body.data(using: .utf8), var array = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]], array.count == 1,
+              array[0]["methodname"] as? String == "core_calendar_submit_create_update_form",
+              var args = array[0]["args"] as? [String: Any], let form = args["formdata"] as? String else { return body }
+        let encoded = sesskey.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? sesskey
+        args["formdata"] = form.components(separatedBy: "&").map { $0 == "sesskey=\(sesskeyMarker)" ? "sesskey=\(encoded)" : $0 }.joined(separator: "&")
+        array[0]["args"] = args
+        guard let out = try? JSONSerialization.data(withJSONObject: array), let text = String(data: out, encoding: .utf8) else { return body }
+        return text
+    }
+
+    /** A JSON integer (never a boolean, which JSONSerialization also hands over as a number). */
+    private static func int(_ v: Any?) -> Int64? {
+        guard let n = v as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue == n.doubleValue.rounded() else { return nil }
+        return n.int64Value
+    }
+
+    private static func bool(_ v: Any?) -> Bool? {
+        guard let n = v as? NSNumber, CFGetTypeID(n) == CFBooleanGetTypeID() else { return nil }
+        return n.boolValue
+    }
+
+    private static func calendarForm(_ v: Any?) -> Bool {
+        guard let raw = v as? String, raw.count <= 4000 else { return false }
+        let pairs: [(String, String)] = raw.components(separatedBy: "&").filter { !$0.isEmpty }.map { p in
+            let parts = p.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            let decode = { (s: String) in s.replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? s }
+            return (decode(parts[0]), parts.count > 1 ? decode(parts[1]) : "")
+        }
+        func all(_ k: String) -> [String] { pairs.filter { $0.0 == k }.map { $0.1 } }
+        return all("eventtype").first == "user" && all("id").first == "0" && all("courseid").isEmpty && all("groupid").isEmpty && all("categoryid").isEmpty && all("sesskey") == [sesskeyMarker]
+    }
+
     /** The function names of a batch body, or nil when it is not a valid, allowlisted batch. */
     static func allowedFunctions(_ body: String) -> [String]? {
         guard let data = body.data(using: .utf8), let array = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]], !array.isEmpty else { return nil }

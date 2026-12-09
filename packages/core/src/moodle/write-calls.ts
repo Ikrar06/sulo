@@ -84,3 +84,30 @@ export const writeAnswers = {
     .passthrough(),
   core_calendar_delete_calendar_events: z.null().or(z.object({}).passthrough()),
 } satisfies Record<WriteFunction, z.ZodType>;
+
+/**
+ * The phone's native gate for a write body (Kotlin SikolaRequest.allowedWrite,
+ * Swift SikolaRules.allowedWrite, shared vectors in write-vectors.json): exactly
+ * one call, exactly the keys core sends, an allowed write with valid arguments,
+ * and for the calendar form the sesskey only as the marker the native side
+ * replaces (the real one never reaches JavaScript). The function name, or null.
+ */
+export function writeOfBody(body: string, sesskeyMarker: string): WriteFunction | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed) || parsed.length !== 1) return null;
+  const item = parsed[0] as Record<string, unknown>;
+  if (typeof item !== 'object' || item === null || Object.keys(item).sort().join(',') !== 'args,index,methodname' || item.index !== 0) return null;
+  const call = { methodname: String(item.methodname), args: item.args as Record<string, unknown> };
+  if (typeof item.methodname !== 'string' || typeof call.args !== 'object' || call.args === null || Array.isArray(call.args)) return null;
+  if (checkWrite(call) === null) return null;
+  if (call.methodname === 'core_calendar_submit_create_update_form') {
+    const form = new URLSearchParams(String(call.args.formdata));
+    if (form.getAll('sesskey').length !== 1 || form.get('sesskey') !== sesskeyMarker) return null;
+  }
+  return call.methodname as WriteFunction;
+}
