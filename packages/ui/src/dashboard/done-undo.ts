@@ -9,6 +9,11 @@ import type { KeyValueStore } from '@sulo/core/types';
 /** What marking a task needs from the app: a compare-and-set write to the current account. */
 export interface UpdateUser {
   updateUser: <K extends keyof UserData>(name: K, change: (value: UserData[K]) => UserData[K]) => Promise<boolean>;
+  /**
+   * A mark is settled: done once its Urungkan window ended (or a newer mark took over), not done when unchecked.
+   * The app may tick SIKOLA's completion then (write/completion.ts); an undone mark never reaches it.
+   */
+  doneSettled?: (eventId: number, done: boolean) => void;
 }
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -57,7 +62,10 @@ export function useDoneUndo(actions: UpdateUser, d: DashMessages, today: string,
       void actions.updateUser('taskState', (m) => markDone(m, eventId));
       void bumpUsage(store, today, 'tasksMarkedDone');
       // A newer mark takes over the toast; the previous row's window ends now.
-      if (latest.current !== null && latest.current !== eventId) leave(latest.current);
+      if (latest.current !== null && latest.current !== eventId) {
+        actions.doneSettled?.(latest.current, true);
+        leave(latest.current);
+      }
       latest.current = eventId;
       dispatch({ kind: 'mark', eventId });
       setJustCleared(lastPending);
@@ -70,7 +78,10 @@ export function useDoneUndo(actions: UpdateUser, d: DashMessages, today: string,
             dispatch({ kind: 'undo' });
           },
           timeout: () => {
-            if (latest.current === eventId) latest.current = null;
+            if (latest.current === eventId) {
+              latest.current = null;
+              actions.doneSettled?.(eventId, true);
+            }
             leave(eventId);
           },
         }),
@@ -80,7 +91,13 @@ export function useDoneUndo(actions: UpdateUser, d: DashMessages, today: string,
   );
 
   /** Unchecking a done task is not an undo: it simply marks it pending again. */
-  const unmark = useCallback((eventId: number) => void actions.updateUser('taskState', (m) => undoDone(m, eventId)), [actions]);
+  const unmark = useCallback(
+    (eventId: number) => {
+      void actions.updateUser('taskState', (m) => undoDone(m, eventId));
+      actions.doneSettled?.(eventId, false);
+    },
+    [actions],
+  );
 
   return { lingering: new Set(state.lingering), collapsing, mark, unmark, justCleared };
 }

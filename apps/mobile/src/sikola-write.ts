@@ -4,6 +4,7 @@
 // Nothing here runs in "Lihat data terakhir" or in pnpm mobile:web.
 
 import type { Platform } from '@sulo/core/platform';
+import { completionToSikola, type CompletionResult } from '@sulo/core/write/completion';
 import { markNotificationReadOnSikola, type NoteReadResult } from '@sulo/core/write/notification-read';
 import { isReadOnly } from './read-only';
 import { sikolaWriter } from './sync';
@@ -14,4 +15,10 @@ const offline = (): boolean => (__SULO_WEB_FAKE__ && import.meta.env.MODE === 'w
 export async function noteOpened(platform: Platform, entryId: string): Promise<NoteReadResult> {
   if (offline()) return 'skipped';
   return markNotificationReadOnSikola({ writer: sikolaWriter(platform), store: platform.store, clock: platform.clock }, entryId).catch(() => 'failed' as const);
+}
+
+/** A done mark settled: tick or untick the activity's manual completion on SIKOLA, when the user chose so. Never throws. */
+export async function doneSettled(platform: Platform, eventId: number, done: boolean): Promise<CompletionResult> {
+  if (offline()) return 'skipped';
+  return completionToSikola({ writer: sikolaWriter(platform), store: platform.store, clock: platform.clock }, eventId, done).catch(() => 'failed' as const);
 }

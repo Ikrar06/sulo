@@ -14,6 +14,7 @@ import { localParts } from '@sulo/core/reminders/zoned';
 import { loadDashboardData, type DashboardData } from '@sulo/core/view/dashboard-data';
 import { buildPopupView } from '@sulo/core/view/popup-view';
 import { scheduleReminders, SCHEDULED_KEY } from '../reminders';
+import { doneSettled } from '../sikola-write';
 import { SHOWN_LOG_KEY } from '@sulo/core/reminders/shown-log';
 
 export const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -23,6 +24,8 @@ export interface MobileActions {
   setPrefs: (patch: Partial<Prefs>) => Promise<void>;
   /** Opens a web address in the phone's browser (SIKOLA, Google Calendar, forms). */
   openExternal: (url: string) => void;
+  /** A done mark settled (packages/ui done-undo.ts): SIKOLA's completion may follow (write/completion.ts). */
+  doneSettled: (eventId: number, done: boolean) => void;
 }
 
 interface Ctx {
@@ -125,6 +128,7 @@ export function MobileDataProvider({ platform, children }: { platform: Platform;
       },
       // Capacitor hands web addresses outside the app to the system browser.
       openExternal: (url) => void window.open(url, '_blank', 'noopener,noreferrer'),
+      doneSettled: (eventId, done) => void doneSettled(platform, eventId, done),
     }),
     [platform],
   );

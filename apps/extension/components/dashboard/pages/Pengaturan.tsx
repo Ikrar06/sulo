@@ -21,6 +21,10 @@ import { BugReport } from '@sulo/ui/dashboard/BugReport';
 import { NeosiaSettings } from '../NeosiaSettings';
 import { SipakamaseSettings } from '../SipakamaseSettings';
 import type { PageProps } from '../types';
+import { sikolaWriteWords } from '@sulo/core/i18n/sikola-write';
+import { writeAllowed } from '@sulo/core/moodle/write-calls';
+import { readRemoteConfig } from '@sulo/core/remote/remote-config';
+import type { RemoteConfig } from '@sulo/core/types';
 
 /** Development builds only: the branch is false in production, so the module is never bundled. */
 const DevDiagnostics = import.meta.env.MODE === 'development' ? lazy(() => import('../DevDiagnostics')) : null;
@@ -55,6 +59,14 @@ export function PengaturanPage({ d, data, actions, route }: PageProps) {
   const [nickname, setNickname] = useState(prefs.nickname);
   const [tested, setTested] = useState(false);
   const [wipeOpen, setWipeOpen] = useState(false);
+  // "Di SIKOLA" (owner decision 9 Dec 2026): a choice shows only while the maintainer has its write feature on.
+  const [config, setConfig] = useState<RemoteConfig | null>(null);
+  useEffect(() => {
+    void readRemoteConfig(local).then(setConfig).catch(() => setConfig(null));
+  }, []);
+  const sw = sikolaWriteWords(locale);
+  const completionOn = config !== null && writeAllowed(config, 'completion');
+  const calendarOn = config !== null && writeAllowed(config, 'calendar');
   const year = Number(new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric' }).format(new Date(data.now * 1000)));
   const years = Array.from({ length: 12 }, (_, i) => year - i);
 
@@ -216,6 +228,27 @@ export function PengaturanPage({ d, data, actions, route }: PageProps) {
           </SwitchRow>
         ))}
       </Card>
+
+      {(completionOn || calendarOn) && (
+        <Card id="set-sikola" title={sw.title}>
+          {completionOn && (
+            <>
+              <SwitchRow checked={prefs.doneToSikola} onChange={(v) => void actions.setPrefs({ doneToSikola: v })}>
+                {sw.completion}
+              </SwitchRow>
+              <p className="mb-2 max-w-[68ch] text-[12px] leading-normal text-muted-foreground">{sw.completionHelp}</p>
+            </>
+          )}
+          {calendarOn && (
+            <>
+              <SwitchRow checked={prefs.ownToSikolaCalendar} onChange={(v) => void actions.setPrefs({ ownToSikolaCalendar: v })}>
+                {sw.calendar}
+              </SwitchRow>
+              <p className="max-w-[68ch] text-[12px] leading-normal text-muted-foreground">{sw.calendarHelp}</p>
+            </>
+          )}
+        </Card>
+      )}
 
       <Card id="set-kalender" title={t.sections.kalender}>
         <p className="mb-2 max-w-[68ch] text-[12px] leading-normal text-muted-foreground">{t.calendarHelp}</p>

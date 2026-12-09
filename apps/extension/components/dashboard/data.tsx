@@ -31,6 +31,8 @@ export interface DashboardActions {
   send: (message: Message) => Promise<unknown>;
   sync: (forceCourseList?: boolean) => Promise<SyncOutcome | null>;
   openTab: (url: string) => void;
+  /** A done mark settled (packages/ui done-undo.ts): SIKOLA's completion may follow (write/completion.ts). */
+  doneSettled: (eventId: number, done: boolean) => void;
 }
 
 interface Ctx {
@@ -97,6 +99,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         }
       },
       openTab: (url) => void browser.tabs.create({ url }),
+      doneSettled: (eventId, done) => void browser.runtime.sendMessage({ type: 'task/doneSettled', eventId, done } satisfies Message).catch(() => undefined),
     }),
     [],
   );
