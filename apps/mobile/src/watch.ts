@@ -16,9 +16,19 @@ export interface WatchState {
   lockOffered: boolean;
   /** The sleep help was closed; it shows once. */
   sleepHelpDismissed: boolean;
+  /** The offer to turn watching on after a session ended was answered; it shows once. */
+  expiredOfferAnswered: boolean;
 }
 
-export const DEFAULT_WATCH: WatchState = { enabled: false, lockOffered: false, sleepHelpDismissed: false };
+export const DEFAULT_WATCH: WatchState = { enabled: false, lockOffered: false, sleepHelpDismissed: false, expiredOfferAnswered: false };
+
+/**
+ * The session ended while watching was off: offer it once (user feedback, Dec 2026).
+ * Never while the maintainer has watching off, never twice.
+ */
+export function offersWatchAfterExpiry(watch: WatchState, remoteEnabled: boolean, expired: boolean): boolean {
+  return expired && remoteEnabled && !watch.enabled && !watch.expiredOfferAnswered;
+}
 
 export async function readWatch(platform: Platform): Promise<WatchState> {
   return { ...DEFAULT_WATCH, ...((await platform.store.get<Partial<WatchState>>(WATCH_KEY)) ?? {}) };

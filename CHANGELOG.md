@@ -8,6 +8,8 @@ User-facing changes to Sulo. The format follows [Keep a Changelog](https://keepa
 
 - **Home-screen widgets on Android.** "Upcoming tasks" lists up to five of your nearest unfinished tasks with their course and the time left, in the app's urgency colours; it shows more rows the taller you make it. "Task focus" shows the most urgent task like the big card on the overview: its course, the time left in large type, the due date and an Open button, with the mascot sounding the alarm once it is late. Tapping a task opens it in Sulo. The widgets show what the app last loaded and make no request of their own. Signing out or switching to another SIKOLA account clears them, and they stay empty while the app lock is on.
 
+- **An offer to keep your session.** When your SIKOLA session ends while "Watch for new tasks" (on iPhone, "Keep the SIKOLA session") is off, the phone offers once, under Sign in again, to turn it on. Either answer ends the offer; the switch stays in Settings.
+
 ### Changed
 
 - **Update news reaches the phone sooner.** Opening the app reads Sulo's public settings again once the last read is over an hour old (it was six hours), so a new version is announced the same day. The academic calendar still waits six hours.
