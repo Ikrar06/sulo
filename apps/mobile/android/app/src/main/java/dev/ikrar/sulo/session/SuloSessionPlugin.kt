@@ -166,6 +166,8 @@ class SuloSessionPlugin : Plugin() {
             "torchOff" to AttendanceActivity.EXTRA_TORCH_OFF, "opening" to AttendanceActivity.EXTRA_OPENING,
         )) call.getString(key)?.let { intent.putExtra(extra, it) }
         call.getString("cmid")?.let { intent.putExtra(AttendanceActivity.EXTRA_CMID, it) }
+        // Only a scanned code goes straight to SIKOLA, and only when the app says the config opened it.
+        if (call.getBoolean("direct", false) == true && call.getString("cmid") == null) intent.putExtra(AttendanceActivity.EXTRA_DIRECT, true)
         startActivityForResult(call, intent, "onAttendanceResult")
         @Suppress("DEPRECATION")
         if (android.os.Build.VERSION.SDK_INT < 34) activity.overridePendingTransition(dev.ikrar.sulo.R.anim.sulo_slide_up, dev.ikrar.sulo.R.anim.sulo_stay)

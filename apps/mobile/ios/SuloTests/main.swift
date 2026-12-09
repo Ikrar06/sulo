@@ -278,5 +278,14 @@ do {
     check(SikolaRequest.withSesskey(read, sesskey: "SESSKEY1234") == read, "write: a read body is left as it is")
 }
 
+// "Presensi langsung": only the status and the address of the answer count.
+check(AttendanceVisit.direct(status: 303, location: "\(base)/mod/attendance/view.php?id=12") == .landed("12"), "direct: landed")
+check(AttendanceVisit.direct(status: 302, location: "/mod/attendance/view.php?id=12") == .landed("12"), "direct: relative landed")
+check(AttendanceVisit.direct(status: 303, location: "\(base)/login/index.php") == .login, "direct: login")
+for (status, to) in [(200, nil), (200, "\(base)/mod/attendance/view.php?id=12"), (303, nil), (303, "https://example.org/mod/attendance/view.php?id=12"),
+                     (303, "\(base)/mod/attendance/attendance.php?sessid=7"), (303, "\(base)/my/"), (500, nil), (303, "\(base)/mod/attendance/view.php?id=0")] as [(Int, String?)] {
+    check(AttendanceVisit.direct(status: status, location: to) == .showPage, "direct: page for \(status) \(to ?? "-")")
+}
+
 print("ios-test: \(count - failures) dari \(count) lolos")
 exit(failures == 0 ? 0 : 1)

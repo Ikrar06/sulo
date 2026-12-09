@@ -357,6 +357,25 @@ enum AttendanceVisit {
         return isNumber(String(id)) ? String(id) : nil
     }
 
+    /** What one direct request for a scanned code ended in (owner decision, 9 Dec 2026; Android AttendanceVisit.Direct). */
+    enum Direct: Equatable {
+        /** SIKOLA sent the student on to the activity's page. */
+        case landed(String)
+        /** SIKOLA wants a sign-in: the session ended. */
+        case login
+        /** Anything else: SIKOLA's own page shows it. */
+        case showPage
+    }
+
+    /** Reads only the status and the address of SIKOLA's answer to the scanned code, never the page. */
+    static func direct(status: Int, location: String?) -> Direct {
+        guard (300...399).contains(status), let location,
+              let base = URL(string: Sikola.origin + "/"),
+              let to = URL(string: location.trimmingCharacters(in: .whitespaces), relativeTo: base)?.absoluteString else { return .showPage }
+        if isLogin(to) { return .login }
+        return landedOn(to).map(Direct.landed) ?? .showPage
+    }
+
     /** The attendance page of one activity, for typing a code by hand; nil for anything but a number. */
     static func viewURL(_ cmid: String?) -> String? {
         guard let cmid, isNumber(cmid) else { return nil }

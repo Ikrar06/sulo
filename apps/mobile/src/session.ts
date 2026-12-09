@@ -67,7 +67,7 @@ export interface SuloSessionPlugin {
    * typed by hand). Answers how the screen ended and, after a page, the activity SIKOLA landed on; never the
    * scanned code or anything the page said.
    */
-  attendance(options: AttendanceLabels & { cmid?: string }): Promise<{ status: 'visited' | 'cancelled' | 'no_camera' | 'login_required' | 'busy'; cmid?: string | null }>;
+  attendance(options: AttendanceLabels & { cmid?: string; direct?: boolean }): Promise<{ status: 'visited' | 'cancelled' | 'no_camera' | 'login_required' | 'busy'; cmid?: string | null }>;
   status(): Promise<{ status: SessionStatus }>;
   /**
    * The session is over for sure: core asked twice and SIKOLA said "log in"

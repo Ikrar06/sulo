@@ -97,8 +97,10 @@ public class SuloSessionPlugin: CAPPlugin, CAPBridgedPlugin {
             torchOff: call.getString("torchOff") ?? "", opening: call.getString("opening") ?? ""
         )
         let cmid = call.getString("cmid")
+        // Only a scanned code goes straight to SIKOLA, and only when the app says the config opened it.
+        let direct = call.getBool("direct") ?? false
         DispatchQueue.main.async {
-            let screen = AttendanceViewController(labels: labels, cmid: cmid) { status, landed in
+            let screen = AttendanceViewController(labels: labels, cmid: cmid, direct: direct) { status, landed in
                 call.resolve(["status": status.rawValue, "cmid": landed ?? NSNull()])
             }
             self.bridge?.viewController?.present(screen, animated: true)

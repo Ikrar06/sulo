@@ -14,6 +14,7 @@ import { EMPTY_PRESENSI } from '@sulo/core/presensi/types';
 import { scanConfirm } from '@sulo/core/presensi/scan-result';
 import { attendanceScanAllowed } from '@sulo/core/remote/attendance-scan';
 import { readRemoteConfig } from '@sulo/core/remote/remote-config';
+import { writeAllowed } from '@sulo/core/moodle/write-calls';
 import { localParts } from '@sulo/core/reminders/zoned';
 import { currentUser, readUser } from '@sulo/core/storage';
 import { useI18n } from '@sulo/ui/i18n';
@@ -81,7 +82,10 @@ export function useAttendanceScan(go: (s: Screen) => void) {
       setLine('');
       try {
         const labels = { close: w.close, offline: w.offline, scanTitle: w.scanTitle, hint: w.hint, notSikola: w.notSikola, torchOn: w.torchOn, torchOff: w.torchOff, opening: w.opening };
-        const result = await SuloSession.attendance(cmid === undefined ? labels : { ...labels, cmid: String(cmid) });
+        // "Presensi langsung" (owner decision 9 Dec 2026): a scanned code goes straight to SIKOLA from the native
+        // screen, only while the config opens write.attendance; a code typed by hand always opens SIKOLA's page.
+        const direct = cmid === undefined && writeAllowed(await readRemoteConfig(platform.store), 'attendance');
+        const result = await SuloSession.attendance(cmid === undefined ? { ...labels, direct } : { ...labels, cmid: String(cmid) });
         if (result.status === 'cancelled') return;
         if (result.status !== 'visited') return setLine(result.status === 'login_required' ? w.loginRequired : result.status === 'no_camera' ? w.noCamera : w.busy);
         // Which course SIKOLA landed on, from the activity ids the recap already knows.
