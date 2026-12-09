@@ -15,7 +15,7 @@ const task = (eventId: number, cmId: number | null, module = 'assign'): Task => 
 
 function writer(outcome: WriteOutcome = { kind: 'ok', data: { status: true } }) {
   const sent: MoodleCall[] = [];
-  const w: MoodleWriter = { callWrite: async (call) => (sent.push(call), outcome) };
+  const w: Pick<MoodleWriter, 'callWrite'> = { callWrite: async (call) => (sent.push(call), outcome) };
   return { w, sent };
 }
 

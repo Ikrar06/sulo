@@ -20,7 +20,8 @@ import { COURSE_REPORT_PATH, isReadOnlyCourseReportUrl } from '../tasks/course-g
 import { DAILY_BUDGET, DAILY_CALL_BUDGET, SEND_NOSESSIONUPDATE } from './limits';
 import { batchResponseSchema, topLevelErrorSchema } from './schemas';
 import { readSession, writeSession } from './session';
-import { SESSKEY_FORM_MARKER, checkWrite, writeAllowed } from './write-calls';
+import { SESSKEY_FORM_MARKER, checkWrite, writeAllowed, type WriteFeature } from './write-calls';
+import { ASSIGN_VIEW, UPLOAD_PATH, checkSubmitStep, editSubmissionPath, type SubmitStep } from '../write/submission-form';
 import { readPending } from '../account/pending';
 import { currentUser } from '../storage';
 
@@ -128,7 +129,25 @@ export type WriteOutcome =
 export interface MoodleWriter {
   /** One allowlisted write, never retried, never in the background (owner decision 9 Dec 2026). */
   callWrite(call: MoodleCall, options: WriteOptions): Promise<WriteOutcome>;
+  /**
+   * One step of "Kumpulkan dari Sulo" through SIKOLA's own submission form
+   * (write/submission-form.ts): the form page, one upload into its draft area,
+   * or the form saved. Same gates as callWrite, under the `submit` switch.
+   */
+  submitStep(step: SubmitStep, options: WriteOptions): Promise<SubmitOutcome>;
 }
+
+export type SubmitOutcome =
+  /** The form page (step `form`). */
+  | { kind: 'page'; html: string }
+  /** The upload's JSON answer (step `upload`). */
+  | { kind: 'json'; data: unknown }
+  /** SIKOLA moved on after the save (it redirects when the form was taken); verified by reading the form again. */
+  | { kind: 'redirected' }
+  /** SIKOLA showed the form again after the save: it was not taken. */
+  | { kind: 'form_again' }
+  | { kind: 'account_mismatch' }
+  | TransportFailure;
 
 export interface MoodleClient {
   callBatch(calls: readonly MoodleCall[], options?: RequestOptions): Promise<BatchOutcome>;
@@ -193,6 +212,14 @@ export function createMoodleClient(input: MoodleClientDeps): MoodleClient & Mood
         await noteSessionAge(deps, outcome.kind);
         return outcome;
       }),
+    submitStep: (step, options) =>
+      enqueue(async () => {
+        const outcome = await executeSubmitStep(deps, step, options);
+        const status = outcome.kind === 'page' || outcome.kind === 'json' || outcome.kind === 'redirected' || outcome.kind === 'form_again' || outcome.kind === 'account_mismatch' ? outcome.kind : statusOf(outcome);
+        await recordTech(deps.store, { at: deps.clock.now(), fn: `submit:${step.kind}`, status }).catch(() => undefined);
+        await noteSessionAge(deps, outcome.kind === 'page' || outcome.kind === 'json' ? 'ok' : outcome.kind);
+        return outcome;
+      }),
     fetchPage: (path, options = {}) =>
       enqueue(async () => {
         const outcome = await executePage(deps, path, options);
@@ -247,21 +274,31 @@ async function executeBatch(deps: ResolvedDeps, calls: readonly MoodleCall[], op
   return outcome;
 }
 
-async function executeWrite(deps: ResolvedDeps, call: MoodleCall, options: WriteOptions): Promise<WriteOutcome> {
+/**
+ * Before any write: only the user's own tap, the feature's remote switch, no
+ * account waiting for the user's answer, and SIKOLA itself naming the same
+ * account in a separate session call. Null when the write may go.
+ */
+async function writerGate(deps: ResolvedDeps, feature: WriteFeature, options: WriteOptions): Promise<{ kind: 'account_mismatch' } | { kind: 'invalid_sesskey' } | TransportFailure | null> {
   // Only the user's own tap; the type says so, and so does this check for callers outside TypeScript.
   if (options.source !== 'manual') return refused('NOT_ALLOWLISTED');
-  const feature = checkWrite(call);
-  if (feature === null) return refused('NOT_ALLOWLISTED');
   if (!writeAllowed(await readRemoteConfig(deps.store), feature)) return refused('DISABLED_REMOTELY');
   // Data is locked per account (hard rule 10): never write while another account waits for the user's answer.
   if ((await readPending(deps.store)) !== null || (await currentUser(deps.store)) !== options.expectUser) return { kind: 'account_mismatch' };
-
-  // First: who is signed in. Alone, so nothing is written for the wrong account.
+  // Who is signed in, asked alone, so nothing is written for the wrong account.
   const who = await executeBatch(deps, [calls.sessionTimeRemaining()], { source: 'manual' });
   if (who.kind !== 'ok') return who;
   const session = who.results[0];
   const userid = session?.ok ? (session.data as { userid?: unknown }).userid : undefined;
-  if (userid !== options.expectUser) return { kind: 'account_mismatch' };
+  return userid === options.expectUser ? null : { kind: 'account_mismatch' };
+}
+
+async function executeWrite(deps: ResolvedDeps, call: MoodleCall, options: WriteOptions): Promise<WriteOutcome> {
+  if (options.source !== 'manual') return refused('NOT_ALLOWLISTED');
+  const feature = checkWrite(call);
+  if (feature === null) return refused('NOT_ALLOWLISTED');
+  const blocked = await writerGate(deps, feature, options);
+  if (blocked) return blocked;
 
   const gate = await checkGates(deps);
   if (gate) return gate;
@@ -291,6 +328,51 @@ function withFormSesskey(args: Record<string, unknown>, sesskey: string): Record
   if (form.get('sesskey') !== SESSKEY_FORM_MARKER) return args;
   form.set('sesskey', sesskey);
   return { ...args, formdata: form.toString() };
+}
+
+/** The sesskey in place of the marker, in the extension; the phone's native side does it there. */
+const fillSesskey = (deps: ResolvedDeps, value: string, sesskey: string): string => (deps.nativeFormSesskey || value !== SESSKEY_FORM_MARKER ? value : sesskey);
+
+async function executeSubmitStep(deps: ResolvedDeps, step: SubmitStep, options: WriteOptions): Promise<SubmitOutcome> {
+  if (options.source !== 'manual' || !checkSubmitStep(step)) return refused('NOT_ALLOWLISTED');
+  const blocked = await writerGate(deps, 'submit', options);
+  if (blocked) return blocked.kind === 'invalid_sesskey' ? { kind: 'bad_response', detail: 'invalid sesskey' } : blocked;
+  const gate = await checkGates(deps);
+  if (gate) return gate;
+  const sesskey = await deps.getSesskey();
+  if (!sesskey) return refused('NO_SESSKEY');
+  const manual = { source: 'manual' as const };
+
+  if (step.kind === 'form') {
+    const sent = await send(deps, editSubmissionPath(step.cmid), { method: 'GET' }, manual, 0);
+    if (sent.kind !== 'response') return sent;
+    const page = await interpretPage(sent.response);
+    if (page.kind === 'login_required') return settleLogin(deps, page, manual);
+    return page.kind === 'ok' ? { kind: 'page', html: page.html } : page;
+  }
+
+  if (step.kind === 'upload') {
+    const body = new FormData();
+    body.append('repo_upload_file', new Blob([step.file.bytes as Uint8Array<ArrayBuffer>], { type: step.file.type || 'application/octet-stream' }), step.file.name);
+    for (const [k, v] of step.fields) body.append(k, fillSesskey(deps, v, sesskey));
+    const sent = await send(deps, UPLOAD_PATH, { method: 'POST', body }, manual, 0);
+    if (sent.kind !== 'response') return sent;
+    const r = sent.response;
+    if (isRedirect(r)) return settleLogin(deps, { kind: 'login_required', why: 'upload_redirect' }, manual);
+    if (!r.ok) return { kind: 'http_error', status: r.status };
+    try {
+      return { kind: 'json', data: await r.json() };
+    } catch {
+      return { kind: 'bad_response', detail: 'upload answer not json' };
+    }
+  }
+
+  const form = new URLSearchParams(step.body);
+  form.set('sesskey', fillSesskey(deps, form.get('sesskey') ?? '', sesskey));
+  const sent = await send(deps, ASSIGN_VIEW, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() }, manual, 0);
+  if (sent.kind !== 'response') return sent;
+  if (isRedirect(sent.response)) return { kind: 'redirected' };
+  return sent.response.ok ? { kind: 'form_again' } : { kind: 'http_error', status: sent.response.status };
 }
 
 async function executePage(deps: ResolvedDeps, pathAndQuery: string, options: RequestOptions): Promise<PageOutcome> {

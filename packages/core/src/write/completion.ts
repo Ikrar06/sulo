@@ -17,7 +17,7 @@ import type { Clock, KeyValueStore } from '../types';
 
 export type CompletionResult = 'sent' | 'skipped' | 'refused' | 'failed';
 
-export async function completionToSikola(deps: { writer: MoodleWriter; store: KeyValueStore; clock: Clock }, eventId: number, done: boolean): Promise<CompletionResult> {
+export async function completionToSikola(deps: { writer: Pick<MoodleWriter, 'callWrite'>; store: KeyValueStore; clock: Clock }, eventId: number, done: boolean): Promise<CompletionResult> {
   const { writer, store } = deps;
   const user = await currentUser(store);
   if (user === null) return 'skipped';

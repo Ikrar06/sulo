@@ -23,7 +23,7 @@ const note = (id: string, notificationId: number, read: boolean): ChangeLogEntry
 
 function fakeWriter(outcome: WriteOutcome = { kind: 'ok', data: { notificationid: 1 } }) {
   const sent: { call: MoodleCall; options: WriteOptions }[] = [];
-  const writer: MoodleWriter = {
+  const writer: Pick<MoodleWriter, 'callWrite'> = {
     callWrite: async (call, options) => {
       sent.push({ call, options });
       return outcome;

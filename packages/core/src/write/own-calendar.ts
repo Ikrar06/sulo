@@ -20,7 +20,7 @@ import { userEventForm } from './calendar-form';
 export type OwnCalendarResult = 'sent' | 'skipped' | 'refused' | 'failed';
 
 interface Deps {
-  writer: MoodleWriter;
+  writer: Pick<MoodleWriter, 'callWrite'>;
   store: KeyValueStore;
   clock: Clock;
 }

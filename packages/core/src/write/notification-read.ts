@@ -21,7 +21,7 @@ export function unreadNotificationOf(entry: Pick<ChangeLogEntry, 'change'>): Kep
   return c.notification.read ? null : c.notification;
 }
 
-export async function markNotificationReadOnSikola(deps: { writer: MoodleWriter; store: KeyValueStore; clock: Clock }, entryId: string): Promise<NoteReadResult> {
+export async function markNotificationReadOnSikola(deps: { writer: Pick<MoodleWriter, 'callWrite'>; store: KeyValueStore; clock: Clock }, entryId: string): Promise<NoteReadResult> {
   const { writer, store, clock } = deps;
   const user = await currentUser(store);
   if (user === null) return 'skipped';

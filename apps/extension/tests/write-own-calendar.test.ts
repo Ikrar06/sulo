@@ -22,7 +22,7 @@ const own = (patch: Partial<OwnTask> = {}): OwnTask => ({ id: -5, title: 'Presen
 function writer(opts: { shift?: number; fail?: WriteOutcome } = {}) {
   const sent: MoodleCall[] = [];
   let next = 900;
-  const w: MoodleWriter = {
+  const w: Pick<MoodleWriter, 'callWrite'> = {
     callWrite: async (call) => {
       sent.push(call);
       if (opts.fail) return opts.fail;
