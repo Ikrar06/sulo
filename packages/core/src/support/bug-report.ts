@@ -22,7 +22,8 @@ export function browserName(userAgent: string): string {
 const iso = (at: UnixSeconds | null) => (at === null ? '-' : new Date(at * 1000).toISOString().replace('.000Z', 'Z'));
 
 /** The outcome without its counts or ids: just what happened. */
-const outcomeOf = (o: SyncOutcome | null) => (o === null ? '-' : o.status === 'skipped' ? `skipped:${o.reason}` : o.status);
+const outcomeOf = (o: SyncOutcome | null) =>
+  o === null ? '-' : o.status === 'skipped' ? `skipped:${o.reason}` : o.status === 'parser_broken' ? `parser_broken:${o.where}` : o.status === 'sikola_action_needed' ? `sikola_action_needed:${o.code}` : o.status;
 
 export function buildBugReport(input: {
   version: string;
