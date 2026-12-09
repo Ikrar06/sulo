@@ -9,7 +9,7 @@ const id = {
   completion: 'Centang juga di SIKOLA',
   completionHelp: 'Tugas yang kamu tandai selesai di Sulo ikut dicentang di SIKOLA, kalau aktivitasnya memakai centang manual. Dosen bisa melihat centang ini.',
   calendar: 'Masukkan tugas sendiri ke kalender SIKOLA',
-  calendarHelp: 'Tugas yang kamu tambahkan sendiri dan punya tenggat ikut masuk kalender pribadi SIKOLA. Hanya kamu yang bisa melihatnya.',
+  calendarHelp: 'Mulai sekarang, tugas yang kamu tambahkan atau ubah sendiri dan punya tenggat ikut masuk kalender pribadi SIKOLA. Hanya kamu yang bisa melihatnya.',
 };
 
 const en: typeof id = {
@@ -17,7 +17,7 @@ const en: typeof id = {
   completion: 'Tick it on SIKOLA too',
   completionHelp: 'A task you mark done in Sulo is also ticked on SIKOLA when the activity uses a manual tick. Lecturers can see this tick.',
   calendar: 'Add your own tasks to the SIKOLA calendar',
-  calendarHelp: 'Tasks you add yourself that have a due time also go into your private SIKOLA calendar. Only you can see them.',
+  calendarHelp: 'From now on, tasks you add or edit yourself that have a due time also go into your private SIKOLA calendar. Only you can see them.',
 };
 
 export type SikolaWriteWords = typeof id;

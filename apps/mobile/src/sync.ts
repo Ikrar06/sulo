@@ -37,6 +37,7 @@ export function sikolaClient(platform: Platform, options: { userInitiated: boole
     baseUrl: SIKOLA_ORIGIN,
     // The real sesskey never reaches JavaScript; SuloSession inserts it.
     getSesskey: async () => NATIVE_SESSKEY,
+    nativeFormSesskey: true,
     noSessionUpdate: !options.userInitiated,
     ...(options.dailyBudget !== undefined ? { dailyBudget: options.dailyBudget } : {}),
     // Every build since 26 Nov 2026 (owner's decision, docs/ios/PENJAGA-SESI.md A2): the Diagnostik screen shows it.

@@ -5,6 +5,7 @@ import { createBrowserStore } from '@/src/platform/store';
 import { systemClock } from '@sulo/core/clock';
 import type { Message } from '@/lib/messages';
 import { writePrefs, type Prefs } from '@sulo/core/prefs';
+import { ownTaskChanges } from '@sulo/core/write/own-calendar';
 import { currentUser, readUser, writeUserIfCurrent, type UserData } from '@sulo/core/storage';
 import type { SyncOutcome } from '@sulo/core/types';
 import { loadDashboardData, type DashboardData } from '@sulo/core/view/dashboard-data';
@@ -79,7 +80,15 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       updateUser: async (name, change) => {
         const userId = await currentUser(local);
         if (userId === null || (await readPending(local))) return false;
-        return writeUserIfCurrent(local, userId, name, change(await readUser(local, userId, name)));
+        const before = await readUser(local, userId, name);
+        const after = change(before);
+        const written = await writeUserIfCurrent(local, userId, name, after);
+        // The user added, edited or deleted a task: SIKOLA's calendar may follow (write/own-calendar.ts, in the background).
+        if (written && name === 'ownTasks') {
+          const changes = ownTaskChanges(before as UserData['ownTasks'], after as UserData['ownTasks']);
+          if (changes.length > 0) void browser.runtime.sendMessage({ type: 'own/changed', changes } satisfies Message).catch(() => undefined);
+        }
+        return written;
       },
       setPrefs: async (patch) => {
         await writePrefs(local, patch);

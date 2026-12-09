@@ -1,9 +1,20 @@
 import { z } from 'zod';
 import type { RecordedFile } from './recorder';
 import { isValidSesskey } from '@sulo/core/sesskey';
+import { OWN_TITLE_MAX, type OwnTask } from '@sulo/core/tasks/own';
 
 // Messages between content script, popup, recorder page and service worker.
 // Every incoming message is validated before use.
+
+const ownTaskSchema = z
+  .object({
+    id: z.number().int().negative(),
+    title: z.string().min(1).max(OWN_TITLE_MAX),
+    courseId: z.number().int().nonnegative().nullable(),
+    dueAt: z.number().int().nonnegative().nullable(),
+    createdAt: z.number().int().nonnegative(),
+  })
+  .strict() as unknown as z.ZodType<OwnTask>;
 
 export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('sesskey/found'), sesskey: z.string().refine(isValidSesskey) }),
@@ -35,6 +46,8 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('note/opened'), entryId: z.string().min(1).max(200) }),
   // A done mark settled: tick or untick SIKOLA's manual completion when the user chose so (write/completion.ts).
   z.object({ type: z.literal('task/doneSettled'), eventId: z.number().int(), done: z.boolean() }),
+  // The user added, edited or deleted added tasks: SIKOLA's calendar follows when they chose so (write/own-calendar.ts).
+  z.object({ type: z.literal('own/changed'), changes: z.array(z.tuple([ownTaskSchema.nullable(), ownTaskSchema.nullable()])).min(1).max(50) }),
   z.object({ type: z.literal('task/grade'), cmid: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),
   /** "Lihat nilai" on one course (the history lists): its grade report, one page for all its assignments. */
   z.object({ type: z.literal('course/grades'), courseId: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),

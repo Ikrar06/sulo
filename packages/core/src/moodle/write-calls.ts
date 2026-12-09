@@ -29,6 +29,14 @@ export function writeAllowed(config: Pick<RemoteConfig, 'enabled' | 'write'>, fe
 
 const id = z.number().int().positive();
 
+/**
+ * What a calendar form carries where its sesskey goes until the gateway sends
+ * it: the extension's client puts the real sesskey there; on the phone it stays,
+ * and only the native side (Kotlin SikolaRequest.withSesskey, Swift
+ * SikolaRules.withSesskey) replaces it, so the sesskey never reaches JavaScript.
+ */
+export const SESSKEY_FORM_MARKER = 'SESSKEYNATIVE';
+
 /** The calendar form, as Moodle's own "New event" dialog posts it: a user event only, never a course, group or site one. */
 const calendarFormData = z
   .string()

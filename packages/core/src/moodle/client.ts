@@ -20,7 +20,7 @@ import { COURSE_REPORT_PATH, isReadOnlyCourseReportUrl } from '../tasks/course-g
 import { DAILY_BUDGET, DAILY_CALL_BUDGET, SEND_NOSESSIONUPDATE } from './limits';
 import { batchResponseSchema, topLevelErrorSchema } from './schemas';
 import { readSession, writeSession } from './session';
-import { checkWrite, writeAllowed } from './write-calls';
+import { SESSKEY_FORM_MARKER, checkWrite, writeAllowed } from './write-calls';
 import { readPending } from '../account/pending';
 import { currentUser } from '../storage';
 
@@ -42,6 +42,12 @@ export interface MoodleClientDeps {
    * outcomes after the fact; never changes what is sent.
    */
   sessionAge?: { success(now: number): Promise<void>; expired(now: number): Promise<void> };
+  /**
+   * Mobile: a calendar form keeps SESSKEY_FORM_MARKER for the native side to
+   * replace (getSesskey there is only a placeholder). Without it, the client
+   * puts the real sesskey in the form (the extension).
+   */
+  nativeFormSesskey?: boolean;
   /**
    * Mobile: a login answer alone never ends the session. After `wait()` (a
    * few seconds), one more small batch, core_session_time_remaining alone,
@@ -261,10 +267,11 @@ async function executeWrite(deps: ResolvedDeps, call: MoodleCall, options: Write
   if (gate) return gate;
   const sesskey = await deps.getSesskey();
   if (!sesskey) return refused('NO_SESSKEY');
+  const args = deps.nativeFormSesskey ? call.args : withFormSesskey(call.args, sesskey);
   const sent = await send(
     deps,
     batchPath(sesskey, deps.noSessionUpdate),
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify([{ index: 0, methodname: call.methodname, args: call.args }]) },
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify([{ index: 0, methodname: call.methodname, args }]) },
     { source: 'manual' },
     1,
   );
@@ -275,6 +282,15 @@ async function executeWrite(deps: ResolvedDeps, call: MoodleCall, options: Write
   const result = outcome.results[0];
   if (!result) return { kind: 'bad_response', detail: 'no result' };
   return result.ok ? { kind: 'ok', data: result.data } : { kind: 'write_error', errorcode: result.errorcode };
+}
+
+/** A calendar form with the real sesskey in place of the marker (the extension); other arguments unchanged. */
+function withFormSesskey(args: Record<string, unknown>, sesskey: string): Record<string, unknown> {
+  if (typeof args.formdata !== 'string') return args;
+  const form = new URLSearchParams(args.formdata);
+  if (form.get('sesskey') !== SESSKEY_FORM_MARKER) return args;
+  form.set('sesskey', sesskey);
+  return { ...args, formdata: form.toString() };
 }
 
 async function executePage(deps: ResolvedDeps, pathAndQuery: string, options: RequestOptions): Promise<PageOutcome> {

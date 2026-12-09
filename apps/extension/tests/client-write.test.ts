@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACCOUNT_PENDING_KEY } from '@sulo/core/account/pending';
 import { createMoodleClient, type MoodleClientDeps } from '@sulo/core/moodle/client';
-import { checkWrite, writeAllowed, writeCalls, WRITE_FEATURES } from '@sulo/core/moodle/write-calls';
+import { SESSKEY_FORM_MARKER, checkWrite, writeAllowed, writeCalls, WRITE_FEATURES } from '@sulo/core/moodle/write-calls';
 import { REMOTE_CONFIG_KEY } from '@sulo/core/remote/remote-config';
 import { CURRENT_USER_KEY } from '@sulo/core/storage';
 import { fakeFetch, fixedClock, jsonResponse, memoryStore, type RecordedCall } from './helpers';
@@ -11,7 +11,7 @@ const NOW = 1_794_000_000;
 const ALL_ON = { enabled: true, minIntervalMinutes: 180, message: '', fetchedAt: NOW, write: Object.fromEntries(WRITE_FEATURES.map((f) => [f, { enabled: true }])) };
 const methods = (c: RecordedCall) => (JSON.parse(String(c.init?.body)) as { methodname: string }[]).map((x) => x.methodname);
 
-function setup(initial: Record<string, unknown> = {}, respond?: (call: RecordedCall) => Response) {
+function setup(initial: Record<string, unknown> = {}, respond?: (call: RecordedCall) => Response, extra: Partial<MoodleClientDeps> = {}) {
   const store = memoryStore({ [REMOTE_CONFIG_KEY]: ALL_ON, [CURRENT_USER_KEY]: 7, ...initial });
   const fetch = fakeFetch(
     respond ??
@@ -20,7 +20,7 @@ function setup(initial: Record<string, unknown> = {}, respond?: (call: RecordedC
         return jsonResponse([m === 'core_session_time_remaining' ? { error: false, data: { userid: 7, timeremaining: 100 } } : { error: false, data: { status: true } }]);
       }),
   );
-  const deps: MoodleClientDeps = { fetch, store, clock: fixedClock('2026-12-09', 10, NOW), baseUrl: BASE, getSesskey: async () => 'SESSKEY001' };
+  const deps: MoodleClientDeps = { fetch, store, clock: fixedClock('2026-12-09', 10, NOW), baseUrl: BASE, getSesskey: async () => 'SESSKEY001', ...extra };
   return { client: createMoodleClient(deps), store, fetch };
 }
 
@@ -53,6 +53,17 @@ describe('the write allowlist (owner decision, 9 Dec 2026)', () => {
 });
 
 describe('callWrite', () => {
+  it('puts the real sesskey in a calendar form in the extension, and leaves the marker for the native side of the phone', async () => {
+    const formOf = (c: RecordedCall | undefined) => new URLSearchParams((JSON.parse(String(c?.init?.body)) as { args: { formdata: string } }[])[0]?.args.formdata);
+    const call = writeCalls.createUserEvent(`id=0&eventtype=user&name=x&sesskey=${SESSKEY_FORM_MARKER}`);
+    const ext = setup();
+    await ext.client.callWrite(call, { source: 'manual', expectUser: 7 as never });
+    expect(formOf(ext.fetch.calls[1]).get('sesskey')).toBe('SESSKEY001');
+    const phone = setup({}, undefined, { nativeFormSesskey: true });
+    await phone.client.callWrite(call, { source: 'manual', expectUser: 7 as never });
+    expect(formOf(phone.fetch.calls[1]).get('sesskey')).toBe(SESSKEY_FORM_MARKER);
+  });
+
   it('asks who is signed in first, alone, then sends the one write', async () => {
     const { client, fetch } = setup();
     expect(await client.callWrite(writeCalls.setCompletion(55, true), { source: 'manual', expectUser: 7 as never })).toEqual({ kind: 'ok', data: { status: true } });

@@ -14,7 +14,7 @@ import { localParts } from '@sulo/core/reminders/zoned';
 import { loadDashboardData, type DashboardData } from '@sulo/core/view/dashboard-data';
 import { buildPopupView } from '@sulo/core/view/popup-view';
 import { scheduleReminders, SCHEDULED_KEY } from '../reminders';
-import { doneSettled } from '../sikola-write';
+import { doneSettled, ownTasksChanged } from '../sikola-write';
 import { SHOWN_LOG_KEY } from '@sulo/core/reminders/shown-log';
 
 export const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -121,7 +121,12 @@ export function MobileDataProvider({ platform, children }: { platform: Platform;
       updateUser: async (name, change) => {
         const userId = await currentUser(platform.store);
         if (userId === null || (await readPending(platform.store))) return false;
-        return writeUserIfCurrent(platform.store, userId, name, change(await readUser(platform.store, userId, name)));
+        const before = await readUser(platform.store, userId, name);
+        const after = change(before);
+        const written = await writeUserIfCurrent(platform.store, userId, name, after);
+        // The user added, edited or deleted a task: SIKOLA's calendar may follow (write/own-calendar.ts).
+        if (written && name === 'ownTasks') void ownTasksChanged(platform, before as UserData['ownTasks'], after as UserData['ownTasks']);
+        return written;
       },
       setPrefs: async (patch) => {
         await writePrefs(platform.store, patch);
