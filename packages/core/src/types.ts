@@ -65,8 +65,11 @@ export interface BudgetState {
 }
 
 export interface BackoffState {
+  /** Consecutive failures on the hour ladder (429, 5xx, timeout, third network error). */
   failures: number;
   nextAllowedAt: UnixSeconds;
+  /** Consecutive network errors still on the short minute ladder (absent means 0). */
+  network?: number;
 }
 
 export interface RemoteConfig {
@@ -284,7 +287,9 @@ export type SyncOutcome =
   | { status: 'invalid_sesskey' }
   | { status: 'offline' }
   | { status: 'server_error' }
-  | { status: 'parser_broken'; where: string };
+  | { status: 'parser_broken'; where: string }
+  /** SIKOLA wants the user to finish something there first (a site policy to accept, a profile to complete, a password to change). */
+  | { status: 'sikola_action_needed'; code: string };
 
 // ---------- Settings ----------
 
@@ -326,4 +331,5 @@ export type ConnectionTestResult =
   | 'disabled_remotely'
   | 'offline'
   | 'server_error'
-  | 'parser_broken';
+  | 'parser_broken'
+  | 'sikola_action_needed';

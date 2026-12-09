@@ -67,12 +67,22 @@ describe('backoff in the client', () => {
   it.each([
     ['429', () => new Response('', { status: 429 })],
     ['503', () => new Response('', { status: 503 })],
-    ['network', () => { throw new TypeError('Failed to fetch'); }],
     ['timeout', () => { throw new DOMException('t', 'TimeoutError'); }],
   ])('a %s failure starts a 3 h backoff and blocks the next request', async (_label, respond) => {
     const { client, fetch, store } = setup({}, { fetch: fakeFetch(respond as () => Response) });
     await client.callBatch([sessionCall]);
     expect(store.dump()[BACKOFF_KEY]).toEqual({ failures: 1, nextAllowedAt: NOW + 3 * 3600 });
+    expect(await client.callBatch([sessionCall])).toEqual({ kind: 'refused', reason: 'BACKING_OFF' });
+    expect(fetch.calls).toHaveLength(1);
+  });
+
+  it('a network failure (no answer at all) waits 10 minutes first and blocks the next request', async () => {
+    const offline = () => {
+      throw new TypeError('Failed to fetch');
+    };
+    const { client, fetch, store } = setup({}, { fetch: fakeFetch(offline) });
+    await client.callBatch([sessionCall]);
+    expect(store.dump()[BACKOFF_KEY]).toEqual({ failures: 0, network: 1, nextAllowedAt: NOW + 10 * 60 });
     expect(await client.callBatch([sessionCall])).toEqual({ kind: 'refused', reason: 'BACKING_OFF' });
     expect(fetch.calls).toHaveLength(1);
   });

@@ -75,6 +75,14 @@ export const COURSE_LIST_MIN_GAP_H = 24;
 export const BACKOFF_STEPS_H = [3, 6, 12] as const;
 export const BACKOFF_MAX_H = 24;
 
+/**
+ * A network error (no answer at all, not a timeout) is usually the phone's
+ * own signal dropping, and SIKOLA received nothing. The first two in a row
+ * wait 10 and then 30 minutes; the third joins the hour ladder above
+ * (owner decision, 9 Dec 2026; docs/ATURAN-REQUEST.md rule 5).
+ */
+export const NETWORK_BACKOFF_STEPS_MIN = [10, 30] as const;
+
 /** Remote kill switch. Empty URL means the feature is skipped. */
 export const REMOTE_CONFIG_URL = 'https://ikrar06.github.io/sulo-data/config.json';
 export const REMOTE_CONFIG_MIN_GAP_H = 24;
