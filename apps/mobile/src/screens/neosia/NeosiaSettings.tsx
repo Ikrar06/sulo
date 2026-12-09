@@ -47,7 +47,7 @@ export function NeosiaSettings({ scrollTo, lock = true, lockAvailable = false, o
 
   return (
     <div ref={ref}>
-      <Group title={n.settings.cardTitle} help={n.mobile.gradesHelp}>
+      <Group title={n.settings.cardTitle} help={n.mobile.gradesHelp} more={n.mobile.gradesMore}>
         <Row label={n.mobile.gradesShown}>
           <Toggle checked={prefs.gradesShown} label={n.mobile.gradesShown} onChange={(v) => void actions.setPrefs({ gradesShown: v })} />
         </Row>

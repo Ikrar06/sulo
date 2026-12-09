@@ -30,12 +30,12 @@ export function SikolaWriteSettings() {
   return (
     <Group title={s.title}>
       {completion && (
-        <Row label={s.completion} help={s.completionHelp}>
+        <Row label={s.completion} help={s.completionHelp} more={s.completionMore}>
           <Toggle checked={data.prefs.doneToSikola} label={s.completion} onChange={(v) => void actions.setPrefs({ doneToSikola: v })} />
         </Row>
       )}
       {calendar && (
-        <Row label={s.calendar} help={s.calendarHelp}>
+        <Row label={s.calendar} help={s.calendarHelp} more={s.calendarMore}>
           <Toggle checked={data.prefs.ownToSikolaCalendar} label={s.calendar} onChange={(v) => void actions.setPrefs({ ownToSikolaCalendar: v })} />
         </Row>
       )}

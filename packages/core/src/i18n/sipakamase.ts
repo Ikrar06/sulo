@@ -68,7 +68,8 @@ const id = {
     news: (name: string, to: string) => `Kegiatanmu di Sipakamase berubah: ${name} sekarang ${to}.`,
   },
   remindersSwitch: 'Pengingat MKPK',
-  remindersHelp: 'Notifikasi untuk MKPK yang belum lulus menjelang batas nilai, yang bisa diprogramkan saat KRS dibuka, dan perubahan status kegiatan.',
+  remindersHelp: 'Pengingat batas nilai, KRS, dan perubahan status MKPK.',
+  remindersMore: 'Untuk MKPK yang belum lulus menjelang batas nilai, MKPK yang bisa diprogramkan saat KRS dibuka, dan kegiatan yang statusnya berubah.',
 };
 
 export type SipakamaseWords = typeof id;
@@ -134,7 +135,8 @@ const en: SipakamaseWords = {
     news: (name: string, to: string) => `Your Sipakamase activity changed: ${name} is now ${to}.`,
   },
   remindersSwitch: 'MKPK reminders',
-  remindersHelp: 'Notifications for MKPK courses not passed near the grade deadline, courses you can program when KRS opens, and activity status changes.',
+  remindersHelp: 'Reminders for MKPK grade deadlines, KRS and status changes.',
+  remindersMore: 'For MKPK courses not passed as the grade deadline nears, MKPK courses you can take when KRS opens, and activities whose status changes.',
 };
 
 /** The iPhone keeps the session only when iOS gives the keeper time (B3): nothing promised. */

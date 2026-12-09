@@ -7,17 +7,21 @@ import type { Locale } from './index';
 const id = {
   title: 'Di SIKOLA',
   completion: 'Centang juga di SIKOLA',
-  completionHelp: 'Tugas yang kamu tandai selesai di Sulo ikut dicentang di SIKOLA, kalau aktivitasnya memakai centang manual. Dosen bisa melihat centang ini.',
-  calendar: 'Masukkan tugas sendiri ke kalender SIKOLA',
-  calendarHelp: 'Mulai sekarang, tugas yang kamu tambahkan atau ubah sendiri dan punya tenggat ikut masuk kalender pribadi SIKOLA. Hanya kamu yang bisa melihatnya.',
+  completionHelp: 'Ikut dicentang di SIKOLA. Dosen bisa melihat centangnya.',
+  completionMore: 'Hanya untuk aktivitas yang memakai centang manual. Aktivitas yang selesai otomatis tidak disentuh, dan membatalkan tanda selesai di Sulo ikut membatalkan centangnya.',
+  calendar: 'Tugas sendiri ke kalender SIKOLA',
+  calendarHelp: 'Tugas sendiri yang bertenggat ikut masuk kalendermu di SIKOLA.',
+  calendarMore: 'Hanya kamu yang bisa melihatnya. Berlaku untuk tugas yang kamu tambahkan atau ubah setelah ini dinyalakan. Menghapus tugas di Sulo ikut menghapusnya dari kalender SIKOLA.',
 };
 
 const en: typeof id = {
   title: 'On SIKOLA',
   completion: 'Tick it on SIKOLA too',
-  completionHelp: 'A task you mark done in Sulo is also ticked on SIKOLA when the activity uses a manual tick. Lecturers can see this tick.',
-  calendar: 'Add your own tasks to the SIKOLA calendar',
-  calendarHelp: 'From now on, tasks you add or edit yourself that have a due time also go into your private SIKOLA calendar. Only you can see them.',
+  completionHelp: 'Also ticked on SIKOLA, where lecturers can see it.',
+  completionMore: 'Only for activities with a manual tick. Activities that complete on their own are left alone, and unmarking a task in Sulo unticks it again.',
+  calendar: 'Own tasks in the SIKOLA calendar',
+  calendarHelp: 'Your own tasks with a due time go into your SIKOLA calendar.',
+  calendarMore: 'Only you can see them. This covers tasks you add or edit after turning it on. Deleting a task in Sulo removes it from the SIKOLA calendar too.',
 };
 
 export type SikolaWriteWords = typeof id;

@@ -150,14 +150,14 @@ const id = {
   /** The notification sound (Pengaturan), and the channels' names as the phone's own settings show them. */
   notifySound: {
     label: 'Suara notifikasi',
-    help: 'Dipakai untuk pengingat tenggat dan untuk tugas dan kabar baru. Ringkasan pagi dan pemberitahuan lain selalu senyap.',
+    help: 'Untuk pengingat tenggat dan kabar baru. Ringkasan pagi selalu senyap.',
     options: { sound1: 'Suara 1', sound2: 'Suara 2', sound3: 'Suara 3', sound4: 'Suara 4', device: 'Bawaan HP', silent: 'Senyap' },
     channels: { due: 'Pengingat tenggat', news: 'Tugas dan kabar baru', morning: 'Ringkasan pagi', session: 'Masuk lagi ke SIKOLA', paused: 'Pemantauan dijeda', release: 'Versi baru' },
   },
   settings: {
     language: 'Bahasa',
     languageNote: 'Mengikuti bahasa HP.',
-    bugHelp: 'Ada yang tidak beres? Salin info ini ke formulir masukan. Tanpa nama, NIM, sesi, atau isi tugas.',
+    bugHelp: 'Salin info ini ke formulir masukan. Tanpa nama, NIM, sesi, atau isi tugas.',
     copied: 'Info disalin.',
     signOutDelete: 'Keluar dan hapus data',
     nicknameHelp: 'Opsional, maksimal 24 karakter. Hanya untuk menyapamu di Ringkasan, disimpan di HP ini.',
@@ -213,7 +213,7 @@ const id = {
   },
   watch: {
     title: 'Pantau tugas baru',
-    help: 'Sulo mengecek SIKOLA berkala dan memberi tahu kalau ada yang baru. Sesi SIKOLA-mu tetap aktif di HP ini.',
+    help: 'Sulo mengecek SIKOLA berkala. Sesimu di SIKOLA ikut tetap aktif.',
     lastCheck: (when: string) => `Cek terakhir ${when}`,
     noCheck: 'Belum ada cek',
     more: 'Selengkapnya',
@@ -232,7 +232,7 @@ const id = {
     sleepOpen: 'Buka pengaturan aplikasi',
     sleepDismiss: 'Tutup',
     emailTitle: 'Email dari SIKOLA',
-    emailBody: 'SIKOLA juga bisa mengirim email tugas dan forum. Nyalakan kolom Email di Preferensi notifikasi SIKOLA.',
+    emailBody: 'SIKOLA bisa mengirim email tugas dan forum. Nyalakan di preferensi notifikasi SIKOLA.',
     emailOpen: 'Buka preferensi SIKOLA',
     /** Texts the background worker fills in (core watch/plan.ts): {name}, {course}, {n}, {courses}. */
     templates: {
@@ -437,14 +437,14 @@ const en: MobileWords = {
   },
   notifySound: {
     label: 'Notification sound',
-    help: 'Used for deadline reminders and for new tasks and updates. The morning summary and other notices are always silent.',
+    help: 'For deadline reminders and new updates. The morning summary is always silent.',
     options: { sound1: 'Sound 1', sound2: 'Sound 2', sound3: 'Sound 3', sound4: 'Sound 4', device: 'Phone default', silent: 'Silent' },
     channels: { due: 'Deadline reminders', news: 'New tasks and updates', morning: 'Morning summary', session: 'Sign in to SIKOLA again', paused: 'Watching paused', release: 'New version' },
   },
   settings: {
     language: 'Language',
     languageNote: "Follows the phone's language.",
-    bugHelp: "Something wrong? Copy this into the feedback form. No name, student number, session or task content.",
+    bugHelp: "Copy this into the feedback form. No name, student number, session or task content.",
     copied: 'Info copied.',
     signOutDelete: 'Sign out and delete data',
     nicknameHelp: 'Optional, up to 24 characters. Only used to greet you on Overview, kept on this phone.',
@@ -498,7 +498,7 @@ const en: MobileWords = {
   },
   watch: {
     title: 'Watch for new tasks',
-    help: 'Sulo checks SIKOLA regularly and tells you when something is new. Your SIKOLA session stays active on this phone.',
+    help: 'Sulo checks SIKOLA now and then, which keeps your session active.',
     lastCheck: (when: string) => `Last check ${when}`,
     noCheck: 'No check yet',
     more: 'Learn more',
@@ -516,7 +516,7 @@ const en: MobileWords = {
     sleepOpen: 'Open app settings',
     sleepDismiss: 'Close',
     emailTitle: 'Email from SIKOLA',
-    emailBody: 'SIKOLA can also email you about assignments and forums. Turn on the Email column in SIKOLA’s notification preferences.',
+    emailBody: 'SIKOLA can email you about assignments and forums. Turn it on in SIKOLA’s notification preferences.',
     emailOpen: 'Open SIKOLA preferences',
     templates: {
       taskAdded: { title: 'New task: {name}', body: '{course}' },

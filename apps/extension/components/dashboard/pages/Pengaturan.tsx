@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useState, type ReactNode } from 'react';
+import { HelpMore } from '@sulo/ui/ui/help-more';
 import { browser } from 'wxt/browser';
 import { useI18n } from '@sulo/ui/i18n';
 import { WipeDialog } from '@/components/popup/WipeDialog';
@@ -236,7 +237,7 @@ export function PengaturanPage({ d, data, actions, route }: PageProps) {
               <SwitchRow checked={prefs.doneToSikola} onChange={(v) => void actions.setPrefs({ doneToSikola: v })}>
                 {sw.completion}
               </SwitchRow>
-              <p className="mb-2 max-w-[68ch] text-[12px] leading-normal text-muted-foreground">{sw.completionHelp}</p>
+              <HelpMore className="mb-2" text={sw.completionHelp} more={sw.completionMore} />
             </>
           )}
           {calendarOn && (
@@ -244,7 +245,7 @@ export function PengaturanPage({ d, data, actions, route }: PageProps) {
               <SwitchRow checked={prefs.ownToSikolaCalendar} onChange={(v) => void actions.setPrefs({ ownToSikolaCalendar: v })}>
                 {sw.calendar}
               </SwitchRow>
-              <p className="max-w-[68ch] text-[12px] leading-normal text-muted-foreground">{sw.calendarHelp}</p>
+              <HelpMore text={sw.calendarHelp} more={sw.calendarMore} />
             </>
           )}
         </Card>
