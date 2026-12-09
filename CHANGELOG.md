@@ -9,6 +9,12 @@ User-facing changes to Sulo. The format follows [Keep a Changelog](https://keepa
 - **Home-screen widgets on Android.** "Upcoming tasks" lists up to five of your nearest unfinished tasks with their course and the time left, in the app's urgency colours; it shows more rows the taller you make it. "Task focus" shows the most urgent task like the big card on the overview: its course, the time left in large type, the due date and an Open button, with the mascot sounding the alarm once it is late. Tapping a task opens it in Sulo. The widgets show what the app last loaded and make no request of their own. Signing out or switching to another SIKOLA account clears them, and they stay empty while the app lock is on.
 
 - **An offer to keep your session.** When your SIKOLA session ends while "Watch for new tasks" (on iPhone, "Keep the SIKOLA session") is off, the phone offers once, under Sign in again, to turn it on. Either answer ends the offer; the switch stays in Settings.
+- **Things you can do on SIKOLA from Sulo, when you ask.** Each one waits for your own tap and stays off until the developer opens it:
+  - Opening an update in Sulo can mark it as read on SIKOLA too.
+  - Mark as done can also tick the activity as done on SIKOLA (a setting, off by default).
+  - Your own tasks can go to your private SIKOLA calendar (a setting, off by default).
+  - Hand in a file for your own assignment from the task details, in the extension and on the phone. Sulo shows the file and its size first and sends nothing until you press Send to SIKOLA. It never removes a file already handed in and never presses "submit for grading".
+  - On the phone, a scanned attendance code can go straight to SIKOLA, without opening the page first. A code you type still opens SIKOLA's page.
 
 ### Changed
 
