@@ -79,6 +79,7 @@ export function KabarPage({ d, data, actions, route }: PageProps) {
           timeZone={timeZone}
           settings={settings}
           onOpen={actions.openTab}
+          onOpened={(entryId) => void actions.send({ type: 'note/opened', entryId })}
           onMarkAllSeen={() => void actions.updateUser('changes', markAllSeen)}
           onChangeSettings={(updates) => void actions.setPrefs({ updates })}
           embedded

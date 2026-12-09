@@ -31,6 +31,8 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('presensi/seenCmid'), cmid: z.number().int().positive().max(1_000_000_000) }),
   z.object({ type: z.literal('presensi/refresh'), target: z.enum(['recap', 'detail']), courseId: z.number().int().positive().optional(), force: z.boolean() }),
   /** "Lihat nilai" on one task, only from the user (tasks/grade-service.ts): its cmid, and `again` for "Cek lagi". */
+  // A news entry from a SIKOLA notification was opened: mark it read there too (owner decision 9 Dec 2026, write/notification-read.ts).
+  z.object({ type: z.literal('note/opened'), entryId: z.string().min(1).max(200) }),
   z.object({ type: z.literal('task/grade'), cmid: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),
   /** "Lihat nilai" on one course (the history lists): its grade report, one page for all its assignments. */
   z.object({ type: z.literal('course/grades'), courseId: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),

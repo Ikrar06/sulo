@@ -12,6 +12,7 @@ import {
 } from '@/lib/messages';
 import { readBudget } from '@sulo/core/moodle/budget';
 import { createMoodleClient } from '@sulo/core/moodle/client';
+import { markNotificationReadOnSikola } from '@sulo/core/write/notification-read';
 import { readCalendar, refreshCalendar } from '@sulo/core/calendar/remote';
 import { CALENDAR_HIGHLIGHT_KEY, calendarHighlight, type CalendarHighlight } from '@sulo/core/calendar/highlight';
 import { inWindow, localParts } from '@sulo/core/reminders/zoned';
@@ -555,6 +556,8 @@ export default defineBackground(() => {
       case 'presensi/refresh':
         return refreshPresensi(message.target, message.courseId ?? null, message.force);
       // "Lihat nilai": one GET of the assignment page, only on the user's tap, through the same client.
+      case 'note/opened':
+        return markNotificationReadOnSikola({ writer: client, store: local, clock }, message.entryId);
       case 'task/grade':
         return taskGradeForCurrent({ client, store: local, clock }, message.cmid, message.again);
       case 'course/grades':

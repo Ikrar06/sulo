@@ -23,6 +23,8 @@ export interface UpdatesPanelProps {
   timeZone: string;
   settings: UpdateSettings;
   onOpen: (url: string) => void;
+  /** After an entry was opened: its id (a SIKOLA notification is then marked read there, moodle/write-calls.ts). */
+  onOpened?: (entryId: string) => void;
   onMarkAllSeen: () => void;
   onChangeSettings: (next: UpdateSettings) => void;
   /** Shown as a back button when the panel lives inside the popup. */
@@ -43,7 +45,7 @@ function dayLabel(at: UnixSeconds, now: UnixSeconds, timeZone: string, today: st
   return new Intl.DateTimeFormat(intl, { timeZone, weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(at * 1000));
 }
 
-function Entry({ entry, course, color, timeZone, onOpen }: { entry: ChangeLogEntry; course: string; color?: number; timeZone: string; onOpen: (url: string) => void }) {
+function Entry({ entry, course, color, timeZone, onOpen, onOpened }: { entry: ChangeLogEntry; course: string; color?: number; timeZone: string; onOpen: (url: string) => void; onOpened?: (entryId: string) => void }) {
   const { m } = useI18n();
   const url = changeUrl(entry.change);
   const body = (
@@ -69,7 +71,11 @@ function Entry({ entry, course, color, timeZone, onOpen }: { entry: ChangeLogEnt
       {url ? (
         <button
           type="button"
-          onClick={() => onOpen(url)}
+          onClick={() => {
+            // First: opening a tab can close the popup before a later message leaves.
+            onOpened?.(entry.id);
+            onOpen(url);
+          }}
           // The hover and focus fill (the extension's skin.css .row-hover): 10 past the text, 6 above and below.
           className="row-hover block w-full px-3 py-2 text-left outline-none"
           style={{ ['--rh-x' as string]: '2px', ['--rh-y' as string]: '2px' }}
@@ -100,7 +106,7 @@ export function UpdateSettingsChecks({ settings, onChange }: { settings: Updates
   );
 }
 
-export function UpdatesPanel({ entries, courseNames, courseColors, now, timeZone, settings, onOpen, onMarkAllSeen, onChangeSettings, onBack, embedded = false, showSettings = true, empty }: UpdatesPanelProps) {
+export function UpdatesPanel({ entries, courseNames, courseColors, now, timeZone, settings, onOpen, onOpened, onMarkAllSeen, onChangeSettings, onBack, embedded = false, showSettings = true, empty }: UpdatesPanelProps) {
   const { m } = useI18n();
   const u = m.popup.updates;
   const days = new Map<string, ChangeLogEntry[]>();
@@ -143,7 +149,7 @@ export function UpdatesPanel({ entries, courseNames, courseColors, now, timeZone
               <h2 className="px-3 py-1.5 text-(length:--fs-caption) font-semibold text-muted-foreground">{label}</h2>
               <ul>
                 {list.map((e) => (
-                  <Entry key={e.id} entry={e} course={courseOf(e)} color={e.change.courseId === null ? undefined : courseColors?.[String(e.change.courseId)]} timeZone={timeZone} onOpen={onOpen} />
+                  <Entry key={e.id} entry={e} course={courseOf(e)} color={e.change.courseId === null ? undefined : courseColors?.[String(e.change.courseId)]} timeZone={timeZone} onOpen={onOpen} onOpened={onOpened} />
                 ))}
               </ul>
             </section>
