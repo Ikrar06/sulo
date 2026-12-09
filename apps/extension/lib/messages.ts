@@ -48,6 +48,13 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('task/doneSettled'), eventId: z.number().int(), done: z.boolean() }),
   // The user added, edited or deleted added tasks: SIKOLA's calendar follows when they chose so (write/own-calendar.ts).
   z.object({ type: z.literal('own/changed'), changes: z.array(z.tuple([ownTaskSchema.nullable(), ownTaskSchema.nullable()])).min(1).max(50) }),
+  // "Kumpulkan dari Sulo" (owner decision 9 Dec 2026, write/submit-current.ts): read the form, then send the one file the user confirmed.
+  z.object({ type: z.literal('task/submitPrepare'), cmid: z.number().int().positive().max(1_000_000_000) }),
+  z.object({
+    type: z.literal('task/submitFile'),
+    cmid: z.number().int().positive().max(1_000_000_000),
+    file: z.object({ name: z.string().min(1).max(200), type: z.string().max(200), base64: z.string().min(1) }).strict(),
+  }),
   z.object({ type: z.literal('task/grade'), cmid: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),
   /** "Lihat nilai" on one course (the history lists): its grade report, one page for all its assignments. */
   z.object({ type: z.literal('course/grades'), courseId: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),

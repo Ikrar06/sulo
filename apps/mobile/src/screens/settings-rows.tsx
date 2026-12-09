@@ -18,7 +18,7 @@ export function Group({ title, help, more, children }: { title: string; help?: s
       {help && <p className="mt-2 px-1 text-m12 font-normal text-muted-foreground">{help}</p>}
       {more && (
         <>
-          <button type="button" onClick={() => setOpen(true)} className="m-hit mx-1 mt-0.5 rounded text-m12 underline underline-offset-2 outline-none focus-ring:ring-2 focus-ring:ring-focus">
+          <button type="button" onClick={() => setOpen(true)} className="m-hit mx-1 mt-1 rounded text-m12 underline underline-offset-2 outline-none focus-ring:ring-2 focus-ring:ring-focus">
             {disclosureWords(locale).more}
           </button>
           <Sheet open={open} onOpenChange={setOpen} title={title}>
@@ -41,7 +41,7 @@ export function Row({ label, help, more, dim = false, children }: { label: strin
         {help && <span className="block text-m12 font-normal text-muted-foreground">{help}</span>}
         {/* The details of a short help line, in a sheet titled with the setting's name. */}
         {more && (
-          <button type="button" onClick={() => setOpen(true)} className="m-hit mt-0.5 rounded text-m12 underline underline-offset-2 outline-none focus-ring:ring-2 focus-ring:ring-focus">
+          <button type="button" onClick={() => setOpen(true)} className="m-hit mt-1 rounded text-m12 underline underline-offset-2 outline-none focus-ring:ring-2 focus-ring:ring-focus">
             {disclosureWords(locale).more}
           </button>
         )}

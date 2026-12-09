@@ -33,6 +33,21 @@ import { CheckCircle } from '@sulo/ui/mobile/controls';
 import { FitLine } from '@sulo/ui/mobile/fit-line';
 import { useFlip } from '@/lib/ui/flip';
 import type { PageProps } from '../types';
+import { readRemoteConfig } from '@sulo/core/remote/remote-config';
+import { writeAllowed } from '@sulo/core/moodle/write-calls';
+import { isSubmittableModule, MESSAGE_FILE_MAX_BYTES } from '@sulo/core/write/submit-current';
+import type { PrepareResult, SubmitResult } from '@sulo/core/write/submit';
+import type { TaskSubmitActions } from '@sulo/ui/dashboard/task-submit';
+
+/** The picked file as base64, for the runtime message (it carries JSON only). */
+const fileBase64 = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+
 
 // "Belum selesai" first and by default; "Sudah dinilai" next, then the finished kinds (1.1.0): one list, newest
 // first (the course filter narrows it, with "Lihat nilai" for that course). Opening the page reads every followed course's
@@ -120,6 +135,22 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
   const picked = filter.courseId !== null ? courseRead[filter.courseId] : undefined;
   // "Tambah tugas" and "Ubah tugas" (tasks/own.ts): null closed, 'new' adding, a task changing it.
   const [form, setForm] = useState<OwnTask | 'new' | null>(null);
+  // "Kumpulkan" shows only while the maintainer has the submit switch on (owner decision 9 Dec 2026).
+  const [submitOn, setSubmitOn] = useState(false);
+  useEffect(() => {
+    void readRemoteConfig(local)
+      .then((c) => setSubmitOn(c !== null && writeAllowed(c, 'submit')))
+      .catch(() => setSubmitOn(false));
+  }, []);
+  const submitActions: TaskSubmitActions = {
+    prepare: async (cmid) => ((await actions.send({ type: 'task/submitPrepare', cmid })) as PrepareResult | null) ?? { kind: 'failed', why: 'no_answer' },
+    send: async (cmid, file) => {
+      const base64 = await fileBase64(file).catch(() => null);
+      if (base64 === null) return { kind: 'failed', why: 'read_file' };
+      return ((await actions.send({ type: 'task/submitFile', cmid, file: { name: file.name, type: file.type, base64 } })) as SubmitResult | null) ?? { kind: 'failed', why: 'no_answer' };
+    },
+    maxBytes: MESSAGE_FILE_MAX_BYTES,
+  };
   const editing = form !== null && form !== 'new' ? form : null;
 
   return (
@@ -235,6 +266,7 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
                     ...(showsGradeCard(item.task, item.status === 'done', data.now)
                       ? { onGrade: async (cmid: number, again: boolean) => ((await actions.send({ type: 'task/grade', cmid, again })) as TaskGradeOutcome | null) ?? { status: 'failed' as const, reason: 'NO_ANSWER' } }
                       : {}),
+                    ...(submitOn && !isOwnTask(item.task) && item.task.cmId !== null && isSubmittableModule(item.task.module) ? { onSubmit: submitActions } : {}),
                   }}
                 />
               }

@@ -1,3 +1,4 @@
+import { prepareForCurrent, submitForCurrent } from '@sulo/core/write/submit-current';
 import { browser } from 'wxt/browser';
 import { sikolaUrl } from '@sulo/core/links';
 import { nudgeTarget } from '@sulo/core/neosia/nudges';
@@ -568,6 +569,10 @@ export default defineBackground(() => {
           (done, [was, now]) => done.then(async (results) => [...results, await ownTaskToSikolaCalendar({ writer: client, store: local, clock }, was, now)]),
           Promise.resolve([]),
         );
+      case 'task/submitPrepare':
+        return prepareForCurrent({ writer: client, store: local }, message.cmid);
+      case 'task/submitFile':
+        return submitForCurrent({ writer: client, store: local }, message.cmid, message.file);
       // "Lihat nilai": one GET of the assignment page, only on the user's tap, through the same client.
       case 'task/grade':
         return taskGradeForCurrent({ client, store: local, clock }, message.cmid, message.again);

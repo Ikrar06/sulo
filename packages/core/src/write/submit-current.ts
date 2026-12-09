@@ -1,0 +1,63 @@
+// "Kumpulkan dari Sulo" for whoever is signed in now: the cmid must be one of
+// their own assignments Sulo already knows, so a message can never point the
+// form at an arbitrary activity. The file travels between the page and the
+// service worker as base64 (runtime messages carry JSON only).
+
+import type { MoodleWriter } from '../moodle/client';
+import { currentUser, readUser } from '../storage';
+import type { KeyValueStore, UserId } from '../types';
+import { prepareSubmission, submitFile, type PrepareResult, type SubmitResult } from './submit';
+import { SUBMIT_MAX_BYTES } from './submission-form';
+
+/**
+ * The largest file a runtime message can carry: base64 grows it by a third, and Chrome caps a message at 64 MiB.
+ * Below SUBMIT_MAX_BYTES; the phone passes bytes natively and keeps the full limit.
+ */
+export const MESSAGE_FILE_MAX_BYTES = Math.min(SUBMIT_MAX_BYTES, 40 * 1024 * 1024);
+
+export interface SubmitDeps {
+  writer: Pick<MoodleWriter, 'submitStep'>;
+  store: KeyValueStore;
+}
+
+/** A file as a message carries it. */
+export interface PickedFileMessage {
+  name: string;
+  type: string;
+  base64: string;
+}
+
+/** Only assignments: the one module whose own form takes a file. */
+export const isSubmittableModule = (module: string): boolean => module === 'assign';
+
+async function ownAssignment(store: KeyValueStore, cmid: number): Promise<UserId | null> {
+  if (!Number.isSafeInteger(cmid) || cmid <= 0) return null;
+  const user = await currentUser(store);
+  if (user === null) return null;
+  const tasks = await readUser(store, user, 'tasks');
+  return tasks.some((t) => t.cmId === cmid && isSubmittableModule(t.module)) ? user : null;
+}
+
+export async function prepareForCurrent(deps: SubmitDeps, cmid: number): Promise<PrepareResult> {
+  const user = await ownAssignment(deps.store, cmid);
+  return user === null ? { kind: 'failed', why: 'not_a_task' } : prepareSubmission(deps.writer, user, cmid);
+}
+
+/** base64 to bytes, or null when it is not base64 or is over the limit. */
+export function decodeFile(base64: string): Uint8Array | null {
+  if (base64.length > Math.ceil(MESSAGE_FILE_MAX_BYTES / 3) * 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(base64)) return null;
+  try {
+    const raw = atob(base64);
+    return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+  } catch {
+    return null;
+  }
+}
+
+export async function submitForCurrent(deps: SubmitDeps, cmid: number, file: PickedFileMessage): Promise<SubmitResult> {
+  const user = await ownAssignment(deps.store, cmid);
+  if (user === null) return { kind: 'failed', why: 'not_a_task' };
+  const bytes = decodeFile(file.base64);
+  if (bytes === null) return { kind: 'refused_file', check: 'too_big' };
+  return submitFile(deps.writer, user, cmid, { name: file.name, type: file.type, bytes });
+}

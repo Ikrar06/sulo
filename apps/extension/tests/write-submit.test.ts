@@ -58,7 +58,7 @@ describe('reading the submission form', () => {
 });
 
 describe('the steps the gateway accepts', () => {
-  const form = (parseSubmissionForm(formPage(), CMID) as { form: never }).form;
+  const form = (parseSubmissionForm(formPage(), CMID) as Extract<ReturnType<typeof parseSubmissionForm>, { kind: 'form' }>).form;
   const file = { name: 'laporan.pdf', type: 'application/pdf', bytes: new Uint8Array([37, 80, 68, 70]) };
 
   it('accepts exactly what Sulo builds', () => {
@@ -135,7 +135,7 @@ describe('submitStep in the gateway', () => {
 
   it('puts the real sesskey in the upload and the save in the extension, after asking who is signed in', async () => {
     const { client, fetch } = setup();
-    const form = (parseSubmissionForm(formPage(), CMID) as { form: never }).form;
+    const form = (parseSubmissionForm(formPage(), CMID) as Extract<ReturnType<typeof parseSubmissionForm>, { kind: 'form' }>).form;
     const file = { name: 'laporan.pdf', type: 'application/pdf', bytes: new Uint8Array([37, 80, 68, 70]) };
     expect((await client.submitStep({ kind: 'upload', fields: uploadFields(form, file.name), file }, { source: 'manual', expectUser: USER })).kind).toBe('json');
     const upload = fetch.calls.at(-1)!;
