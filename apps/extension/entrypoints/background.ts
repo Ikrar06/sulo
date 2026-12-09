@@ -562,11 +562,12 @@ export default defineBackground(() => {
         return completionToSikola({ writer: client, store: local, clock }, message.eventId, message.done);
       case 'note/opened':
         return markNotificationReadOnSikola({ writer: client, store: local, clock }, message.entryId);
-      case 'own/changed': {
-        const results: OwnCalendarResult[] = [];
-        for (const [was, now] of message.changes) results.push(await ownTaskToSikolaCalendar({ writer: client, store: local, clock }, was, now));
-        return results;
-      }
+      case 'own/changed':
+        // One task at a time, in order: never two writes at once.
+        return message.changes.reduce<Promise<OwnCalendarResult[]>>(
+          (done, [was, now]) => done.then(async (results) => [...results, await ownTaskToSikolaCalendar({ writer: client, store: local, clock }, was, now)]),
+          Promise.resolve([]),
+        );
       // "Lihat nilai": one GET of the assignment page, only on the user's tap, through the same client.
       case 'task/grade':
         return taskGradeForCurrent({ client, store: local, clock }, message.cmid, message.again);
