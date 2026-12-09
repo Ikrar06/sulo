@@ -203,7 +203,7 @@ async function checkWhilePending(deps: SyncDeps, current: UserId, pending: Accou
   const result = await deps.client.callBatch([calls.sessionTimeRemaining()], { source: deps.trigger });
   if (result.kind !== 'ok') return transportOutcome(result);
   const session = parseCall('core_session_time_remaining', result.results[0] ?? missing);
-  if (!session.ok) return { status: 'parser_broken', where: 'core_session_time_remaining' };
+  if (!session.ok) return sessionFailure(session);
 
   const check = resolveCheck(current, pending, session.data.userid, now);
   if (check.kind === 'restored') {
@@ -277,7 +277,7 @@ export async function applyBatch(deps: Pick<SyncDeps, 'store' | 'clock' | 'origi
   const [sessionResult, calendarResult, allResult, inProgressResult] = results;
   const radarResults = results.slice(radarStart);
   const session = parseCall('core_session_time_remaining', sessionResult ?? missing);
-  if (!session.ok) return { status: 'parser_broken', where: 'core_session_time_remaining' };
+  if (!session.ok) return sessionFailure(session);
   const userId: UserId = session.data.userid;
   // Another account than the stored one: hide, do not wipe. Nothing from
   // this batch is written; the user decides in the popup (lib/account).
@@ -483,4 +483,21 @@ async function autoRecap(deps: SyncDeps, userId: UserId, courses: readonly Cours
   );
   // No attendance activity anywhere is an answer, not a failure.
   return out.status === 'ok' || out.status === 'fresh' || out.status === 'no_attendance' || out.status === 'not_monitored' ? 'ok' : 'failed';
+}
+
+/**
+ * Error codes on the session call that SIKOLA clears once the user finishes
+ * something there: a new site policy to accept, a profile to complete, a
+ * password to change. Login and sesskey codes never reach this point
+ * (moodle/client.ts classifies them first).
+ */
+export const SIKOLA_ACTION_CODES: ReadonlySet<string> = new Set(['sitepolicynotagreed', 'usernotfullysetup', 'forcepasswordchange']);
+
+/** A failed session call: SIKOLA asking for something is not a broken parser, and any other code goes into the report. */
+export function sessionFailure(session: { status: 'PARSER_BROKEN' | 'CALL_ERROR'; errorcode?: string }): SyncOutcome {
+  if (session.status === 'CALL_ERROR' && session.errorcode !== undefined) {
+    if (SIKOLA_ACTION_CODES.has(session.errorcode)) return { status: 'sikola_action_needed', code: session.errorcode };
+    return { status: 'parser_broken', where: `core_session_time_remaining errorcode ${session.errorcode}` };
+  }
+  return { status: 'parser_broken', where: 'core_session_time_remaining' };
 }

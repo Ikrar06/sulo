@@ -10,6 +10,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -49,6 +50,7 @@ jobs:
   # font sizes 100%, 130% and 200%, Indonesian and English. The full matrix runs locally (pnpm check:mobile-layout).
   mobile-layout:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -74,6 +76,7 @@ jobs:
   # The Android app (M8b): debug APK and Kotlin unit tests, no release signing.
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

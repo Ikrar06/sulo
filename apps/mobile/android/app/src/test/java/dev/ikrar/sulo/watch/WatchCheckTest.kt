@@ -86,6 +86,12 @@ class WatchCheckTest {
     }
 
     @Test
+    fun networkBackoff() = cases("networkBackoff").forEach {
+        val prev = if (it.isNull("prev")) null else it.getJSONObject("prev")
+        assertEquals(it.toString(), canon(it.getJSONObject("out")), canon(WatchCheck.afterNetworkFailure(prev, it.getLong("now"), it.getDouble("random"))))
+    }
+
+    @Test
     fun batch() = cases("batch").forEach {
         assertEquals(canon(it.getJSONArray("out")), canon(WatchCheck.buildBatch(plan, it.getLong("now"), longs(it.getJSONArray("radarIds")))))
     }

@@ -35,6 +35,8 @@ export type Banner =
   | { kind: 'syncing' }
   /** The last sync could not read SIKOLA's answer (PARSER_BROKEN). */
   | { kind: 'parser_broken' }
+  /** SIKOLA wants the user to finish something there first (entry 9, 9 Dec 2026). */
+  | { kind: 'sikola_action' }
   /** Today's request budget is spent: nothing more until tomorrow (no numbers shown). */
   | { kind: 'limit' }
   /** Past the soft daily limit: automatic syncs run less often for the rest of today. */
@@ -175,6 +177,7 @@ export function bannerFor(input: PopupInput, stale: boolean): Banner | null {
   // Updating says so in words, over the older status lines (the same pattern as the Android app, 20 Nov 2026).
   if (input.syncing) return { kind: 'syncing' };
   if (input.syncStatus.lastOutcome?.status === 'parser_broken') return { kind: 'parser_broken' };
+  if (input.syncStatus.lastOutcome?.status === 'sikola_action_needed') return { kind: 'sikola_action' };
   const today = input.budget.date === localParts(input.now, input.timeZone).dateKey;
   if (today && (input.budget.used >= DAILY_BUDGET || (input.budget.calls ?? 0) >= DAILY_CALL_BUDGET)) return { kind: 'limit' };
   if (today && input.budget.used >= SOFT_DAILY_POSTS) return { kind: 'saver' };

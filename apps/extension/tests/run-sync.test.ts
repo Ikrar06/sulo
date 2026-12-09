@@ -293,6 +293,23 @@ describe('runSync', () => {
     expect((await readUser(store, 1, 'courses')).every((c) => c.activePin === null)).toBe(true);
   });
 
+  it.each(['sitepolicynotagreed', 'usernotfullysetup', 'forcepasswordchange'])('asks the user to finish %s in SIKOLA instead of calling it parser_broken (entry 9)', async (code) => {
+    const store = memoryStore();
+    await run(fakeClient(), store, 'onboarding');
+    const asking = fakeClient((calls) => ({ kind: 'ok', results: calls.map(() => ({ ok: false, errorcode: code })) }));
+    const outcome = await runSync({ client: asking, store, clock: fixedClock('2026-09-22', 11, NOW + 3600), trigger: 'manual' });
+    expect(outcome).toEqual({ status: 'sikola_action_needed', code });
+    expect(await readUser(store, 1, 'tasks')).toHaveLength(3);
+  });
+
+  it('keeps an unknown session error code in parser_broken, so the bug report carries it', async () => {
+    const store = memoryStore();
+    await run(fakeClient(), store, 'onboarding');
+    const odd = fakeClient((calls) => ({ kind: 'ok', results: calls.map(() => ({ ok: false, errorcode: 'somethingnew' })) }));
+    const outcome = await runSync({ client: odd, store, clock: fixedClock('2026-09-22', 11, NOW + 3600), trigger: 'manual' });
+    expect(outcome).toEqual({ status: 'parser_broken', where: 'core_session_time_remaining errorcode somethingnew' });
+  });
+
   it('keeps previous tasks and reports parser_broken when the calendar shape is wrong', async () => {
     const store = memoryStore();
     await run(fakeClient(), store, 'onboarding');

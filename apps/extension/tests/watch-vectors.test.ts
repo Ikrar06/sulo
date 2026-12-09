@@ -5,7 +5,7 @@
 // deliberate change, then check the diff by hand.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { afterFailure, buildBatch, detect, emptyOverlay, inQuiet, nextDelayMinutes, notices, numericId, pickRadar, radarDue, radarFits, reserve, watchStopped, type Detected } from '@sulo/core/watch/check';
+import { afterFailure, afterNetworkFailure, buildBatch, detect, emptyOverlay, inQuiet, nextDelayMinutes, notices, numericId, pickRadar, radarDue, radarFits, reserve, watchStopped, type Detected } from '@sulo/core/watch/check';
 import { buildWatchPlan } from '@sulo/core/watch/plan';
 import { DEFAULT_KEEP_ALIVE } from '@sulo/core/remote/keep-alive';
 import { configReadDue, decideRemote, parseConfigResponse } from '@sulo/core/watch/remote';
@@ -144,6 +144,13 @@ const cases = {
     { prev: { failures: 0, nextAllowedAt: 0 }, now: NOW, retryAfter: 30 * H, random: 1 },
     { prev: { failures: 0, nextAllowedAt: 0 }, now: NOW, retryAfter: 5 * H, random: 0 },
   ],
+  networkBackoff: [
+    { prev: null, now: NOW, random: 1 },
+    { prev: null, now: NOW, random: 0 },
+    { prev: { failures: 0, nextAllowedAt: NOW, network: 1 }, now: NOW, random: 1 },
+    { prev: { failures: 0, nextAllowedAt: NOW, network: 2 }, now: NOW, random: 1 },
+    { prev: { failures: 2, nextAllowedAt: NOW }, now: NOW, random: 0 },
+  ],
   batch: [
     { now: NOW, radarIds: [] },
     { now: NOW, radarIds: [13, 14] },
@@ -224,6 +231,7 @@ function compute() {
     pickRadar: cases.pickRadar.map((c) => ({ ...c, out: pickRadar(c.courseIds, c.cursor, c.max) })),
     reserve: cases.reserve.map((c) => ({ ...c, out: reserve(c.state as never, c.today, c.now, c.calls, plan) })),
     backoff: cases.backoff.map((c) => ({ ...c, out: afterFailure(c.prev, c.now, c.retryAfter, c.random) })),
+    networkBackoff: cases.networkBackoff.map((c) => ({ ...c, out: afterNetworkFailure(c.prev, c.now, c.random) })),
     batch: cases.batch.map((c) => ({ ...c, out: buildBatch(plan, c.now, c.radarIds) })),
     detect: cases.detect.map((c) => ({ ...c, now: NOW, out: detect(plan, c.overlay, NOW, c.results, c.radarIds) })),
     notices: noticeCases.map((c) => ({ ...c, now: NOW, out: notices(plan, c.changes, c.held, NOW, c.minute) })),

@@ -184,8 +184,8 @@ export default function App({ startedAt }: { startedAt: number }) {
 
   const onReport = async () => {
     // Diagnostic text without personal data, for the tester to send to the maintainer.
-    const outcome = (await local.get<{ lastOutcome?: { status: string; where?: string } }>('global:syncStatus'))?.lastOutcome;
-    const info = `Sulo ${browser.runtime.getManifest().version}: ${outcome?.status ?? '-'} ${outcome?.where ?? ''} (${new Date().toISOString().slice(0, 16)})`;
+    const outcome = (await local.get<{ lastOutcome?: { status: string; where?: string; code?: string } }>('global:syncStatus'))?.lastOutcome;
+    const info = `Sulo ${browser.runtime.getManifest().version}: ${outcome?.status ?? '-'} ${outcome?.where ?? outcome?.code ?? ''} (${new Date().toISOString().slice(0, 16)})`;
     await navigator.clipboard.writeText(info.trim());
     setNote(m.banner.reportCopied);
   };

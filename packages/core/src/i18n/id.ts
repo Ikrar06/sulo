@@ -29,6 +29,7 @@ export const id = {
     offline: 'Kamu sedang offline. Menampilkan data terakhir.',
     server_error: 'SIKOLA sedang bermasalah. Sulo mencoba lagi nanti.',
     parser_broken: 'Sulo belum bisa membaca SIKOLA dengan benar. Coba lagi nanti.',
+    sikola_action_needed: 'Ada yang perlu kamu selesaikan di SIKOLA dulu. Buka SIKOLA, lalu coba lagi.',
   } satisfies Record<ConnectionTestResult, string>,
 
   popup: {
@@ -215,6 +216,8 @@ export const id = {
     sessionExpired: (since: string | null) => (since ? `SIKOLA memintamu masuk lagi. Data di bawah dari ${since}.` : 'SIKOLA memintamu masuk lagi.'),
     signIn: 'Masuk lagi',
     parserBroken: 'Sulo belum bisa membaca SIKOLA dengan benar. Coba lagi nanti.',
+    sikolaAction: 'Ada yang perlu kamu selesaikan di SIKOLA dulu. Setelah itu, Sulo bisa memperbarui lagi.',
+    openSikola: 'Buka SIKOLA',
     limit: 'Sulo istirahat dulu sampai besok. Data terakhir tetap bisa dibuka.',
     saver: 'Sulo memperbarui lebih jarang sampai besok.',
     report: 'Salin info',

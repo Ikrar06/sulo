@@ -18,6 +18,12 @@ describe('bug report', () => {
     expect(text).not.toMatch(/tasks|sesskey|userid/i);
   });
 
+  it('carries the SIKOLA error code or the broken function in the last attempt line (entry 9)', () => {
+    const base = { version: '1.2.1', userAgent: 'Chrome/142.0', lastSyncAt: null, lastAttemptAt: null, log: [] };
+    expect(buildBugReport({ ...base, lastOutcome: { status: 'sikola_action_needed', code: 'sitepolicynotagreed' } })).toContain('(sikola_action_needed:sitepolicynotagreed)');
+    expect(buildBugReport({ ...base, lastOutcome: { status: 'parser_broken', where: 'core_session_time_remaining errorcode x' } })).toContain('(parser_broken:core_session_time_remaining errorcode x)');
+  });
+
   it('shows the status code of a request that met an HTTP error', () => {
     const log = [{ at: 1_794_000_000, fn: 'page', status: statusOf({ kind: 'http_error', status: 403 }) }];
     const text = buildBugReport({ version: '1.2.0', userAgent: 'Chrome/142.0', lastSyncAt: null, lastAttemptAt: null, lastOutcome: null, log });
