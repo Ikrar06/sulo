@@ -8,6 +8,16 @@ User-facing changes to Sulo. The format follows [Keep a Changelog](https://keepa
 
 - **Home-screen widgets on Android.** "Upcoming tasks" lists up to five of your nearest unfinished tasks with their course and the time left, in the app's urgency colours; it shows more rows the taller you make it. "Task focus" shows the most urgent task like the big card on the overview: its course, the time left in large type, the due date and an Open button, with the mascot sounding the alarm once it is late. Tapping a task opens it in Sulo. The widgets show what the app last loaded and make no request of their own. Signing out or switching to another SIKOLA account clears them, and they stay empty while the app lock is on.
 
+### Changed
+
+- **Update news reaches the phone sooner.** Opening the app reads Sulo's public settings again once the last read is over an hour old (it was six hours), so a new version is announced the same day. The academic calendar still waits six hours.
+- **A short drop in your signal no longer pauses Sulo for hours.** When a request gets no answer at all, Sulo tries again after about 10 minutes, then 30; only a third failure in a row waits hours. When SIKOLA itself is struggling, Sulo still waits hours, as before.
+
+### Fixed
+
+- **The phone no longer says "Couldn't update" while your data is fresh.** After a dropped connection, pulling to refresh said it every time. Now it says "Already up to date", as the extension does; only data more than 12 hours old shows the "not updated since" line.
+- **When SIKOLA wants something from you first,** such as a new site policy to accept, a profile to complete or a password to change, Sulo now says so with an Open SIKOLA button, instead of saying it can't read SIKOLA. For any other refusal, the copied bug report now carries SIKOLA's error code.
+
 ## [1.2.0] - 2026-12-03
 
 ### Added
