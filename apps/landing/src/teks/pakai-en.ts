@@ -52,8 +52,8 @@ export const pakaiEn: KataPakai = {
       judul: 'What Sulo does not do',
       daftar: [
         'It never asks for, reads or keeps your SIKOLA, NEOSIA or Sipakamase password.',
-        'It changes nothing on SIKOLA, NEOSIA or Sipakamase. Sulo only reads.',
-        'It does not hand in tasks, does not fill in KRS or surveys, and never records attendance on its own.',
+        'It changes nothing on NEOSIA or Sipakamase. On SIKOLA, it changes something only when you ask, such as handing in a file you picked.',
+        'It never hands in a task on its own, does not fill in KRS or surveys, and never records attendance on its own.',
         'It sends your data to no server. No ads and no tracking.',
         'It is not an official Unhas app. For anything that matters, check SIKOLA, NEOSIA and the official campus documents.',
       ],
@@ -201,7 +201,7 @@ export const pakaiEn: KataPakai = {
           { jenis: 'dasbor', nama: 'tugas', ket: 'The Tasks page: search, the course filter and the status filter.' },
           { jenis: 'dasbor', nama: 'tugas-rincian', ket: "One task's details: steps, a note and its action buttons." },
         ],
-        catatan: 'Mark as done only marks it in Sulo, so its reminders stop. Handing in the task still happens on SIKOLA.',
+        catatan: 'Mark as done stops its reminders, but does not hand the task in. Hand it in on SIKOLA, or with the Hand in button in the task details when that button is there.',
       },
       {
         id: 'mata-kuliah',
@@ -399,7 +399,7 @@ export const pakaiEn: KataPakai = {
           { jenis: 'hp', nama: 'tugas', ket: 'The Tasks tab: filters on top, tasks grouped by day.' },
           { jenis: 'hp', nama: 'tugas-rincian', ket: 'Task details: steps, a note and the Mark as done button.' },
         ],
-        catatan: 'Mark as done only marks it in Sulo, so its reminders stop. Handing in the task still happens on SIKOLA.',
+        catatan: 'Mark as done stops its reminders, but does not hand the task in. Hand it in on SIKOLA, or with the Hand in button in the task details when that button is there.',
       },
       {
         id: 'kalender',

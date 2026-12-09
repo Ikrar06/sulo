@@ -2,7 +2,7 @@
 
 # Privacy Policy
 
-Last updated: 27 November 2026
+Last updated: 9 December 2026
 
 Sulo is an unofficial academic companion for Universitas Hasanuddin students. It is not affiliated with or endorsed by Universitas Hasanuddin.
 
@@ -18,7 +18,7 @@ Sulo uses the SIKOLA session that already exists in your browser to read your ow
 - your 20 latest SIKOLA notifications, to spot new grades, feedback and forum posts
 - the grade page of each course you follow (or a task's own page, when that page cannot be read): when you open the Tasks page (at most once every 10 minutes, each course at most once an hour), when Sulo updates (each course at most every 6 hours), and when you choose See grade; only each task's grade, never lecturer comments, the grader's name, weights or files
 
-Sulo only reads. It never submits work, never marks anything as read, never changes data on SIKOLA, never reads quiz content, and never reads other students' data.
+Sulo changes something on SIKOLA only when you ask it to, and only for features the developer has opened: marking an update as read, ticking an activity as done, adding a private event to your SIKOLA calendar, or handing in a file you picked for your own task. Only what that action needs is sent: the read mark, the tick, the event you made, or the file and its name. Sulo never does this on its own, on a schedule or for someone else, never removes a file already in a task, never presses "submit for grading", never reads quiz content, and never reads other students' data.
 
 ## What Sulo stores, and where
 

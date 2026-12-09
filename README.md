@@ -61,7 +61,7 @@ Sulo reads what you could read yourself in SIKOLA and lays it out so nothing get
 - **In the browser** it uses the sign-in your browser already has with SIKOLA (the session). Sign in to SIKOLA as usual, and Sulo picks it up. There is no Sulo account.
 - **On a phone** (Android or iPhone) you sign in on SIKOLA's own page inside the app. Sulo keeps the session, never the password.
 - **Everything is kept on your device.** There is no Sulo server for it to go to.
-- **It only reads.** Sulo cannot hand in work or change anything in SIKOLA, NEOSIA or Sipakamase. One thing on the phone works differently: when you scan your lecturer's attendance QR code, Sulo opens SIKOLA's own attendance page with your account, and SIKOLA records your attendance there. Sulo chooses no status and presses nothing.
+- **It changes things only when you ask.** Nothing on NEOSIA or Sipakamase ever changes. On SIKOLA, Sulo writes only for a tap of yours, and only for features the developer has opened: marking an update as read, ticking an activity as done, adding a private event to your calendar, handing in a file you picked, and taking a scanned attendance code to SIKOLA. Each feature can be switched off remotely. Sulo never removes a file already handed in and never presses "submit for grading".
 
 When SIKOLA signs you out, Sulo keeps showing the last data it has and asks you to sign in again. It never does that for you.
 
@@ -115,7 +115,7 @@ The .ipa is unsigned (Sideloadly signs it on your laptop) and is built by this r
 
 **Is this from the university?** No. Sulo is made by one Unhas student, on their own time. Deadlines, grades and rules in SIKOLA, NEOSIA and from your academic advisor are the ones that count.
 
-**Can Sulo hand in a task, or fill in attendance or KRS for me?** No, and it never will. On the phone, scanning your lecturer's QR code opens SIKOLA's own attendance page with your account, and SIKOLA records your attendance there. Sulo never records it on its own, on a schedule, or for someone else.
+**Can Sulo hand in a task, or fill in attendance or KRS for me?** Never on its own. Once the developer opens these features, you can hand in a file you picked for your own task, and Sulo shows the file and waits for you to press Send. On the phone, scanning your lecturer's QR code takes that code to SIKOLA with your account, and SIKOLA records your attendance there. Sulo never does any of this on a schedule or for someone else, and never touches KRS.
 
 **Does Sulo see my password?** No. You sign in on SIKOLA's own page. Sulo only uses the session that sign-in creates.
 
@@ -173,7 +173,7 @@ Stack: TypeScript, React, Tailwind CSS, Zod and Vitest, with WXT for the extensi
 
 ### Rules the code holds itself to
 
-- **One door to SIKOLA.** Every request the extension makes, and every request the Android app makes while it is open, goes through `packages/core/src/moodle/client.ts`: an allowlist of read-only Moodle functions, a serial queue (never two requests at once), a daily budget, and a backoff of 3, 6, 12 and then 24 hours after failures. The numbers are in `packages/core/src/moodle/limits.ts`. The Android background check is a small native worker (`WatchWorker.kt`) that only follows a plan the shared logic writes (`packages/core/src/watch/plan.ts`): the same calls, the same budget and backoff.
+- **One door to SIKOLA.** Every request the extension makes, and every request the Android app makes while it is open, goes through `packages/core/src/moodle/client.ts`: an allowlist of Moodle functions (reads, plus five writes that each need your tap and a remote switch), a serial queue (never two requests at once), a daily budget, and a backoff of 3, 6, 12 and then 24 hours after failures. The numbers are in `packages/core/src/moodle/limits.ts`. The Android background check is a small native worker (`WatchWorker.kt`) that only follows a plan the shared logic writes (`packages/core/src/watch/plan.ts`): the same calls, the same budget and backoff.
 - **Nothing trusted unchecked.** Every SIKOLA response is validated with Zod. A response that does not fit is reported to the user as a reading problem, never shown as an empty list.
 - **Quiet in the background.** The extension updates about every 3 hours while you are using the computer, once more when you come back to it if the data is over an hour old, never between 00:00 and 06:00, and it does not extend the SIKOLA session. The Android app checks in the background only when the user turns on "Watch for new tasks": by default about every 20 minutes by day and every 110 minutes at night.
 - **Zero requests to NEOSIA.** The optional module reads only the responses NEOSIA's own page asks for, keeps an allowlisted set of fields and drops the rest before anything is stored.

@@ -117,8 +117,8 @@ export const pakaiId: KataPakai = {
       judul: 'Yang tidak Sulo lakukan',
       daftar: [
         'Tidak meminta, membaca, atau menyimpan password SIKOLA, NEOSIA, maupun Sipakamase.',
-        'Tidak mengubah apa pun di SIKOLA, NEOSIA, atau Sipakamase. Sulo hanya membaca.',
-        'Tidak mengumpulkan tugas, tidak mengisi KRS atau survei, dan tidak pernah mencatat presensi sendiri.',
+        'Tidak mengubah apa pun di NEOSIA atau Sipakamase. Di SIKOLA, Sulo baru mengubah sesuatu saat kamu sendiri yang meminta, misalnya mengumpulkan file yang kamu pilih.',
+        'Tidak pernah mengumpulkan tugas sendiri, tidak mengisi KRS atau survei, dan tidak pernah mencatat presensi sendiri.',
         'Tidak mengirim datamu ke server mana pun. Tidak ada iklan dan pelacakan.',
         'Bukan aplikasi resmi Unhas. Untuk hal penting, tetap cek SIKOLA, NEOSIA, dan dokumen resmi kampus.',
       ],
@@ -266,7 +266,7 @@ export const pakaiId: KataPakai = {
           { jenis: 'dasbor', nama: 'tugas', ket: 'Halaman Tugas: pencarian, saringan mata kuliah, dan saringan status.' },
           { jenis: 'dasbor', nama: 'tugas-rincian', ket: 'Rincian satu tugas: langkah, catatan, dan tombol aksinya.' },
         ],
-        catatan: 'Tandai selesai hanya menandai di Sulo supaya pengingatnya berhenti. Mengumpulkan tugas tetap dilakukan di SIKOLA.',
+        catatan: 'Tandai selesai membuat pengingatnya berhenti, tapi tidak mengumpulkan tugasnya. Kumpulkan tetap di SIKOLA, atau lewat tombol Kumpulkan di rincian tugas kalau tombol itu ada.',
       },
       {
         id: 'mata-kuliah',
@@ -470,7 +470,7 @@ export const pakaiId: KataPakai = {
           { jenis: 'hp', nama: 'tugas', ket: 'Tab Tugas: saringan di atas, tugas dikelompokkan per hari.' },
           { jenis: 'hp', nama: 'tugas-rincian', ket: 'Rincian tugas: langkah, catatan, dan tombol Tandai selesai.' },
         ],
-        catatan: 'Tandai selesai hanya menandai di Sulo supaya pengingatnya berhenti. Mengumpulkan tugas tetap dilakukan di SIKOLA.',
+        catatan: 'Tandai selesai membuat pengingatnya berhenti, tapi tidak mengumpulkan tugasnya. Kumpulkan tetap di SIKOLA, atau lewat tombol Kumpulkan di rincian tugas kalau tombol itu ada.',
       },
       {
         id: 'kalender',

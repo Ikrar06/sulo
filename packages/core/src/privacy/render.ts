@@ -82,7 +82,7 @@ ${sections}
 // ---- The public page for both apps (M8e E4) ----
 
 /** The public page's own date: set when it is published. */
-export const PUBLIC_PRIVACY_UPDATED: Text = { id: '27 November 2026', en: '27 November 2026' };
+export const PUBLIC_PRIVACY_UPDATED: Text = { id: '9 Desember 2026', en: '9 December 2026' };
 
 const PUBLIC_INTRO: Block[] = [
   {
@@ -95,8 +95,8 @@ const PUBLIC_INTRO: Block[] = [
   {
     kind: 'p',
     text: {
-      id: 'Singkatnya: datamu tetap di perangkatmu sendiri (browser atau HP), tidak ada server Sulo, tidak ada analitik, iklan, atau pelacakan, dan tidak ada yang dikirim ke pengembang atau pihak ketiga. Sulo hanya membaca SIKOLA, tidak pernah mengubah apa pun di sana, dan tidak pernah meminta password.',
-      en: 'In short: your data stays on your own device (browser or phone), there is no Sulo server, no analytics, ads or tracking, and nothing is sent to the developer or to third parties. Sulo only reads SIKOLA, never changes anything there, and never asks for your password.',
+      id: 'Singkatnya: datamu tetap di perangkatmu sendiri (browser atau HP), tidak ada server Sulo, tidak ada analitik, iklan, atau pelacakan, dan tidak ada yang dikirim ke pengembang atau pihak ketiga. Sulo baru mengubah sesuatu di SIKOLA saat kamu sendiri yang meminta, dan tidak pernah meminta password.',
+      en: 'In short: your data stays on your own device (browser or phone), there is no Sulo server, no analytics, ads or tracking, and nothing is sent to the developer or to third parties. Sulo changes something on SIKOLA only when you ask it to, and never asks for your password.',
     },
   },
 ];

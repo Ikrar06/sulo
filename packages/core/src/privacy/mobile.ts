@@ -5,7 +5,7 @@
 
 import { SIPAKAMASE_CONSENT, type Block, type Section, type Text } from './content.ts';
 
-export const MOBILE_PRIVACY_UPDATED: Text = { id: '27 November 2026', en: '27 November 2026' };
+export const MOBILE_PRIVACY_UPDATED: Text = { id: '9 Desember 2026', en: '9 December 2026' };
 
 /** The three points shown first, each restating a section below (no new claim). */
 export const MOBILE_PRIVACY_SUMMARY: readonly { icon: 'key' | 'shield' | 'eye'; title: Text; body: Text }[] = [
@@ -21,8 +21,8 @@ export const MOBILE_PRIVACY_SUMMARY: readonly { icon: 'key' | 'shield' | 'eye'; 
   },
   {
     icon: 'eye',
-    title: { id: 'SIKOLA hanya dibaca', en: 'SIKOLA is only read' },
-    body: { id: 'Sulo tidak mengubah apa pun di SIKOLA.', en: 'Sulo changes nothing on SIKOLA.' },
+    title: { id: 'SIKOLA berubah hanya atas permintaanmu', en: 'SIKOLA changes only when you ask' },
+    body: { id: 'Sulo membaca SIKOLA, dan baru mengubah sesuatu di sana saat kamu sendiri yang meminta.', en: 'Sulo reads SIKOLA, and changes something there only when you ask it to.' },
   },
 ];
 
@@ -124,8 +124,8 @@ export const MOBILE_PRIVACY_SECTIONS: Section[] = [
         kind: 'ul',
         items: [
           {
-            id: 'sikola-v2.unhas.ac.id: masuk di halaman SIKOLA sendiri, lalu membaca tugas, kalender, mata kuliah, kabar, dan presensi. Permintaan Sulo sendiri hanya membaca dan tidak mengubah apa pun di SIKOLA; permintaan itu menyebut dirinya Sulo dan versinya. Satu hal yang berbeda: saat kamu memindai kode QR presensi, Sulo membuka halaman presensi SIKOLA itu sendiri dengan akunmu, seperti browser. Yang mencatat kehadiran adalah SIKOLA; Sulo tidak memilih status dan tidak menekan apa pun di halaman itu, dan tidak pernah membukanya sendiri tanpa kamu memindai.',
-            en: 'sikola-v2.unhas.ac.id: you sign in on SIKOLA’s own page, then Sulo reads tasks, the calendar, courses, updates and attendance. Sulo’s own requests only read and change nothing on SIKOLA; they name themselves as Sulo and its version. One thing is different: when you scan an attendance QR code, Sulo opens that SIKOLA attendance page itself with your account, like a browser. SIKOLA records the attendance; Sulo chooses no status and presses nothing on that page, and never opens it by itself without your scan.',
+            id: 'sikola-v2.unhas.ac.id: masuk di halaman SIKOLA sendiri, lalu membaca tugas, kalender, mata kuliah, kabar, dan presensi. Permintaan Sulo menyebut dirinya Sulo dan versinya. Sulo baru mengubah sesuatu di SIKOLA saat kamu sendiri yang meminta, dan hanya untuk fitur yang sudah dibuka pengembang: menandai kabar sudah dibaca, mencentang aktivitas selesai, menambah acara pribadi ke kalender SIKOLA-mu, atau mengumpulkan file yang kamu pilih ke tugasmu sendiri. Yang dikirim hanya yang dibutuhkan tindakan itu. Saat kamu memindai kode QR presensi, Sulo membawa alamat dari kode itu ke SIKOLA dengan akunmu, atau membuka halaman presensi SIKOLA itu sendiri, seperti browser. Yang mencatat kehadiran adalah SIKOLA; Sulo tidak memilih status dan tidak menekan apa pun, dan tidak pernah melakukannya sendiri tanpa kamu memindai.',
+            en: 'sikola-v2.unhas.ac.id: you sign in on SIKOLA’s own page, then Sulo reads tasks, the calendar, courses, updates and attendance. Sulo’s requests name themselves as Sulo and its version. Sulo changes something on SIKOLA only when you ask it to, and only for features the developer has opened: marking an update as read, ticking an activity as done, adding a private event to your SIKOLA calendar, or handing in a file you picked for your own task. Only what that action needs is sent. When you scan an attendance QR code, Sulo takes the address in that code to SIKOLA with your account, or opens that SIKOLA attendance page itself, like a browser. SIKOLA records the attendance; Sulo chooses no status and presses nothing, and never does this without your scan.',
           },
           {
             id: 'ikrar06.github.io: repo data publik Sulo, untuk dua berkas data saja, yaitu pengaturan jarak jauh (termasuk apakah pemantauan sedang dimatikan pengelola) dan kalender akademik terbaru. Kalender dibaca paling sering sekali sehari, ditambah saat aplikasi dibuka kalau bacaan terakhir lebih dari 6 jam. Pengaturan jarak jauh dibaca oleh aplikasi saat dibuka kalau bacaan terakhir lebih dari 1 jam, dan oleh pemantauan latar belakang paling sering tiap 6 jam kalau menyala. Permintaannya tidak membawa cookie atau apa pun yang mengenali kamu.',
