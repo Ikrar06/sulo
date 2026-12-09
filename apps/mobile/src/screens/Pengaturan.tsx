@@ -38,6 +38,7 @@ type Picker = 'quietStart' | 'quietEnd' | 'morning' | 'snooze' | 'due' | 'nickna
 import { SignOutSheet } from './SignOutSheet';
 import { Group, Row, ValueRow } from './settings-rows';
 import { WatchSettings } from './WatchSettings';
+import { SikolaWriteSettings } from './SikolaWriteSettings';
 import { mobileOs } from '@sulo/core/i18n/os';
 import { NeosiaSettings } from './neosia/NeosiaSettings';
 import { SipakamaseSettings } from './sipakamase/SipakamaseSettings';
@@ -122,6 +123,7 @@ export function PengaturanScreen({ onSignedOut, section = null }: { onSignedOut:
   return (
     <div className="space-y-6">
       <WatchSettings lock={lock} lockAvailable={lockAvailable} onLockOn={() => setLock(true)} after={<ValueRow label={w.notifySound.label} value={sound ? w.notifySound.options[sound] : ''} onPress={() => setPicker('sound')} />} />
+      <SikolaWriteSettings />
 
       <Group title={t.sections.pengingat}>
         <Row label={r.enabled}>

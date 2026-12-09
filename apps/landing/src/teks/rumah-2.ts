@@ -30,12 +30,12 @@ export const rumah2 = {
       },
       tidak: {
         judul: 'Yang tidak pernah Sulo lakukan',
-        isi: ['Meminta atau menyimpan kata sandi', 'Mencatat presensi sendiri atau mengubah KRS', 'Mengirim tugas atau mengubah apa pun di SIKOLA', 'Mengirim datamu ke server mana pun'],
+        isi: ['Meminta atau menyimpan kata sandi', 'Mencatat presensi sendiri atau mengubah KRS', 'Mengirim tugas atau mengubah apa pun di SIKOLA tanpa kamu minta', 'Mengirim datamu ke server mana pun'],
       },
       alamat: {
         judul: 'Alamat yang dihubungi Sulo',
         isi: [
-          { host: 'sikola-v2.unhas.ac.id', ket: 'Data akunmu sendiri, hanya dibaca.' },
+          { host: 'sikola-v2.unhas.ac.id', ket: 'Data akunmu sendiri. Dibaca, dan hanya diubah kalau kamu yang meminta.' },
           { host: 'ikrar06.github.io', ket: 'Kalender akademik, pengaturan jarak jauh, dan info versi baru. Tanpa data apa pun tentangmu.' },
           { host: 'sipakamase.unhas.ac.id', ket: 'Pilihan, baru aktif kalau kamu nyalakan. Lima halaman MKPK-mu, hanya dibaca.' },
         ],
@@ -96,8 +96,8 @@ export const rumah2 = {
       judul: 'Tanya jawab',
       daftar: [
         { id: 'pembuat', t: 'Siapa yang membuat Sulo?', j: 'Ikrar Gempur Tirani, mahasiswa Teknik Informatika Unhas. Kodenya terbuka di GitHub.' },
-        { id: 'resmi', t: 'Apakah Sulo aplikasi resmi Unhas?', j: 'Bukan. Sulo dibuat oleh seorang mahasiswa dan tidak berafiliasi dengan Universitas Hasanuddin. Sulo hanya membaca data dari akunmu sendiri.' },
-        { id: 'aman', t: 'Apakah Sulo aman untuk akun SIKOLA-ku?', j: 'Sulo tidak pernah meminta kata sandi. Ia memakai login yang sudah ada saat kamu masuk SIKOLA, hanya membaca, dan membatasi sendiri seberapa sering ia mengecek. Semua yang dibaca tersimpan di perangkatmu.' },
+        { id: 'resmi', t: 'Apakah Sulo aplikasi resmi Unhas?', j: 'Bukan. Sulo dibuat oleh seorang mahasiswa dan tidak berafiliasi dengan Universitas Hasanuddin. Sulo hanya memakai data dari akunmu sendiri.' },
+        { id: 'aman', t: 'Apakah Sulo aman untuk akun SIKOLA-ku?', j: 'Sulo tidak pernah meminta kata sandi. Ia memakai login yang sudah ada saat kamu masuk SIKOLA, tidak mengubah apa pun di sana kecuali kamu sendiri yang meminta, dan membatasi sendiri seberapa sering ia mengecek. Semua yang dibaca tersimpan di perangkatmu.' },
         { id: 'peringatan', t: 'Kenapa HP atau laptopku memberi peringatan saat memasang?', j: 'Peringatan muncul saat aplikasi dipasang dari luar toko: APK Android, dan ekstensi yang dipasang manual. Itu wajar, bukan tanda aplikasinya berbahaya. Kodenya terbuka, dan tiap berkas punya SHA-256 yang bisa kamu cek di halaman panduan.' },
         { id: 'play-store', t: 'Kenapa Sulo belum ada di Play Store?', j: 'Untuk sekarang, APK-nya diunduh langsung dari halaman ini, dan aplikasinya memberi tahu kalau ada versi baru.' },
         { id: 'manual', t: 'Aku sudah memasang ekstensinya manual. Perlu pindah ke toko?', j: 'Sebaiknya, supaya pembaruan masuk sendiri. Pasang dari Chrome Web Store, lalu hapus versi manual supaya tidak ada dua Sulo yang berjalan. Tanda selesai dan pengaturan tidak ikut pindah, tetapi tugas dan jadwal diambil ulang dari SIKOLA. Di Edge masih manual sambil menunggu Edge Add-ons.' },
@@ -151,12 +151,12 @@ export const rumah2 = {
       },
       tidak: {
         judul: 'What Sulo never does',
-        isi: ['Ask for or store your password', 'Record attendance on its own or change your KRS', 'Submit work or change anything on SIKOLA', 'Send your data to any server'],
+        isi: ['Ask for or store your password', 'Record attendance on its own or change your KRS', 'Hand in work or change anything on SIKOLA without you asking', 'Send your data to any server'],
       },
       alamat: {
         judul: 'The addresses Sulo contacts',
         isi: [
-          { host: 'sikola-v2.unhas.ac.id', ket: 'Your own account, read only.' },
+          { host: 'sikola-v2.unhas.ac.id', ket: 'Your own account. Read, and changed only when you ask.' },
           { host: 'ikrar06.github.io', ket: 'The academic calendar, remote settings and news of a new version. Nothing about you.' },
           { host: 'sipakamase.unhas.ac.id', ket: 'Optional, off until you turn it on. Five pages of your MKPK data, read only.' },
         ],
@@ -217,8 +217,8 @@ export const rumah2 = {
       judul: 'Questions',
       daftar: [
         { id: 'pembuat', t: 'Who made Sulo?', j: 'Ikrar Gempur Tirani, an Informatics student at Unhas. The code is open on GitHub.' },
-        { id: 'resmi', t: 'Is this an official Unhas app?', j: 'No. A student made Sulo, and it is not affiliated with Universitas Hasanuddin. It only reads data from your own account.' },
-        { id: 'aman', t: 'Is it safe for my SIKOLA account?', j: 'Sulo never asks for your password. It uses the login you already have when you sign in to SIKOLA, only reads, and limits how often it checks. Everything it reads stays on your device.' },
+        { id: 'resmi', t: 'Is this an official Unhas app?', j: 'No. A student made Sulo, and it is not affiliated with Universitas Hasanuddin. It only uses data from your own account.' },
+        { id: 'aman', t: 'Is it safe for my SIKOLA account?', j: 'Sulo never asks for your password. It uses the login you already have when you sign in to SIKOLA, changes nothing there unless you ask it to, and limits how often it checks. Everything it reads stays on your device.' },
         { id: 'peringatan', t: 'Why does my phone or laptop warn me when I install it?', j: 'A warning shows when an app is installed from outside a store: the Android APK, and an extension installed by hand. That is normal; it does not mean the app is harmful. The code is open, and every file has a SHA-256 you can check on the guide page.' },
         { id: 'play-store', t: 'Why is it not on the Play Store?', j: 'Not yet. For now you download the APK straight from this page, and the app tells you when there is a new version.' },
         { id: 'manual', t: 'I installed the extension by hand. Should I move to the store?', j: 'It is worth it, so updates arrive on their own. Install it from the Chrome Web Store, then remove the manual one so two Sulos are not running. Your ticks and settings do not move over, but tasks and schedules are fetched again from SIKOLA. Edge is still by hand while it waits for Edge Add-ons.' },

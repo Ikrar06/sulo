@@ -42,7 +42,14 @@ export function NeosiaConsent({ open, busy, onCancel, onConnect }: { open: boole
             <p className="text-[12px]">{C.unofficial[l]}</p>
             <p className="text-[12px]">{s.chromeNext}</p>
             {/* The last sentence before the buttons. */}
-            <p className="text-[12px]">{s.afterConnect}</p>
+            <div className="text-[12px]">
+              <p>{s.afterConnect}</p>
+              <ol className="mt-1 list-decimal space-y-1 pl-5">
+                {s.afterConnectSteps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            </div>
           </div>
         </AlertDialogDescription>
         <div className="mt-4 flex justify-end gap-2">

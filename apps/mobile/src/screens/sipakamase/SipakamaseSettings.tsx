@@ -71,7 +71,7 @@ export function SipakamaseSettings() {
             {busy ? w.refreshing : w.refresh}
           </button>
         ) : null}
-        <Row label={w.remindersSwitch} help={w.remindersHelp}>
+        <Row label={w.remindersSwitch} help={w.remindersHelp} more={w.remindersMore}>
           <Toggle checked={data!.prefs.mkpkReminders} label={w.remindersSwitch} onChange={(v) => void actions.setPrefs({ mkpkReminders: v })} />
         </Row>
         <button type="button" onClick={() => setConfirm(true)} className={`m-hit flex min-h-12 w-full items-center text-left text-m15 text-urgency-overdue ${ring}`}>

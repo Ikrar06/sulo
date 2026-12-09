@@ -166,6 +166,8 @@ class SuloSessionPlugin : Plugin() {
             "torchOff" to AttendanceActivity.EXTRA_TORCH_OFF, "opening" to AttendanceActivity.EXTRA_OPENING,
         )) call.getString(key)?.let { intent.putExtra(extra, it) }
         call.getString("cmid")?.let { intent.putExtra(AttendanceActivity.EXTRA_CMID, it) }
+        // Only a scanned code goes straight to SIKOLA, and only when the app says the config opened it.
+        if (call.getBoolean("direct", false) == true && call.getString("cmid") == null) intent.putExtra(AttendanceActivity.EXTRA_DIRECT, true)
         startActivityForResult(call, intent, "onAttendanceResult")
         @Suppress("DEPRECATION")
         if (android.os.Build.VERSION.SDK_INT < 34) activity.overridePendingTransition(dev.ikrar.sulo.R.anim.sulo_slide_up, dev.ikrar.sulo.R.anim.sulo_stay)
@@ -261,7 +263,10 @@ class SuloSessionPlugin : Plugin() {
         val userInitiated = call.getBoolean("userInitiated") ?: false
         // A new connection, closed after: core's second ask before a session ends.
         val fresh = call.getBoolean("fresh") ?: false
-        val functions = SikolaRequest.allowedFunctions(body) ?: return call.reject("not allowlisted")
+        // Reads, or one write from the user's own tap (owner decision 9 Dec 2026; core moodle/write-calls.ts).
+        val functions = SikolaRequest.allowedFunctions(body)
+            ?: SikolaRequest.allowedWrite(body)?.takeIf { userInitiated }?.let { listOf(it) }
+            ?: return call.reject("not allowlisted")
         if (deferIfClosing(call)) return
         io.execute {
             val answered = SikolaLock.hold(context, LOCK_WAIT_MS) { batch(call, body, functions, userInitiated, fresh) }
@@ -288,7 +293,7 @@ class SuloSessionPlugin : Plugin() {
                 }
             }
             val kept = keeper(current)
-            var reply = http.postJson(SikolaRequest.batchUrl(current.sesskey!!, functions, userInitiated), current.moodleSession, body, kept, fresh)
+            var reply = http.postJson(SikolaRequest.batchUrl(current.sesskey!!, functions, userInitiated), current.moodleSession, SikolaRequest.withSesskey(body, current.sesskey!!), kept, fresh)
             kept.settle(SikolaRequest.sessionAnswered(reply.body, functions))
             current = kept.session
             if (SikolaRequest.invalidSesskey(reply.body, functions) && userInitiated) {
@@ -298,7 +303,7 @@ class SuloSessionPlugin : Plugin() {
                     Refresh.None -> return call.resolve(JSObject().put("networkError", "NoSesskey").put("sessionStatus", vault.status()))
                 }
                 val again = keeper(current)
-                reply = http.postJson(SikolaRequest.batchUrl(current.sesskey!!, functions, true), current.moodleSession, body, again, fresh)
+                reply = http.postJson(SikolaRequest.batchUrl(current.sesskey!!, functions, true), current.moodleSession, SikolaRequest.withSesskey(body, current.sesskey!!), again, fresh)
                 again.settle(SikolaRequest.sessionAnswered(reply.body, functions))
             }
             if (reply.status in 300..399 && reply.location?.contains("/login/") == true) return toLogin(call, "batch")
@@ -360,6 +365,100 @@ class SuloSessionPlugin : Plugin() {
             call.resolve(JSObject().put("httpStatus", reply.status).put("html", SikolaPage.forJs(reply.body, listOfNotNull(session.sesskey))).put("sessionStatus", vault.status()))
         } catch (e: Exception) {
             call.resolve(JSObject().put("networkError", e.javaClass.simpleName).put("sessionStatus", vault.status()))
+        }
+    }
+
+    /**
+     * "Kumpulkan dari Sulo" (owner decision 9 Dec 2026, core write/submit.ts): the three requests of one
+     * submission, each from the user's own tap, each checked here again (SikolaSubmit, the shared
+     * submit-vectors.json). The form: its page, handed over as the form and the file manager only, every
+     * sesskey replaced by the marker. Answers { httpStatus, html } (a redirect as its status, toLogin when
+     * it goes to SIKOLA's login).
+     */
+    @PluginMethod
+    fun submitForm(call: PluginCall) {
+        val url = SikolaSubmit.formUrl(call.getInt("cmid")?.toLong() ?: 0L) ?: return call.reject("not allowlisted")
+        if (call.getBoolean("userInitiated") != true) return call.reject("user only")
+        submitting(call, needsSesskey = false) { session ->
+            val kept = keeper(session)
+            val reply = http.get(url, session.moodleSession, kept)
+            kept.settle(false)
+            if (reply.status in 300..399) {
+                redirected(call, reply)
+            } else {
+                val html = SikolaSubmit.formForJs(reply.body, listOfNotNull(session.sesskey, SikolaText.sesskey(reply.body)))
+                call.resolve(JSObject().put("httpStatus", reply.status).put("html", html).put("sessionStatus", vault.status()))
+            }
+        }
+    }
+
+    /** The file into the form's draft area: { httpStatus, body } with SIKOLA's JSON answer. */
+    @PluginMethod
+    fun submitUpload(call: PluginCall) {
+        if (call.getBoolean("userInitiated") != true) return call.reject("user only")
+        val array = call.getArray("fields") ?: return call.reject("fields missing")
+        val fields = runCatching { (0 until array.length()).map { i -> array.getJSONArray(i).let { it.getString(0) to it.getString(1) }.also { require(array.getJSONArray(i).length() == 2) } } }.getOrNull()
+            ?: return call.reject("not allowlisted")
+        val name = call.getString("name") ?: return call.reject("name missing")
+        val base64 = call.getString("base64") ?: return call.reject("file missing")
+        if (base64.length > (SikolaSubmit.MAX_BYTES / 3 + 1) * 4) return call.reject("not allowlisted")
+        val bytes = runCatching { android.util.Base64.decode(base64, android.util.Base64.NO_WRAP) }.getOrNull() ?: return call.reject("file missing")
+        if (!SikolaSubmit.uploadAllowed(fields, name, bytes.size.toLong())) return call.reject("not allowlisted")
+        val type = call.getString("type") ?: ""
+        submitting(call, needsSesskey = true) { session ->
+            val kept = keeper(session)
+            val reply = http.postMultipart("${Sikola.ORIGIN}${SikolaSubmit.UPLOAD_PATH}", session.moodleSession, SikolaSubmit.uploadWithSesskey(fields, session.sesskey!!), name, type, bytes, kept)
+            kept.settle(false)
+            if (reply.status in 300..399) redirected(call, reply)
+            else call.resolve(JSObject().put("httpStatus", reply.status).put("body", reply.body).put("sessionStatus", vault.status()))
+        }
+    }
+
+    /** The form saved with the draft: { httpStatus } (a redirect when SIKOLA took it), toLogin when sent to its login. */
+    @PluginMethod
+    fun submitSave(call: PluginCall) {
+        if (call.getBoolean("userInitiated") != true) return call.reject("user only")
+        val body = call.getString("body") ?: return call.reject("body missing")
+        SikolaSubmit.saveAllowed(body) ?: return call.reject("not allowlisted")
+        submitting(call, needsSesskey = true) { session ->
+            val kept = keeper(session)
+            val reply = http.postForm("${Sikola.ORIGIN}${SikolaSubmit.ASSIGN_PATH}", session.moodleSession, SikolaSubmit.saveWithSesskey(body, session.sesskey!!), kept)
+            kept.settle(false)
+            call.resolve(JSObject().put("httpStatus", reply.status).put("toLogin", reply.location?.contains("/login/") == true).put("sessionStatus", vault.status()))
+        }
+    }
+
+    private fun redirected(call: PluginCall, reply: SikolaHttp.Reply) {
+        val login = reply.location?.contains("/login/") == true
+        Diag.of(context).note(if (login) "sikola_login_signal:redirect:submit" else "sikola_submit_redirect")
+        call.resolve(JSObject().put("httpStatus", reply.status).put("html", "").put("body", "").put("toLogin", login).put("sessionStatus", vault.status()))
+    }
+
+    /** One submission step under SikolaLock, with the vault's session (and a sesskey when the step sends one). */
+    private fun submitting(call: PluginCall, needsSesskey: Boolean, step: (SikolaSession) -> Unit) {
+        if (deferIfClosing(call)) return
+        io.execute {
+            val answered = SikolaLock.hold(context, LOCK_WAIT_MS) {
+                val session = when (val read = vault.read()) {
+                    is SessionVault.Read.Ok -> read.session
+                    is SessionVault.Read.Unavailable -> null.also { call.resolve(JSObject().put("networkError", "VaultUnavailable").put("sessionStatus", vault.status())) }
+                    SessionVault.Read.Empty -> null.also { call.resolve(JSObject().put("sessionStatus", vault.status())) }
+                }
+                if (session != null) {
+                    try {
+                        val ready = if (!needsSesskey || session.sesskey != null) session else when (val r = refreshSesskey(session)) {
+                            is Refresh.Ok -> r.session
+                            Refresh.ToLogin -> null.also { toLogin(call, "my") }
+                            Refresh.None -> null.also { call.resolve(JSObject().put("networkError", "NoSesskey").put("sessionStatus", vault.status())) }
+                        }
+                        if (ready != null) step(ready)
+                    } catch (e: Exception) {
+                        // The kind of failure only, never a message that could carry the URL.
+                        call.resolve(JSObject().put("networkError", e.javaClass.simpleName).put("sessionStatus", vault.status()))
+                    }
+                }
+            }
+            if (answered == null) call.resolve(JSObject().put("networkError", "Busy").put("sessionStatus", vault.status()))
         }
     }
 

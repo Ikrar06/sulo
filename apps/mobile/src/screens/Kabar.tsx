@@ -28,6 +28,7 @@ import { courseTint, tintVar, type TintColor } from '@sulo/ui/mobile/tint';
 import { timeZone, useMobileData } from '../shell/data';
 import type { Screen } from '../shell/nav';
 import { HeaderTools } from '../shell/screen-header';
+import { noteOpened } from '../sikola-write';
 
 const KIND: Record<UpdateCategory, { icon: typeof NewsIcon; tint: TintColor }> = {
   materials: { icon: BookIcon, tint: 'course-5' },
@@ -42,7 +43,7 @@ export function KabarScreen({ courseId }: { courseId: number | null; go: (s: Scr
   const w = mobileWords(locale);
   const t = d.kabar;
   const u = m.popup.updates;
-  const { data, actions } = useMobileData();
+  const { data, actions, platform } = useMobileData();
   const [course, setCourse] = useState<string>(courseId === null ? 'all' : String(courseId));
   useEffect(() => {
     if (courseId !== null) setCourse(String(courseId));
@@ -128,7 +129,7 @@ export function KabarScreen({ courseId }: { courseId: number | null; go: (s: Scr
                     return (
                       <li key={e.id} style={offscreenRow(entries.length, 72)}>
                         {url ? (
-                          <Card dense onPress={() => actions.openExternal(url)} label={`${text}, ${course}${e.seen ? '' : `, ${u.markerNew}`}`}>
+                          <Card dense onPress={() => { actions.openExternal(url); void noteOpened(platform, e.id); }} label={`${text}, ${course}${e.seen ? '' : `, ${u.markerNew}`}`}>
                             {body}
                           </Card>
                         ) : (

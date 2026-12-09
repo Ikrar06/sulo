@@ -59,15 +59,17 @@ describe('paused by the maintainer', () => {
 
   it('the plan carries the switch-off to the worker, which then sends nothing to SIKOLA (watch/remote.ts)', async () => {
     const platform = createMobilePlatform();
-    await platform.store.set(REMOTE_CONFIG_KEY, { enabled: false, minIntervalMinutes: 180, message: '', fetchedAt: platform.clock.now(), okAt: platform.clock.now() });
+    // One reading of the clock: a second boundary crossed between two readings made this fail under load.
+    const now = platform.clock.now();
+    await platform.store.set(REMOTE_CONFIG_KEY, { enabled: false, minIntervalMinutes: 180, message: '', fetchedAt: now, okAt: now });
     await switchUser(platform.store, 7);
     await updateWatch(platform, { enabled: true });
     await applyWatchPlan(platform);
     const plan = JSON.parse(plans.at(-1)!);
     // The chain stays (enabled: the user's switch and a session), so watching can resume without the app; the worker holds while off.
-    expect(plan).toMatchObject({ enabled: true, remote: { config: { globalEnabled: false }, okAt: platform.clock.now(), url: 'https://ikrar06.github.io/sulo-data/config.json' } });
+    expect(plan).toMatchObject({ enabled: true, remote: { config: { globalEnabled: false }, okAt: now, url: 'https://ikrar06.github.io/sulo-data/config.json' } });
     const { decideRemote } = await import('@sulo/core/watch/remote');
-    expect(decideRemote({ now: platform.clock.now(), lastAppAt: plan.writtenAt, configOkAt: plan.remote.okAt, config: plan.remote.config })).toMatchObject({ action: 'hold', reason: 'global_off' });
+    expect(decideRemote({ now, lastAppAt: plan.writtenAt, configOkAt: plan.remote.okAt, config: plan.remote.config })).toMatchObject({ action: 'hold', reason: 'global_off' });
   });
 
   it('back on: the plan follows the user switch again', async () => {

@@ -206,6 +206,7 @@ export default function App({ startedAt }: { startedAt: number }) {
         onDone={(e) => void onDone(e)}
         onUndo={(e) => void onUndo(e)}
         // A task the student added has no SIKOLA page: it opens on the dashboard's Tugas page instead.
+        onNoteOpened={(entryId) => void send({ type: 'note/opened', entryId })}
         onOpenTask={(url) => void browser.tabs.create({ url: url || browser.runtime.getURL('/dashboard.html#tugas') })}
         onAddToCalendar={onAddToCalendar}
         onRefresh={async () => {

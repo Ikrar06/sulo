@@ -30,6 +30,64 @@ object SikolaRequest {
      */
     fun watchBatchUrl(sesskey: String, functions: List<String>): String = batchUrl(sesskey, functions, userInitiated = true)
 
+    /** What JavaScript puts where the calendar form's sesskey goes (core NATIVE_SESSKEY); replaced here, never the other way. */
+    const val SESSKEY_MARKER = "SESSKEYNATIVE"
+
+    /**
+     * A write body (owner decision 9 Dec 2026; core moodle/write-calls.ts writeOfBody, shared
+     * write-vectors.json): one call, exactly core's keys, an allowed write with valid arguments,
+     * and the calendar form's sesskey only as the marker. The function name, or null.
+     */
+    fun allowedWrite(body: String): String? = runCatching {
+        val array = JSONArray(body)
+        if (array.length() != 1) return null
+        val item = array.getJSONObject(0)
+        if (item.keys().asSequence().toSet() != setOf("index", "methodname", "args")) return null
+        if (!isInt(item.get("index")) || (item.get("index") as Number).toLong() != 0L) return null
+        val name = item.get("methodname") as? String ?: return null
+        val args = item.get("args") as? JSONObject ?: return null
+        val keys = args.keys().asSequence().toSet()
+        val ok = when (name) {
+            "core_message_mark_notification_read" -> keys == setOf("notificationid", "timeread") && positive(args.get("notificationid")) && isInt(args.get("timeread")) && (args.get("timeread") as Number).toLong() >= 0
+            "core_completion_update_activity_completion_status_manually" -> keys == setOf("cmid", "completed") && positive(args.get("cmid")) && args.get("completed") is Boolean
+            "core_calendar_submit_create_update_form" -> keys == setOf("formdata") && calendarForm(args.get("formdata"))
+            "core_calendar_delete_calendar_events" -> keys == setOf("events") && (args.get("events") as? JSONArray)?.let { events ->
+                events.length() == 1 && (events.get(0) as? JSONObject)?.let { e -> e.keys().asSequence().toSet() == setOf("eventid", "repeat") && positive(e.get("eventid")) && e.get("repeat") == false } == true
+            } == true
+            else -> false
+        }
+        if (ok) name else null
+    }.getOrNull()
+
+    /** The calendar form with the real sesskey in place of the marker; the body is checked by allowedWrite first. */
+    fun withSesskey(body: String, sesskey: String): String {
+        val array = JSONArray(body)
+        val item = array.getJSONObject(0)
+        if (item.getString("methodname") != "core_calendar_submit_create_update_form") return body
+        val args = item.getJSONObject("args")
+        val form = args.getString("formdata").split("&").joinToString("&") { if (it == "sesskey=$SESSKEY_MARKER") "sesskey=${java.net.URLEncoder.encode(sesskey, "UTF-8")}" else it }
+        args.put("formdata", form)
+        return array.toString()
+    }
+
+    private fun isInt(v: Any?): Boolean = v is Int || v is Long
+    private fun positive(v: Any?): Boolean = isInt(v) && (v as Number).toLong() > 0
+
+    private fun calendarForm(v: Any?): Boolean {
+        val raw = v as? String ?: return false
+        if (raw.length > 4000) return false
+        val pairs = raw.split("&").filter { it.isNotEmpty() }.map { p ->
+            val at = p.indexOf('=')
+            val k = if (at < 0) p else p.substring(0, at)
+            val value = if (at < 0) "" else p.substring(at + 1)
+            java.net.URLDecoder.decode(k, "UTF-8") to java.net.URLDecoder.decode(value, "UTF-8")
+        }
+        fun all(k: String) = pairs.filter { it.first == k }.map { it.second }
+        return all("eventtype").firstOrNull() == "user" && all("id").firstOrNull() == "0" &&
+            all("courseid").isEmpty() && all("groupid").isEmpty() && all("categoryid").isEmpty() &&
+            all("sesskey") == listOf(SESSKEY_MARKER)
+    }
+
     /** The function names of a batch body, or null when it is not a valid, allowlisted batch. */
     fun allowedFunctions(body: String): List<String>? = runCatching {
         val array = JSONArray(body)

@@ -5,7 +5,7 @@
 // some hours without activity (measured up to about 8, docs/RISIKO.md);
 // background checks happen only with "Pantau tugas baru" on (watch-native.ts).
 
-import { createMoodleClient, type MoodleClient } from '@sulo/core/moodle/client';
+import { createMoodleClient, type MoodleClient, type MoodleWriter } from '@sulo/core/moodle/client';
 import { refreshPresensiForCurrent, type PresensiOutcome } from '@sulo/core/presensi/service';
 import { courseGradesForCurrent, taskGradeForCurrent, type CourseGradeOutcome, type TaskGradeOutcome } from '@sulo/core/tasks/grade-service';
 import { gradeSweep, SWEEP_OPEN, type SweepResult } from '@sulo/core/tasks/grade-sweep';
@@ -27,7 +27,7 @@ export const RESUME_STALE_SEC = 15 * 60;
 export const RESUME_CHECK_SEC = 5 * 60;
 
 /** SIKOLA through SuloSession, with the core client's budget, queue and backoff. */
-export function sikolaClient(platform: Platform, options: { userInitiated: boolean; dev?: boolean; dailyBudget?: number }): MoodleClient {
+export function sikolaClient(platform: Platform, options: { userInitiated: boolean; dev?: boolean; dailyBudget?: number }): MoodleClient & MoodleWriter {
   const { store, clock } = platform;
   const http = createSessionHttp(options.userInitiated, (body) => void recordTimeRemaining(store, clock.now(), body));
   return createMoodleClient({
@@ -37,6 +37,7 @@ export function sikolaClient(platform: Platform, options: { userInitiated: boole
     baseUrl: SIKOLA_ORIGIN,
     // The real sesskey never reaches JavaScript; SuloSession inserts it.
     getSesskey: async () => NATIVE_SESSKEY,
+    nativeFormSesskey: true,
     noSessionUpdate: !options.userInitiated,
     ...(options.dailyBudget !== undefined ? { dailyBudget: options.dailyBudget } : {}),
     // Every build since 26 Nov 2026 (owner's decision, docs/ios/PENJAGA-SESI.md A2): the Diagnostik screen shows it.
@@ -159,4 +160,12 @@ async function fakeStages(platform: Platform, onStage?: SyncDeps['onStage']): Pr
   await wait(400);
   onStage?.('attendance', mode === 'partial' ? 'failed' : 'ok');
   return { status: 'ok', at: platform.clock.now(), tasks: 0, courseListFetched: false };
+}
+
+/**
+ * The write side (owner decision 9 Dec 2026): only ever from a tap, so always
+ * user-initiated. Requests still go one at a time through SuloSession's lock.
+ */
+export function sikolaWriter(platform: Platform): MoodleWriter {
+  return sikolaClient(platform, { userInitiated: true });
 }

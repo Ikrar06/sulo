@@ -1,0 +1,140 @@
+{
+ "marker": "SESSKEYNATIVE",
+ "cases": [
+  {
+   "name": "notification read",
+   "body": "[{\"index\":0,\"methodname\":\"core_message_mark_notification_read\",\"args\":{\"notificationid\":31,\"timeread\":1795000000}}]",
+   "allowed": "core_message_mark_notification_read"
+  },
+  {
+   "name": "completion on",
+   "body": "[{\"index\":0,\"methodname\":\"core_completion_update_activity_completion_status_manually\",\"args\":{\"cmid\":55,\"completed\":true}}]",
+   "allowed": "core_completion_update_activity_completion_status_manually"
+  },
+  {
+   "name": "completion off",
+   "body": "[{\"index\":0,\"methodname\":\"core_completion_update_activity_completion_status_manually\",\"args\":{\"cmid\":55,\"completed\":false}}]",
+   "allowed": "core_completion_update_activity_completion_status_manually"
+  },
+  {
+   "name": "calendar user event",
+   "body": "[{\"index\":0,\"methodname\":\"core_calendar_submit_create_update_form\",\"args\":{\"formdata\":\"id=0&userid=7&modulename=&instance=0&visible=1&sesskey=SESSKEYNATIVE&_qf__core_calendar_local_event_forms_create=1&eventtype=user&name=Laporan\"}}]",
+   "allowed": "core_calendar_submit_create_update_form"
+  },
+  {
+   "name": "calendar delete",
+   "body": "[{\"index\":0,\"methodname\":\"core_calendar_delete_calendar_events\",\"args\":{\"events\":[{\"eventid\":9,\"repeat\":false}]}}]",
+   "allowed": "core_calendar_delete_calendar_events"
+  },
+  {
+   "name": "a read function is not a write",
+   "body": "[{\"index\":0,\"methodname\":\"core_session_time_remaining\",\"args\":{}}]",
+   "allowed": null
+  },
+  {
+   "name": "two calls",
+   "body": "[{\"index\":0,\"methodname\":\"core_message_mark_notification_read\",\"args\":{\"notificationid\":1,\"timeread\":0}},{\"index\":1,\"methodname\":\"core_message_mark_notification_read\",\"args\":{\"notificationid\":2,\"timeread\":0}}]",
+   "allowed": null
+  },
+  {
+   "name": "empty batch",
+   "body": "[]",
+   "allowed": null
+  },
+  {
+   "name": "not json",
+   "body": "nope",
+   "allowed": null
+  },
+  {
+   "name": "an extra key on the call",
+   "body": "[{\"index\":0,\"methodname\":\"core_message_mark_notification_read\",\"args\":{\"notificationid\":31,\"timeread\":0},\"extra\":1}]",
+   "allowed": null
+  },
+  {
+   "name": "index not 0",
+   "body": "[{\"index\":1,\"methodname\":\"core_message_mark_notification_read\",\"args\":{\"notificationid\":31,\"timeread\":0}}]",
+   "allowed": null
+  },
+  {
+   "name": "an extra argument",
+   "body": "[{\"index\":0,\"methodname\":\"core_completion_update_activity_completion_status_manually\",\"args\":{\"cmid\":55,\"completed\":true,\"userid\":8}}]",
+   "allowed": null
+  },
+  {
+   "name": "completed as a number",
+   "body": "[{\"index\":0,\"methodname\":\"core_completion_update_activity_completion_status_manually\",\"args\":{\"cmid\":55,\"completed\":1}}]",
+   "allowed": null
+  },
+  {
+   "name": "cmid zero",
+   "body": "[{\"index\":0,\"methodname\":\"core_completion_update_activity_completion_status_manually\",\"args\":{\"cmid\":0,\"completed\":true}}]",
+   "allowed": null
+  },
+  {
+   "name": "cmid as text",
+   "body": "[{\"index\":0,\"methodname\":\"core_completion_update_activity_completion_status_manually\",\"args\":{\"cmid\":\"55\",\"completed\":true}}]",
+   "allowed": null
+  },
+  {
+   "name": "negative timeread",
+   "body": "[{\"index\":0,\"methodname\":\"core_message_mark_notification_read\",\"args\":{\"notificationid\":31,\"timeread\":-1}}]",
+   "allowed": null
+  },
+  {
+   "name": "a course event",
+   "body": "[{\"index\":0,\"methodname\":\"core_calendar_submit_create_update_form\",\"args\":{\"formdata\":\"id=0&userid=7&modulename=&instance=0&visible=1&sesskey=SESSKEYNATIVE&_qf__core_calendar_local_event_forms_create=1&eventtype=course&courseid=3&name=x\"}}]",
+   "allowed": null
+  },
+  {
+   "name": "a user event with a course id",
+   "body": "[{\"index\":0,\"methodname\":\"core_calendar_submit_create_update_form\",\"args\":{\"formdata\":\"id=0&userid=7&modulename=&instance=0&visible=1&sesskey=SESSKEYNATIVE&_qf__core_calendar_local_event_forms_create=1&eventtype=user&courseid=3&name=x\"}}]",
+   "allowed": null
+  },
+  {
+   "name": "an existing event (update)",
+   "body": "[{\"index\":0,\"methodname\":\"core_calendar_submit_create_update_form\",\"args\":{\"formdata\":\"id=44&userid=7&modulename=&instance=0&visible=1&sesskey=SESSKEYNATIVE&_qf__core_calendar_local_event_forms_create=1&eventtype=user&name=x\"}}]",
+   "allowed": null
+  },
+  {
+   "name": "a real sesskey in the form",
+   "body": "[{\"index\":0,\"methodname\":\"core_calendar_submit_create_update_form\",\"args\":{\"formdata\":\"id=0&userid=7&modulename=&instance=0&visible=1&sesskey=SESSKEY1234&_qf__core_calendar_local_event_forms_create=1&eventtype=user&name=x\"}}]",
+   "allowed": null
+  },
+  {
+   "name": "two sesskeys in the form",
+   "body": "[{\"index\":0,\"methodname\":\"core_calendar_submit_create_update_form\",\"args\":{\"formdata\":\"id=0&userid=7&modulename=&instance=0&visible=1&sesskey=SESSKEYNATIVE&_qf__core_calendar_local_event_forms_create=1&eventtype=user&name=x&sesskey=SESSKEYNATIVE\"}}]",
+   "allowed": null
+  },
+  {
+   "name": "no event type",
+   "body": "[{\"index\":0,\"methodname\":\"core_calendar_submit_create_update_form\",\"args\":{\"formdata\":\"id=0&userid=7&modulename=&instance=0&visible=1&sesskey=SESSKEYNATIVE&_qf__core_calendar_local_event_forms_create=1&name=x\"}}]",
+   "allowed": null
+  },
+  {
+   "name": "delete a series",
+   "body": "[{\"index\":0,\"methodname\":\"core_calendar_delete_calendar_events\",\"args\":{\"events\":[{\"eventid\":9,\"repeat\":true}]}}]",
+   "allowed": null
+  },
+  {
+   "name": "delete two",
+   "body": "[{\"index\":0,\"methodname\":\"core_calendar_delete_calendar_events\",\"args\":{\"events\":[{\"eventid\":9,\"repeat\":false},{\"eventid\":10,\"repeat\":false}]}}]",
+   "allowed": null
+  },
+  {
+   "name": "save a submission",
+   "body": "[{\"index\":0,\"methodname\":\"mod_assign_save_submission\",\"args\":{\"assignmentid\":1,\"plugindata\":{}}}]",
+   "allowed": null
+  },
+  {
+   "name": "a quiz attempt",
+   "body": "[{\"index\":0,\"methodname\":\"mod_quiz_process_attempt\",\"args\":{\"attemptid\":1}}]",
+   "allowed": null
+  },
+  {
+   "name": "mark all notifications",
+   "body": "[{\"index\":0,\"methodname\":\"core_message_mark_all_notifications_as_read\",\"args\":{\"useridto\":7}}]",
+   "allowed": null
+  }
+ ]
+}

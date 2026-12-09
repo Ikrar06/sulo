@@ -5,7 +5,7 @@
 // buttons for SIKOLA and the calendar, and Tunda in a bottom sheet. The tab
 // bar is hidden here. Everything writes through core (tasks/local-state).
 
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { buildTaskItems, isFinishedItem } from '@sulo/core/dashboard/tasks';
 import { taskCalendarUrl } from '@sulo/core/format/gcal';
 import { taskEvent } from '@sulo/core/format/task-event';
@@ -32,6 +32,10 @@ import { timeZone, useMobileData } from '../shell/data';
 import type { Screen } from '../shell/nav';
 import { OwnTaskSheet } from './OwnTaskSheet';
 import { TaskGradeCard } from './TaskGradeCard';
+import { TaskSubmitCard } from './TaskSubmitCard';
+import { readRemoteConfig } from '@sulo/core/remote/remote-config';
+import { writeAllowed } from '@sulo/core/moodle/write-calls';
+import { isSubmittableModule } from '@sulo/core/write/submit-current';
 import { showsGradeCard } from '@sulo/core/tasks/grade-view';
 import { URGENCY_TEXT } from './Tugas';
 
@@ -41,6 +45,12 @@ export function TaskScreen({ eventId, go }: { eventId: number; go: (s: Screen) =
   const w = mobileWords(locale);
   const t = d.tugas;
   const { data, actions, platform } = useMobileData();
+  const [submitOn, setSubmitOn] = useState(false);
+  useEffect(() => {
+    void readRemoteConfig(platform.store)
+      .then((c) => setSubmitOn(writeAllowed(c, 'submit')))
+      .catch(() => setSubmitOn(false));
+  }, [platform]);
   const now = data!.now;
   const item = useMemo(() => buildTaskItems(data!.user!, t.own).find((i) => i.task.eventId === eventId) ?? null, [data, eventId, t.own]);
   const done = useDoneUndo(actions, d, data!.today, platform.store);
@@ -100,6 +110,9 @@ export function TaskScreen({ eventId, go }: { eventId: number; go: (s: Screen) =
         {lines?.secondary && <p className="text-m13 text-muted-foreground tabular-nums">{lines.secondary}</p>}
         {snoozed && <p className="mt-2 text-m13 text-muted-foreground">{t.snoozed(formatDue(snoozed, locale, timeZone))}</p>}
       </Card>
+
+      {/* "Kumpulkan": an assignment from SIKOLA, while the maintainer has the submit switch on. */}
+      {submitOn && !isOwnTask(item.task) && item.task.cmId !== null && isSubmittableModule(item.task.module) && <TaskSubmitCard key={`submit-${item.task.cmId}`} cmid={item.task.cmId} url={item.task.url} />}
 
       {/* "Lihat nilai": an assignment past due, handed in or done (tasks/grade-view.ts). */}
       {showsGradeCard(item.task, isDone, now) && item.task.cmId !== null && <TaskGradeCard key={item.task.cmId} task={{ ...item.task, cmId: item.task.cmId }} />}

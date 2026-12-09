@@ -90,6 +90,20 @@ export interface UserData {
   gradeReads: GradeReads;
   /** The last automatic grade read (tasks/grade-sweep.ts), for its 5-minute gap. */
   gradeSweep: { at: UnixSeconds | null };
+  /** Bookkeeping of the writes to SIKOLA (write/*.ts, owner decision 9 Dec 2026): ids only, never content. */
+  sikolaWrites: SikolaWrites;
+}
+
+export interface SikolaWrites {
+  /** Activities SIKOLA refused a manual completion for (automatic or none): never tried again. */
+  noCompletion: number[];
+  /** Own task id to the id of the SIKOLA calendar event made for it. */
+  calendar: Record<string, number>;
+  /**
+   * A hand-in under way (write/submit-current.ts): set before the first step, cleared by any answer. Still
+   * there on a later open means the send was cut off (the app closed, the phone died): the task tells so.
+   */
+  submitting?: { cmid: number; at: UnixSeconds } | null;
 }
 
 export interface RadarMeta {
@@ -138,6 +152,7 @@ export const DEFAULTS: { [K in keyof UserData]: UserData[K] } = {
   taskGrades: {},
   gradeReads: {},
   gradeSweep: { at: null },
+  sikolaWrites: { noCompletion: [], calendar: {} },
 };
 
 export const userKey = (userId: UserId, name: keyof UserData) => `u:${userId}:${name}`;
