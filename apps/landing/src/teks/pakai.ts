@@ -61,6 +61,7 @@ export interface KataPakai {
     tidak: { judul: string; daftar: readonly string[] };
     sikola: { judul: string; isi: string; ekstensi: { nama: string; langkah: readonly string[] }; android: { nama: string; langkah: readonly string[] }; catatan: string };
     neosia: { judul: string; isi: readonly string[]; ekstensi: { nama: string; langkah: readonly string[] }; android: { nama: string; langkah: readonly string[] }; catatan: string };
+    sipakamase: { judul: string; isi: readonly string[]; ekstensi: { nama: string; langkah: readonly string[] }; android: { nama: string; langkah: readonly string[] }; catatan: string };
     pilih: { judul: string; isi: string; ekstensi: { nama: string; isi: string }; android: { nama: string; isi: string } };
   };
   ekstensi: HalamanPakai;
@@ -80,8 +81,8 @@ export const pakaiId: KataPakai = {
   caraPasang: 'Lihat cara pasang',
   arah: {
     judul: 'Mau tahu cara pakainya?',
-    isi: 'Tiap halaman dijelaskan satu per satu, lengkap dengan layarnya: tugas, presensi, kalender, sampai cara menghubungkan SIKOLA dan NEOSIA.',
-    mulai: { nama: 'Sulo itu untuk apa', isi: 'Fungsinya, dari mana datanya, dan cara menghubungkan SIKOLA dan NEOSIA.' },
+    isi: 'Tiap halaman dijelaskan satu per satu, lengkap dengan layarnya: tugas, presensi, kalender, sampai cara menghubungkan SIKOLA, NEOSIA, dan SIPAKAMASE.',
+    mulai: { nama: 'Sulo itu untuk apa', isi: 'Fungsinya, dari mana datanya, dan cara menghubungkan SIKOLA, NEOSIA, dan SIPAKAMASE.' },
   },
   bantuanTitle: 'Masih bingung?',
   bantuanIsi: 'Tulis pertanyaanmu lewat formulir masukan. Jangan kirim NIM, password, atau nilai.',
@@ -89,7 +90,7 @@ export const pakaiId: KataPakai = {
   indeks: {
     judul: 'Panduan Sulo.',
     kenapa: 'Sulo itu untuk apa, bagaimana ia terhubung ke SIKOLA dan NEOSIA, dan apa saja yang bisa kamu lakukan di tiap halamannya.',
-    deskripsi: 'Panduan lengkap Sulo: fungsinya, cara menghubungkan SIKOLA dan NEOSIA, dan tiap fitur di ekstensi browser dan aplikasi Android.',
+    deskripsi: 'Panduan lengkap Sulo: fungsinya, cara menghubungkan SIKOLA, NEOSIA, dan SIPAKAMASE, dan tiap fitur di ekstensi browser dan aplikasi Android.',
     fungsi: {
       judul: 'Sulo itu untuk apa',
       isi: [
@@ -170,6 +171,32 @@ export const pakaiId: KataPakai = {
         ],
       },
       catatan: 'Nilai dan IPK tersembunyi sampai kamu memilih Tampilkan nilai. Putuskan NEOSIA kapan saja, dan semua datanya di Sulo ikut terhapus.',
+    },
+    sipakamase: {
+      judul: 'Menghubungkan SIPAKAMASE',
+      isi: [
+        'Tambahan untuk MKPK, baru aktif kalau kamu hubungkan. Isinya kegiatan yang belum dikonversi, mata kuliah yang sudah lulus tapi belum masuk NEOSIA, dan pengingat sebelum batas penginputan nilai.',
+        'Kamu masuk di halaman SIPAKAMASE sendiri, dan Sulo hanya membaca lima halaman MKPK-mu. NIM, kontak, nama dosen, obrolan, dan angka nilai tidak dibaca.',
+      ],
+      ekstensi: {
+        nama: 'Di ekstensi (Chrome atau Edge)',
+        langkah: [
+          'Buka dashboard, lalu Pengaturan, bagian Sipakamase. Pilih Hubungkan.',
+          'Baca apa yang dibaca dan apa yang tidak, lalu pilih Hubungkan. Chrome meminta izin membuka halaman sipakamase.unhas.ac.id.',
+          'Sulo membuka SIPAKAMASE di tab baru. Masuk di sana seperti biasa.',
+          'Begitu kamu masuk, Sulo mulai membaca. Kartu MKPK muncul di Ringkasan.',
+        ],
+      },
+      android: {
+        nama: 'Di aplikasi HP',
+        langkah: [
+          'Di Ringkasan, ketuk Hubungkan pada ajakan Sipakamase. Bisa juga dari Lainnya, Pengaturan, Sipakamase.',
+          'Baca apa yang dibaca dan apa yang tidak, lalu ketuk Hubungkan.',
+          'Halaman masuk SIPAKAMASE terbuka di dalam aplikasi. Masuk di sana: password-mu diketik di halaman SIPAKAMASE, bukan di Sulo.',
+          'Kartu MKPK muncul di Ringkasan. Untuk data terbaru, ketuk Perbarui sekarang di Pengaturan, Sipakamase.',
+        ],
+      },
+      catatan: 'Selama ada yang kamu tunggu, Sulo memperbarui datanya paling sering tiap 3 jam. Putuskan SIPAKAMASE kapan saja, dan semua datanya di Sulo ikut terhapus.',
     },
     pilih: {
       judul: 'Panduan tiap fitur',

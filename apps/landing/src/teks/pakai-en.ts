@@ -16,8 +16,8 @@ export const pakaiEn: KataPakai = {
   caraPasang: 'See how to install',
   arah: {
     judul: 'Want to see how it works?',
-    isi: 'Every page is explained one by one, with its screen: tasks, attendance, the calendar, and how to connect SIKOLA and NEOSIA.',
-    mulai: { nama: 'What Sulo is for', isi: 'What it does, where the data comes from, and how to connect SIKOLA and NEOSIA.' },
+    isi: 'Every page is explained one by one, with its screen: tasks, attendance, the calendar, and how to connect SIKOLA, NEOSIA and SIPAKAMASE.',
+    mulai: { nama: 'What Sulo is for', isi: 'What it does, where the data comes from, and how to connect SIKOLA, NEOSIA and SIPAKAMASE.' },
   },
   bantuanTitle: 'Still stuck?',
   bantuanIsi: 'Write your question in the feedback form. Do not send your student number, password or grades.',
@@ -25,7 +25,7 @@ export const pakaiEn: KataPakai = {
   indeks: {
     judul: 'The Sulo guide.',
     kenapa: 'What Sulo is for, how it connects to SIKOLA and NEOSIA, and what you can do on each of its pages.',
-    deskripsi: 'The full guide to Sulo: what it is for, how to connect SIKOLA and NEOSIA, and every feature of the browser extension and the Android app.',
+    deskripsi: 'The full guide to Sulo: what it is for, how to connect SIKOLA, NEOSIA and SIPAKAMASE, and every feature of the browser extension and the Android app.',
     fungsi: {
       judul: 'What Sulo is for',
       isi: [
@@ -106,6 +106,32 @@ export const pakaiEn: KataPakai = {
         ],
       },
       catatan: 'Grades and GPA stay hidden until you choose Show grades. Disconnect NEOSIA anytime, and all of its data in Sulo is deleted.',
+    },
+    sipakamase: {
+      judul: 'Connecting SIPAKAMASE',
+      isi: [
+        'An extra for MKPK, off until you connect it. It adds activities not converted yet, courses you passed that are not in NEOSIA yet, and reminders before the grade deadline.',
+        "You sign in on SIPAKAMASE's own page, and Sulo reads only your five MKPK pages. Your student number, contacts, lecturer names, chats and numeric grades are never read.",
+      ],
+      ekstensi: {
+        nama: 'In the extension (Chrome or Edge)',
+        langkah: [
+          'Open the dashboard, then Settings, the Sipakamase section. Choose Connect.',
+          'Read what is read and what is not, then choose Connect. Chrome asks for permission to open sipakamase.unhas.ac.id.',
+          'Sulo opens SIPAKAMASE in a new tab. Sign in there as usual.',
+          'Once you are signed in, Sulo starts reading. The MKPK card appears on Overview.',
+        ],
+      },
+      android: {
+        nama: 'In the phone app',
+        langkah: [
+          'On Overview, tap Connect on the Sipakamase invitation. Or go to More, Settings, Sipakamase.',
+          'Read what is read and what is not, then tap Connect.',
+          "SIPAKAMASE's sign-in page opens inside the app. Sign in there: you type your password on SIPAKAMASE's page, not in Sulo.",
+          'The MKPK card appears on Overview. For fresh data, tap Update now in Settings, Sipakamase.',
+        ],
+      },
+      catatan: 'While you are waiting for something, Sulo updates the data at most every 3 hours. Disconnect SIPAKAMASE anytime, and all of its data in Sulo is deleted.',
     },
     pilih: {
       judul: 'Each feature, explained',

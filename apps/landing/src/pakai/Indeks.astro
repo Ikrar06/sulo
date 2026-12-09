@@ -21,6 +21,7 @@ const daftar = [
   { id: 'tidak', judul: i.tidak.judul },
   { id: 'sikola', judul: i.sikola.judul },
   { id: 'neosia', judul: i.neosia.judul },
+  { id: 'sipakamase', judul: i.sipakamase.judul },
   { id: 'fitur', judul: i.pilih.judul },
 ];
 ---
@@ -73,7 +74,7 @@ const daftar = [
     </div>
   </section>
 
-  {([['sikola', i.sikola, [i.sikola.isi]], ['neosia', i.neosia, i.neosia.isi]] as const).map(([id, b, isi]) => (
+  {([['sikola', i.sikola, [i.sikola.isi]], ['neosia', i.neosia, i.neosia.isi], ['sipakamase', i.sipakamase, i.sipakamase.isi]] as const).map(([id, b, isi]) => (
     <section class="pakai-bagian" id={id} aria-labelledby={`judul-${id}`}>
       <div class="pakai-teks">
         <h2 id={`judul-${id}`}>{b.judul}</h2>
