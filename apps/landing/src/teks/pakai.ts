@@ -96,7 +96,7 @@ export const pakaiId: KataPakai = {
       isi: [
         'Urusan kuliah di Unhas tersebar: tugas dan presensi di SIKOLA, jadwal, KRS, dan nilai di NEOSIA, tanggal ujian di PDF kalender akademik.',
         'Sulo membacanya dari akunmu sendiri dan menampilkannya di satu tempat: semua tugas urut tenggat, kabar saat ada materi baru atau tenggat berubah, presensi, dan kalender akademik. Sebelum tenggat lewat, Sulo mengingatkanmu.',
-        'Sulo hanya menampilkan dan mengingatkan. Tugas tetap dikumpulkan di SIKOLA, KRS tetap diisi di NEOSIA.',
+        'Sulo menampilkan dan mengingatkan, dan tidak pernah bertindak sendiri. KRS tetap kamu isi di NEOSIA. Tugas dikumpulkan di SIKOLA, atau dari rincian tugas di Sulo kalau tombol Kumpulkan ada.',
       ],
       gambar: [
         { jenis: 'dasbor', nama: 'ringkasan', ket: 'Ekstensi di laptop: dashboard Sulo, halaman Ringkasan.' },

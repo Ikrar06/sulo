@@ -31,7 +31,7 @@ export const pakaiEn: KataPakai = {
       isi: [
         'At Unhas, coursework lives in several places: tasks and attendance in SIKOLA, your schedule, KRS and grades in NEOSIA, exam dates in a PDF of the academic calendar.',
         'Sulo reads them from your own account and shows them in one place: every task by due date, updates when a material is added or a deadline moves, attendance, and the academic calendar. Before a deadline passes, Sulo reminds you.',
-        'Sulo only shows and reminds. Tasks are still handed in on SIKOLA, and KRS is still filled in on NEOSIA.',
+        'Sulo shows and reminds, and never acts on its own. KRS is still yours to fill in on NEOSIA. Tasks are handed in on SIKOLA, or from the task details in Sulo when the Hand in button is there.',
       ],
       gambar: [
         { jenis: 'dasbor', nama: 'ringkasan', ket: "The extension on a laptop: Sulo's dashboard, the Overview page." },
