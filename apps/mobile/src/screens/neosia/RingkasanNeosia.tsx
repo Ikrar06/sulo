@@ -68,6 +68,13 @@ export function NeosiaSetupCard() {
       <Card className="mb-4" inner="space-y-3">
         <p className="text-m15 font-semibold">{asking ? t.connectTitle : n.checklist.title}</p>
         <p className="text-m13 text-muted-foreground">{asking ? t.connectBody : n.invite.text}</p>
+        {asking && (
+          <ul className="list-disc space-y-1 pl-5 text-m13 text-muted-foreground">
+            {t.connectPoints.map((point) => (
+              <li key={point}>{point}</li>
+            ))}
+          </ul>
+        )}
         {asking && <p className="text-m12 text-muted-foreground">{t.unofficial}</p>}
         <div className="flex flex-wrap gap-2">
           {asking ? (

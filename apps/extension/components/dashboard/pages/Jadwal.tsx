@@ -168,7 +168,12 @@ export function JadwalPage({ data, actions }: PageProps) {
               </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="max-w-xs text-[12px] leading-normal">
-              {w.jadwal.icsHelp}
+              <p>{w.jadwal.icsHelp}</p>
+              <ol className="mt-1 list-decimal space-y-1 pl-5">
+                {w.jadwal.icsSteps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
             </PopoverContent>
           </Popover>
         </div>
