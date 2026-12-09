@@ -1,11 +1,11 @@
-import { useRef, useState, type ChangeEvent } from 'react';
+import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
-import { ExternalIcon } from '../icons';
+import { AlertIcon, ClockIcon, ExternalIcon } from '../icons';
 import { Button } from '../ui/button';
 import { sikolaWriteWords } from '@sulo/core/i18n/sikola-write';
 import { checkFile, type FileCheck } from '@sulo/core/write/submission-form';
 import type { DashMessages } from '@sulo/core/i18n/dashboard';
-import type { PrepareResult, SubmitResult } from '@sulo/core/write/submit';
+import type { PrepareResult, SubmitFacts, SubmitResult } from '@sulo/core/write/submit';
 
 /** "Kumpulkan dari Sulo": the page reads the form, then sends the file; both are one tap of the user's own. */
 export interface TaskSubmitActions {
@@ -18,7 +18,7 @@ export interface TaskSubmitActions {
 type Phase =
   | { kind: 'idle' }
   | { kind: 'reading' }
-  | { kind: 'confirm'; file: File }
+  | { kind: 'confirm'; file: File; facts: SubmitFacts }
   | { kind: 'sending'; file: File }
   | { kind: 'done'; result: Exclude<SubmitResult['kind'], 'refused_file'> | Exclude<FileCheck, 'ok'> };
 
@@ -46,7 +46,7 @@ export function useTaskSubmit(cmid: number, actions: TaskSubmitActions) {
     const form = await actions.prepare(cmid);
     if (form.kind !== 'ready') return setPhase({ kind: 'done', result: form.kind });
     const check = file.size > actions.maxBytes ? 'too_big' : checkFile(form.form, { name: file.name, size: file.size });
-    setPhase(check === 'ok' ? { kind: 'confirm', file } : { kind: 'done', result: check });
+    setPhase(check === 'ok' ? { kind: 'confirm', file, facts: form.facts ?? { graded: false, late: false } } : { kind: 'done', result: check });
   };
 
   const send = async () => {
@@ -84,9 +84,30 @@ export function useTaskSubmit(cmid: number, actions: TaskSubmitActions) {
     cancel: () => setPhase({ kind: 'idle' }),
     status: phase.kind === 'reading' ? w.submitReading : phase.kind === 'sending' ? w.submitSending : null,
     confirm: phase.kind === 'confirm' ? w.submitConfirm(phase.file.name, sizeLabel(phase.file.size, locale)) : null,
+    /** What the student should know before sending (live test, 9 Dec 2026): already graded, past its due time. */
+    facts: phase.kind === 'confirm' ? phase.facts : null,
     message,
     offerSikola: phase.kind === 'done' && phase.result !== 'exists' && phase.result !== 'empty',
   };
+}
+
+/** One status line per fact: a line icon in a status color and the text, no box (docs/UI.md). */
+export function SubmitWarnings({ facts, className }: { facts: SubmitFacts | null; className: string }) {
+  const { locale } = useI18n();
+  const w = sikolaWriteWords(locale);
+  if (!facts) return null;
+  const line = (icon: ReactNode, text: string) => (
+    <p className={`flex items-start gap-2 ${className}`}>
+      {icon}
+      <span className="min-w-0 flex-1">{text}</span>
+    </p>
+  );
+  return (
+    <>
+      {facts.graded && line(<AlertIcon aria-hidden="true" className="size-4 shrink-0 text-urgency-soon" />, w.submitGraded)}
+      {facts.late && line(<ClockIcon aria-hidden="true" className="size-4 shrink-0 text-urgency-overdue" />, w.submitLate)}
+    </>
+  );
 }
 
 export function SubmitSection({ cmid, url, d, actions }: { cmid: number; url: string; d: DashMessages; actions: TaskSubmitActions }) {
@@ -104,6 +125,7 @@ export function SubmitSection({ cmid, url, d, actions }: { cmid: number; url: st
       {s.confirm && (
         <div className="space-y-1">
           <p className="text-[14px] [overflow-wrap:anywhere]">{s.confirm}</p>
+          <SubmitWarnings facts={s.facts} className="text-[12px]" />
           <p className="text-[12px] text-muted-foreground">{w.submitNote}</p>
         </div>
       )}

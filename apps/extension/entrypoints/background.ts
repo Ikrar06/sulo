@@ -570,9 +570,9 @@ export default defineBackground(() => {
           Promise.resolve([]),
         );
       case 'task/submitPrepare':
-        return prepareForCurrent({ writer: client, store: local }, message.cmid);
+        return prepareForCurrent({ writer: client, store: local, clock }, message.cmid);
       case 'task/submitFile':
-        return submitForCurrent({ writer: client, store: local }, message.cmid, message.file);
+        return submitForCurrent({ writer: client, store: local, clock }, message.cmid, message.file);
       // "Lihat nilai": one GET of the assignment page, only on the user's tap, through the same client.
       case 'task/grade':
         return taskGradeForCurrent({ client, store: local, clock }, message.cmid, message.again);

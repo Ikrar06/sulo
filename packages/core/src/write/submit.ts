@@ -16,8 +16,18 @@ export interface PickedFile {
   bytes: Uint8Array;
 }
 
+/**
+ * What Sulo already knows about the assignment, from its own data, for the confirmation (live test, 9 Dec
+ * 2026): a file added after grading turns SIKOLA's grading status back to "Not graded", and one after the due
+ * time is likely marked late. Read with no request.
+ */
+export interface SubmitFacts {
+  graded: boolean;
+  late: boolean;
+}
+
 export type PrepareResult =
-  | { kind: 'ready'; form: SubmissionForm }
+  | { kind: 'ready'; form: SubmissionForm; facts?: SubmitFacts }
   | { kind: 'closed' }
   | { kind: 'unsupported' }
   | { kind: 'failed'; why: string };

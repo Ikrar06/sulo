@@ -5,8 +5,9 @@
 
 import type { MoodleWriter } from '../moodle/client';
 import { currentUser, readUser } from '../storage';
-import type { KeyValueStore, UserId } from '../types';
-import { prepareSubmission, submitFile, type PickedFile, type PrepareResult, type SubmitResult } from './submit';
+import { gradedCmIds } from '../tasks/grade-view';
+import type { Clock, KeyValueStore, UserId } from '../types';
+import { prepareSubmission, submitFile, type PickedFile, type PrepareResult, type SubmitFacts, type SubmitResult } from './submit';
 import { SUBMIT_MAX_BYTES } from './submission-form';
 
 /**
@@ -18,6 +19,7 @@ export const MESSAGE_FILE_MAX_BYTES = Math.min(SUBMIT_MAX_BYTES, 40 * 1024 * 102
 export interface SubmitDeps {
   writer: Pick<MoodleWriter, 'submitStep'>;
   store: KeyValueStore;
+  clock: Pick<Clock, 'now'>;
 }
 
 /** A file as a message carries it. */
@@ -38,9 +40,18 @@ async function ownAssignment(store: KeyValueStore, cmid: number): Promise<UserId
   return tasks.some((t) => t.cmId === cmid && isSubmittableModule(t.module)) ? user : null;
 }
 
+/** Graded (a grade read, or SIKOLA's grade notification) and past the due time, from what Sulo keeps. */
+async function factsOf(deps: SubmitDeps, user: UserId, cmid: number): Promise<SubmitFacts> {
+  const [tasks, changes, grades] = await Promise.all([readUser(deps.store, user, 'tasks'), readUser(deps.store, user, 'changes'), readUser(deps.store, user, 'taskGrades')]);
+  const due = tasks.find((t) => t.cmId === cmid)?.dueAt ?? null;
+  return { graded: gradedCmIds(changes, grades).has(cmid), late: due !== null && due < deps.clock.now() };
+}
+
 export async function prepareForCurrent(deps: SubmitDeps, cmid: number): Promise<PrepareResult> {
   const user = await ownAssignment(deps.store, cmid);
-  return user === null ? { kind: 'failed', why: 'not_a_task' } : prepareSubmission(deps.writer, user, cmid);
+  if (user === null) return { kind: 'failed', why: 'not_a_task' };
+  const read = await prepareSubmission(deps.writer, user, cmid);
+  return read.kind === 'ready' ? { ...read, facts: await factsOf(deps, user, cmid) } : read;
 }
 
 /** base64 to bytes, or null when it is not base64 or is over the limit. */

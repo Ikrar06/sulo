@@ -40,14 +40,14 @@ export async function ownTasksChanged(platform: Platform, before: readonly OwnTa
  */
 export async function submitPrepare(platform: Platform, cmid: number): Promise<PrepareResult> {
   if (isReadOnly()) return { kind: 'failed', why: 'read_only' };
-  return prepareForCurrent({ writer: sikolaWriter(platform), store: platform.store }, cmid).catch(() => ({ kind: 'failed', why: 'threw' }) as const);
+  return prepareForCurrent({ writer: sikolaWriter(platform), store: platform.store, clock: platform.clock }, cmid).catch(() => ({ kind: 'failed', why: 'threw' }) as const);
 }
 
 export async function submitSend(platform: Platform, cmid: number, file: File): Promise<SubmitResult> {
   if (isReadOnly()) return { kind: 'failed', why: 'read_only' };
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    return await submitBytesForCurrent({ writer: sikolaWriter(platform), store: platform.store }, cmid, { name: file.name, type: file.type, bytes });
+    return await submitBytesForCurrent({ writer: sikolaWriter(platform), store: platform.store, clock: platform.clock }, cmid, { name: file.name, type: file.type, bytes });
   } catch {
     return { kind: 'failed', why: 'threw' };
   }

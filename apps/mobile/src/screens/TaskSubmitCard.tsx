@@ -5,7 +5,7 @@
 
 import { mobileDash } from '@sulo/core/i18n/mobile';
 import { MESSAGE_FILE_MAX_BYTES } from '@sulo/core/write/submit-current';
-import { useTaskSubmit, type TaskSubmitActions } from '@sulo/ui/dashboard/task-submit';
+import { SubmitWarnings, useTaskSubmit, type TaskSubmitActions } from '@sulo/ui/dashboard/task-submit';
 import { useI18n } from '@sulo/ui/i18n';
 import { ExternalIcon } from '@sulo/ui/icons';
 import { Card } from '@sulo/ui/mobile/cards';
@@ -38,7 +38,8 @@ export function TaskSubmitCard({ cmid, url }: { cmid: number; url: string }) {
       {s.confirm && (
         <>
           <p className="mt-1 text-m15 [overflow-wrap:anywhere]">{s.confirm}</p>
-          <p className="mt-1 text-m13 text-muted-foreground">{w.submitNote}</p>
+          <SubmitWarnings facts={s.facts} className="mt-2 text-m13" />
+          <p className="mt-2 text-m13 text-muted-foreground">{w.submitNote}</p>
         </>
       )}
       {s.message && (
