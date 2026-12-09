@@ -69,7 +69,7 @@ export async function seedDemo(store: KeyValueStore, now: UnixSeconds): Promise<
     const android = data['global:remoteConfig'] as { mobile: { release: Record<string, unknown> } };
     data['global:remoteConfig'] = { ...android, mobile: { ...android.mobile, ios: { release: { ...android.mobile.release, url: 'https://github.com/Ikrar06/sulo/releases/download/v9.1.0/sulo-9.1.0-ios.ipa', size: 1_300_000 } } } };
   }
-  // ?write=on: every write to SIKOLA opened in the config (Pengaturan "Di SIKOLA" screenshots); the demo never sends one.
+  // ?write=on: every write to SIKOLA opened in the config (Pengaturan "Di SIKOLA" screenshots). Nothing reaches SIKOLA: "Kumpulkan" runs against fake/session.ts.
   if (params.get('write') === 'on') {
     const config = (data['global:remoteConfig'] ?? { enabled: true, minIntervalMinutes: 30, message: '', fetchedAt: now, okAt: now }) as Record<string, unknown>;
     data['global:remoteConfig'] = { ...config, write: Object.fromEntries(['notificationsRead', 'completion', 'calendar', 'submit', 'attendance'].map((f) => [f, { enabled: true }])) };

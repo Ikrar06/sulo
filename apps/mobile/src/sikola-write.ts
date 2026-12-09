@@ -8,6 +8,8 @@ import { completionToSikola, type CompletionResult } from '@sulo/core/write/comp
 import { markNotificationReadOnSikola, type NoteReadResult } from '@sulo/core/write/notification-read';
 import { ownTaskChanges, ownTaskToSikolaCalendar } from '@sulo/core/write/own-calendar';
 import type { OwnTask } from '@sulo/core/tasks/own';
+import { prepareForCurrent, submitBytesForCurrent } from '@sulo/core/write/submit-current';
+import type { PrepareResult, SubmitResult } from '@sulo/core/write/submit';
 import { isReadOnly } from './read-only';
 import { sikolaWriter } from './sync';
 
@@ -30,4 +32,23 @@ export async function ownTasksChanged(platform: Platform, before: readonly OwnTa
   if (offline()) return;
   const deps = { writer: sikolaWriter(platform), store: platform.store, clock: platform.clock };
   for (const [was, now] of ownTaskChanges(before, after)) await ownTaskToSikolaCalendar(deps, was, now).catch(() => 'failed' as const);
+}
+
+/**
+ * "Kumpulkan" (write/submit.ts): read the assignment's form, then send the confirmed file. Each from the
+ * user's own tap. Runs in pnpm mobile:web too, against the made-up form of fake/session.ts. Never throws.
+ */
+export async function submitPrepare(platform: Platform, cmid: number): Promise<PrepareResult> {
+  if (isReadOnly()) return { kind: 'failed', why: 'read_only' };
+  return prepareForCurrent({ writer: sikolaWriter(platform), store: platform.store }, cmid).catch(() => ({ kind: 'failed', why: 'threw' }) as const);
+}
+
+export async function submitSend(platform: Platform, cmid: number, file: File): Promise<SubmitResult> {
+  if (isReadOnly()) return { kind: 'failed', why: 'read_only' };
+  try {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    return await submitBytesForCurrent({ writer: sikolaWriter(platform), store: platform.store }, cmid, { name: file.name, type: file.type, bytes });
+  } catch {
+    return { kind: 'failed', why: 'threw' };
+  }
 }

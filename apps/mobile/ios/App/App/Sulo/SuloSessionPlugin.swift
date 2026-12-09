@@ -16,6 +16,7 @@ public class SuloSessionPlugin: CAPPlugin, CAPBridgedPlugin {
         "deviceInfo", "haptic", "login", "attendance", "status", "endSession", "suspect", "note", "ready", "diagLog", "request", "page", "logout",
         "discardSession", "watchReset", "lockAvailable", "unlock", "openAppSettings", "secure",
         "watchApply", "watchTake", "watchStatus", "watchTakeOpen", "watchRunNow", "watchSimulate", "devTestBudget", "profileExpiry", "textScale", "share",
+        "submitForm", "submitUpload", "submitSave",
     ].map { CAPPluginMethod(name: $0, returnType: CAPPluginReturnPromise) }
 
     private let vault = SessionVault.shared
@@ -302,6 +303,90 @@ public class SuloSessionPlugin: CAPPlugin, CAPBridgedPlugin {
                     return call.resolve(["httpStatus": reply.status, "html": "", "toLogin": login, "sessionStatus": self.vault.status()])
                 }
                 call.resolve(["httpStatus": reply.status, "html": SikolaPage.forJS(reply.body, secrets: [session.sesskey].compactMap { $0 }), "sessionStatus": self.vault.status()])
+            } catch SiteHttp.Failure.network(let kind) {
+                call.resolve(["networkError": kind, "sessionStatus": self.vault.status()])
+            } catch {
+                call.resolve(["networkError": "Unknown", "sessionStatus": self.vault.status()])
+            }
+        }
+    }
+
+    // MARK: Kumpulkan
+
+    /// "Kumpulkan dari Sulo" (owner decision 9 Dec 2026; Android SuloSessionPlugin.submitForm): the three
+    /// requests of one submission, each from the user's own tap, each checked here again (SikolaSubmit, the
+    /// shared submit-vectors.json). The form goes over as the form and the file manager only, sesskeys as the marker.
+    @objc func submitForm(_ call: CAPPluginCall) {
+        guard let url = SikolaSubmit.formURL(cmid: Int64(call.getInt("cmid") ?? 0)) else { return call.reject("not allowlisted") }
+        guard call.getBool("userInitiated") == true else { return call.reject("user only") }
+        submitting(call, "sulo-submit-form", needsSesskey: false) { session in
+            let keeper = CookieKeeper(session, vault: self.vault)
+            let reply = try self.http.get(url, cookie: session.moodleSession)
+            keeper.seen(reply.cookie)
+            keeper.settle(false)
+            if (300 ... 399).contains(reply.status) { return self.submitRedirected(call, reply) }
+            let html = SikolaSubmit.formForJS(reply.body, secrets: [session.sesskey, SikolaText.sesskey(reply.body)].compactMap { $0 })
+            call.resolve(["httpStatus": reply.status, "html": html, "sessionStatus": self.vault.status()])
+        }
+    }
+
+    /// The file into the form's draft area: { httpStatus, body } with SIKOLA's JSON answer.
+    @objc func submitUpload(_ call: CAPPluginCall) {
+        guard call.getBool("userInitiated") == true else { return call.reject("user only") }
+        guard let raw = call.getArray("fields", [String].self), raw.allSatisfy({ $0.count == 2 }) else { return call.reject("not allowlisted") }
+        let fields = raw.map { ($0[0], $0[1]) }
+        guard let name = call.getString("name"), let base64 = call.getString("base64") else { return call.reject("file missing") }
+        guard base64.utf8.count <= (SikolaSubmit.maxBytes / 3 + 1) * 4, let bytes = Data(base64Encoded: base64) else { return call.reject("not allowlisted") }
+        guard SikolaSubmit.uploadAllowed(fields, name: name, size: bytes.count) else { return call.reject("not allowlisted") }
+        let type = call.getString("type") ?? ""
+        submitting(call, "sulo-submit-upload", needsSesskey: true) { session in
+            let keeper = CookieKeeper(session, vault: self.vault)
+            let reply = try self.http.postMultipart("\(Sikola.origin)\(SikolaSubmit.uploadPath)", cookie: session.moodleSession, fields: SikolaSubmit.uploadWithSesskey(fields, sesskey: session.sesskey!), fileName: name, fileType: type, bytes: bytes)
+            keeper.seen(reply.cookie)
+            keeper.settle(false)
+            if (300 ... 399).contains(reply.status) { return self.submitRedirected(call, reply) }
+            call.resolve(["httpStatus": reply.status, "body": reply.body, "sessionStatus": self.vault.status()])
+        }
+    }
+
+    /// The form saved with the draft: { httpStatus } (a redirect when SIKOLA took it), toLogin when sent to its login.
+    @objc func submitSave(_ call: CAPPluginCall) {
+        guard call.getBool("userInitiated") == true else { return call.reject("user only") }
+        guard let body = call.getString("body"), SikolaSubmit.saveAllowed(body) != nil else { return call.reject("not allowlisted") }
+        submitting(call, "sulo-submit-save", needsSesskey: true) { session in
+            let keeper = CookieKeeper(session, vault: self.vault)
+            let reply = try self.http.postForm("\(Sikola.origin)\(SikolaSubmit.assignPath)", cookie: session.moodleSession, body: SikolaSubmit.saveWithSesskey(body, sesskey: session.sesskey!))
+            keeper.seen(reply.cookie)
+            keeper.settle(false)
+            call.resolve(["httpStatus": reply.status, "toLogin": reply.location?.contains("/login/") == true, "sessionStatus": self.vault.status()])
+        }
+    }
+
+    private func submitRedirected(_ call: CAPPluginCall, _ reply: SiteHttp.Reply) {
+        let login = reply.location?.contains("/login/") == true
+        Diag.shared.note(login ? "sikola_login_signal:redirect:submit" : "sikola_submit_redirect")
+        call.resolve(["httpStatus": reply.status, "html": "", "body": "", "toLogin": login, "sessionStatus": vault.status()])
+    }
+
+    /// One submission step under SikolaLock, with the vault's session (and a sesskey when the step sends one).
+    private func submitting(_ call: CAPPluginCall, _ name: String, needsSesskey: Bool, _ step: @escaping (SikolaSession) throws -> Void) {
+        if deferIfClosing(call) { return }
+        protected(name) {
+            var session: SikolaSession
+            switch self.vault.read() {
+            case .empty: return call.resolve(["sessionStatus": self.vault.status()])
+            case .unavailable: return call.resolve(["networkError": "VaultUnavailable", "sessionStatus": self.vault.status()])
+            case let .ok(s): session = s
+            }
+            do {
+                if needsSesskey && session.sesskey == nil {
+                    switch try self.refreshSesskey(session) {
+                    case let .ok(s): session = s
+                    case .toLogin: return self.toLogin(call, "my")
+                    case .none: return call.resolve(["networkError": "NoSesskey", "sessionStatus": self.vault.status()])
+                    }
+                }
+                try step(session)
             } catch SiteHttp.Failure.network(let kind) {
                 call.resolve(["networkError": kind, "sessionStatus": self.vault.status()])
             } catch {

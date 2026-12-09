@@ -240,3 +240,28 @@ export function checkSubmitStep(step: SubmitStep): boolean {
     positive(body.get('files_filemanager') ?? undefined) !== null
   );
 }
+
+const MANAGER_INIT = 'M.form_filemanager.init';
+const MANAGER_INIT_MAX = 20_000;
+
+/**
+ * What the phone's native side hands JavaScript of the submission page
+ * (Kotlin SikolaSubmit.formForJs and Swift SikolaSubmit.formForJS give the
+ * same, shared submit-vectors.json): the submission form and the file
+ * manager's init call only, every sesskey in `secrets` replaced by the
+ * marker. Nothing else of the page (names, menus, other scripts) goes over.
+ * "" when the page has no such form (closed).
+ */
+export function submissionPageForJs(html: string, secrets: readonly string[]): string {
+  const start = html.search(/<form\b[^>]*\bclass="[^"]*\bmform\b[^"]*"[^>]*>/i);
+  if (start < 0) return '';
+  const end = html.indexOf('</form>', start);
+  if (end < 0) return '';
+  const form = `${html.slice(start, end)}</form>`;
+  const at = html.indexOf(MANAGER_INIT);
+  const close = at < 0 ? -1 : html.indexOf('});', at);
+  const init = close < 0 || close - at > MANAGER_INIT_MAX ? '' : html.slice(at, close + 3);
+  let out = `<html><body>\n${form}\n${init === '' ? '' : `<script>${init}</script>\n`}</body></html>`;
+  for (const secret of secrets) if (secret.length >= 8) out = out.split(secret).join(SESSKEY_FORM_MARKER);
+  return out;
+}

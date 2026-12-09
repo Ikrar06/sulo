@@ -382,3 +382,96 @@ enum AttendanceVisit {
         return "\(Sikola.origin)\(viewPage)?id=\(cmid)"
     }
 }
+
+/// "Kumpulkan dari Sulo" (owner decision 9 Dec 2026; Android SikolaSubmit): the three requests of one
+/// submission as pure rules, tested against the shared packages/core/src/write/submit-vectors.json (core's
+/// checkSubmitStep and submissionPageForJs). The form page by its cmid; an upload with exactly the file
+/// picker's fields; a save with exactly the form's fields. The sesskey arrives only as the marker and is
+/// put in here; the page goes to JavaScript as its form and file manager only, every sesskey the marker.
+enum SikolaSubmit {
+    static let assignPath = "/mod/assign/view.php"
+    static let uploadPath = "/repository/repository_ajax.php?action=upload"
+    static let maxBytes = 50 * 1024 * 1024
+    private static let uploadKeys = ["title", "author", "license", "itemid", "repo_id", "p", "page", "env", "sesskey", "client_id", "maxbytes", "areamaxbytes", "ctx_id", "savepath"]
+    private static let saveKeys = ["lastmodified", "id", "action", "sesskey", "_qf__mod_assign_submission_form", "mform_isexpanded_id_submissionheader", "files_filemanager", "submitbutton"]
+    private static let fileName = try! NSRegularExpression(pattern: #"^[^\\/:*?"<>|\u0000-\u001f]{1,200}$"#)
+    private static let formStart = try! NSRegularExpression(pattern: #"<form\b[^>]*\bclass="[^"]*\bmform\b[^"]*"[^>]*>"#, options: [.caseInsensitive])
+    private static let managerInit = "M.form_filemanager.init"
+    private static let managerInitMax = 20_000
+
+    private static func positive(_ s: String?) -> Int64? {
+        guard let s, (1...12).contains(s.count), s.allSatisfy({ $0.isASCII && $0.isNumber }), let n = Int64(s), n > 0 else { return nil }
+        return n
+    }
+
+    private static func whole(_ re: NSRegularExpression, _ s: String) -> Bool {
+        re.firstMatch(in: s, range: NSRange(location: 0, length: (s as NSString).length)) != nil
+    }
+
+    /** The student's own submission form for one assignment. */
+    static func formURL(cmid: Int64) -> String? {
+        (1...999_999_999_999).contains(cmid) ? "\(Sikola.origin)\(assignPath)?id=\(cmid)&action=editsubmission" : nil
+    }
+
+    /** Whether an upload is exactly what core builds (checkSubmitStep). `name` must also be the title. */
+    static func uploadAllowed(_ fields: [(String, String)], name: String, size: Int) -> Bool {
+        guard fields.map({ $0.0 }) == uploadKeys else { return false }
+        let f = Dictionary(fields, uniquingKeysWith: { a, _ in a })
+        guard f["sesskey"] == SikolaRequest.sesskeyMarker, f["env"] == "filemanager", f["savepath"] == "/", f["title"] == name else { return false }
+        guard positive(f["itemid"]) != nil, positive(f["repo_id"]) != nil, positive(f["ctx_id"]) != nil else { return false }
+        return whole(fileName, name) && size >= 1 && size <= maxBytes
+    }
+
+    /** The upload's fields with the real sesskey; checked by uploadAllowed first. */
+    static func uploadWithSesskey(_ fields: [(String, String)], sesskey: String) -> [(String, String)] {
+        fields.map { $0.0 == "sesskey" && $0.1 == SikolaRequest.sesskeyMarker ? ($0.0, sesskey) : $0 }
+    }
+
+    private static func pairs(_ body: String) -> [(String, String)] {
+        body.components(separatedBy: "&").filter { !$0.isEmpty }.map { p in
+            let parts = p.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            let decode = { (s: String) in s.replacingOccurrences(of: "+", with: " ").removingPercentEncoding ?? s }
+            return (decode(parts[0]), parts.count > 1 ? decode(parts[1]) : "")
+        }
+    }
+
+    /** A save body exactly as core builds it (checkSubmitStep): the assignment's cmid, or nil. */
+    static func saveAllowed(_ body: String) -> Int64? {
+        guard body.count <= 4000 else { return nil }
+        let p = pairs(body)
+        guard p.map({ $0.0 }) == saveKeys else { return nil }
+        let f = Dictionary(p, uniquingKeysWith: { a, _ in a })
+        guard let id = positive(f["id"]), f["id"] == String(id) else { return nil }
+        let ok = f["action"] == "savesubmission" && f["sesskey"] == SikolaRequest.sesskeyMarker &&
+            f["_qf__mod_assign_submission_form"] == "1" && positive(f["files_filemanager"]) != nil
+        return ok ? id : nil
+    }
+
+    /** The save body with the real sesskey; checked by saveAllowed first. */
+    static func saveWithSesskey(_ body: String, sesskey: String) -> String {
+        let encoded = sesskey.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? sesskey
+        return body.components(separatedBy: "&").map { $0 == "sesskey=\(SikolaRequest.sesskeyMarker)" ? "sesskey=\(encoded)" : $0 }.joined(separator: "&")
+    }
+
+    /**
+     * What JavaScript may see of the submission page: the form and the file manager's init call, every
+     * secret replaced by the marker; "" without the form. The same text as core's submissionPageForJs
+     * (positions counted in UTF-16, as JavaScript counts them).
+     */
+    static func formForJS(_ html: String, secrets: [String]) -> String {
+        let text = html as NSString
+        guard let start = formStart.firstMatch(in: html, range: NSRange(location: 0, length: text.length))?.range.location else { return "" }
+        let end = text.range(of: "</form>", range: NSRange(location: start, length: text.length - start)).location
+        guard end != NSNotFound else { return "" }
+        let form = text.substring(with: NSRange(location: start, length: end - start)) + "</form>"
+        let at = text.range(of: managerInit).location
+        var initCall = ""
+        if at != NSNotFound {
+            let close = text.range(of: "});", range: NSRange(location: at, length: text.length - at)).location
+            if close != NSNotFound && close - at <= managerInitMax { initCall = text.substring(with: NSRange(location: at, length: close + 3 - at)) }
+        }
+        var out = "<html><body>\n\(form)\n\(initCall.isEmpty ? "" : "<script>\(initCall)</script>\n")</body></html>"
+        for secret in secrets where (secret as NSString).length >= 8 { out = out.replacingOccurrences(of: secret, with: SikolaRequest.sesskeyMarker) }
+        return out
+    }
+}

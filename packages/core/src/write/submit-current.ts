@@ -6,7 +6,7 @@
 import type { MoodleWriter } from '../moodle/client';
 import { currentUser, readUser } from '../storage';
 import type { KeyValueStore, UserId } from '../types';
-import { prepareSubmission, submitFile, type PrepareResult, type SubmitResult } from './submit';
+import { prepareSubmission, submitFile, type PickedFile, type PrepareResult, type SubmitResult } from './submit';
 import { SUBMIT_MAX_BYTES } from './submission-form';
 
 /**
@@ -54,10 +54,17 @@ export function decodeFile(base64: string): Uint8Array | null {
   }
 }
 
-export async function submitForCurrent(deps: SubmitDeps, cmid: number, file: PickedFileMessage): Promise<SubmitResult> {
+/** The phone: the picked file's bytes, straight from the file input. */
+export async function submitBytesForCurrent(deps: SubmitDeps, cmid: number, file: PickedFile): Promise<SubmitResult> {
   const user = await ownAssignment(deps.store, cmid);
   if (user === null) return { kind: 'failed', why: 'not_a_task' };
+  return submitFile(deps.writer, user, cmid, file);
+}
+
+/** The extension: the file as a runtime message carries it. */
+export async function submitForCurrent(deps: SubmitDeps, cmid: number, file: PickedFileMessage): Promise<SubmitResult> {
+  if ((await ownAssignment(deps.store, cmid)) === null) return { kind: 'failed', why: 'not_a_task' };
   const bytes = decodeFile(file.base64);
   if (bytes === null) return { kind: 'refused_file', check: 'too_big' };
-  return submitFile(deps.writer, user, cmid, { name: file.name, type: file.type, bytes });
+  return submitBytesForCurrent(deps, cmid, { name: file.name, type: file.type, bytes });
 }

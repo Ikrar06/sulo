@@ -1,0 +1,911 @@
+{
+ "marker": "SESSKEYNATIVE",
+ "maxBytes": 52428800,
+ "uploads": [
+  {
+   "name": "the file picker fields",
+   "fields": [
+    [
+     "title",
+     "Laporan 2.pdf"
+    ],
+    [
+     "author",
+     ""
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "555001"
+    ],
+    [
+     "repo_id",
+     "5"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "filemanager"
+    ],
+    [
+     "sesskey",
+     "SESSKEYNATIVE"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/"
+    ]
+   ],
+   "fileName": "Laporan 2.pdf",
+   "size": 1000,
+   "allowed": true
+  },
+  {
+   "name": "a real sesskey",
+   "fields": [
+    [
+     "title",
+     "Laporan 2.pdf"
+    ],
+    [
+     "author",
+     ""
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "555001"
+    ],
+    [
+     "repo_id",
+     "5"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "filemanager"
+    ],
+    [
+     "sesskey",
+     "SESSKEY1234"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/"
+    ]
+   ],
+   "fileName": "Laporan 2.pdf",
+   "size": 1000,
+   "allowed": false
+  },
+  {
+   "name": "a title not the file name",
+   "fields": [
+    [
+     "title",
+     "other.pdf"
+    ],
+    [
+     "author",
+     ""
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "555001"
+    ],
+    [
+     "repo_id",
+     "5"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "filemanager"
+    ],
+    [
+     "sesskey",
+     "SESSKEYNATIVE"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/"
+    ]
+   ],
+   "fileName": "Laporan 2.pdf",
+   "size": 1000,
+   "allowed": false
+  },
+  {
+   "name": "another repository kind",
+   "fields": [
+    [
+     "title",
+     "Laporan 2.pdf"
+    ],
+    [
+     "author",
+     ""
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "555001"
+    ],
+    [
+     "repo_id",
+     "5"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "editor"
+    ],
+    [
+     "sesskey",
+     "SESSKEYNATIVE"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/"
+    ]
+   ],
+   "fileName": "Laporan 2.pdf",
+   "size": 1000,
+   "allowed": false
+  },
+  {
+   "name": "a save path elsewhere",
+   "fields": [
+    [
+     "title",
+     "Laporan 2.pdf"
+    ],
+    [
+     "author",
+     ""
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "555001"
+    ],
+    [
+     "repo_id",
+     "5"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "filemanager"
+    ],
+    [
+     "sesskey",
+     "SESSKEYNATIVE"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/x/"
+    ]
+   ],
+   "fileName": "Laporan 2.pdf",
+   "size": 1000,
+   "allowed": false
+  },
+  {
+   "name": "no draft item",
+   "fields": [
+    [
+     "title",
+     "Laporan 2.pdf"
+    ],
+    [
+     "author",
+     ""
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "0"
+    ],
+    [
+     "repo_id",
+     "5"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "filemanager"
+    ],
+    [
+     "sesskey",
+     "SESSKEYNATIVE"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/"
+    ]
+   ],
+   "fileName": "Laporan 2.pdf",
+   "size": 1000,
+   "allowed": false
+  },
+  {
+   "name": "repository as text",
+   "fields": [
+    [
+     "title",
+     "Laporan 2.pdf"
+    ],
+    [
+     "author",
+     ""
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "555001"
+    ],
+    [
+     "repo_id",
+     "five"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "filemanager"
+    ],
+    [
+     "sesskey",
+     "SESSKEYNATIVE"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/"
+    ]
+   ],
+   "fileName": "Laporan 2.pdf",
+   "size": 1000,
+   "allowed": false
+  },
+  {
+   "name": "a field left out",
+   "fields": [
+    [
+     "title",
+     "Laporan 2.pdf"
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "555001"
+    ],
+    [
+     "repo_id",
+     "5"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "filemanager"
+    ],
+    [
+     "sesskey",
+     "SESSKEYNATIVE"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/"
+    ]
+   ],
+   "fileName": "Laporan 2.pdf",
+   "size": 1000,
+   "allowed": false
+  },
+  {
+   "name": "an extra field",
+   "fields": [
+    [
+     "title",
+     "Laporan 2.pdf"
+    ],
+    [
+     "author",
+     ""
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "555001"
+    ],
+    [
+     "repo_id",
+     "5"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "filemanager"
+    ],
+    [
+     "sesskey",
+     "SESSKEYNATIVE"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/"
+    ],
+    [
+     "overwrite",
+     "1"
+    ]
+   ],
+   "fileName": "Laporan 2.pdf",
+   "size": 1000,
+   "allowed": false
+  },
+  {
+   "name": "fields out of order",
+   "fields": [
+    [
+     "author",
+     ""
+    ],
+    [
+     "title",
+     "Laporan 2.pdf"
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "555001"
+    ],
+    [
+     "repo_id",
+     "5"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "filemanager"
+    ],
+    [
+     "sesskey",
+     "SESSKEYNATIVE"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/"
+    ]
+   ],
+   "fileName": "Laporan 2.pdf",
+   "size": 1000,
+   "allowed": false
+  },
+  {
+   "name": "a path in the name",
+   "fields": [
+    [
+     "title",
+     "../a.pdf"
+    ],
+    [
+     "author",
+     ""
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "555001"
+    ],
+    [
+     "repo_id",
+     "5"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "filemanager"
+    ],
+    [
+     "sesskey",
+     "SESSKEYNATIVE"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/"
+    ]
+   ],
+   "fileName": "../a.pdf",
+   "size": 1000,
+   "allowed": false
+  },
+  {
+   "name": "an empty file",
+   "fields": [
+    [
+     "title",
+     "Laporan 2.pdf"
+    ],
+    [
+     "author",
+     ""
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "555001"
+    ],
+    [
+     "repo_id",
+     "5"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "filemanager"
+    ],
+    [
+     "sesskey",
+     "SESSKEYNATIVE"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/"
+    ]
+   ],
+   "fileName": "Laporan 2.pdf",
+   "size": 0,
+   "allowed": false
+  },
+  {
+   "name": "over the limit",
+   "fields": [
+    [
+     "title",
+     "Laporan 2.pdf"
+    ],
+    [
+     "author",
+     ""
+    ],
+    [
+     "license",
+     "allrightsreserved"
+    ],
+    [
+     "itemid",
+     "555001"
+    ],
+    [
+     "repo_id",
+     "5"
+    ],
+    [
+     "p",
+     ""
+    ],
+    [
+     "page",
+     ""
+    ],
+    [
+     "env",
+     "filemanager"
+    ],
+    [
+     "sesskey",
+     "SESSKEYNATIVE"
+    ],
+    [
+     "client_id",
+     "5f2a9c0d1e3b4"
+    ],
+    [
+     "maxbytes",
+     "104857600"
+    ],
+    [
+     "areamaxbytes",
+     "-1"
+    ],
+    [
+     "ctx_id",
+     "3001"
+    ],
+    [
+     "savepath",
+     "/"
+    ]
+   ],
+   "fileName": "Laporan 2.pdf",
+   "size": 52428801,
+   "allowed": false
+  }
+ ],
+ "saves": [
+  {
+   "name": "the form fields",
+   "body": "lastmodified=1790000000&id=4242&action=savesubmission&sesskey=SESSKEYNATIVE&_qf__mod_assign_submission_form=1&mform_isexpanded_id_submissionheader=1&files_filemanager=555001&submitbutton=Simpan+perubahan",
+   "allowed": 4242
+  },
+  {
+   "name": "a real sesskey",
+   "body": "lastmodified=1790000000&id=4242&action=savesubmission&sesskey=SESSKEY1234&_qf__mod_assign_submission_form=1&mform_isexpanded_id_submissionheader=1&files_filemanager=555001&submitbutton=Simpan+perubahan",
+   "allowed": null
+  },
+  {
+   "name": "submit for grading",
+   "body": "lastmodified=1790000000&id=4242&action=submit&sesskey=SESSKEYNATIVE&_qf__mod_assign_submission_form=1&mform_isexpanded_id_submissionheader=1&files_filemanager=555001&submitbutton=Simpan+perubahan",
+   "allowed": null
+  },
+  {
+   "name": "an extra field",
+   "body": "lastmodified=1790000000&id=4242&action=savesubmission&sesskey=SESSKEYNATIVE&_qf__mod_assign_submission_form=1&mform_isexpanded_id_submissionheader=1&files_filemanager=555001&submitbutton=Simpan+perubahan&onlinetext_editor%5Btext%5D=x",
+   "allowed": null
+  },
+  {
+   "name": "a field left out",
+   "body": "lastmodified=1790000000&id=4242&action=savesubmission&sesskey=SESSKEYNATIVE&_qf__mod_assign_submission_form=1&files_filemanager=555001&submitbutton=Simpan+perubahan",
+   "allowed": null
+  },
+  {
+   "name": "two sesskeys",
+   "body": "lastmodified=1790000000&id=4242&action=savesubmission&sesskey=SESSKEYNATIVE&_qf__mod_assign_submission_form=1&mform_isexpanded_id_submissionheader=1&files_filemanager=555001&submitbutton=Simpan+perubahan&sesskey=SESSKEYNATIVE",
+   "allowed": null
+  },
+  {
+   "name": "no draft",
+   "body": "lastmodified=1790000000&id=4242&action=savesubmission&sesskey=SESSKEYNATIVE&_qf__mod_assign_submission_form=1&mform_isexpanded_id_submissionheader=1&files_filemanager=0&submitbutton=Simpan+perubahan",
+   "allowed": null
+  },
+  {
+   "name": "cmid zero",
+   "body": "lastmodified=1790000000&id=0&action=savesubmission&sesskey=SESSKEYNATIVE&_qf__mod_assign_submission_form=1&mform_isexpanded_id_submissionheader=1&files_filemanager=555001&submitbutton=Simpan+perubahan",
+   "allowed": null
+  },
+  {
+   "name": "not a form",
+   "body": "nope",
+   "allowed": null
+  }
+ ],
+ "pages": [
+  {
+   "name": "the submission page",
+   "html": "<html><head><script>M.cfg = {\"sesskey\":\"SESSKEY1234\"};</script></head><body>\n<nav>Ayu Lestari</nav>\n<form autocomplete=\"off\" action=\"https://sikola-v2.unhas.ac.id/mod/assign/view.php\" method=\"post\" accept-charset=\"utf-8\" id=\"mform1_x\" class=\"mform\">\n<input name=\"lastmodified\" type=\"hidden\" value=\"1790000000\" />\n<input name=\"id\" type=\"hidden\" value=\"4242\" />\n<input name=\"action\" type=\"hidden\" value=\"savesubmission\" />\n<input name=\"sesskey\" type=\"hidden\" value=\"SESSKEY1234\" />\n<input name=\"_qf__mod_assign_submission_form\" type=\"hidden\" value=\"1\" />\n<input value=\"555001\" name=\"files_filemanager\" type=\"hidden\" />\n<input type=\"submit\" name=\"submitbutton\" value=\"Simpan perubahan\" />\n</form>\n<script>M.form_filemanager.init(Y, {\"maxbytes\":104857600,\"maxfiles\":\"10\",\"accepted_types\":[\".pdf\"],\"context\":{\"id\":3001,\"contextlevel\":70},\"env\":\"filemanager\",\"itemid\":555001,\"filecount\":1,\"client_id\":\"5f2a9c0d1e3b4\",\"author\":\"Ayu Lestari\",\"filepicker\":{\"repositories\":{\"5\":{\"id\":\"5\",\"name\":\"Upload a file\",\"type\":\"upload\"}}}});</script>\n<script>require(['core/first'], function() { M.util.js_complete(\"SESSKEY1234\"); });</script>\n</body></html>",
+   "secrets": [
+    "SESSKEY1234"
+   ],
+   "forJs": "<html><body>\n<form autocomplete=\"off\" action=\"https://sikola-v2.unhas.ac.id/mod/assign/view.php\" method=\"post\" accept-charset=\"utf-8\" id=\"mform1_x\" class=\"mform\">\n<input name=\"lastmodified\" type=\"hidden\" value=\"1790000000\" />\n<input name=\"id\" type=\"hidden\" value=\"4242\" />\n<input name=\"action\" type=\"hidden\" value=\"savesubmission\" />\n<input name=\"sesskey\" type=\"hidden\" value=\"SESSKEYNATIVE\" />\n<input name=\"_qf__mod_assign_submission_form\" type=\"hidden\" value=\"1\" />\n<input value=\"555001\" name=\"files_filemanager\" type=\"hidden\" />\n<input type=\"submit\" name=\"submitbutton\" value=\"Simpan perubahan\" />\n</form>\n<script>M.form_filemanager.init(Y, {\"maxbytes\":104857600,\"maxfiles\":\"10\",\"accepted_types\":[\".pdf\"],\"context\":{\"id\":3001,\"contextlevel\":70},\"env\":\"filemanager\",\"itemid\":555001,\"filecount\":1,\"client_id\":\"5f2a9c0d1e3b4\",\"author\":\"Ayu Lestari\",\"filepicker\":{\"repositories\":{\"5\":{\"id\":\"5\",\"name\":\"Upload a file\",\"type\":\"upload\"}}}});</script>\n</body></html>"
+  },
+  {
+   "name": "no form (closed)",
+   "html": "<html><head><script>M.cfg = {\"sesskey\":\"SESSKEY1234\"};</script></head><body>\n<nav>Ayu Lestari</nav>\n<div class=\"alert\">Closed</div>\n<script>M.form_filemanager.init(Y, {\"maxbytes\":104857600,\"maxfiles\":\"10\",\"accepted_types\":[\".pdf\"],\"context\":{\"id\":3001,\"contextlevel\":70},\"env\":\"filemanager\",\"itemid\":555001,\"filecount\":1,\"client_id\":\"5f2a9c0d1e3b4\",\"author\":\"Ayu Lestari\",\"filepicker\":{\"repositories\":{\"5\":{\"id\":\"5\",\"name\":\"Upload a file\",\"type\":\"upload\"}}}});</script>\n<script>require(['core/first'], function() { M.util.js_complete(\"SESSKEY1234\"); });</script>\n</body></html>",
+   "secrets": [
+    "SESSKEY1234"
+   ],
+   "forJs": ""
+  },
+  {
+   "name": "a short secret is left alone",
+   "html": "<html><head><script>M.cfg = {\"sesskey\":\"SESSKEY1234\"};</script></head><body>\n<nav>Ayu Lestari</nav>\n<form autocomplete=\"off\" action=\"https://sikola-v2.unhas.ac.id/mod/assign/view.php\" method=\"post\" accept-charset=\"utf-8\" id=\"mform1_x\" class=\"mform\">\n<input name=\"lastmodified\" type=\"hidden\" value=\"1790000000\" />\n<input name=\"id\" type=\"hidden\" value=\"4242\" />\n<input name=\"action\" type=\"hidden\" value=\"savesubmission\" />\n<input name=\"sesskey\" type=\"hidden\" value=\"SESSKEY1234\" />\n<input name=\"_qf__mod_assign_submission_form\" type=\"hidden\" value=\"1\" />\n<input value=\"555001\" name=\"files_filemanager\" type=\"hidden\" />\n<input type=\"submit\" name=\"submitbutton\" value=\"Simpan perubahan\" />\n</form>\n<script>M.form_filemanager.init(Y, {\"maxbytes\":104857600,\"maxfiles\":\"10\",\"accepted_types\":[\".pdf\"],\"context\":{\"id\":3001,\"contextlevel\":70},\"env\":\"filemanager\",\"itemid\":555001,\"filecount\":1,\"client_id\":\"5f2a9c0d1e3b4\",\"author\":\"Ayu Lestari\",\"filepicker\":{\"repositories\":{\"5\":{\"id\":\"5\",\"name\":\"Upload a file\",\"type\":\"upload\"}}}});</script>\n<script>require(['core/first'], function() { M.util.js_complete(\"SESSKEY1234\"); });</script>\n</body></html>",
+   "secrets": [
+    "abc"
+   ],
+   "forJs": "<html><body>\n<form autocomplete=\"off\" action=\"https://sikola-v2.unhas.ac.id/mod/assign/view.php\" method=\"post\" accept-charset=\"utf-8\" id=\"mform1_x\" class=\"mform\">\n<input name=\"lastmodified\" type=\"hidden\" value=\"1790000000\" />\n<input name=\"id\" type=\"hidden\" value=\"4242\" />\n<input name=\"action\" type=\"hidden\" value=\"savesubmission\" />\n<input name=\"sesskey\" type=\"hidden\" value=\"SESSKEY1234\" />\n<input name=\"_qf__mod_assign_submission_form\" type=\"hidden\" value=\"1\" />\n<input value=\"555001\" name=\"files_filemanager\" type=\"hidden\" />\n<input type=\"submit\" name=\"submitbutton\" value=\"Simpan perubahan\" />\n</form>\n<script>M.form_filemanager.init(Y, {\"maxbytes\":104857600,\"maxfiles\":\"10\",\"accepted_types\":[\".pdf\"],\"context\":{\"id\":3001,\"contextlevel\":70},\"env\":\"filemanager\",\"itemid\":555001,\"filecount\":1,\"client_id\":\"5f2a9c0d1e3b4\",\"author\":\"Ayu Lestari\",\"filepicker\":{\"repositories\":{\"5\":{\"id\":\"5\",\"name\":\"Upload a file\",\"type\":\"upload\"}}}});</script>\n</body></html>"
+  }
+ ]
+}

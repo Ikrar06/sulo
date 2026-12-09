@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { useI18n } from '../i18n';
 import { ExternalIcon } from '../icons';
 import { Button } from '../ui/button';
@@ -29,7 +29,11 @@ const sizeLabel = (bytes: number, locale: string): string => {
     : `${new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(Math.max(1, bytes / 1024))} KB`;
 };
 
-export function SubmitSection({ cmid, url, d, actions }: { cmid: number; url: string; d: DashMessages; actions: TaskSubmitActions }) {
+/**
+ * The flow of "Kumpulkan", the same on the dashboard and the phone: pick a file, read the form (so the
+ * file is checked against the assignment before anything is sent), confirm, send, one line of outcome.
+ */
+export function useTaskSubmit(cmid: number, actions: TaskSubmitActions) {
   const { locale } = useI18n();
   const w = sikolaWriteWords(locale);
   const input = useRef<HTMLInputElement>(null);
@@ -45,7 +49,9 @@ export function SubmitSection({ cmid, url, d, actions }: { cmid: number; url: st
     setPhase(check === 'ok' ? { kind: 'confirm', file } : { kind: 'done', result: check });
   };
 
-  const send = async (file: File) => {
+  const send = async () => {
+    if (phase.kind !== 'confirm') return;
+    const file = phase.file;
     setPhase({ kind: 'sending', file });
     const result = await actions.send(cmid, file);
     setPhase({ kind: 'done', result: result.kind === 'refused_file' ? result.check : result.kind });
@@ -66,45 +72,63 @@ export function SubmitSection({ cmid, url, d, actions }: { cmid: number; url: st
           failed: w.submitFailed,
         }[phase.result]
       : null;
-  const offerSikola = phase.kind === 'done' && phase.result !== 'exists' && phase.result !== 'empty';
 
+  return {
+    w,
+    phase,
+    busy: phase.kind === 'reading' || phase.kind === 'sending',
+    /** The hidden file input; `pick` opens it. */
+    input: { ref: input, type: 'file' as const, className: 'hidden', onChange: (e: ChangeEvent<HTMLInputElement>) => void picked(e.target.files?.[0]) },
+    pick: () => input.current?.click(),
+    send: () => void send(),
+    cancel: () => setPhase({ kind: 'idle' }),
+    status: phase.kind === 'reading' ? w.submitReading : phase.kind === 'sending' ? w.submitSending : null,
+    confirm: phase.kind === 'confirm' ? w.submitConfirm(phase.file.name, sizeLabel(phase.file.size, locale)) : null,
+    message,
+    offerSikola: phase.kind === 'done' && phase.result !== 'exists' && phase.result !== 'empty',
+  };
+}
+
+export function SubmitSection({ cmid, url, d, actions }: { cmid: number; url: string; d: DashMessages; actions: TaskSubmitActions }) {
+  const s = useTaskSubmit(cmid, actions);
+  const w = s.w;
   return (
     <div className="space-y-2">
       <p className="text-[14px] font-semibold">{w.submit}</p>
-      {phase.kind === 'idle' && <p className="text-[12px] text-muted-foreground">{w.submitHelp}</p>}
-      {(phase.kind === 'reading' || phase.kind === 'sending') && (
+      {s.phase.kind === 'idle' && <p className="text-[12px] text-muted-foreground">{w.submitHelp}</p>}
+      {s.status && (
         <p role="status" className="text-[12px] text-muted-foreground">
-          {phase.kind === 'reading' ? w.submitReading : w.submitSending}
+          {s.status}
         </p>
       )}
-      {phase.kind === 'confirm' && (
+      {s.confirm && (
         <div className="space-y-1">
-          <p className="text-[14px] [overflow-wrap:anywhere]">{w.submitConfirm(phase.file.name, sizeLabel(phase.file.size, locale))}</p>
+          <p className="text-[14px] [overflow-wrap:anywhere]">{s.confirm}</p>
           <p className="text-[12px] text-muted-foreground">{w.submitNote}</p>
         </div>
       )}
-      {message && (
+      {s.message && (
         <p role="status" className="text-[14px] text-muted-foreground">
-          {message}
+          {s.message}
         </p>
       )}
-      <input ref={input} type="file" className="hidden" onChange={(e) => void picked(e.target.files?.[0])} />
+      <input {...s.input} />
       <div className="flex flex-wrap items-center gap-2">
-        {phase.kind === 'confirm' ? (
+        {s.confirm ? (
           <>
-            <Button className="h-9" onClick={() => void send(phase.file)}>
+            <Button className="h-9" onClick={s.send}>
               {w.submitSend}
             </Button>
-            <Button variant="ghost" className="h-9" onClick={() => setPhase({ kind: 'idle' })}>
+            <Button variant="ghost" className="h-9" onClick={s.cancel}>
               {d.common.cancel}
             </Button>
           </>
         ) : (
-          <Button variant="outline" className="h-9" disabled={phase.kind === 'reading' || phase.kind === 'sending'} onClick={() => input.current?.click()}>
+          <Button variant="outline" className="h-9" disabled={s.busy} onClick={s.pick}>
             {w.submitPick}
           </Button>
         )}
-        {offerSikola && (
+        {s.offerSikola && (
           <Button variant="outline" className="h-9" asChild>
             <a href={url} target="_blank" rel="noopener noreferrer">
               <ExternalIcon className="size-4" />

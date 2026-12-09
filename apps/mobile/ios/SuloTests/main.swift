@@ -278,6 +278,37 @@ do {
     check(SikolaRequest.withSesskey(read, sesskey: "SESSKEY1234") == read, "write: a read body is left as it is")
 }
 
+// "Kumpulkan" (owner decision 9 Dec 2026): the shared submit vectors (packages/core/src/write/submit-vectors.json).
+do {
+    var dir = URL(fileURLWithPath: #file).deletingLastPathComponent()
+    var vectors: URL?
+    for _ in 0..<8 {
+        let candidate = dir.appendingPathComponent("packages/core/src/write/submit-vectors.json")
+        if FileManager.default.fileExists(atPath: candidate.path) { vectors = candidate; break }
+        dir = dir.deletingLastPathComponent()
+    }
+    let root = vectors.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
+    let fields = { (v: Any?) -> [(String, String)] in (v as? [[String]] ?? []).map { ($0[0], $0[1]) } }
+    let uploads = root?["uploads"] as? [[String: Any]] ?? []
+    check(root?["marker"] as? String == SikolaRequest.sesskeyMarker, "submit: the same marker as core")
+    check(root?["maxBytes"] as? Int == SikolaSubmit.maxBytes, "submit: the same size limit as core")
+    check(uploads.count > 10, "submit: the vectors were found")
+    for u in uploads {
+        check(SikolaSubmit.uploadAllowed(fields(u["fields"]), name: u["fileName"] as? String ?? "", size: u["size"] as? Int ?? 0) == (u["allowed"] as? Bool ?? false), "submit upload: \(u["name"] as? String ?? "?")")
+    }
+    for s in root?["saves"] as? [[String: Any]] ?? [] {
+        check(SikolaSubmit.saveAllowed(s["body"] as? String ?? "") == (s["allowed"] as? NSNumber)?.int64Value, "submit save: \(s["name"] as? String ?? "?")")
+    }
+    for p in root?["pages"] as? [[String: Any]] ?? [] {
+        check(SikolaSubmit.formForJS(p["html"] as? String ?? "", secrets: p["secrets"] as? [String] ?? []) == p["forJs"] as? String, "submit page: \(p["name"] as? String ?? "?")")
+    }
+    if let save = (root?["saves"] as? [[String: Any]])?.first(where: { $0["name"] as? String == "the form fields" })?["body"] as? String {
+        let out = SikolaSubmit.saveWithSesskey(save, sesskey: "SESSKEY1234")
+        check(out.contains("sesskey=SESSKEY1234") && !out.contains(SikolaRequest.sesskeyMarker), "submit: the real sesskey goes where the marker was")
+    }
+    check(SikolaSubmit.formURL(cmid: 0) == nil && SikolaSubmit.formURL(cmid: 42) == "\(base)/mod/assign/view.php?id=42&action=editsubmission", "submit: the form address")
+}
+
 // "Presensi langsung": only the status and the address of the answer count.
 check(AttendanceVisit.direct(status: 303, location: "\(base)/mod/attendance/view.php?id=12") == .landed("12"), "direct: landed")
 check(AttendanceVisit.direct(status: 302, location: "/mod/attendance/view.php?id=12") == .landed("12"), "direct: relative landed")

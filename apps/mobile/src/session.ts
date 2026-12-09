@@ -100,6 +100,14 @@ export interface SuloSessionPlugin {
    * scripts, forms and every sesskey (native SikolaPage.forJs).
    */
   page(options: { path: string; userInitiated: boolean }): Promise<PageReply>;
+  /**
+   * "Kumpulkan dari Sulo" (owner decision 9 Dec 2026), each from the user's own tap and checked natively again
+   * (SikolaSubmit, shared submit-vectors.json). The form comes as its form and file manager only, every sesskey
+   * replaced by the marker; the upload answers SIKOLA's JSON; the save answers its status (a redirect when taken).
+   */
+  submitForm(options: { cmid: number; userInitiated: boolean }): Promise<PageReply>;
+  submitUpload(options: { fields: [string, string][]; name: string; type: string; base64: string; userInitiated: boolean }): Promise<BatchReply>;
+  submitSave(options: { body: string; userInitiated: boolean }): Promise<PageReply>;
   /** Cookies, web storage, the encrypted session and its Keystore key. */
   logout(): Promise<{ status: 'none' }>;
   lockAvailable(): Promise<{ available: boolean }>;
