@@ -8,7 +8,7 @@
 // which owns the SIKOLA backoff; a login redirect sets the session EXPIRED.
 
 import { recordTech, statusOf } from '../net/tech-log';
-import type { ClientRefusal, Clock, FetchLike, KeyValueStore, RequestSource } from '../types';
+import type { ClientRefusal, Clock, FetchLike, KeyValueStore, RequestSource, UserId } from '../types';
 import { createScheduler, type Scheduler } from '../net/scheduler';
 import { readRemoteConfig } from '../remote/remote-config';
 import { isBackingOff, readBackoff } from './backoff';
@@ -20,6 +20,9 @@ import { COURSE_REPORT_PATH, isReadOnlyCourseReportUrl } from '../tasks/course-g
 import { DAILY_BUDGET, DAILY_CALL_BUDGET, SEND_NOSESSIONUPDATE } from './limits';
 import { batchResponseSchema, topLevelErrorSchema } from './schemas';
 import { readSession, writeSession } from './session';
+import { checkWrite, writeAllowed } from './write-calls';
+import { readPending } from '../account/pending';
+import { currentUser } from '../storage';
 
 export interface MoodleClientDeps {
   fetch: FetchLike;
@@ -93,6 +96,34 @@ export interface RequestOptions {
 /** The marker for RequestOptions.freshConnection, read by the mobile HTTP adaptor (never sent to SIKOLA). */
 export const FRESH_CONNECTION_HEADER = 'X-Sulo-Fresh-Connection';
 
+/**
+ * One write, from the user's own tap (moodle/write-calls.ts). `expectUser` is
+ * the account whose data Sulo shows: a session call goes first, alone, and
+ * the write is sent only when SIKOLA names that same account.
+ */
+export interface WriteOptions {
+  source: 'manual';
+  expectUser: UserId;
+}
+
+export type WriteOutcome =
+  | { kind: 'ok'; data: unknown }
+  /** SIKOLA refused this write with an error code (nothing changed). */
+  | { kind: 'write_error'; errorcode: string }
+  /** Another account is signed in to SIKOLA: nothing was written. */
+  | { kind: 'account_mismatch' }
+  | { kind: 'invalid_sesskey' }
+  | TransportFailure;
+
+/**
+ * The write side of the same gateway, kept apart from MoodleClient on purpose:
+ * sync, Radar and the background worker take a MoodleClient and so cannot write.
+ */
+export interface MoodleWriter {
+  /** One allowlisted write, never retried, never in the background (owner decision 9 Dec 2026). */
+  callWrite(call: MoodleCall, options: WriteOptions): Promise<WriteOutcome>;
+}
+
 export interface MoodleClient {
   callBatch(calls: readonly MoodleCall[], options?: RequestOptions): Promise<BatchOutcome>;
   /** GET an allowlisted HTML page, e.g. "/my/". Only on user request. */
@@ -126,7 +157,7 @@ export async function callBatchOnceMore(client: MoodleClient, list: readonly Moo
 }
 const SESSKEY_ERRORCODES = new Set(['invalidsesskey']);
 
-export function createMoodleClient(input: MoodleClientDeps): MoodleClient {
+export function createMoodleClient(input: MoodleClientDeps): MoodleClient & MoodleWriter {
   const deps: ResolvedDeps = {
     ...input,
     scheduler: input.scheduler ?? createScheduler({ fetch: input.fetch, store: input.store, clock: input.clock }),
@@ -146,6 +177,13 @@ export function createMoodleClient(input: MoodleClientDeps): MoodleClient {
       enqueue(async () => {
         const outcome = await executeBatch(deps, calls, options);
         await recordTech(deps.store, { at: deps.clock.now(), fn: calls.map((c) => c.methodname).join('+'), status: statusOf(outcome) }).catch(() => undefined);
+        await noteSessionAge(deps, outcome.kind);
+        return outcome;
+      }),
+    callWrite: (call, options) =>
+      enqueue(async () => {
+        const outcome = await executeWrite(deps, call, options);
+        await recordTech(deps.store, { at: deps.clock.now(), fn: `write:${call.methodname}`, status: outcome.kind === 'write_error' ? `write_error ${outcome.errorcode}` : outcome.kind === 'ok' || outcome.kind === 'account_mismatch' ? outcome.kind : statusOf(outcome) }).catch(() => undefined);
         await noteSessionAge(deps, outcome.kind);
         return outcome;
       }),
@@ -201,6 +239,42 @@ async function executeBatch(deps: ResolvedDeps, calls: readonly MoodleCall[], op
   const outcome = await interpretBatch(sent.response, calls);
   if (outcome.kind === 'login_required') return settleLogin(deps, outcome, options);
   return outcome;
+}
+
+async function executeWrite(deps: ResolvedDeps, call: MoodleCall, options: WriteOptions): Promise<WriteOutcome> {
+  // Only the user's own tap; the type says so, and so does this check for callers outside TypeScript.
+  if (options.source !== 'manual') return refused('NOT_ALLOWLISTED');
+  const feature = checkWrite(call);
+  if (feature === null) return refused('NOT_ALLOWLISTED');
+  if (!writeAllowed(await readRemoteConfig(deps.store), feature)) return refused('DISABLED_REMOTELY');
+  // Data is locked per account (hard rule 10): never write while another account waits for the user's answer.
+  if ((await readPending(deps.store)) !== null || (await currentUser(deps.store)) !== options.expectUser) return { kind: 'account_mismatch' };
+
+  // First: who is signed in. Alone, so nothing is written for the wrong account.
+  const who = await executeBatch(deps, [calls.sessionTimeRemaining()], { source: 'manual' });
+  if (who.kind !== 'ok') return who;
+  const session = who.results[0];
+  const userid = session?.ok ? (session.data as { userid?: unknown }).userid : undefined;
+  if (userid !== options.expectUser) return { kind: 'account_mismatch' };
+
+  const gate = await checkGates(deps);
+  if (gate) return gate;
+  const sesskey = await deps.getSesskey();
+  if (!sesskey) return refused('NO_SESSKEY');
+  const sent = await send(
+    deps,
+    batchPath(sesskey, deps.noSessionUpdate),
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify([{ index: 0, methodname: call.methodname, args: call.args }]) },
+    { source: 'manual' },
+    1,
+  );
+  if (sent.kind !== 'response') return sent;
+  const outcome = await interpretBatch(sent.response, [call]);
+  if (outcome.kind === 'login_required') return settleLogin(deps, outcome, { source: 'manual' });
+  if (outcome.kind !== 'ok') return outcome;
+  const result = outcome.results[0];
+  if (!result) return { kind: 'bad_response', detail: 'no result' };
+  return result.ok ? { kind: 'ok', data: result.data } : { kind: 'write_error', errorcode: result.errorcode };
 }
 
 async function executePage(deps: ResolvedDeps, pathAndQuery: string, options: RequestOptions): Promise<PageOutcome> {

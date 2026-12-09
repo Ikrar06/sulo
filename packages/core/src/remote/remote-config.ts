@@ -29,6 +29,8 @@ export const remoteConfigSchema = z.object({
   sources: z.unknown().optional(),
   // The ask for feedback (1.2.0), read field by field (feedback/ask.ts): anything odd is no ask.
   announcement: z.unknown().optional(),
+  // Writes to SIKOLA, one switch per feature, read field by field (moodle/write-calls.ts): anything but true is off.
+  write: z.unknown().optional(),
 }).refine((c) => switchesReadable(c), { message: 'a config switch must be a boolean (remote/switches.ts)' });
 
 export const DEFAULT_REMOTE_CONFIG: RemoteConfig = {
@@ -95,5 +97,6 @@ function stripFetchedAt(config: RemoteConfig): Omit<RemoteConfig, 'fetchedAt'> {
     ...(config.extension !== undefined ? { extension: config.extension } : {}),
     ...(config.sources !== undefined ? { sources: config.sources } : {}),
     ...(config.announcement !== undefined ? { announcement: config.announcement } : {}),
+    ...(config.write !== undefined ? { write: config.write } : {}),
   };
 }

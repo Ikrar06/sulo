@@ -87,6 +87,8 @@ export interface RemoteConfig {
   sources?: unknown;
   /** The quiet ask for feedback (1.2.0, feedback/ask.ts validates it on read). */
   announcement?: unknown;
+  /** Writes to SIKOLA (owner decision 9 Dec 2026), one switch per feature, off unless true (moodle/write-calls.ts). */
+  write?: unknown;
 }
 
 export type ClientRefusal =
