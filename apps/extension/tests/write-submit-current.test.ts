@@ -3,7 +3,7 @@ import type { MoodleWriter, SubmitOutcome } from '@sulo/core/moodle/client';
 import { CURRENT_USER_KEY, userKey } from '@sulo/core/storage';
 import type { Task, UserId } from '@sulo/core/types';
 import type { SubmitStep } from '@sulo/core/write/submission-form';
-import { decodeFile, MESSAGE_FILE_MAX_BYTES, prepareForCurrent, submitForCurrent } from '@sulo/core/write/submit-current';
+import { clearSubmitInterrupted, decodeFile, MESSAGE_FILE_MAX_BYTES, prepareForCurrent, submitBytesForCurrent, submitForCurrent, submitInterrupted } from '@sulo/core/write/submit-current';
 import { memoryStore } from './helpers';
 import { formPage } from './submit-fixture';
 
@@ -65,5 +65,28 @@ describe('handing in for the signed-in student', () => {
     const undated = memoryStore({ [CURRENT_USER_KEY]: USER, [userKey(USER, 'tasks')]: [task(30, 'assign')] });
     const none = await prepareForCurrent({ writer: page, store: undated, clock }, 30);
     expect(none.kind === 'ready' && none.facts).toEqual({ graded: false, late: false });
+  });
+
+  it('leaves a mark while sending, so a send cut off by a closed app is told on the next open (ids only)', async () => {
+    const store = memoryStore({ [CURRENT_USER_KEY]: USER, [userKey(USER, 'tasks')]: [task(30, 'assign')] });
+    let markDuringSend: unknown = 'unread';
+    const writer: Pick<MoodleWriter, 'submitStep'> = {
+      submitStep: async () => {
+        markDuringSend = await submitInterrupted(store, 30);
+        return { kind: 'transport_error' } as unknown as SubmitOutcome;
+      },
+    };
+    expect(await submitInterrupted(store, 30)).toBe(false);
+    await submitBytesForCurrent({ writer, store, clock }, 30, { name: 'laporan.pdf', type: 'application/pdf', bytes: new Uint8Array([1]) });
+    expect(markDuringSend).toBe(true);
+    // An answer of any kind clears it: only a send that never came back leaves it.
+    expect(await submitInterrupted(store, 30)).toBe(false);
+
+    await store.set(userKey(USER, 'sikolaWrites'), { noCompletion: [], calendar: {}, submitting: { cmid: 30, at: NOW - 60 } });
+    expect(await submitInterrupted(store, 30)).toBe(true);
+    expect(await submitInterrupted(store, 31)).toBe(false);
+    expect(JSON.stringify(await store.get(userKey(USER, 'sikolaWrites')))).not.toContain('laporan');
+    await clearSubmitInterrupted(store, 30);
+    expect(await submitInterrupted(store, 30)).toBe(false);
   });
 });

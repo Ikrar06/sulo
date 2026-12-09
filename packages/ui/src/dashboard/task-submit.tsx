@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { useI18n } from '../i18n';
 import { AlertIcon, ClockIcon, ExternalIcon } from '../icons';
 import { Button } from '../ui/button';
@@ -13,6 +13,9 @@ export interface TaskSubmitActions {
   send: (cmid: number, file: File) => Promise<SubmitResult>;
   /** The largest file this surface can carry (a browser message is capped below SIKOLA's limit). */
   maxBytes: number;
+  /** A send to this assignment that never came back (the app closed mid-way): told once, until dismissed. */
+  interrupted?: (cmid: number) => Promise<boolean>;
+  dismissInterrupted?: (cmid: number) => Promise<void>;
 }
 
 type Phase =
@@ -38,10 +41,26 @@ export function useTaskSubmit(cmid: number, actions: TaskSubmitActions) {
   const w = sikolaWriteWords(locale);
   const input = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
+  const [cutOff, setCutOff] = useState(false);
+
+  useEffect(() => {
+    let live = true;
+    void actions.interrupted?.(cmid).then((v) => live && setCutOff(v)).catch(() => undefined);
+    return () => {
+      live = false;
+    };
+    // The check runs once per assignment opened; the actions object is rebuilt on every render.
+  }, [cmid]);
+
+  const dismissCutOff = () => {
+    setCutOff(false);
+    void actions.dismissInterrupted?.(cmid).catch(() => undefined);
+  };
 
   const picked = async (file: File | undefined) => {
     if (input.current) input.current.value = '';
     if (!file) return;
+    if (cutOff) dismissCutOff();
     setPhase({ kind: 'reading' });
     const form = await actions.prepare(cmid);
     if (form.kind !== 'ready') return setPhase({ kind: 'done', result: form.kind });
@@ -87,7 +106,10 @@ export function useTaskSubmit(cmid: number, actions: TaskSubmitActions) {
     /** What the student should know before sending (live test, 9 Dec 2026): already graded, past its due time. */
     facts: phase.kind === 'confirm' ? phase.facts : null,
     message,
-    offerSikola: phase.kind === 'done' && phase.result !== 'exists' && phase.result !== 'empty',
+    offerSikola: (phase.kind === 'done' && phase.result !== 'exists' && phase.result !== 'empty') || (phase.kind === 'idle' && cutOff),
+    /** The line about a send cut off earlier, while nothing else is happening. */
+    cutOff: phase.kind === 'idle' && cutOff,
+    dismissCutOff,
   };
 }
 
@@ -110,6 +132,22 @@ export function SubmitWarnings({ facts, className }: { facts: SubmitFacts | null
   );
 }
 
+/** A send cut off earlier: one status line with its own dismiss, no box. */
+export function SubmitCutOff({ show, onDismiss, className }: { show: boolean; onDismiss: () => void; className: string }) {
+  const { locale } = useI18n();
+  const w = sikolaWriteWords(locale);
+  if (!show) return null;
+  return (
+    <p role="status" className={`flex items-start gap-2 ${className}`}>
+      <AlertIcon aria-hidden="true" className="size-4 shrink-0 text-status-stale" />
+      <span className="min-w-0 flex-1">{w.submitCutOff}</span>
+      <button type="button" onClick={onDismiss} className="shrink-0 rounded-sm font-medium underline-offset-2 outline-none hover:underline focus-ring:ring-2 focus-ring:ring-focus">
+        {w.submitDismiss}
+      </button>
+    </p>
+  );
+}
+
 export function SubmitSection({ cmid, url, d, actions }: { cmid: number; url: string; d: DashMessages; actions: TaskSubmitActions }) {
   const s = useTaskSubmit(cmid, actions);
   const w = s.w;
@@ -117,6 +155,7 @@ export function SubmitSection({ cmid, url, d, actions }: { cmid: number; url: st
     <div className="space-y-2">
       <p className="text-[14px] font-semibold">{w.submit}</p>
       {s.phase.kind === 'idle' && <p className="text-[12px] text-muted-foreground">{w.submitHelp}</p>}
+      <SubmitCutOff show={s.cutOff} onDismiss={s.dismissCutOff} className="text-[12px]" />
       {s.status && (
         <p role="status" className="text-[12px] text-muted-foreground">
           {s.status}

@@ -35,7 +35,7 @@ import { useFlip } from '@/lib/ui/flip';
 import type { PageProps } from '../types';
 import { readRemoteConfig } from '@sulo/core/remote/remote-config';
 import { writeAllowed } from '@sulo/core/moodle/write-calls';
-import { isSubmittableModule, MESSAGE_FILE_MAX_BYTES } from '@sulo/core/write/submit-current';
+import { clearSubmitInterrupted, isSubmittableModule, MESSAGE_FILE_MAX_BYTES, submitInterrupted } from '@sulo/core/write/submit-current';
 import type { PrepareResult, SubmitResult } from '@sulo/core/write/submit';
 import type { TaskSubmitActions } from '@sulo/ui/dashboard/task-submit';
 
@@ -150,6 +150,8 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
       return ((await actions.send({ type: 'task/submitFile', cmid, file: { name: file.name, type: file.type, base64 } })) as SubmitResult | null) ?? { kind: 'failed', why: 'no_answer' };
     },
     maxBytes: MESSAGE_FILE_MAX_BYTES,
+    interrupted: (cmid) => submitInterrupted(local, cmid),
+    dismissInterrupted: (cmid) => clearSubmitInterrupted(local, cmid),
   };
   const editing = form !== null && form !== 'new' ? form : null;
 

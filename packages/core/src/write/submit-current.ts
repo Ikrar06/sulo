@@ -4,7 +4,7 @@
 // service worker as base64 (runtime messages carry JSON only).
 
 import type { MoodleWriter } from '../moodle/client';
-import { currentUser, readUser } from '../storage';
+import { currentUser, readUser, writeUserIfCurrent } from '../storage';
 import { gradedCmIds } from '../tasks/grade-view';
 import type { Clock, KeyValueStore, UserId } from '../types';
 import { prepareSubmission, submitFile, type PickedFile, type PrepareResult, type SubmitFacts, type SubmitResult } from './submit';
@@ -65,11 +65,37 @@ export function decodeFile(base64: string): Uint8Array | null {
   }
 }
 
+async function markSubmitting(store: KeyValueStore, user: UserId, value: { cmid: number; at: number } | null): Promise<void> {
+  const writes = await readUser(store, user, 'sikolaWrites');
+  await writeUserIfCurrent(store, user, 'sikolaWrites', { ...writes, submitting: value });
+}
+
 /** The phone: the picked file's bytes, straight from the file input. */
 export async function submitBytesForCurrent(deps: SubmitDeps, cmid: number, file: PickedFile): Promise<SubmitResult> {
   const user = await ownAssignment(deps.store, cmid);
   if (user === null) return { kind: 'failed', why: 'not_a_task' };
-  return submitFile(deps.writer, user, cmid, file);
+  // Ids only, never the file or its name: what is left after a send that never came back.
+  await markSubmitting(deps.store, user, { cmid, at: deps.clock.now() });
+  try {
+    return await submitFile(deps.writer, user, cmid, file);
+  } finally {
+    await markSubmitting(deps.store, user, null).catch(() => undefined);
+  }
+}
+
+/** A hand-in to this assignment was cut off before any answer came back (entry 10: tell it on the next open). */
+export async function submitInterrupted(store: KeyValueStore, cmid: number): Promise<boolean> {
+  const user = await currentUser(store);
+  if (user === null) return false;
+  return (await readUser(store, user, 'sikolaWrites')).submitting?.cmid === cmid;
+}
+
+/** The student read the line (or opened SIKOLA): it goes. */
+export async function clearSubmitInterrupted(store: KeyValueStore, cmid: number): Promise<void> {
+  if (await submitInterrupted(store, cmid)) {
+    const user = (await currentUser(store))!;
+    await markSubmitting(store, user, null);
+  }
 }
 
 /** The extension: the file as a runtime message carries it. */

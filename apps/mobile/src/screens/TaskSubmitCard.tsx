@@ -4,8 +4,8 @@
 // the maintainer has the submit switch on. Sulo never presses "Kirim untuk dinilai".
 
 import { mobileDash } from '@sulo/core/i18n/mobile';
-import { MESSAGE_FILE_MAX_BYTES } from '@sulo/core/write/submit-current';
-import { SubmitWarnings, useTaskSubmit, type TaskSubmitActions } from '@sulo/ui/dashboard/task-submit';
+import { clearSubmitInterrupted, MESSAGE_FILE_MAX_BYTES, submitInterrupted } from '@sulo/core/write/submit-current';
+import { SubmitCutOff, SubmitWarnings, useTaskSubmit, type TaskSubmitActions } from '@sulo/ui/dashboard/task-submit';
 import { useI18n } from '@sulo/ui/i18n';
 import { ExternalIcon } from '@sulo/ui/icons';
 import { Card } from '@sulo/ui/mobile/cards';
@@ -20,7 +20,13 @@ export function TaskSubmitCard({ cmid, url }: { cmid: number; url: string }) {
   const { actions, platform } = useMobileData();
   // The bridge to the native side carries the file as text, so the same cap as a browser message.
   const submit = useMemo<TaskSubmitActions>(
-    () => ({ prepare: (id) => submitPrepare(platform, id), send: (id, file) => submitSend(platform, id, file), maxBytes: MESSAGE_FILE_MAX_BYTES }),
+    () => ({
+      prepare: (id) => submitPrepare(platform, id),
+      send: (id, file) => submitSend(platform, id, file),
+      maxBytes: MESSAGE_FILE_MAX_BYTES,
+      interrupted: (id) => submitInterrupted(platform.store, id),
+      dismissInterrupted: (id) => clearSubmitInterrupted(platform.store, id),
+    }),
     [platform],
   );
   const s = useTaskSubmit(cmid, submit);
@@ -30,6 +36,7 @@ export function TaskSubmitCard({ cmid, url }: { cmid: number; url: string }) {
     <Card>
       <h3 className="text-m15 font-semibold">{w.submit}</h3>
       {s.phase.kind === 'idle' && <p className="mt-1 text-m13 text-muted-foreground">{w.submitHelp}</p>}
+      <SubmitCutOff show={s.cutOff} onDismiss={s.dismissCutOff} className="mt-2 text-m13" />
       {s.status && (
         <p role="status" className="mt-1 text-m13 text-muted-foreground">
           {s.status}

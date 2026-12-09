@@ -99,6 +99,11 @@ export interface SikolaWrites {
   noCompletion: number[];
   /** Own task id to the id of the SIKOLA calendar event made for it. */
   calendar: Record<string, number>;
+  /**
+   * A hand-in under way (write/submit-current.ts): set before the first step, cleared by any answer. Still
+   * there on a later open means the send was cut off (the app closed, the phone died): the task tells so.
+   */
+  submitting?: { cmid: number; at: UnixSeconds } | null;
 }
 
 export interface RadarMeta {
