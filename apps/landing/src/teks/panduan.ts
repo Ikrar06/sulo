@@ -100,7 +100,7 @@ export const panduan = {
           { judul: b === 'Edge' ? 'Tekan Dapatkan' : 'Tekan Tambahkan ke Chrome', isi: `${b} bertanya sekali lagi. Tekan Tambahkan ekstensi.` },
         ],
         jujur: (b: string) => [
-          { t: 'Izin apa yang diminta?', j: `Saat memasang, ${b} menyebut Sulo bisa membaca dan mengubah datamu di sikola-v2.unhas.ac.id, dan menampilkan notifikasi. Itu kalimat baku browser untuk izin ke satu situs. Sulo hanya membaca.` },
+          { t: 'Izin apa yang diminta?', j: `Saat memasang, ${b} menyebut Sulo bisa membaca dan mengubah datamu di sikola-v2.unhas.ac.id, dan menampilkan notifikasi. Itu kalimat baku browser untuk izin ke satu situs. Sulo membaca, dan baru mengubah sesuatu di sana kalau kamu sendiri yang meminta.` },
           { t: 'Sudah memasang versi manual sebelumnya?', j: 'Hapus versi manual di halaman Ekstensi setelah memasang dari toko, supaya tidak ada dua Sulo yang berjalan. Tanda selesai dan pengaturan tidak ikut pindah, tetapi tugas dan jadwal diambil ulang dari SIKOLA.' },
         ],
         perbarui: (b: string) => `${b} memperbarui Sulo dengan sendirinya. Tidak ada yang perlu kamu lakukan.`,
@@ -306,7 +306,7 @@ export const panduan = {
           { judul: b === 'Edge' ? 'Press Get' : 'Press Add to Chrome', isi: `${b} asks once more. Press Add extension.` },
         ],
         jujur: (b: string) => [
-          { t: 'What does it ask permission for?', j: `While installing, ${b} says Sulo can read and change your data on sikola-v2.unhas.ac.id, and show notifications. That is the browser’s standard wording for access to one site. Sulo only reads.` },
+          { t: 'What does it ask permission for?', j: `While installing, ${b} says Sulo can read and change your data on sikola-v2.unhas.ac.id, and show notifications. That is the browser’s standard wording for access to one site. Sulo reads, and changes something there only when you ask it to.` },
           { t: 'Already installed it by hand?', j: 'Remove the manual one on the Extensions page after installing from the store, so two Sulos are not running. Your ticks and settings do not move over, but tasks and schedules are fetched again from SIKOLA.' },
         ],
         perbarui: (b: string) => `${b} updates Sulo on its own. There is nothing you need to do.`,

@@ -317,7 +317,7 @@ export const id = {
       points: [
         'Datamu tetap di laptopmu.',
         'Tidak perlu password.',
-        'Sulo hanya membaca, tidak mengubah apa pun di SIKOLA.',
+        'Sulo hanya mengubah sesuatu di SIKOLA kalau kamu yang meminta.',
         'Tanpa iklan, tanpa pelacakan.',
       ],
       noticeUpdated: 'Ada yang berubah di pemberitahuan ini sejak terakhir kamu baca.',

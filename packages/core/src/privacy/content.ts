@@ -16,7 +16,7 @@ export interface Section {
   blocks: Block[];
 }
 
-export const PRIVACY_UPDATED: Text = { id: '27 November 2026', en: '27 November 2026' };
+export const PRIVACY_UPDATED: Text = { id: '9 Desember 2026', en: '9 December 2026' };
 
 export const PRIVACY_TITLE: Text = { id: 'Kebijakan Privasi', en: 'Privacy Policy' };
 
@@ -168,8 +168,8 @@ export const PRIVACY_SECTIONS: Section[] = [
       {
         kind: 'p',
         text: {
-          id: 'Sulo hanya membaca. Sulo tidak pernah mengumpulkan tugas, tidak menandai apa pun sebagai dibaca, tidak mengubah data di SIKOLA, tidak membaca isi kuis, dan tidak membaca data mahasiswa lain.',
-          en: "Sulo only reads. It never submits work, never marks anything as read, never changes data on SIKOLA, never reads quiz content, and never reads other students' data.",
+          id: 'Sulo baru mengubah sesuatu di SIKOLA saat kamu sendiri yang meminta, dan hanya untuk fitur yang sudah dibuka pengembang: menandai kabar sudah dibaca, mencentang aktivitas selesai, menambah acara pribadi ke kalender SIKOLA-mu, atau mengumpulkan file yang kamu pilih ke tugasmu sendiri. Yang dikirim hanya yang dibutuhkan tindakan itu: tanda dibaca, centang, acara yang kamu buat, atau file beserta namanya. Sulo tidak pernah melakukannya sendiri, terjadwal, atau untuk orang lain, tidak menghapus file yang sudah ada di tugas, tidak menekan "kirim untuk dinilai", tidak membaca isi kuis, dan tidak membaca data mahasiswa lain.',
+          en: "Sulo changes something on SIKOLA only when you ask it to, and only for features the developer has opened: marking an update as read, ticking an activity as done, adding a private event to your SIKOLA calendar, or handing in a file you picked for your own task. Only what that action needs is sent: the read mark, the tick, the event you made, or the file and its name. Sulo never does this on its own, on a schedule or for someone else, never removes a file already in a task, never presses \"submit for grading\", never reads quiz content, and never reads other students' data.",
         },
       },
     ],

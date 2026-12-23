@@ -4,6 +4,7 @@
 // "Putuskan" (confirmed). No box or colored background for a problem: the
 // status line carries its icon and text (docs/UI.md).
 
+import { HelpMore } from '@sulo/ui/ui/help-more';
 import { useState } from 'react';
 import { useI18n } from '@sulo/ui/i18n';
 import { Button } from '@sulo/ui/ui/button';
@@ -104,7 +105,7 @@ export function SipakamaseSettings({ data, actions }: { data: DashboardData; act
         <SwitchRow checked={data.prefs.mkpkReminders} onChange={(on) => void actions.setPrefs({ mkpkReminders: on })}>
           {w.remindersSwitch}
         </SwitchRow>
-        <p className="mt-1 max-w-[68ch] text-[12px] leading-normal text-muted-foreground">{w.remindersHelp}</p>
+        <HelpMore className="mt-1" text={w.remindersHelp} more={w.remindersMore} />
       </div>
 
       <AlertDialog open={confirm} onOpenChange={setConfirm}>

@@ -29,7 +29,7 @@ const id = {
   whyPoints: {
     browser: 'Datamu tersimpan di browser ini.',
     password: 'Tidak butuh password. Sulo memakai sesi SIKOLA yang sudah terbuka.',
-    read: 'Sulo hanya membaca. Tidak pernah mengubah apa pun di SIKOLA.',
+    read: 'Sulo membaca SIKOLA, dan baru mengubah sesuatu di sana kalau kamu sendiri yang meminta.',
     server: 'Tanpa server Sulo, iklan, atau pelacakan. Bisa dihapus kapan saja.',
   },
   connect: {
@@ -86,7 +86,7 @@ const en: ExtWords = {
   whyPoints: {
     browser: 'Your data stays in this browser.',
     password: 'No password needed. Sulo uses your open SIKOLA session.',
-    read: 'Sulo only reads. It never changes anything on SIKOLA.',
+    read: 'Sulo reads SIKOLA, and changes something there only when you ask it to.',
     server: 'No Sulo server, ads, or tracking. Delete anytime.',
   },
   connect: {

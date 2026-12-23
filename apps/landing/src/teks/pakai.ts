@@ -61,6 +61,7 @@ export interface KataPakai {
     tidak: { judul: string; daftar: readonly string[] };
     sikola: { judul: string; isi: string; ekstensi: { nama: string; langkah: readonly string[] }; android: { nama: string; langkah: readonly string[] }; catatan: string };
     neosia: { judul: string; isi: readonly string[]; ekstensi: { nama: string; langkah: readonly string[] }; android: { nama: string; langkah: readonly string[] }; catatan: string };
+    sipakamase: { judul: string; isi: readonly string[]; ekstensi: { nama: string; langkah: readonly string[] }; android: { nama: string; langkah: readonly string[] }; catatan: string };
     pilih: { judul: string; isi: string; ekstensi: { nama: string; isi: string }; android: { nama: string; isi: string } };
   };
   ekstensi: HalamanPakai;
@@ -80,8 +81,8 @@ export const pakaiId: KataPakai = {
   caraPasang: 'Lihat cara pasang',
   arah: {
     judul: 'Mau tahu cara pakainya?',
-    isi: 'Tiap halaman dijelaskan satu per satu, lengkap dengan layarnya: tugas, presensi, kalender, sampai cara menghubungkan SIKOLA dan NEOSIA.',
-    mulai: { nama: 'Sulo itu untuk apa', isi: 'Fungsinya, dari mana datanya, dan cara menghubungkan SIKOLA dan NEOSIA.' },
+    isi: 'Tiap halaman dijelaskan satu per satu, lengkap dengan layarnya: tugas, presensi, kalender, sampai cara menghubungkan SIKOLA, NEOSIA, dan SIPAKAMASE.',
+    mulai: { nama: 'Sulo itu untuk apa', isi: 'Fungsinya, dari mana datanya, dan cara menghubungkan SIKOLA, NEOSIA, dan SIPAKAMASE.' },
   },
   bantuanTitle: 'Masih bingung?',
   bantuanIsi: 'Tulis pertanyaanmu lewat formulir masukan. Jangan kirim NIM, password, atau nilai.',
@@ -89,13 +90,13 @@ export const pakaiId: KataPakai = {
   indeks: {
     judul: 'Panduan Sulo.',
     kenapa: 'Sulo itu untuk apa, bagaimana ia terhubung ke SIKOLA dan NEOSIA, dan apa saja yang bisa kamu lakukan di tiap halamannya.',
-    deskripsi: 'Panduan lengkap Sulo: fungsinya, cara menghubungkan SIKOLA dan NEOSIA, dan tiap fitur di ekstensi browser dan aplikasi Android.',
+    deskripsi: 'Panduan lengkap Sulo: fungsinya, cara menghubungkan SIKOLA, NEOSIA, dan SIPAKAMASE, dan tiap fitur di ekstensi browser dan aplikasi Android.',
     fungsi: {
       judul: 'Sulo itu untuk apa',
       isi: [
         'Urusan kuliah di Unhas tersebar: tugas dan presensi di SIKOLA, jadwal, KRS, dan nilai di NEOSIA, tanggal ujian di PDF kalender akademik.',
         'Sulo membacanya dari akunmu sendiri dan menampilkannya di satu tempat: semua tugas urut tenggat, kabar saat ada materi baru atau tenggat berubah, presensi, dan kalender akademik. Sebelum tenggat lewat, Sulo mengingatkanmu.',
-        'Sulo hanya menampilkan dan mengingatkan. Tugas tetap dikumpulkan di SIKOLA, KRS tetap diisi di NEOSIA.',
+        'Sulo menampilkan dan mengingatkan, dan tidak pernah bertindak sendiri. KRS tetap kamu isi di NEOSIA. Tugas dikumpulkan di SIKOLA, atau dari rincian tugas di Sulo kalau tombol Kumpulkan ada.',
       ],
       gambar: [
         { jenis: 'dasbor', nama: 'ringkasan', ket: 'Ekstensi di laptop: dashboard Sulo, halaman Ringkasan.' },
@@ -116,8 +117,8 @@ export const pakaiId: KataPakai = {
       judul: 'Yang tidak Sulo lakukan',
       daftar: [
         'Tidak meminta, membaca, atau menyimpan password SIKOLA, NEOSIA, maupun Sipakamase.',
-        'Tidak mengubah apa pun di SIKOLA, NEOSIA, atau Sipakamase. Sulo hanya membaca.',
-        'Tidak mengumpulkan tugas, tidak mengisi KRS atau survei, dan tidak pernah mencatat presensi sendiri.',
+        'Tidak mengubah apa pun di NEOSIA atau Sipakamase. Di SIKOLA, Sulo baru mengubah sesuatu saat kamu sendiri yang meminta, misalnya mengumpulkan file yang kamu pilih.',
+        'Tidak pernah mengumpulkan tugas sendiri, tidak mengisi KRS atau survei, dan tidak pernah mencatat presensi sendiri.',
         'Tidak mengirim datamu ke server mana pun. Tidak ada iklan dan pelacakan.',
         'Bukan aplikasi resmi Unhas. Untuk hal penting, tetap cek SIKOLA, NEOSIA, dan dokumen resmi kampus.',
       ],
@@ -170,6 +171,32 @@ export const pakaiId: KataPakai = {
         ],
       },
       catatan: 'Nilai dan IPK tersembunyi sampai kamu memilih Tampilkan nilai. Putuskan NEOSIA kapan saja, dan semua datanya di Sulo ikut terhapus.',
+    },
+    sipakamase: {
+      judul: 'Menghubungkan SIPAKAMASE',
+      isi: [
+        'Tambahan untuk MKPK, baru aktif kalau kamu hubungkan. Isinya kegiatan yang belum dikonversi, mata kuliah yang sudah lulus tapi belum masuk NEOSIA, dan pengingat sebelum batas penginputan nilai.',
+        'Kamu masuk di halaman SIPAKAMASE sendiri, dan Sulo hanya membaca lima halaman MKPK-mu. NIM, kontak, nama dosen, obrolan, dan angka nilai tidak dibaca.',
+      ],
+      ekstensi: {
+        nama: 'Di ekstensi (Chrome atau Edge)',
+        langkah: [
+          'Buka dashboard, lalu Pengaturan, bagian Sipakamase. Pilih Hubungkan.',
+          'Baca apa yang dibaca dan apa yang tidak, lalu pilih Hubungkan. Chrome meminta izin membuka halaman sipakamase.unhas.ac.id.',
+          'Sulo membuka SIPAKAMASE di tab baru. Masuk di sana seperti biasa.',
+          'Begitu kamu masuk, Sulo mulai membaca. Kartu MKPK muncul di Ringkasan.',
+        ],
+      },
+      android: {
+        nama: 'Di aplikasi HP',
+        langkah: [
+          'Di Ringkasan, ketuk Hubungkan pada ajakan Sipakamase. Bisa juga dari Lainnya, Pengaturan, Sipakamase.',
+          'Baca apa yang dibaca dan apa yang tidak, lalu ketuk Hubungkan.',
+          'Halaman masuk SIPAKAMASE terbuka di dalam aplikasi. Masuk di sana: password-mu diketik di halaman SIPAKAMASE, bukan di Sulo.',
+          'Kartu MKPK muncul di Ringkasan. Untuk data terbaru, ketuk Perbarui sekarang di Pengaturan, Sipakamase.',
+        ],
+      },
+      catatan: 'Selama ada yang kamu tunggu, Sulo memperbarui datanya paling sering tiap 3 jam. Putuskan SIPAKAMASE kapan saja, dan semua datanya di Sulo ikut terhapus.',
     },
     pilih: {
       judul: 'Panduan tiap fitur',
@@ -239,7 +266,7 @@ export const pakaiId: KataPakai = {
           { jenis: 'dasbor', nama: 'tugas', ket: 'Halaman Tugas: pencarian, saringan mata kuliah, dan saringan status.' },
           { jenis: 'dasbor', nama: 'tugas-rincian', ket: 'Rincian satu tugas: langkah, catatan, dan tombol aksinya.' },
         ],
-        catatan: 'Tandai selesai hanya menandai di Sulo supaya pengingatnya berhenti. Mengumpulkan tugas tetap dilakukan di SIKOLA.',
+        catatan: 'Tandai selesai membuat pengingatnya berhenti, tapi tidak mengumpulkan tugasnya. Kumpulkan tetap di SIKOLA, atau lewat tombol Kumpulkan di rincian tugas kalau tombol itu ada.',
       },
       {
         id: 'mata-kuliah',
@@ -443,7 +470,7 @@ export const pakaiId: KataPakai = {
           { jenis: 'hp', nama: 'tugas', ket: 'Tab Tugas: saringan di atas, tugas dikelompokkan per hari.' },
           { jenis: 'hp', nama: 'tugas-rincian', ket: 'Rincian tugas: langkah, catatan, dan tombol Tandai selesai.' },
         ],
-        catatan: 'Tandai selesai hanya menandai di Sulo supaya pengingatnya berhenti. Mengumpulkan tugas tetap dilakukan di SIKOLA.',
+        catatan: 'Tandai selesai membuat pengingatnya berhenti, tapi tidak mengumpulkan tugasnya. Kumpulkan tetap di SIKOLA, atau lewat tombol Kumpulkan di rincian tugas kalau tombol itu ada.',
       },
       {
         id: 'kalender',

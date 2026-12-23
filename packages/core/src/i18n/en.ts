@@ -308,7 +308,7 @@ export const en: Messages = {
       points: [
         'Your data stays on your laptop.',
         'No password needed.',
-        'Sulo only reads. It never changes anything on SIKOLA.',
+        'Sulo changes something on SIKOLA only when you ask.',
         'No ads, no tracking.',
       ],
       noticeUpdated: 'Something in this notice changed since you last read it.',

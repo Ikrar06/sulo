@@ -16,8 +16,8 @@ export const pakaiEn: KataPakai = {
   caraPasang: 'See how to install',
   arah: {
     judul: 'Want to see how it works?',
-    isi: 'Every page is explained one by one, with its screen: tasks, attendance, the calendar, and how to connect SIKOLA and NEOSIA.',
-    mulai: { nama: 'What Sulo is for', isi: 'What it does, where the data comes from, and how to connect SIKOLA and NEOSIA.' },
+    isi: 'Every page is explained one by one, with its screen: tasks, attendance, the calendar, and how to connect SIKOLA, NEOSIA and SIPAKAMASE.',
+    mulai: { nama: 'What Sulo is for', isi: 'What it does, where the data comes from, and how to connect SIKOLA, NEOSIA and SIPAKAMASE.' },
   },
   bantuanTitle: 'Still stuck?',
   bantuanIsi: 'Write your question in the feedback form. Do not send your student number, password or grades.',
@@ -25,13 +25,13 @@ export const pakaiEn: KataPakai = {
   indeks: {
     judul: 'The Sulo guide.',
     kenapa: 'What Sulo is for, how it connects to SIKOLA and NEOSIA, and what you can do on each of its pages.',
-    deskripsi: 'The full guide to Sulo: what it is for, how to connect SIKOLA and NEOSIA, and every feature of the browser extension and the Android app.',
+    deskripsi: 'The full guide to Sulo: what it is for, how to connect SIKOLA, NEOSIA and SIPAKAMASE, and every feature of the browser extension and the Android app.',
     fungsi: {
       judul: 'What Sulo is for',
       isi: [
         'At Unhas, coursework lives in several places: tasks and attendance in SIKOLA, your schedule, KRS and grades in NEOSIA, exam dates in a PDF of the academic calendar.',
         'Sulo reads them from your own account and shows them in one place: every task by due date, updates when a material is added or a deadline moves, attendance, and the academic calendar. Before a deadline passes, Sulo reminds you.',
-        'Sulo only shows and reminds. Tasks are still handed in on SIKOLA, and KRS is still filled in on NEOSIA.',
+        'Sulo shows and reminds, and never acts on its own. KRS is still yours to fill in on NEOSIA. Tasks are handed in on SIKOLA, or from the task details in Sulo when the Hand in button is there.',
       ],
       gambar: [
         { jenis: 'dasbor', nama: 'ringkasan', ket: "The extension on a laptop: Sulo's dashboard, the Overview page." },
@@ -52,8 +52,8 @@ export const pakaiEn: KataPakai = {
       judul: 'What Sulo does not do',
       daftar: [
         'It never asks for, reads or keeps your SIKOLA, NEOSIA or Sipakamase password.',
-        'It changes nothing on SIKOLA, NEOSIA or Sipakamase. Sulo only reads.',
-        'It does not hand in tasks, does not fill in KRS or surveys, and never records attendance on its own.',
+        'It changes nothing on NEOSIA or Sipakamase. On SIKOLA, it changes something only when you ask, such as handing in a file you picked.',
+        'It never hands in a task on its own, does not fill in KRS or surveys, and never records attendance on its own.',
         'It sends your data to no server. No ads and no tracking.',
         'It is not an official Unhas app. For anything that matters, check SIKOLA, NEOSIA and the official campus documents.',
       ],
@@ -106,6 +106,32 @@ export const pakaiEn: KataPakai = {
         ],
       },
       catatan: 'Grades and GPA stay hidden until you choose Show grades. Disconnect NEOSIA anytime, and all of its data in Sulo is deleted.',
+    },
+    sipakamase: {
+      judul: 'Connecting SIPAKAMASE',
+      isi: [
+        'An extra for MKPK, off until you connect it. It adds activities not converted yet, courses you passed that are not in NEOSIA yet, and reminders before the grade deadline.',
+        "You sign in on SIPAKAMASE's own page, and Sulo reads only your five MKPK pages. Your student number, contacts, lecturer names, chats and numeric grades are never read.",
+      ],
+      ekstensi: {
+        nama: 'In the extension (Chrome or Edge)',
+        langkah: [
+          'Open the dashboard, then Settings, the Sipakamase section. Choose Connect.',
+          'Read what is read and what is not, then choose Connect. Chrome asks for permission to open sipakamase.unhas.ac.id.',
+          'Sulo opens SIPAKAMASE in a new tab. Sign in there as usual.',
+          'Once you are signed in, Sulo starts reading. The MKPK card appears on Overview.',
+        ],
+      },
+      android: {
+        nama: 'In the phone app',
+        langkah: [
+          'On Overview, tap Connect on the Sipakamase invitation. Or go to More, Settings, Sipakamase.',
+          'Read what is read and what is not, then tap Connect.',
+          "SIPAKAMASE's sign-in page opens inside the app. Sign in there: you type your password on SIPAKAMASE's page, not in Sulo.",
+          'The MKPK card appears on Overview. For fresh data, tap Update now in Settings, Sipakamase.',
+        ],
+      },
+      catatan: 'While you are waiting for something, Sulo updates the data at most every 3 hours. Disconnect SIPAKAMASE anytime, and all of its data in Sulo is deleted.',
     },
     pilih: {
       judul: 'Each feature, explained',
@@ -175,7 +201,7 @@ export const pakaiEn: KataPakai = {
           { jenis: 'dasbor', nama: 'tugas', ket: 'The Tasks page: search, the course filter and the status filter.' },
           { jenis: 'dasbor', nama: 'tugas-rincian', ket: "One task's details: steps, a note and its action buttons." },
         ],
-        catatan: 'Mark as done only marks it in Sulo, so its reminders stop. Handing in the task still happens on SIKOLA.',
+        catatan: 'Mark as done stops its reminders, but does not hand the task in. Hand it in on SIKOLA, or with the Hand in button in the task details when that button is there.',
       },
       {
         id: 'mata-kuliah',
@@ -373,7 +399,7 @@ export const pakaiEn: KataPakai = {
           { jenis: 'hp', nama: 'tugas', ket: 'The Tasks tab: filters on top, tasks grouped by day.' },
           { jenis: 'hp', nama: 'tugas-rincian', ket: 'Task details: steps, a note and the Mark as done button.' },
         ],
-        catatan: 'Mark as done only marks it in Sulo, so its reminders stop. Handing in the task still happens on SIKOLA.',
+        catatan: 'Mark as done stops its reminders, but does not hand the task in. Hand it in on SIKOLA, or with the Hand in button in the task details when that button is there.',
       },
       {
         id: 'kalender',

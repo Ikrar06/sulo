@@ -74,6 +74,10 @@ export interface Prefs {
   gradesShown: boolean;
   /** Mobile: how much motion (perf/tier.ts); "auto" follows the detected tier. */
   animation: AnimationPref;
+  /** "Centang juga di SIKOLA" (owner decision 9 Dec 2026): a task marked done ticks its manual completion on SIKOLA; off until the user turns it on (lecturers can see it). */
+  doneToSikola: boolean;
+  /** "Masukkan ke kalender SIKOLA": own tasks with a due time also go into the SIKOLA private calendar; off until the user turns it on. */
+  ownToSikolaCalendar: boolean;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -94,6 +98,8 @@ export const DEFAULT_PREFS: Prefs = {
   refreshReminder: true,
   gradesShown: false,
   animation: 'auto',
+  doneToSikola: false,
+  ownToSikolaCalendar: false,
 };
 
 const prefsSchema = z.object({
@@ -115,6 +121,8 @@ const prefsSchema = z.object({
   refreshReminder: z.boolean().catch(true),
   gradesShown: z.boolean().catch(false),
   animation: z.enum(['auto', 'full', 'lite']).catch('auto'),
+  doneToSikola: z.boolean().catch(false),
+  ownToSikolaCalendar: z.boolean().catch(false),
 });
 
 export async function readPrefs(store: KeyValueStore): Promise<Prefs> {

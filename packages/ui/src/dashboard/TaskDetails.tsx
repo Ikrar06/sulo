@@ -17,6 +17,7 @@ import { formatAgo } from '@sulo/core/format/time';
 import type { TaskGradeOutcome } from '@sulo/core/tasks/grade-service';
 import { gradeLine } from '@sulo/core/tasks/grade-view';
 import { Private } from '../private';
+import { SubmitSection, type TaskSubmitActions } from './task-submit';
 import { useTaskGrade } from './task-grade';
 
 export interface TaskDetailActions {
@@ -37,6 +38,8 @@ export interface TaskDetailActions {
    * only for an assignment handed in and graded on SIKOLA (tasks/grade-view.ts showsGradeCard).
    */
   onGrade?: (cmid: number, again: boolean) => Promise<TaskGradeOutcome>;
+  /** "Kumpulkan" (write/submit.ts): only for an assignment, only while the maintainer has the submit switch on. */
+  onSubmit?: TaskSubmitActions;
 }
 
 // Every control in the action row is 36 px high.
@@ -83,6 +86,10 @@ export function TaskDetails({ item, d, now, timeZone, snoozeMorningMin, actions,
 
       {actions.onGrade && item.task.cmId !== null && (
         <GradeSection key={item.task.cmId} cmid={item.task.cmId} url={item.task.url} now={now} d={d} onGrade={actions.onGrade} />
+      )}
+
+      {actions.onSubmit && item.task.cmId !== null && (
+        <SubmitSection key={`submit-${item.task.cmId}`} cmid={item.task.cmId} url={item.task.url} d={d} actions={actions.onSubmit} />
       )}
 
       {undated && (
