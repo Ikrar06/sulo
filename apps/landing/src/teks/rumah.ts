@@ -14,7 +14,7 @@ export const rumah = {
     sumber: {
       judul: 'Datanya dari mana?',
       intro: 'Sulo membaca empat sumber dan merangkumnya di satu tempat. Tiga dari akunmu sendiri, satu dari kalender resmi Unhas.',
-      sikola: { nama: 'SIKOLA', isi: 'Tugas, tenggat, nilai tugas, materi baru, dan presensi. Sulo sendiri hanya membaca.' },
+      sikola: { nama: 'SIKOLA', isi: 'Tugas, tenggat, nilai tugas, materi baru, dan presensi. Sulo membaca, dan baru mengubah sesuatu di SIKOLA kalau kamu sendiri yang meminta.' },
       neosia: { nama: 'NEOSIA', label: 'Pilihan', isi: 'Jadwal kuliah, KRS, dan nilai yang disembunyikan, dari halaman NEOSIA yang kamu buka. Baru aktif kalau kamu menyalakannya.' },
       sipakamase: { nama: 'Sipakamase', label: 'Pilihan', isi: 'Kegiatan dan SKS MKPK, hanya dibaca. Baru aktif kalau kamu menghubungkannya.' },
       kalender: { nama: 'Kalender akademik', isi: 'Tanggal kuliah, UTS, UAS, dan libur, dari kalender resmi Unhas.' },
@@ -41,7 +41,7 @@ export const rumah = {
     sumber: {
       judul: 'Where does it come from?',
       intro: 'Sulo reads four sources and puts them together in one place. Three come from your own account, one from the official Unhas calendar.',
-      sikola: { nama: 'SIKOLA', isi: 'Tasks, deadlines, task grades, new course material and attendance. Sulo itself only reads.' },
+      sikola: { nama: 'SIKOLA', isi: 'Tasks, deadlines, task grades, new course material and attendance. Sulo reads, and changes something on SIKOLA only when you ask it to.' },
       neosia: { nama: 'NEOSIA', label: 'Optional', isi: 'Your class schedule, KRS and grades, kept hidden, from the NEOSIA pages you open. Off until you turn it on.' },
       sipakamase: { nama: 'Sipakamase', label: 'Optional', isi: 'MKPK activities and credits, read only. Off until you connect it.' },
       kalender: { nama: 'Academic calendar', isi: 'Teaching weeks, midterms, finals and holidays, from the official Unhas calendar.' },

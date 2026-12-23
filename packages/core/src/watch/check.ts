@@ -113,7 +113,18 @@ export function reserve(state: BudgetState | null, today: string, now: UnixSecon
 const BACKOFF_STEPS_H = [3, 6, 12, 24];
 const BACKOFF_MAX_H = 24;
 
-export const backingOff = (s: BackoffState | null, now: UnixSeconds): boolean => s !== null && s.failures > 0 && now < s.nextAllowedAt;
+export const backingOff = (s: BackoffState | null, now: UnixSeconds): boolean => s !== null && (s.failures > 0 || (s.network ?? 0) > 0) && now < s.nextAllowedAt;
+
+const NETWORK_STEPS_MIN = [10, 30];
+
+/** Like core's afterNetworkFailure (moodle/backoff.ts): 10 then 30 minutes while nothing else failed, then the hour ladder. */
+export function afterNetworkFailure(prev: BackoffState | null, now: UnixSeconds, random: number): BackoffState {
+  const streak = prev?.network ?? 0;
+  const minutes = (prev?.failures ?? 0) === 0 ? NETWORK_STEPS_MIN[streak] : undefined;
+  if (minutes === undefined) return { ...afterFailure(prev, now, null, random), network: streak + 1 };
+  const r = Math.min(1, Math.max(0, random));
+  return { failures: 0, network: streak + 1, nextAllowedAt: now + Math.round(minutes * 60 * (0.5 + 0.5 * r)) };
+}
 
 /** Like core's afterFailure (moodle/backoff.ts): half to full step, Retry-After can only lengthen it, at most 24 h. */
 export function afterFailure(prev: BackoffState | null, now: UnixSeconds, retryAfterSec: number | null, random: number): BackoffState {

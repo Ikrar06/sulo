@@ -46,10 +46,10 @@
     "ios:doctor": "node scripts/ios.mjs doctor"
   },
   "dependencies": {
-    "@capacitor/android": "^9.1.1",
+    "@capacitor/android": "^9.2.0",
     "@capacitor/app": "^9.0.2",
-    "@capacitor/core": "^9.1.1",
-    "@capacitor/ios": "^9.1.1",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/ios": "^9.2.0",
     "@capacitor/local-notifications": "^9.0.0",
     "@capacitor/preferences": "^9.0.2",
     "@sulo/core": "workspace:*",
@@ -61,15 +61,15 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^9.1.1",
+    "@capacitor/cli": "^9.2.0",
     "@tailwindcss/vite": "4.3.5",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.1",
-    "playwright": "1.65.2",
+    "playwright": "1.66.1",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3",
-    "vite": "8.4.1",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   }
 }

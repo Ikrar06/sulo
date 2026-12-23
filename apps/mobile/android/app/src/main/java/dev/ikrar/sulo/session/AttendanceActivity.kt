@@ -42,6 +42,7 @@ import com.google.zxing.DecodeHintType
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
+import dev.ikrar.sulo.BuildConfig
 import dev.ikrar.sulo.R
 import dev.ikrar.sulo.ui.Palette
 import java.util.concurrent.CountDownLatch
@@ -302,7 +303,56 @@ class AttendanceActivity : ComponentActivity() {
         settled = true
         root.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY)
         stopCamera()
-        openPage(url)
+        if (intent.getBooleanExtra(EXTRA_DIRECT, false)) openDirect(url) else openPage(url)
+    }
+
+    /**
+     * "Presensi langsung" (owner decision, 9 Dec 2026; only while the config
+     * opens write.attendance): the scanned code goes to SIKOLA as one request
+     * from here, with the session cookie, and only the answer's status and
+     * address are read ([AttendanceVisit.direct]). A redirect to the
+     * activity's page closes the screen; anything else (SIKOLA asks for a
+     * status, an error) opens SIKOLA's own page as before. The code never
+     * leaves this screen.
+     */
+    private fun openDirect(url: String) {
+        settled = true
+        pageShown = true
+        hostText.text = Sikola.HOST
+        val status = TextView(this).apply {
+            text = word(EXTRA_OPENING, "Opening SIKOLA")
+            setTextColor(c.muted)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            gravity = Gravity.CENTER
+        }
+        body.addView(status, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        Thread({
+            val ok = ready.await(LOCK_WAIT_MS, TimeUnit.MILLISECONDS) && lockHeld
+            val session = cookie
+            if (!ok || session == null) {
+                main.post { if (!isFinishing && !isDestroyed) finishWith(if (!ok) STATUS_BUSY else STATUS_LOGIN) }
+                return@Thread
+            }
+            val vault = SessionVault.of(applicationContext)
+            val keeper = CookieKeeper(SikolaSession(session, null), vault, null, null)
+            val outcome = runCatching {
+                val reply = SikolaHttp("Sulo/${BuildConfig.VERSION_NAME} (Android)", strict = BuildConfig.DEBUG).get(url, session, keeper)
+                AttendanceVisit.direct(reply.status, reply.location)
+            }.getOrNull()
+            // A replaced cookie becomes the vault's when SIKOLA still knew the student; dropped when it sent them to sign in.
+            keeper.settle(outcome != null && outcome !is AttendanceVisit.Direct.Login)
+            val current = keeper.session.moodleSession
+            cookie = current
+            main.post {
+                if (isFinishing || isDestroyed) return@post
+                when (outcome) {
+                    is AttendanceVisit.Direct.Landed -> { landed = outcome.cmid; finishWith(STATUS_VISITED) }
+                    AttendanceVisit.Direct.Login -> { loginSeen = true; finishWith(STATUS_LOGIN) }
+                    // SIKOLA's page, or no answer at all: the page screen as before (it shows "no connection" itself).
+                    else -> load(url, current, status)
+                }
+            }
+        }, "sulo-attendance-direct").start()
     }
 
     private fun stopCamera() {
@@ -483,6 +533,8 @@ class AttendanceActivity : ComponentActivity() {
         const val EXTRA_TORCH_ON = "sulo.torchOn"
         const val EXTRA_TORCH_OFF = "sulo.torchOff"
         const val EXTRA_OPENING = "sulo.opening"
+        /** Set by the app only while the config opens write.attendance: a scanned code goes straight to SIKOLA. */
+        const val EXTRA_DIRECT = "sulo.direct"
         const val STATUS_VISITED = "visited"
         const val STATUS_CANCELLED = "cancelled"
         const val STATUS_NO_CAMERA = "no_camera"

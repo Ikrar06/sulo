@@ -263,6 +263,10 @@
   gap: 8px;
   line-height: 1.5;
 }
+/* A host name in a step (sipakamase.unhas.ac.id) may break, so it never widens the grid at large text. */
+.pakai-cara li {
+  overflow-wrap: anywhere;
+}
 .pakai-cara + .panduan-penting {
   max-width: 44rem;
 }

@@ -4,13 +4,14 @@
 // For every request, in order: the domain exists and allows requests, the URL
 // is on that domain, the domain is not backing off, the caller's quota
 // reservation (if any) succeeds. Then one fetch with the domain's fixed
-// options and a timeout. 429, 5xx, timeouts and network errors feed that
-// domain's backoff; any other response resets it.
+// options and a timeout. 429, 5xx and timeouts feed that domain's hour
+// backoff, network errors its short minute ladder first (moodle/backoff.ts);
+// any other response resets it.
 //
 // Each domain has its own serial queue, so two requests to the same domain
 // never run at the same time. The queues hold no data, only ordering.
 
-import { isBackingOff, parseRetryAfter, readBackoff, recordFailure, recordSuccess } from '../moodle/backoff';
+import { isBackingOff, parseRetryAfter, readBackoff, recordFailure, recordNetworkFailure, recordSuccess } from '../moodle/backoff';
 import type { ClientRefusal, Clock, FetchLike, KeyValueStore, UnixSeconds } from '../types';
 import { DOMAINS, type DomainId, type DomainPolicy } from './domains';
 
@@ -89,8 +90,10 @@ async function send(deps: SchedulerDeps, policy: DomainPolicy, url: string, init
   try {
     response = await deps.fetch(url, { ...init, ...policy.init, signal: AbortSignal.timeout(policy.timeoutMs) });
   } catch (error) {
-    await recordFailure(deps.store, deps.clock, null, backoff);
     const timedOut = isTimeoutError(error);
+    // A timeout may have reached the server; a network error never did.
+    if (timedOut) await recordFailure(deps.store, deps.clock, null, backoff);
+    else await recordNetworkFailure(deps.store, deps.clock, backoff);
     await log(timedOut ? 'timeout' : 'network_error', null);
     return timedOut ? { kind: 'timeout' } : { kind: 'network_error' };
   }

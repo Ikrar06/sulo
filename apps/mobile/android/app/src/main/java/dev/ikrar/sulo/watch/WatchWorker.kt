@@ -141,8 +141,10 @@ class WatchRun(private val context: Context) {
             http.postJson(SikolaRequest.watchBatchUrl(session.sesskey!!, functions), session.moodleSession, batch.toString(), kept)
                 .also { kept.settle(SikolaRequest.sessionAnswered(it.body, functions)) }
         } catch (e: Exception) {
-            record(now, started, 0, "network")
-            store.setBackoff(WatchCheck.afterFailure(backoff, now, null, Math.random()))
+            // A timeout may have reached SIKOLA (hour ladder); no answer at all never did (minute ladder first).
+            val timedOut = e is java.net.SocketTimeoutException
+            record(now, started, 0, if (timedOut) "timeout" else "network")
+            store.setBackoff(if (timedOut) WatchCheck.afterFailure(backoff, now, null, Math.random()) else WatchCheck.afterNetworkFailure(backoff, now, Math.random()))
             return scheduleNext(plan, now, waitUntil = store.backoff()?.optLong("nextAllowedAt", 0) ?: 0)
         }
         val bytes = reply.body.length
@@ -165,7 +167,8 @@ class WatchRun(private val context: Context) {
             record(now, started, bytes, "http_${reply.status}")
             return scheduleNext(plan, now)
         }
-        if (store.backoff()?.optInt("failures", 0) ?: 0 > 0) store.setBackoff(JSONObject().put("failures", 0).put("nextAllowedAt", 0))
+        val held = store.backoff()
+        if ((held?.optInt("failures", 0) ?: 0) > 0 || (held?.optInt("network", 0) ?: 0) > 0) store.setBackoff(JSONObject().put("failures", 0).put("nextAllowedAt", 0))
 
         store.enqueue(gen = gen, answer = JSONObject().put("ranAt", now).put("plannedAt", store.plannedAt().takeIf { it > 0 } ?: now).put("radarIds", JSONArray(pick.ids)).put("body", reply.body))
         val results = runCatching { JSONArray(reply.body) }.getOrNull()

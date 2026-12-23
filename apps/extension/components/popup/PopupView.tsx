@@ -37,6 +37,8 @@ export interface PopupActions {
   /** Urungkan on a row just marked done. */
   onUndo: (eventId: number) => void;
   onOpenTask: (url: string) => void;
+  /** A news entry was opened (its SIKOLA notification is then marked read there). */
+  onNoteOpened?: (entryId: string) => void;
   onAddToCalendar: (row: TaskRow) => void;
   /** Resolves true when the click sent nothing and the data is recent ("Sudah terbaru"). */
   onRefresh: () => Promise<boolean>;
@@ -275,6 +277,7 @@ export function PopupView(props: PopupViewProps) {
             timeZone={props.timeZone}
             settings={props.updatesSettings}
             onOpen={props.onOpenTask}
+            onOpened={props.onNoteOpened}
             onMarkAllSeen={props.onMarkAllSeen}
             onChangeSettings={props.onSetUpdates}
             onBack={() => setPanel('list')}

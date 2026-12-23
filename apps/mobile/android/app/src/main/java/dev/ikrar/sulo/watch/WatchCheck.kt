@@ -111,7 +111,19 @@ object WatchCheck {
     private val BACKOFF_STEPS_H = intArrayOf(3, 6, 12, 24)
     private const val BACKOFF_MAX_H = 24
 
-    fun backingOff(state: JSONObject?, now: Long): Boolean = state != null && state.optInt("failures", 0) > 0 && now < state.optLong("nextAllowedAt", 0)
+    fun backingOff(state: JSONObject?, now: Long): Boolean =
+        state != null && (state.optInt("failures", 0) > 0 || state.optInt("network", 0) > 0) && now < state.optLong("nextAllowedAt", 0)
+
+    private val NETWORK_STEPS_MIN = intArrayOf(10, 30)
+
+    /** Like core's afterNetworkFailure (moodle/backoff.ts): 10 then 30 minutes while nothing else failed, then the hour ladder. */
+    fun afterNetworkFailure(prev: JSONObject?, now: Long, random: Double): JSONObject {
+        val streak = prev?.optInt("network", 0) ?: 0
+        val minutes = if ((prev?.optInt("failures", 0) ?: 0) == 0) NETWORK_STEPS_MIN.getOrNull(streak) else null
+        if (minutes == null) return afterFailure(prev, now, null, random).put("network", streak + 1)
+        val r = random.coerceIn(0.0, 1.0)
+        return JSONObject().put("failures", 0).put("network", streak + 1).put("nextAllowedAt", now + Math.round(minutes * 60 * (0.5 + 0.5 * r)))
+    }
 
     /** Like core's afterFailure (moodle/backoff.ts). */
     fun afterFailure(prev: JSONObject?, now: Long, retryAfterSec: Long?, random: Double): JSONObject {

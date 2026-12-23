@@ -23,6 +23,7 @@ permissions:
 jobs:
   periksa:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       # pnpm version comes from "packageManager" in package.json.
@@ -73,6 +74,7 @@ jobs:
   # deployed build (Chromium for the tilted iPhones, cwebp, a package) fails here first. Nothing is deployed.
   vercel:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     container: public.ecr.aws/amazonlinux/amazonlinux:2023
     steps:
       - name: Alat untuk checkout dan Node

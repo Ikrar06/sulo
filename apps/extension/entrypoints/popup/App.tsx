@@ -184,8 +184,8 @@ export default function App({ startedAt }: { startedAt: number }) {
 
   const onReport = async () => {
     // Diagnostic text without personal data, for the tester to send to the maintainer.
-    const outcome = (await local.get<{ lastOutcome?: { status: string; where?: string } }>('global:syncStatus'))?.lastOutcome;
-    const info = `Sulo ${browser.runtime.getManifest().version}: ${outcome?.status ?? '-'} ${outcome?.where ?? ''} (${new Date().toISOString().slice(0, 16)})`;
+    const outcome = (await local.get<{ lastOutcome?: { status: string; where?: string; code?: string } }>('global:syncStatus'))?.lastOutcome;
+    const info = `Sulo ${browser.runtime.getManifest().version}: ${outcome?.status ?? '-'} ${outcome?.where ?? outcome?.code ?? ''} (${new Date().toISOString().slice(0, 16)})`;
     await navigator.clipboard.writeText(info.trim());
     setNote(m.banner.reportCopied);
   };
@@ -206,6 +206,7 @@ export default function App({ startedAt }: { startedAt: number }) {
         onDone={(e) => void onDone(e)}
         onUndo={(e) => void onUndo(e)}
         // A task the student added has no SIKOLA page: it opens on the dashboard's Tugas page instead.
+        onNoteOpened={(entryId) => void send({ type: 'note/opened', entryId })}
         onOpenTask={(url) => void browser.tabs.create({ url: url || browser.runtime.getURL('/dashboard.html#tugas') })}
         onAddToCalendar={onAddToCalendar}
         onRefresh={async () => {

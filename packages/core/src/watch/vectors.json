@@ -965,6 +965,69 @@
    }
   }
  ],
+ "networkBackoff": [
+  {
+   "prev": null,
+   "now": 1795000000,
+   "random": 1,
+   "out": {
+    "failures": 0,
+    "network": 1,
+    "nextAllowedAt": 1795000600
+   }
+  },
+  {
+   "prev": null,
+   "now": 1795000000,
+   "random": 0,
+   "out": {
+    "failures": 0,
+    "network": 1,
+    "nextAllowedAt": 1795000300
+   }
+  },
+  {
+   "prev": {
+    "failures": 0,
+    "nextAllowedAt": 1795000000,
+    "network": 1
+   },
+   "now": 1795000000,
+   "random": 1,
+   "out": {
+    "failures": 0,
+    "network": 2,
+    "nextAllowedAt": 1795001800
+   }
+  },
+  {
+   "prev": {
+    "failures": 0,
+    "nextAllowedAt": 1795000000,
+    "network": 2
+   },
+   "now": 1795000000,
+   "random": 1,
+   "out": {
+    "failures": 1,
+    "nextAllowedAt": 1795010800,
+    "network": 3
+   }
+  },
+  {
+   "prev": {
+    "failures": 2,
+    "nextAllowedAt": 1795000000
+   },
+   "now": 1795000000,
+   "random": 0,
+   "out": {
+    "failures": 3,
+    "nextAllowedAt": 1795021600,
+    "network": 1
+   }
+  }
+ ],
  "batch": [
   {
    "now": 1795000000,

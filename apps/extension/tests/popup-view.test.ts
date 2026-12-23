@@ -100,6 +100,10 @@ describe('buildPopupView', () => {
     it('a parser problem shows its own line', () => {
       expect(buildPopupView(input(broken)).banner).toEqual({ kind: 'parser_broken' });
     });
+    it('SIKOLA asking for something there shows its own calm line, not the parser line (entry 9)', () => {
+      const asking = { syncStatus: { ...DEFAULT_SYNC_STATUS, lastOutcome: { status: 'sikola_action_needed' as const, code: 'sitepolicynotagreed' } } };
+      expect(buildPopupView(input(asking)).banner).toEqual({ kind: 'sikola_action' });
+    });
     it("today's spent budget shows the rest line; past the soft limit the saver line; another day's budget nothing", () => {
       const today = '2026-09-22';
       expect(buildPopupView(input({ budget: { date: today, used: 150 } })).banner).toEqual({ kind: 'limit' });

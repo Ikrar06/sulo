@@ -83,6 +83,8 @@ const outcomeText = (o: SyncOutcome | null, m: Messages): string => {
       return m.result.server_error;
     case 'parser_broken':
       return m.result.parser_broken;
+    case 'sikola_action_needed':
+      return m.result.sikola_action_needed;
     case 'skipped':
       if (o.reason === 'BUSY') return m.popup.updating;
       return o.reason === 'BUDGET_EXHAUSTED' ? m.result.budget_exhausted : o.reason === 'DISABLED_REMOTELY' ? m.result.disabled_remotely : m.result.no_sesskey;

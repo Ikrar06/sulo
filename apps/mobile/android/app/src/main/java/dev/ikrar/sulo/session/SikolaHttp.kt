@@ -34,10 +34,43 @@ class SikolaHttp(
 
     fun get(url: String, moodleSession: String, watch: CookieWatch? = null, fresh: Boolean = false): Reply = exchange(url, moodleSession, null, watch, fresh)
 
-    fun postJson(url: String, moodleSession: String, body: String, watch: CookieWatch? = null, fresh: Boolean = false): Reply = exchange(url, moodleSession, body, watch, fresh)
+    fun postJson(url: String, moodleSession: String, body: String, watch: CookieWatch? = null, fresh: Boolean = false): Reply =
+        exchange(url, moodleSession, Body(body.toByteArray(Charsets.UTF_8), "application/json"), watch, fresh)
+
+    /** A form post ("Kumpulkan": the assignment's save, SikolaSubmit.saveAllowed). Redirects come back as they are. */
+    fun postForm(url: String, moodleSession: String, body: String, watch: CookieWatch? = null): Reply =
+        exchange(url, moodleSession, Body(body.toByteArray(Charsets.UTF_8), "application/x-www-form-urlencoded"), watch, false)
+
+    /** The file picker's upload ("Kumpulkan", SikolaSubmit.uploadAllowed): the fields, then the file as repo_upload_file. */
+    fun postMultipart(url: String, moodleSession: String, fields: List<Pair<String, String>>, fileName: String, fileType: String, bytes: ByteArray, watch: CookieWatch? = null): Reply {
+        val boundary = "----SuloBoundary" + java.util.UUID.randomUUID().toString().replace("-", "")
+        val out = java.io.ByteArrayOutputStream(bytes.size + 4096)
+        fun line(s: String) = out.write("$s\r\n".toByteArray(Charsets.UTF_8))
+        line("--$boundary")
+        line("Content-Disposition: form-data; name=\"repo_upload_file\"; filename=\"$fileName\"")
+        line("Content-Type: ${fileType.takeIf { MIME.matches(it) } ?: "application/octet-stream"}")
+        line("")
+        out.write(bytes)
+        line("")
+        for ((k, v) in fields) {
+            line("--$boundary")
+            line("Content-Disposition: form-data; name=\"$k\"")
+            line("")
+            line(v)
+        }
+        line("--$boundary--")
+        return exchange(url, moodleSession, Body(out.toByteArray(), "multipart/form-data; boundary=$boundary"), watch, false)
+    }
+
+    private class Body(val bytes: ByteArray, val contentType: String)
+
+    private companion object {
+        /** A plain media type only (no header injection through the picked file's type). */
+        val MIME = Regex("^[A-Za-z0-9.+-]{1,60}/[A-Za-z0-9.+-]{1,100}$")
+    }
 
     /** `fresh`: a new connection, closed after (the second ask before a session ends; owner's rule, 20 Nov 2026). */
-    private fun exchange(url: String, moodleSession: String, body: String?, watch: CookieWatch?, fresh: Boolean): Reply {
+    private fun exchange(url: String, moodleSession: String, body: Body?, watch: CookieWatch?, fresh: Boolean): Reply {
         require(url.startsWith("$origin/")) { "SIKOLA only" }
         // Exactly one Cookie header, the vault's: no CookieHandler may add the WebView's (Capacitor's
         // CapacitorCookies installs one on every start; MainActivity clears it, and so does this, 20 Nov 2026).
@@ -58,8 +91,9 @@ class SikolaHttp(
             if (body != null) {
                 conn.requestMethod = "POST"
                 conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json")
-                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                conn.setRequestProperty("Content-Type", body.contentType)
+                conn.setFixedLengthStreamingMode(body.bytes.size)
+                conn.outputStream.use { it.write(body.bytes) }
             }
             val status = conn.responseCode
             val setCookies = conn.headerFields["Set-Cookie"] ?: conn.headerFields["set-cookie"]

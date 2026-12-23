@@ -10,6 +10,24 @@ const param = (name: string) => (typeof location === 'undefined' ? null : new UR
 const FAKE_SIGNED_IN = 'sulo:fake:signedIn';
 const remembered = () => { try { return localStorage.getItem(FAKE_SIGNED_IN) === '1'; } catch { return false; } };
 let status: SessionStatus = param('session') === 'ended' ? 'expired' : param('session') === 'connected' || remembered() ? 'connected' : 'none';
+/** Files the demo's "Kumpulkan" saved this session. */
+let submitted = 0;
+
+/** The shape SikolaSubmit.formForJs hands over: the form and the file manager only, the sesskey as the marker. */
+function fakeSubmitForm(cmid: number, added: number): string {
+  return `<html><body>
+<form action="/mod/assign/view.php" method="post" class="mform">
+<input name="lastmodified" type="hidden" value="1790000000" />
+<input name="id" type="hidden" value="${cmid}" />
+<input name="action" type="hidden" value="savesubmission" />
+<input name="sesskey" type="hidden" value="SESSKEYNATIVE" />
+<input name="_qf__mod_assign_submission_form" type="hidden" value="1" />
+<input name="files_filemanager" type="hidden" value="555001" />
+<input type="submit" name="submitbutton" value="Simpan perubahan" />
+</form>
+<script>M.form_filemanager.init(Y, {"maxbytes":104857600,"maxfiles":"10","accepted_types":[".pdf",".docx"],"context":{"id":3001},"itemid":555001,"filecount":${1 + added},"client_id":"5f2a9c0d1e3b4","filepicker":{"repositories":{"5":{"id":"5","name":"Upload a file","type":"upload"}}}});</script>
+</body></html>`;
+}
 
 export function fakeSession(): SuloSessionPlugin {
   return {
@@ -50,6 +68,18 @@ export function fakeSession(): SuloSessionPlugin {
       if (status !== 'connected') return { sessionStatus: status };
       const html = path.includes('mode=1') ? FAKE_PAGES.recap : path.includes('view=5') ? FAKE_PAGES.detail : null;
       return html === null ? { httpStatus: 404, html: '', sessionStatus: status } : { httpStatus: 200, html, sessionStatus: status };
+    },
+    // "Kumpulkan": a made-up submission form (one file there), a stored upload, a taken save.
+    submitForm: async ({ cmid }): Promise<PageReply> => (status !== 'connected' ? { sessionStatus: status } : { httpStatus: 200, html: fakeSubmitForm(cmid, submitted), sessionStatus: status }),
+    submitUpload: async ({ name }): Promise<BatchReply> => {
+      if (status !== 'connected') return { sessionStatus: status };
+      await new Promise((r) => setTimeout(r, 600));
+      return { httpStatus: 200, body: JSON.stringify({ url: '', id: 1, file: name }), sessionStatus: status };
+    },
+    submitSave: async (): Promise<PageReply> => {
+      if (status !== 'connected') return { sessionStatus: status };
+      submitted += 1;
+      return { httpStatus: 303, html: '', sessionStatus: status };
     },
     logout: async () => {
       status = 'none';

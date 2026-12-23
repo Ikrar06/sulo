@@ -25,6 +25,7 @@ jobs:
     # Only in the owner's repository (a fork has neither the secrets nor the right).
     if: github.repository == 'Ikrar06/sulo'
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:

@@ -1,3 +1,4 @@
+import { prepareForCurrent, submitForCurrent } from '@sulo/core/write/submit-current';
 import { browser } from 'wxt/browser';
 import { sikolaUrl } from '@sulo/core/links';
 import { nudgeTarget } from '@sulo/core/neosia/nudges';
@@ -12,6 +13,9 @@ import {
 } from '@/lib/messages';
 import { readBudget } from '@sulo/core/moodle/budget';
 import { createMoodleClient } from '@sulo/core/moodle/client';
+import { markNotificationReadOnSikola } from '@sulo/core/write/notification-read';
+import { completionToSikola } from '@sulo/core/write/completion';
+import { ownTaskToSikolaCalendar, type OwnCalendarResult } from '@sulo/core/write/own-calendar';
 import { readCalendar, refreshCalendar } from '@sulo/core/calendar/remote';
 import { CALENDAR_HIGHLIGHT_KEY, calendarHighlight, type CalendarHighlight } from '@sulo/core/calendar/highlight';
 import { inWindow, localParts } from '@sulo/core/reminders/zoned';
@@ -554,6 +558,21 @@ export default defineBackground(() => {
         return sendTestNotification();
       case 'presensi/refresh':
         return refreshPresensi(message.target, message.courseId ?? null, message.force);
+      // Writes to SIKOLA, each from the user's own tap (owner decision 9 Dec 2026).
+      case 'task/doneSettled':
+        return completionToSikola({ writer: client, store: local, clock }, message.eventId, message.done);
+      case 'note/opened':
+        return markNotificationReadOnSikola({ writer: client, store: local, clock }, message.entryId);
+      case 'own/changed':
+        // One task at a time, in order: never two writes at once.
+        return message.changes.reduce<Promise<OwnCalendarResult[]>>(
+          (done, [was, now]) => done.then(async (results) => [...results, await ownTaskToSikolaCalendar({ writer: client, store: local, clock }, was, now)]),
+          Promise.resolve([]),
+        );
+      case 'task/submitPrepare':
+        return prepareForCurrent({ writer: client, store: local, clock }, message.cmid);
+      case 'task/submitFile':
+        return submitForCurrent({ writer: client, store: local, clock }, message.cmid, message.file);
       // "Lihat nilai": one GET of the assignment page, only on the user's tap, through the same client.
       case 'task/grade':
         return taskGradeForCurrent({ client, store: local, clock }, message.cmid, message.again);

@@ -1,9 +1,20 @@
 import { z } from 'zod';
 import type { RecordedFile } from './recorder';
 import { isValidSesskey } from '@sulo/core/sesskey';
+import { OWN_TITLE_MAX, type OwnTask } from '@sulo/core/tasks/own';
 
 // Messages between content script, popup, recorder page and service worker.
 // Every incoming message is validated before use.
+
+const ownTaskSchema = z
+  .object({
+    id: z.number().int().negative(),
+    title: z.string().min(1).max(OWN_TITLE_MAX),
+    courseId: z.number().int().nonnegative().nullable(),
+    dueAt: z.number().int().nonnegative().nullable(),
+    createdAt: z.number().int().nonnegative(),
+  })
+  .strict() as unknown as z.ZodType<OwnTask>;
 
 export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('sesskey/found'), sesskey: z.string().refine(isValidSesskey) }),
@@ -31,6 +42,19 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('presensi/seenCmid'), cmid: z.number().int().positive().max(1_000_000_000) }),
   z.object({ type: z.literal('presensi/refresh'), target: z.enum(['recap', 'detail']), courseId: z.number().int().positive().optional(), force: z.boolean() }),
   /** "Lihat nilai" on one task, only from the user (tasks/grade-service.ts): its cmid, and `again` for "Cek lagi". */
+  // A news entry from a SIKOLA notification was opened: mark it read there too (owner decision 9 Dec 2026, write/notification-read.ts).
+  z.object({ type: z.literal('note/opened'), entryId: z.string().min(1).max(200) }),
+  // A done mark settled: tick or untick SIKOLA's manual completion when the user chose so (write/completion.ts).
+  z.object({ type: z.literal('task/doneSettled'), eventId: z.number().int(), done: z.boolean() }),
+  // The user added, edited or deleted added tasks: SIKOLA's calendar follows when they chose so (write/own-calendar.ts).
+  z.object({ type: z.literal('own/changed'), changes: z.array(z.tuple([ownTaskSchema.nullable(), ownTaskSchema.nullable()])).min(1).max(50) }),
+  // "Kumpulkan dari Sulo" (owner decision 9 Dec 2026, write/submit-current.ts): read the form, then send the one file the user confirmed.
+  z.object({ type: z.literal('task/submitPrepare'), cmid: z.number().int().positive().max(1_000_000_000) }),
+  z.object({
+    type: z.literal('task/submitFile'),
+    cmid: z.number().int().positive().max(1_000_000_000),
+    file: z.object({ name: z.string().min(1).max(200), type: z.string().max(200), base64: z.string().min(1) }).strict(),
+  }),
   z.object({ type: z.literal('task/grade'), cmid: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),
   /** "Lihat nilai" on one course (the history lists): its grade report, one page for all its assignments. */
   z.object({ type: z.literal('course/grades'), courseId: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),

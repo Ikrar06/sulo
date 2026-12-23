@@ -61,7 +61,7 @@ Sulo membaca apa yang bisa kamu baca sendiri di SIKOLA, lalu menyusunnya supaya 
 - **Di browser**, Sulo memakai login SIKOLA yang sudah ada di browsermu (sesi). Masuk ke SIKOLA seperti biasa, dan Sulo langsung mengenalinya. Tidak ada akun Sulo.
 - **Di HP** (Android atau iPhone), kamu masuk di halaman SIKOLA sendiri di dalam aplikasi. Yang disimpan Sulo sesinya, bukan password-nya.
 - **Semuanya disimpan di perangkatmu.** Tidak ada server Sulo yang menampungnya.
-- **Sulo hanya membaca.** Sulo tidak bisa mengumpulkan tugas atau mengubah apa pun di SIKOLA, NEOSIA, maupun Sipakamase. Satu hal di HP bekerja berbeda: saat kamu memindai kode QR presensi dari dosen, Sulo membuka halaman presensi SIKOLA dengan akunmu, dan SIKOLA yang mencatat kehadiranmu di sana. Sulo tidak memilih status dan tidak menekan apa pun.
+- **Mengubah sesuatu hanya kalau kamu minta.** Tidak ada yang berubah di NEOSIA maupun Sipakamase. Di SIKOLA, Sulo baru menulis saat kamu sendiri mengetuknya, dan hanya untuk fitur yang sudah dibuka pengembang: menandai kabar sudah dibaca, mencentang aktivitas selesai, menambah acara pribadi ke kalendermu, mengumpulkan file yang kamu pilih, dan membawa kode presensi yang kamu pindai ke SIKOLA. Tiap fitur bisa dimatikan dari jarak jauh. Sulo tidak pernah menghapus file yang sudah dikumpulkan dan tidak pernah menekan "kirim untuk dinilai".
 
 Saat SIKOLA mengeluarkanmu, Sulo tetap menampilkan data terakhir dan memintamu masuk lagi. Sulo tidak pernah masuk atas namamu.
 
@@ -115,7 +115,7 @@ Berkas .ipa tidak ditandatangani (Sideloadly yang menandatanganinya di laptopmu)
 
 **Ini dari kampus?** Bukan. Sulo dibuat oleh satu mahasiswa Unhas di waktu luangnya. Tenggat, nilai, dan aturan yang berlaku tetap yang ada di SIKOLA, NEOSIA, dan dari dosen PA-mu.
 
-**Bisakah Sulo mengumpulkan tugas, mengisi presensi, atau mengisi KRS untukku?** Tidak, dan tidak akan pernah. Di HP, memindai kode QR dari dosen membuka halaman presensi SIKOLA dengan akunmu, dan SIKOLA yang mencatat kehadiranmu di sana. Sulo tidak pernah mencatatnya sendiri, terjadwal, atau untuk orang lain.
+**Bisakah Sulo mengumpulkan tugas, mengisi presensi, atau mengisi KRS untukku?** Tidak pernah sendiri. Setelah fiturnya dibuka pengembang, kamu bisa mengumpulkan file yang kamu pilih untuk tugasmu sendiri, dan Sulo menunjukkan file itu lalu menunggu kamu menekan Kirim. Di HP, memindai kode QR dari dosen membawa kode itu ke SIKOLA dengan akunmu, dan SIKOLA yang mencatat kehadiranmu di sana. Sulo tidak pernah melakukannya terjadwal atau untuk orang lain, dan tidak pernah menyentuh KRS.
 
 **Apakah Sulo melihat password-ku?** Tidak. Kamu masuk di halaman SIKOLA sendiri. Sulo hanya memakai sesi yang dihasilkan dari situ.
 
@@ -173,7 +173,7 @@ Teknologi: TypeScript, React, Tailwind CSS, Zod, dan Vitest, dengan WXT untuk ek
 
 ### Aturan yang dipegang kodenya
 
-- **Satu pintu ke SIKOLA.** Semua permintaan dari ekstensi, dan semua permintaan aplikasi Android selama dibuka, lewat `packages/core/src/moodle/client.ts`: daftar fungsi Moodle baca-saja yang diizinkan, antrean satu per satu (tidak pernah dua permintaan sekaligus), anggaran harian, dan jeda 3, 6, 12, lalu 24 jam setelah gagal. Angkanya ada di `packages/core/src/moodle/limits.ts`. Pengecekan latar belakang Android dikerjakan worker native kecil (`WatchWorker.kt`) yang hanya mengikuti rencana tulisan logika bersama (`packages/core/src/watch/plan.ts`): panggilan, anggaran, dan jeda yang sama.
+- **Satu pintu ke SIKOLA.** Semua permintaan dari ekstensi, dan semua permintaan aplikasi Android selama dibuka, lewat `packages/core/src/moodle/client.ts`: daftar fungsi Moodle yang diizinkan (fungsi baca, ditambah lima fungsi tulis yang masing-masing butuh ketukanmu dan sakelar jarak jauh), antrean satu per satu (tidak pernah dua permintaan sekaligus), anggaran harian, dan jeda 3, 6, 12, lalu 24 jam setelah gagal. Angkanya ada di `packages/core/src/moodle/limits.ts`. Pengecekan latar belakang Android dikerjakan worker native kecil (`WatchWorker.kt`) yang hanya mengikuti rencana tulisan logika bersama (`packages/core/src/watch/plan.ts`): panggilan, anggaran, dan jeda yang sama.
 - **Tidak ada yang dipercaya tanpa dicek.** Setiap respons SIKOLA divalidasi dengan Zod. Respons yang tidak cocok dilaporkan ke pengguna sebagai masalah membaca, tidak pernah ditampilkan sebagai daftar kosong.
 - **Tenang di latar belakang.** Ekstensi memperbarui kira-kira tiap 3 jam selama kamu memakai komputer, sekali lagi saat kamu kembali kalau datanya sudah lebih dari sejam, tidak pernah antara pukul 00.00 dan 06.00, dan tidak memperpanjang sesi SIKOLA. Aplikasi Android mengecek di latar belakang hanya kalau pengguna menyalakan "Pantau tugas baru": bawaannya kira-kira tiap 20 menit di siang hari dan tiap 110 menit di malam hari.
 - **Nol permintaan ke NEOSIA.** Modul opsional itu hanya membaca respons yang diminta halaman NEOSIA sendiri, hanya mengambil kolom yang ada di daftar yang diizinkan, dan membuang sisanya sebelum ada yang disimpan.

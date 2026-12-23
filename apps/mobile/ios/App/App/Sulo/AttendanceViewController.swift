@@ -47,6 +47,10 @@ final class AttendanceViewController: UIViewController, WKNavigationDelegate, AV
 
     private let labels: Labels
     private let cmid: String?
+    /** "Presensi langsung": a scanned code goes to SIKOLA from here (only while the config opens write.attendance). */
+    private let direct: Bool
+    /** A session cookie SIKOLA replaced in the direct answer, for the vault when the visit stayed signed in. */
+    private var directCookie: String?
     private let completion: (Status, String?) -> Void
     private let hold = AttendanceHold()
 
@@ -72,9 +76,10 @@ final class AttendanceViewController: UIViewController, WKNavigationDelegate, AV
     private var landed: String?
     private var lastRefusal = Date.distantPast
 
-    init(labels: Labels, cmid: String?, completion: @escaping (Status, String?) -> Void) {
+    init(labels: Labels, cmid: String?, direct: Bool = false, completion: @escaping (Status, String?) -> Void) {
         self.labels = labels
         self.cmid = cmid
+        self.direct = direct && cmid == nil
         self.completion = completion
         super.init(nibName: nil, bundle: nil)
         modalPresentationStyle = .fullScreen
@@ -317,7 +322,47 @@ final class AttendanceViewController: UIViewController, WKNavigationDelegate, AV
         settled = true
         UINotificationFeedbackGenerator().notificationOccurred(.success)
         stopCamera()
-        openPage(url)
+        if direct { openDirect(url) } else { openPage(url) }
+    }
+
+    /// One request with the session cookie; only the answer's status and address are read
+    /// (`AttendanceVisit.direct`). A redirect to the activity's page closes the screen; anything else
+    /// opens SIKOLA's own page as before. The code never leaves this screen.
+    private func openDirect(_ url: String) {
+        settled = true
+        pageShown = true
+        hostLabel.text = Sikola.host
+        statusLabel.text = labels.opening
+        statusLabel.isHidden = false
+        hold.whenReady { [weak self] answer in
+            guard let self, !self.finished else { return }
+            switch answer {
+            case .busy: self.finish(.busy)
+            case .noSession: self.finish(.loginRequired)
+            case let .session(cookie):
+                DispatchQueue.global(qos: .userInitiated).async {
+                    let reply = try? SiteHttp(cookieName: Sikola.sessionCookie).get(url, cookie: cookie)
+                    var fresh: String?
+                    if let reply, case let .replaced(value) = reply.cookie { fresh = value }
+                    let outcome = reply.map { AttendanceVisit.direct(status: $0.status, location: $0.location) }
+                    DispatchQueue.main.async {
+                        guard !self.finished else { return }
+                        switch outcome {
+                        case let .landed(id)?:
+                            self.landed = id
+                            self.directCookie = fresh
+                            self.finish(.visited)
+                        case .login?:
+                            self.loginSeen = true
+                            self.finish(.loginRequired)
+                        default:
+                            // SIKOLA's page, or no answer at all: the page screen as before.
+                            self.load(url, cookie: fresh ?? cookie)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func stopCamera() {
@@ -435,7 +480,8 @@ final class AttendanceViewController: UIViewController, WKNavigationDelegate, AV
             self.dismiss(animated: true) { self.completion(status, landedOn) }
         }
         guard keep, let store = webView?.configuration.websiteDataStore.httpCookieStore else {
-            hold.end(returned: nil)
+            // A direct visit has no page: the cookie SIKOLA set in its answer, if any.
+            hold.end(returned: keep ? directCookie : nil)
             return done()
         }
         store.getAllCookies { cookies in

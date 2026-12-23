@@ -58,18 +58,48 @@ final class SiteHttp: NSObject, URLSessionTaskDelegate {
     }
 
     func postJSON(_ url: String, cookie: String, body: String, fresh: Bool) throws -> Reply {
-        try send(method: "POST", url: url, cookie: cookie, body: body, fresh: fresh)
+        try send(method: "POST", url: url, cookie: cookie, body: (Data(body.utf8), "application/json"), fresh: fresh)
     }
 
-    private func send(method: String, url: String, cookie: String, body: String?, fresh: Bool) throws -> Reply {
+    /** A form post ("Kumpulkan": the assignment's save, SikolaSubmit.saveAllowed). Redirects come back as they are. */
+    func postForm(_ url: String, cookie: String, body: String) throws -> Reply {
+        try send(method: "POST", url: url, cookie: cookie, body: (Data(body.utf8), "application/x-www-form-urlencoded"), fresh: false)
+    }
+
+    /** A plain media type only (no header injection through the picked file's type). */
+    private static let mime = try! NSRegularExpression(pattern: #"^[A-Za-z0-9.+-]{1,60}/[A-Za-z0-9.+-]{1,100}$"#)
+
+    /** The file picker's upload ("Kumpulkan", SikolaSubmit.uploadAllowed): the file as repo_upload_file, then the fields. */
+    func postMultipart(_ url: String, cookie: String, fields: [(String, String)], fileName: String, fileType: String, bytes: Data) throws -> Reply {
+        let boundary = "----SuloBoundary" + UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        let type = Self.mime.firstMatch(in: fileType, range: NSRange(location: 0, length: (fileType as NSString).length)) != nil ? fileType : "application/octet-stream"
+        var out = Data()
+        func line(_ s: String) { out.append(Data("\(s)\r\n".utf8)) }
+        line("--\(boundary)")
+        line("Content-Disposition: form-data; name=\"repo_upload_file\"; filename=\"\(fileName)\"")
+        line("Content-Type: \(type)")
+        line("")
+        out.append(bytes)
+        line("")
+        for (k, v) in fields {
+            line("--\(boundary)")
+            line("Content-Disposition: form-data; name=\"\(k)\"")
+            line("")
+            line(v)
+        }
+        line("--\(boundary)--")
+        return try send(method: "POST", url: url, cookie: cookie, body: (out, "multipart/form-data; boundary=\(boundary)"), fresh: false)
+    }
+
+    private func send(method: String, url: String, cookie: String, body: (Data, String)?, fresh: Bool) throws -> Reply {
         guard let u = URL(string: url) else { throw Failure.network("BadURL") }
         var request = URLRequest(url: u)
         request.httpMethod = method
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         request.setValue("\(cookieName)=\(cookie)", forHTTPHeaderField: "Cookie")
-        if let body {
-            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.httpBody = Data(body.utf8)
+        if let (data, contentType) = body {
+            request.setValue(contentType, forHTTPHeaderField: "Content-Type")
+            request.httpBody = data
         }
         let session = fresh ? URLSession(configuration: Self.configuration(), delegate: self, delegateQueue: nil) : shared
         defer { if fresh { session.finishTasksAndInvalidate() } }

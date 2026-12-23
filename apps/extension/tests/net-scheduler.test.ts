@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { afterFailure, BACKOFF_KEY, jitteredDelaySeconds } from '@sulo/core/moodle/backoff';
+import { afterFailure, afterNetworkFailure, BACKOFF_KEY, jitteredDelaySeconds } from '@sulo/core/moodle/backoff';
 import { DOMAINS, domainOf } from '@sulo/core/net/domains';
 import { KNOWN_MUTATING_PATHS, READ_PATHS, SIPAKAMASE_ORIGIN } from '@sulo/core/sipakamase/allowlist';
 import { appendRequestLog, REQUEST_LOG_MAX } from '@sulo/core/net/request-log';
@@ -108,6 +108,57 @@ describe('backoff per domain', () => {
     const { scheduler, store } = setup(() => new Response('', { status: 500 }), () => 0);
     await scheduler.request('sikola', SIKOLA, {}, { trigger: 'test' });
     expect(store.dump()[BACKOFF_KEY]).toEqual({ failures: 1, nextAllowedAt: NOW + 1.5 * H });
+  });
+});
+
+describe('network errors (owner decision, 9 Dec 2026)', () => {
+  const offline = () => {
+    throw new TypeError('Failed to fetch');
+  };
+
+  it('waits 10 minutes, then 30, then joins the hour ladder', async () => {
+    const { scheduler, store, fetch } = setup(offline);
+    let clockNow = NOW;
+    const waits: number[] = [];
+    for (let i = 0; i < 3; i++) {
+      const s = createScheduler({ fetch, store, clock: fixedClock('2026-11-13', 10, clockNow) });
+      expect(await s.request('sikola', SIKOLA, {}, { trigger: 'test' })).toEqual({ kind: 'network_error' });
+      const state = store.dump()[BACKOFF_KEY] as { nextAllowedAt: number };
+      waits.push(state.nextAllowedAt - clockNow);
+      clockNow = state.nextAllowedAt;
+    }
+    expect(waits).toEqual([10 * 60, 30 * 60, 3 * H]);
+    expect(store.dump()[BACKOFF_KEY]).toMatchObject({ failures: 1, network: 3 });
+    expect(await scheduler.request('sikola', SIKOLA, {}, { trigger: 'test' })).toMatchObject({ reason: 'BACKING_OFF' });
+  });
+
+  it('a short wait still refuses until it ends, and one answer resets it', async () => {
+    let up = false;
+    const { store, fetch } = setup(() => (up ? jsonResponse({}) : offline()));
+    await createScheduler({ fetch, store, clock: fixedClock('2026-11-13', 10, NOW) }).request('sikola', SIKOLA, {}, { trigger: 'test' });
+    const early = createScheduler({ fetch, store, clock: fixedClock('2026-11-13', 10, NOW + 5 * 60) });
+    expect(await early.request('sikola', SIKOLA, {}, { trigger: 'test' })).toMatchObject({ reason: 'BACKING_OFF' });
+    up = true;
+    const later = createScheduler({ fetch, store, clock: fixedClock('2026-11-13', 10, NOW + 10 * 60) });
+    expect(await later.request('sikola', SIKOLA, {}, { trigger: 'test' })).toMatchObject({ kind: 'response' });
+    expect(store.dump()[BACKOFF_KEY]).toEqual({ failures: 0, nextAllowedAt: 0 });
+  });
+
+  it('after a SIKOLA failure a network error takes the hour ladder', () => {
+    expect(afterNetworkFailure({ failures: 1, nextAllowedAt: 0 }, NOW)).toEqual({ failures: 2, nextAllowedAt: NOW + 6 * H, network: 1 });
+  });
+
+  it('jitter keeps the minute steps between half and the full wait', () => {
+    expect(afterNetworkFailure({ failures: 0, nextAllowedAt: 0 }, NOW, () => 0).nextAllowedAt).toBe(NOW + 5 * 60);
+    expect(afterNetworkFailure({ failures: 0, nextAllowedAt: 0, network: 1 }, NOW, () => 0).nextAllowedAt).toBe(NOW + 15 * 60);
+  });
+
+  it('a timeout stays on the hour ladder (the request may have reached SIKOLA)', async () => {
+    const { scheduler, store } = setup(() => {
+      throw new DOMException('timed out', 'TimeoutError');
+    });
+    expect(await scheduler.request('sikola', SIKOLA, {}, { trigger: 'test' })).toEqual({ kind: 'timeout' });
+    expect(store.dump()[BACKOFF_KEY]).toEqual({ failures: 1, nextAllowedAt: NOW + 3 * H });
   });
 });
 

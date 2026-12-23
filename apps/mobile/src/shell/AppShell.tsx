@@ -34,6 +34,7 @@ import { effectiveScroll, HEAD_P_RANGE, HEAD_Q_RANGE, HEAD_S_RANGE, headProgress
 import { preloadLaterScreens, Screens } from '../screens/Screens';
 import { REFRESHED_EVENT } from '../events';
 import { LineSlot, SyncStatusLine, SyncUiContext } from './SyncStatusLine';
+import { WatchOffer } from './WatchOffer';
 import { IDLE, type SyncUi } from './sync-status';
 import { useSipakamase } from '../sipakamase/SipakamaseProvider';
 import { useNeosiaIfAny } from '../neosia/NeosiaProvider';
@@ -437,6 +438,7 @@ export function AppShell(props: ShellProps) {
               )
             )}
             </LineSlot>
+            {!props.readOnly && dataScreen && <WatchOffer expired={notice === 'expired' && syncUi.phase === 'idle'} />}
             <ScreenHeaderProvider value={{ main: null, end: null, tools: slotTools }}>
               <ScreenRefreshProvider slot={screenRefresh}>
                 <TaskDateProvider value={{ date: taskDate, setDate: setTaskDate }}>
