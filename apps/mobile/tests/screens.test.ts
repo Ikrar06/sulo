@@ -214,6 +214,17 @@ describe('Perbarui without a connection', () => {
     expect(outcomeNote({ status: 'ok', at: 0, tasks: 0, courseListFetched: false }, w)).toBe('');
     expect(outcomeNote({ status: 'session_expired' }, w)).toBe('');
   });
+
+  it('backing off is never named: fresh data says up to date, old data leaves it to the stale line (entry 8)', () => {
+    const w = mobileWords('id');
+    const now = 1_795_000_000;
+    const backingOff = { status: 'skipped', reason: 'BACKING_OFF' } as const;
+    expect(outcomeNote(backingOff, w, 'day', { lastSyncAt: now - 20 * 60, now })).toBe(w.connected.upToDate);
+    expect(outcomeNote(backingOff, w, 'day', { lastSyncAt: now - 13 * 3600, now })).toBe('');
+    expect(outcomeNote(backingOff, w, 'day', { lastSyncAt: null, now })).toBe('');
+    expect(outcomeNote(backingOff, w)).not.toBe(w.connected.failed);
+    expect(outcomeNote({ status: 'sikola_action_needed', code: 'sitepolicynotagreed' }, w)).toBe(w.connected.sikolaAction);
+  });
 });
 
 describe('long lists and pull to update', () => {

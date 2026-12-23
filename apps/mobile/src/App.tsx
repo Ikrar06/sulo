@@ -14,6 +14,7 @@ import { onboardingWords } from '@sulo/core/i18n/mobile-onboarding';
 import { readPrefs } from '@sulo/core/prefs';
 import type { Platform } from '@sulo/core/platform';
 import { readBudget, restKind } from '@sulo/core/moodle/budget';
+import { refreshFeedback } from '@sulo/core/view/refresh-feedback';
 import type { SyncOutcome, UnixSeconds } from '@sulo/core/types';
 import { I18nProvider } from '@sulo/ui/i18n';
 import { PrivacyProvider } from '@sulo/ui/private';
@@ -58,10 +59,19 @@ const Diagnostik = lazy(() => import('./screens/Diagnostik').then((m) => ({ defa
 
 export { NOTIFY_ASKED_KEY } from './onboarding/OnboardingFlow';
 
-/** `rest` says which pause refused the request when the budget did (moodle/budget.ts restKind). */
-export function outcomeNote(o: SyncOutcome, w: MobileWords, rest: 'short' | 'day' = 'day'): string {
+/**
+ * `rest` says which pause refused the request when the budget did (moodle/budget.ts restKind).
+ * `data` is when the last sync landed: while backing off nothing is sent, and the user
+ * never hears about it (docs/ATURAN-REQUEST.md rule 4). Data under 12 hours old is
+ * "Sudah terbaru" (view/refresh-feedback.ts, as in the extension); older data already
+ * shows the stale line, so no extra line.
+ */
+export function outcomeNote(o: SyncOutcome, w: MobileWords, rest: 'short' | 'day' = 'day', data?: { lastSyncAt: UnixSeconds | null; now: UnixSeconds }): string {
   if (o.status === 'ok' || o.status === 'session_expired') return '';
   if (o.status === 'skipped' && o.reason === 'FRESH') return w.connected.upToDate;
+  if (o.status === 'skipped' && o.reason === 'BACKING_OFF') {
+    return data && refreshFeedback(o, data.lastSyncAt, data.now) === 'up-to-date' ? w.connected.upToDate : '';
+  }
   // The daily limit (or the loop guard): one calm line; reminders from stored data keep running.
   if (o.status === 'skipped' && o.reason === 'BUDGET_EXHAUSTED') return rest === 'short' ? w.app.restShort : w.app.restDay;
   // Paused by the maintainer: the calm notice says so; no failure line.
@@ -69,6 +79,7 @@ export function outcomeNote(o: SyncOutcome, w: MobileWords, rest: 'short' | 'day
   // Below a required update: the "Sulo perlu diperbarui" screen says it all; no failure line.
   if (o.status === 'skipped' && o.reason === 'UPDATE_REQUIRED') return '';
   if (o.status === 'offline') return w.app.offline;
+  if (o.status === 'sikola_action_needed') return w.connected.sikolaAction;
   return w.connected.failed;
 }
 
@@ -185,7 +196,7 @@ export function App({ platform }: { platform: Platform }) {
       try {
         outcome = await run((stage, result) => setSyncUi((u) => afterStage(u, stage, result)));
         const rest = outcome.status === 'skipped' && outcome.reason === 'BUDGET_EXHAUSTED' ? restKind(await readBudget(platform.store, platform.clock), platform.clock.now()) : 'day';
-        line = outcomeNote(outcome, w, rest);
+        line = outcomeNote(outcome, w, rest, { lastSyncAt: await lastSyncAt(platform), now: platform.clock.now() });
         // News found while the app is open lands in Kabar terbaru without a notification.
         const found = await markChangesHandled(platform.store, platform.clock.now()).catch(() => 0);
         setNews((n) => ({ count: found, seq: n.seq + 1 }));
@@ -200,7 +211,8 @@ export function App({ platform }: { platform: Platform }) {
       // Never shorter than 400 ms: no flicker.
       await new Promise((r) => window.setTimeout(r, holdLeft(startedAt, performance.now())));
       setBusy(false);
-      if (outcome?.status === 'session_expired') setSyncUi(IDLE);
+      // Backing off with old data: nothing was sent and the stale line already says so; no "done".
+      if (outcome?.status === 'session_expired' || (line === '' && outcome?.status === 'skipped' && outcome.reason === 'BACKING_OFF')) setSyncUi(IDLE);
       else if (line === '' || line === w.connected.upToDate) showDone();
       // Failed: the old data stays; the line says so and offers to try again.
       else setSyncUi({ phase: 'failed', stage: null, message: line === w.connected.failed ? w.connected.sync.failed : line });

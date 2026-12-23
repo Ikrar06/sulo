@@ -53,6 +53,9 @@ export function StatusLine({ banner, actions, className = 'px-3 py-1.5' }: { ban
       return line(<span aria-hidden="true" className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-muted-foreground border-r-transparent motion-reduce:animate-none" />, b.syncing);
     case 'parser_broken':
       return line(<AlertIcon className={`${icon} text-status-broken`} />, b.parserBroken, [b.report, actions.onReport]);
+    case 'sikola_action':
+      // Not Sulo's trouble: SIKOLA wants something done there first (a policy, a profile, a password).
+      return line(<AlertIcon className={`${icon} text-status-stale`} />, b.sikolaAction, [b.openSikola, actions.onOpenSikola]);
     case 'limit':
       return line(<PauseIcon className={`${icon} text-status-disabled`} />, b.limit);
     case 'saver':

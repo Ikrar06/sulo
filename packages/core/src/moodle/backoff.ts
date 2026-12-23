@@ -1,5 +1,5 @@
 import type { BackoffState, Clock, KeyValueStore, UnixSeconds } from '../types';
-import { BACKOFF_MAX_H, BACKOFF_STEPS_H } from './limits';
+import { BACKOFF_MAX_H, BACKOFF_STEPS_H, NETWORK_BACKOFF_STEPS_MIN } from './limits';
 
 export const BACKOFF_KEY = 'global:backoff';
 
@@ -52,8 +52,21 @@ export function afterFailure(
   return { failures, nextAllowedAt: now + honored };
 }
 
+/**
+ * Next state after a network error (no answer, not a timeout). While nothing
+ * else has failed, the first two wait minutes, not hours; the third, or one
+ * after a SIKOLA failure, takes the hour ladder like any other failure.
+ */
+export function afterNetworkFailure(prev: BackoffState, now: UnixSeconds, random: () => number = () => 1): BackoffState {
+  const streak = prev.network ?? 0;
+  const minutes = prev.failures === 0 ? NETWORK_BACKOFF_STEPS_MIN[streak] : undefined;
+  if (minutes === undefined) return { ...afterFailure(prev, now, null, random), network: streak + 1 };
+  const r = Math.min(1, Math.max(0, random()));
+  return { failures: 0, network: streak + 1, nextAllowedAt: now + Math.round(minutes * 60 * (0.5 + 0.5 * r)) };
+}
+
 export function isBackingOff(state: BackoffState, now: UnixSeconds): boolean {
-  return state.failures > 0 && now < state.nextAllowedAt;
+  return (state.failures > 0 || (state.network ?? 0) > 0) && now < state.nextAllowedAt;
 }
 
 /** Each domain has its own backoff; the default key is SIKOLA's. */
@@ -78,7 +91,14 @@ export async function recordFailure(
   return next;
 }
 
+export async function recordNetworkFailure(store: KeyValueStore, clock: Clock, options: BackoffOptions = {}): Promise<BackoffState> {
+  const key = options.key ?? BACKOFF_KEY;
+  const next = afterNetworkFailure(await readBackoff(store, key), clock.now(), options.random);
+  await store.set(key, next);
+  return next;
+}
+
 export async function recordSuccess(store: KeyValueStore, key: string = BACKOFF_KEY): Promise<void> {
   const current = await readBackoff(store, key);
-  if (current.failures !== 0 || current.nextAllowedAt !== 0) await store.set(key, IDLE_STATE);
+  if (current.failures !== 0 || current.nextAllowedAt !== 0 || (current.network ?? 0) !== 0) await store.set(key, IDLE_STATE);
 }

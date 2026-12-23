@@ -28,6 +28,7 @@ export const en: Messages = {
     offline: "You're offline. Showing your last data.",
     server_error: 'SIKOLA is having trouble. Sulo will try again later.',
     parser_broken: "Sulo can't read SIKOLA properly yet. Try again later.",
+    sikola_action_needed: 'SIKOLA needs you to finish something there first. Open SIKOLA, then try again.',
   },
 
   popup: {
@@ -209,6 +210,8 @@ export const en: Messages = {
     sessionExpired: (since: string | null) => (since ? `SIKOLA asks you to sign in again. The data below is from ${since}.` : 'SIKOLA asks you to sign in again.'),
     signIn: 'Sign in again',
     parserBroken: "Sulo can't read SIKOLA properly yet. Try again later.",
+    sikolaAction: 'SIKOLA needs you to finish something there first. After that, Sulo can update again.',
+    openSikola: 'Open SIKOLA',
     limit: 'Sulo is resting until tomorrow. Your latest data is still here.',
     saver: 'Sulo updates less often until tomorrow.',
     report: 'Copy info',
