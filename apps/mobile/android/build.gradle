@@ -7,8 +7,9 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:8.13.0'
-        // Kotlin for the SuloSession plugin. No Google Services: Sulo has no push or Firebase.
+        classpath 'com.android.tools.build:gradle:9.4.1'
+        // AGP 9 compiles Kotlin itself (built-in Kotlin); this line only pins the Kotlin version it uses,
+        // the one Sulo's plugins were written against. No Google Services: Sulo has no push or Firebase.
         classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.3.21'
 
         // NOTE: Do not place your application dependencies here; they belong
@@ -25,6 +26,6 @@ allprojects {
     }
 }
 
-task clean(type: Delete) {
-    delete rootProject.buildDir
+tasks.register('clean', Delete) {
+    delete rootProject.layout.buildDirectory
 }

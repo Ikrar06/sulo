@@ -1,5 +1,10 @@
 apply plugin: 'com.android.application'
-apply plugin: 'org.jetbrains.kotlin.android'
+
+// Gradle 9: the versions from variables.gradle, read from the root project by name (no implicit parent lookup).
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
 
 // Version (M8e E2): versionName is apps/mobile/package.json's version, digits
 // and dots only ("0.9.0"); versionCode = major * 10000 + minor * 100 + patch,
@@ -20,7 +25,6 @@ android {
     defaultConfig {
         applicationId "dev.ikrar.sulo"
         minSdkVersion rootProject.ext.minSdkVersion
-        targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode suloVersionCode(suloVersion)
         versionName suloVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -33,13 +37,12 @@ android {
     buildFeatures {
         // BuildConfig.VERSION_NAME goes into the User-Agent ("Sulo/0.9.1 (Android)").
         buildConfig = true
+        // The app name per build type ("Sulo (debug)" beside "Sulo"): AGP 9 turns resValue off unless asked.
+        resValues = true
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
-    }
-    kotlinOptions {
-        jvmTarget = '21'
     }
     // Release signing only on CI (.github/workflows/android-release.yml): the
     // keystore comes from repository secrets into a temporary file and never
@@ -90,7 +93,7 @@ android {
 
 repositories {
     flatDir{
-        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+        dirs 'libs'
     }
 }
 
@@ -114,7 +117,6 @@ dependencies {
     testImplementation "junit:junit:$junitVersion"
     // org.json for JVM unit tests (Android's own copy is a stub off-device).
     testImplementation "org.json:json:20260814"
-    implementation project(':capacitor-cordova-android-plugins')
 }
 
 apply from: 'capacitor.build.gradle'
