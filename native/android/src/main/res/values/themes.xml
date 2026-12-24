@@ -1,0 +1,7 @@
+<resources>
+    <color name="page">#FFFFFF</color>
+    <color name="icon_ground">#EAF3FF</color>
+    <style name="Theme.SuloCoba" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/page</item>
+    </style>
+</resources>

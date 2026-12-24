@@ -1,0 +1,4 @@
+<!-- A plain tick: the trial must not be mistaken for the real app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M38,55 L49,66 L71,42" android:strokeWidth="7" android:strokeColor="#DD4B12" android:strokeLineCap="round" android:strokeLineJoin="round" />
+</vector>
