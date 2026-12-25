@@ -118,7 +118,7 @@ export const MoreIcon = (p: IconProps) => (
 
 export const CheckIcon = (p: IconProps) => (
   <Line {...p}>
-    <path d="M4.8 12.8L9.6 17.4L19.2 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <path pathLength={1} d="M4.8 12.8L9.6 17.4L19.2 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
   </Line>
 );
 
@@ -167,6 +167,25 @@ export const EditIcon = (p: IconProps) => (
 export const UploadIcon = (p: IconProps) => (
   <Line {...p}>
     <path d="M12 15.4V4.2M7.4 8.6L12 4L16.6 8.6M4 14.6V16.8A3.6 3.6 0 0 0 7.6 20.4H16.4A3.6 3.6 0 0 0 20 16.8V14.6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  </Line>
+);
+
+/* Drawn at 18 in Figma, where the buttons that carry them are. */
+export const CalendarPlusIcon = (p: IconProps) => (
+  <Line viewBox="0 0 18 18" width="18" height="18" {...p}>
+    <path d="M5.25 3.75H15.3A.45 .45 0 0 1 15.75 4.2V12.75A3 3 0 0 1 12.75 15.75H5.25A3 3 0 0 1 2.25 12.75V6.75A3 3 0 0 1 5.25 3.75ZM2.55 7.8H15.45M6 2.25V4.8M12 2.25V4.8M9 9.75V13.65M7.05 11.7H10.95" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </Line>
+);
+
+export const DownloadIcon = (p: IconProps) => (
+  <Line viewBox="0 0 18 18" width="18" height="18" {...p}>
+    <path d="M9 3.15V11.55M5.55 8.25L9 11.7L12.45 8.25M3 10.95V12.6A2.7 2.7 0 0 0 5.7 15.3H12.3A2.7 2.7 0 0 0 15 12.6V10.95" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+  </Line>
+);
+
+export const ExternalIcon = (p: IconProps) => (
+  <Line viewBox="0 0 18 18" width="18" height="18" {...p}>
+    <path d="M7.8 3.6H5.85A2.85 2.85 0 0 0 3 6.45V12.15A2.85 2.85 0 0 0 5.85 15H11.55A2.85 2.85 0 0 0 14.4 12.15V10.2M10.8 2.85H15.15V7.2M14.85 3.15L8.7 9.3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
   </Line>
 );
 

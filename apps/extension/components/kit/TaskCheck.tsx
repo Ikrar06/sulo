@@ -3,11 +3,14 @@
 
 import { useEffect, useState } from 'react';
 import { CheckIcon } from './icons';
+import './kit.css';
 
 const WAIT_MS = 2000;
 
-export function TaskCheck({ checked, onChange, label }: { checked: boolean; onChange: (checked: boolean) => void; label: string }) {
+export function TaskCheck({ checked, onChange, label, large = false }: { checked: boolean; onChange: (checked: boolean) => void; label: string; large?: boolean }) {
   const [clicked, setClicked] = useState<boolean | null>(null);
+  // Only a circle ticked here and now moves, never one that was done when the page opened.
+  const [ticked, setTicked] = useState(false);
   useEffect(() => setClicked(null), [checked]);
   useEffect(() => {
     if (clicked === null) return;
@@ -23,11 +26,13 @@ export function TaskCheck({ checked, onChange, label }: { checked: boolean; onCh
       aria-label={label}
       onClick={() => {
         setClicked(!on);
+        setTicked(!on);
         onChange(!on);
       }}
+      data-large={large || undefined}
       className="task-check"
     >
-      <span className="task-check-circle">{on && <CheckIcon width={16} height={16} />}</span>
+      <span className={`task-check-circle ${on && ticked ? 'kit-ticked' : ''}`}>{on && <CheckIcon width={16} height={16} />}</span>
     </button>
   );
 }

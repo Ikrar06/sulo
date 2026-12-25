@@ -74,10 +74,15 @@ function Router() {
   const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
+    let page = parseRoute(location.hash).page;
     const onHash = () => {
-      setRoute(parseRoute(location.hash));
+      const next = parseRoute(location.hash);
+      // Picking another task changes only the panel beside the list; the list stays where it is.
+      const stays = next.page === 'tugas' && page === 'tugas';
+      page = next.page;
+      setRoute(next);
       setDevSession(DevSession !== null && location.hash === DEV_SESSION_HASH);
-      window.scrollTo({ top: 0 });
+      if (!stays) window.scrollTo({ top: 0 });
     };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);

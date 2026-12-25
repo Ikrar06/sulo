@@ -27,6 +27,7 @@ import { local, timeZone } from '../data';
 import { HeaderHero, HeaderNote } from '../header-tools';
 import { useNeosiaConnect } from '../neosia-connect';
 import { useSipakamaseConnect } from '../sipakamase-connect';
+import { useArrived } from '@/components/kit/motion';
 import { Dates } from '../today/Dates';
 import { Krs } from '../today/Krs';
 import { Lead } from '../today/Lead';
@@ -115,7 +116,9 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
   const note = <HeaderNote>{week.kind === 'week' ? w.week(dayAndDate(today), week.nomor) : dayAndDate(today)}</HeaderNote>;
   const banner = data.view.banner?.kind;
 
-  if (data.view.syncing && data.view.lastSyncAt === null && items.length === 0) {
+  const loading = data.view.syncing && data.view.lastSyncAt === null && items.length === 0;
+  const arrived = useArrived(loading);
+  if (loading) {
     return (
       <>
         {note}
@@ -129,9 +132,9 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
     <>
       {note}
       <HeaderHero>
-        <Lead lead={lead} card={card} today={today} now={now} timeZone={timeZone} nameOf={(t: Task) => courseOf.get(t.eventId) ?? ''} scanner={attendanceScanAllowed(data.input.remoteConfig)} />
+        <Lead arrived={arrived} lead={lead} card={card} today={today} now={now} timeZone={timeZone} nameOf={(t: Task) => courseOf.get(t.eventId) ?? ''} scanner={attendanceScanAllowed(data.input.remoteConfig)} />
       </HeaderHero>
-      <div className="today-columns">
+      <div className={`today-columns ${arrived ?? ''}`}>
         <div className="today-column">
           {season === 'krs' && <Krs snapshots={snapshots} dataDate={neosiaDate} />}
           {withTasks && <Tasks d={d} now={now} timeZone={timeZone} today={today} groups={groups} open={open.length} named={named !== null} days={days} done={done} countdown={prefs.dueFormat === 'countdown'} onOpen={actions.openTab} />}

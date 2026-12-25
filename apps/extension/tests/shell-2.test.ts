@@ -69,7 +69,8 @@ describe('profile', () => {
 
 describe('a long name', () => {
   it('keeps its end', () => {
-    expect(splitForMiddle('Laporan praktikum kelompok 3.pdf')).toEqual({ head: 'Laporan praktikum kelom', tail: 'pok 3.pdf' });
+    expect(splitForMiddle('Laporan praktikum kelompok 3.pdf')).toEqual({ head: 'Laporan praktikum ', tail: 'kelompok 3.pdf' });
+    expect(splitForMiddle('Perencanaan-infrastruktur-berkelanjutan')).toEqual({ head: 'Perencanaan-infrastruktur-berk', tail: 'elanjutan' });
     expect(splitForMiddle('Kuis pekan 5')).toEqual({ head: 'Kuis pekan 5', tail: '' });
   });
   it('puts both parts together again, emoji and spaces included', () => {

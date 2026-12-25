@@ -76,7 +76,7 @@ const STEP_OK = new Set(['0', '1', '2', '3', '4', '6', '8']);
 // (apps/mobile/src/screens and shell).
 const scaled = [...walk(join(root, '../../packages/ui/src/dashboard'), ['.tsx']), join(root, '../../packages/ui/src/card.tsx'), ...walk(join(root, '../mobile/src/screens'), ['.tsx']), ...walk(join(root, '../mobile/src/shell'), ['.tsx'])];
 // The extension's 2.0.0 scale: Figma's sizes for the dashboard (page "Ekstensi").
-const TEXT_2 = new Set(['12', '12.5', '13', '13.5', '14', '14.5', '15', '15.5', '16', '16.5', '17', '18', '19', '20', '21', '24', '27', '30', '31', '34', '40', '62']);
+const TEXT_2 = new Set(['12', '12.5', '13', '13.5', '14', '14.5', '15', '15.5', '16', '16.5', '17', '18', '19', '20', '21', '24', '25', '26', '27', '30', '31', '34', '40', '62']);
 const redrawn = [...walk(join(root, 'components', 'dashboard'), ['.tsx']), ...walk(join(root, 'components', 'kit'), ['.tsx'])];
 for (const file of redrawn) {
   eachLine(file, (text, line) => {

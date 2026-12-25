@@ -90,9 +90,11 @@ export interface LeadProps {
   nameOf: (task: Task) => string;
   /** The phone's scanner may be mentioned (it can be switched off from afar). */
   scanner: boolean;
+  /** Set where a skeleton stood before it (useArrived). */
+  arrived?: string;
 }
 
-export function Lead({ lead, card, today, now, timeZone, nameOf, scanner }: LeadProps) {
+export function Lead({ lead, card, today, now, timeZone, nameOf, scanner, arrived }: LeadProps) {
   const t = useToday();
   const text = leadText(lead, t, today, now, timeZone, nameOf);
   return (

@@ -1,0 +1,209 @@
+/* Controls the redrawn pages share (2.0.0): buttons, the choice between two or three, menu rows,
+   gray cards with a button, form fields. Measures from Figma 23:165 and 54:3271. */
+
+/* ---------- Buttons ---------- */
+
+.kit-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 9999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  outline: none;
+  transition: transform 150ms, background-color 150ms, filter 150ms;
+}
+.kit-button:hover,
+.kit-button[data-state="open"] { background: var(--surface-raised); }
+.kit-button:active { transform: scale(0.96); }
+.kit-button:disabled { opacity: 0.55; }
+.kit-button[data-kind="main"] {
+  background: var(--primary-fill);
+  box-shadow: var(--primary-shadow);
+  color: #ffffff;
+}
+.kit-button[data-kind="main"]:hover:not(:disabled) { filter: brightness(1.05); }
+.kit-button[data-kind="danger"] { background: var(--danger-fill); color: #ffffff; }
+.kit-button[data-kind="danger"]:hover { filter: brightness(1.08); }
+/* On a gray card the page's own color. */
+.kit-button[data-kind="card"] { background: var(--bg); }
+.kit-button[data-kind="card"]:hover,
+.kit-button[data-kind="card"][data-state="open"] { background: color-mix(in oklab, var(--bg), var(--text) 7%); }
+.kit-button[data-kind="plain"] { background: transparent; }
+.kit-button[data-kind="plain"]:hover { background: var(--surface); }
+.kit-button[data-tone="danger"] { color: var(--danger); }
+.kit-button[data-size="small"] { height: 38px; padding: 0 15px; font-size: 14.5px; }
+.kit-button[data-size="medium"] { height: 46px; }
+.kit-button[data-round] { width: 48px; padding: 0; }
+.kit-button[data-round][data-size="small"] { width: 38px; }
+:root:not([data-input="mouse"]) :is(.kit-button, .kit-segment, .kit-check):focus-visible {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);
+}
+
+/* ---------- One of two or three ---------- */
+
+.kit-segments {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 44px;
+  padding: 4px;
+  border-radius: 9999px;
+  background: var(--surface);
+  transition: opacity 150ms;
+}
+.kit-segments[data-quiet] { opacity: 0.55; }
+.kit-segment {
+  position: relative;
+  z-index: 0;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+  border-radius: 9999px;
+  color: var(--muted);
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  outline: none;
+  transition: background-color 150ms, color 150ms;
+}
+.kit-segment:hover { color: var(--text); }
+.kit-segment[aria-checked="true"] { color: light-dark(var(--text), var(--bg)); }
+/* The pill slides over from the last choice (Segments.tsx). */
+.kit-segment[aria-checked="true"]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: light-dark(var(--bg), var(--text));
+  box-shadow: 0 2px 6px -1px light-dark(rgb(20 40 90 / 0.18), rgb(0 0 0 / 0.3));
+  content: "";
+}
+
+/* ---------- Menus ---------- */
+
+.kit-menu[data-slot="dropdown-menu-content"] {
+  width: 296px;
+  max-width: calc(100vw - 32px);
+  padding: 8px;
+}
+.kit-menu [data-slot="dropdown-menu-item"] {
+  min-height: 40px;
+  padding: 8px 14px;
+  gap: 14px;
+  border-radius: 15px;
+}
+.kit-menu [data-slot="dropdown-menu-item"]:has(.kit-menu-hint) { min-height: 54px; }
+.kit-menu [data-slot="dropdown-menu-item"]::before { inset: 0; border-radius: 15px; }
+.kit-menu-title { display: block; font-size: 15px; font-weight: 600; line-height: 18px; letter-spacing: -0.2px; }
+.kit-menu-hint { display: block; color: var(--muted); font-size: 13.5px; font-weight: 500; line-height: 16px; }
+
+/* ---------- A gray card with two lines and a button ---------- */
+
+.kit-card {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 11px 9px 14px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+.kit-card-title { display: block; font-size: 15px; font-weight: 600; line-height: 18px; letter-spacing: -0.2px; }
+.kit-card-hint { display: block; margin-top: 1px; color: var(--muted); font-size: 14px; line-height: 17px; }
+
+/* ---------- Forms ---------- */
+
+.kit-label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; line-height: 17px; }
+.kit-field,
+.kit-field[data-slot="select-trigger"] {
+  width: 100%;
+  height: 45px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: light-dark(#eff5fd, var(--sheet-inset));
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
+  outline: none;
+}
+.kit-field::placeholder { color: var(--muted); opacity: 1; }
+.kit-field:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
+
+/* ---------- Ticks ---------- */
+
+/* Just pressed: the shape gives, and the tick draws itself. */
+.kit-ticked { animation: kit-tick-pop 180ms ease-out; }
+.kit-ticked svg path { stroke-dasharray: 1; animation: kit-tick-draw 200ms ease-out; }
+@keyframes kit-tick-pop { 40% { transform: scale(0.88); } }
+@keyframes kit-tick-draw { from { stroke-dashoffset: 1; } }
+
+/* A step's box: 22, radius 7, in a target of 38. */
+.kit-check {
+  display: flex;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--control-border);
+  border-radius: 7px;
+  color: #ffffff;
+  outline: none;
+  transition: background-color 150ms, border-color 150ms;
+}
+.kit-check:hover { border-color: var(--blue); }
+.kit-check[aria-checked="true"] { border-color: transparent; background: #138050; }
+
+/* The circle that marks a task done: 24, or 26 in Tugas, in a target of 40. */
+.task-check {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin: 0 -8px;
+  border-radius: 9999px;
+  outline: none;
+}
+.task-check-circle {
+  display: flex;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  border: 1.75px solid var(--control-border);
+  border-radius: 9999px;
+  color: #ffffff;
+  transition: background-color 150ms, border-color 150ms;
+}
+.task-check[data-large] { margin: 0 -7px; }
+.task-check[data-large] .task-check-circle { width: 26px; height: 26px; border-width: 2px; }
+.task-check:hover .task-check-circle { border-color: var(--blue); background: var(--blue-tint); }
+.task-check[aria-checked="true"] .task-check-circle { border-color: transparent; background: #158152; }
+:root:not([data-input="mouse"]) .task-check:focus-visible .task-check-circle { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
+
+/* ---------- What a skeleton stood for ---------- */
+
+.kit-arrived { animation: kit-arrive 200ms ease-out; }
+@keyframes kit-arrive { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .kit-button:active { transform: none; }
+  .kit-ticked,
+  .kit-ticked svg path,
+  .kit-arrived { animation: none; }
+}

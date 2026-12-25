@@ -114,7 +114,7 @@
   color: #ffffff;
 }
 :is(button, a)[data-variant][data-size]:active:not([aria-haspopup]) {
-  transform: scale(0.97);
+  transform: scale(0.96);
 }
 [data-slot="input"],
 [data-slot="select-trigger"] {
