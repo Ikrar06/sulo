@@ -7,12 +7,14 @@ import type { Kegiatan } from '../calendar/schema';
 import { holidayOn } from '../neosia/schedule';
 import { classesToday, classNow, nextClass } from '../neosia/today';
 import type { ClassMeeting, KrsStatus, KrsWindow } from '../neosia/view';
-import type { PresensiData } from '../presensi/types';
+import type { AttendanceStatus, PresensiData } from '../presensi/types';
 import { localParts } from '../reminders/zoned';
 import type { CourseId, Task, UnixSeconds } from '../types';
 
 /** From this many minutes before its start, a class is named instead of its hour. */
 export const SOON_MIN = 60;
+/** A deadline this close comes before attendance that is already recorded. */
+const PRESSING_S = 3 * 3600;
 /** A "libur" at least this long is a semester break; a day off is not a reason to say so. */
 const BREAK_DAYS = 14;
 
@@ -31,6 +33,8 @@ export type TodayLead<M extends ClassMeeting = ClassMeeting> =
   | { kind: 'soon'; meeting: M; minutesLeft: number }
   | { kind: 'later'; meeting: M }
   | { kind: 'krs'; span: DateSpan }
+  /** A day off on which there would have been classes to go to. */
+  | { kind: 'holiday'; name: string; next: { meeting: M; day: string } | null }
   | { kind: 'due'; task: Task }
   | { kind: 'break'; span: DateSpan }
   | { kind: 'rest'; next: { meeting: M; day: string } | null }
@@ -94,14 +98,17 @@ export function todayLead<M extends ClassMeeting>({ now, timeZone, meetings, hol
   const open = krsOpen(krs, today);
   if (open) return { kind: 'krs', span: open };
 
-  const due = ahead(tasks, now);
-  const nearest = due[0];
+  const next = nextClass(meetings, today, minuteOfDay, holidays);
+  const pause = semesterBreak(events, today);
+  const holiday = holidayOn(holidays, today);
+  // Without a timetable there is no word about classes, so no holiday from them either.
+  if (holiday !== null && !pause && meetings.length > 0) return { kind: 'holiday', name: holiday, next };
+
+  const nearest = ahead(tasks, now)[0];
   if (nearest && localParts(nearest.dueAt!, timeZone).dateKey === today) return { kind: 'due', task: nearest };
 
-  const pause = semesterBreak(events, today);
   if (pause) return { kind: 'break', span: pause };
 
-  const next = nextClass(meetings, today, minuteOfDay, holidays);
   const hadClass = holidayOn(holidays, today) === null && classesToday(meetings, today, -1, []).length > 0;
   if (hadClass) return { kind: 'rest', next };
   if (next) return { kind: 'next', ...next };
@@ -121,22 +128,24 @@ export function krsStep(facts: { paid: boolean | null; surveyFilled: boolean | n
 }
 
 export type AttendanceNow = 'recorded' | 'missing' | 'unknown';
+type Recorded = Exclude<AttendanceStatus, 'unknown'>;
 
 /**
  * Whether SIKOLA already has today's attendance for a class. Only a list read after the class
  * started can say so; anything older is "unknown", never "missing".
  */
-export function attendanceNow(details: PresensiData['details'] | undefined, cmid: number, startsAt: UnixSeconds, timeZone: string): AttendanceNow {
+export function attendanceNow(details: PresensiData['details'] | undefined, cmid: number, startsAt: UnixSeconds, timeZone: string): { state: AttendanceNow; status: Recorded | null } {
+  const unknown = { state: 'unknown', status: null } as const;
   const read = details?.[String(cmid)];
-  if (!read || read.fetchedAt < startsAt) return 'unknown';
+  if (!read || read.fetchedAt < startsAt) return unknown;
   const today = localParts(startsAt, timeZone).dateKey;
   const session = read.sessions.find((s) => s.at !== null && localParts(s.at, timeZone).dateKey === today);
-  if (!session) return 'missing';
-  return session.status === 'unknown' ? 'unknown' : 'recorded';
+  if (!session) return { state: 'missing', status: null };
+  return session.status === 'unknown' ? unknown : { state: 'recorded', status: session.status };
 }
 
 export type TodayCard =
-  | { kind: 'attendance'; cmid: number; state: AttendanceNow }
+  | { kind: 'attendance'; cmid: number; state: AttendanceNow; /** Set while recorded. */ status: Recorded | null }
   | { kind: 'krs'; step: KrsStep }
   | { kind: 'survey' }
   | { kind: 'task'; task: Task };
@@ -161,8 +170,11 @@ export function todayCard(lead: TodayLead<ClassMeeting & { course: { id: CourseI
     const cmid = presensi?.recap?.rows.find((r) => r.courseId === courseId)?.cmid;
     if (cmid !== undefined) {
       const startsAt = now - (localParts(now, timeZone).minuteOfDay - minutes(lead.meeting.start)) * 60;
-      const state = attendanceNow(presensi?.details, cmid, startsAt, timeZone);
-      return { kind: 'attendance', cmid, state };
+      const found = attendanceNow(presensi?.details, cmid, startsAt, timeZone);
+      // Once that is settled, a deadline within hours is what to act on.
+      const there = found.status === 'present' || found.status === 'late';
+      const pressing = there ? ahead(tasks, now).find((t) => t.dueAt! - now <= PRESSING_S) : undefined;
+      return pressing ? { kind: 'task', task: pressing } : { kind: 'attendance', cmid, ...found };
     }
   }
   if (lead.kind === 'krs' && neosia) return { kind: 'krs', step: krsStep(neosia) };

@@ -8,6 +8,7 @@ import { taskCalendarUrl } from '@sulo/core/format/gcal';
 import { taskEvent, taskIcs, taskIcsName } from '@sulo/core/format/task-event';
 import { formatClock } from '@sulo/core/format/time';
 import type { ReminderSettings } from '@sulo/core/reminders/settings';
+import { momentLabel } from '@sulo/core/view/task-words';
 import { isOwnTask } from '@sulo/core/tasks/own';
 import type { UnixSeconds } from '@sulo/core/types';
 import { snoozeOptions } from '@sulo/core/view/task-reminder';
@@ -74,10 +75,10 @@ function SnoozeRows({ item, now, reminders, onSnooze }: SnoozeProps) {
 }
 
 export function SnoozeMenu({ trigger, ...rows }: SnoozeProps & { trigger: ReactNode }) {
-  const { w } = useTaskWords();
+  const { m, w } = useTaskWords();
   return (
     <Menu trigger={trigger} align="end">
-      <p className="px-3.5 pt-1.5 pb-1 text-[13.5px] text-muted-foreground">{w.snoozeTitle}</p>
+      <p className="px-3.5 pt-1.5 pb-1 text-[13.5px] leading-[17px] text-muted-foreground">{w.snoozeQuestion(momentLabel(rows.item.task.dueAt!, rows.now, timeZone, m, w))}</p>
       <SnoozeRows {...rows} />
     </Menu>
   );

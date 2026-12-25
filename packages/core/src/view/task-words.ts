@@ -41,6 +41,14 @@ export function rowDue(dueAt: UnixSeconds | null, now: UnixSeconds, timeZone: st
   }
 }
 
+/** The time of a finished task: a day, not how late it would be. "17.00", "Kemarin", "Jumat", "2 Nov". */
+export function finishedDue(dueAt: UnixSeconds, now: UnixSeconds, timeZone: string, m: Messages, w: Ext2TaskWords): string {
+  const ago = calendarDaysBetween(dueAt, now, timeZone);
+  if (ago === 0) return formatClock(dueAt, timeZone, m);
+  if (ago === 1) return w.yesterday;
+  return ago > 1 && ago < 7 ? date(dueAt, timeZone, m, { weekday: 'long' }) : formatShortDate(dueAt, timeZone, m);
+}
+
 /** "Hari ini, 17.40", "Besok, 07.00", "Rabu, 16.00", "27 Nov, 16.00". */
 export function momentLabel(at: UnixSeconds, now: UnixSeconds, timeZone: string, m: Messages, w: Ext2TaskWords): string {
   const days = calendarDaysBetween(now, at, timeZone);

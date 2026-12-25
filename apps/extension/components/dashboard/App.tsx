@@ -8,8 +8,8 @@ import { NeosiaArrivals } from './NeosiaArrivals';
 import { ext2Words, messagesFor, resolveLocale } from '@sulo/core/i18n';
 import { dashFor } from '@sulo/core/i18n/dashboard';
 import { DashboardProvider, timeZone, useDashboard } from './data';
+import { TroubleLine } from '@/components/kit/TroubleLine';
 import { DashboardShell } from './Shell';
-import { StatusLine } from '@sulo/ui/status-line';
 import { sikolaUrl } from '@sulo/core/links';
 import { useCountdownTicker } from '@/components/countdown-ticker';
 import { ToastProvider } from '@sulo/ui/ui/toast';
@@ -150,17 +150,18 @@ function Router() {
           )
         ) : (
           <>
-            {/* The popup's status line (packages/ui/src/status-line.tsx), one line under the header, no box. */}
+            {/* What keeps Sulo from being up to date (components/kit/TroubleLine.tsx), one line under the header, no box. */}
             {/* A running check is said beside Perbarui already; a line here would push the page down each time. */}
             {DATA_PAGES.has(page) && data.view.banner && !(data.view.banner.kind === 'syncing' && REFRESH_PAGES.has(page)) && (
-              <StatusLine
+              <TroubleLine
                 banner={data.view.banner}
-                className="mb-4"
-                actions={{
-                  onOpenSikola: () => actions.openTab(sikolaUrl('expired')),
-                  onRefresh: () => void refresh(),
-                  onReport: () => openSettingsAt('set-laporan'),
-                  onOpenReminders: () => openSettingsAt('set-notifikasi'),
+                lastSyncAt={data.view.lastSyncAt}
+                now={data.now}
+                timeZone={timeZone}
+                onAct={(act) => {
+                  if (act === 'sikola') actions.openTab(sikolaUrl('expired'));
+                  else if (act === 'refresh') void refresh();
+                  else openSettingsAt(act === 'report' ? 'set-laporan' : 'set-notifikasi');
                 }}
               />
             )}

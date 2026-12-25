@@ -37,6 +37,7 @@ function leadText(lead: TodayLead<LinkedMeeting>, t: Today, today: string, now: 
     const n = daysBetween(today, day);
     return n === 1 ? w.lead.tomorrow : n < 7 ? t.weekday(day) : t.date(day);
   };
+  const nextIs = ({ day, meeting }: { day: string; meeting: LinkedMeeting }) => w.lead.nextIs(`${daysBetween(today, day) === 1 ? w.lead.tomorrow.toLowerCase() : dayName(day)} ${clock(meeting.start)}`, meeting.displayName);
   switch (lead.kind) {
     case 'class': {
       const c = lead.meeting;
@@ -45,8 +46,9 @@ function leadText(lead: TodayLead<LinkedMeeting>, t: Today, today: string, now: 
         pill: lead.started ? w.lead.now : w.lead.startsIn(left),
         live: lead.started,
         title: c.displayName,
-        line: roomOf(c, w),
-        bar: { progress: lead.progress, from: clock(c.start), to: lead.started ? w.lead.left(left) : w.lead.ends(clock(c.end)) },
+        line: lead.started ? roomOf(c, w) : w.comma(clock(c.start), roomOf(c, w)),
+        // Before it starts there is nothing to fill yet.
+        bar: lead.started ? { progress: lead.progress, from: clock(c.start), to: w.lead.left(left) } : undefined,
       };
     }
     case 'soon':
@@ -57,7 +59,7 @@ function leadText(lead: TodayLead<LinkedMeeting>, t: Today, today: string, now: 
       return {
         pill: w.lead.krs,
         live: true,
-        title: w.lead.daysLeft(lead.span.daysLeft),
+        title: lead.span.daysLeft === 1 ? w.lead.tomorrow : w.lead.daysLeft(lead.span.daysLeft),
         line: w.lead.krsCloses(t.dayAndDate(lead.span.end)),
         bar: spanBar(lead.span, w.lead.opened(t.date(lead.span.start)), w.lead.closes(t.date(lead.span.end))),
       };
@@ -69,11 +71,13 @@ function leadText(lead: TodayLead<LinkedMeeting>, t: Today, today: string, now: 
         line: w.lead.breakUntil(t.dayAndDate(lead.span.end)),
         bar: spanBar(lead.span, w.lead.breakFrom(t.date(lead.span.start)), w.lead.daysLeft(lead.span.daysLeft)),
       };
+    case 'holiday':
+      return { pill: w.lead.holiday, title: lead.name, line: lead.next ? nextIs(lead.next) : w.lead.noClass };
     case 'due':
     case 'nearest':
       return { pill: w.lead.due, title: dueWithClock(lead.task.dueAt!, now, timeZone, t.m), line: w.comma(lead.task.name, nameOf(lead.task)) };
     case 'rest':
-      return { pill: w.lead.over, title: w.lead.rest, line: lead.next ? w.lead.nextIs(`${daysBetween(today, lead.next.day) === 1 ? w.lead.tomorrow.toLowerCase() : dayName(lead.next.day)} ${clock(lead.next.meeting.start)}`, lead.next.meeting.displayName) : null };
+      return { pill: w.lead.over, title: w.lead.rest, line: lead.next ? nextIs(lead.next) : null };
     case 'next':
       return { pill: w.lead.next, title: `${dayName(lead.day)} ${clock(lead.meeting.start)}`, line: w.comma(lead.meeting.displayName, roomOf(lead.meeting, w)) };
     case 'free':
@@ -90,11 +94,13 @@ export interface LeadProps {
   nameOf: (task: Task) => string;
   /** The phone's scanner may be mentioned (it can be switched off from afar). */
   scanner: boolean;
+  /** Opens the file picker for this task; null where Sulo cannot hand it in. */
+  handInOf: (task: Task) => (() => void) | null;
   /** Set where a skeleton stood before it (useArrived). */
   arrived?: string;
 }
 
-export function Lead({ lead, card, today, now, timeZone, nameOf, scanner, arrived }: LeadProps) {
+export function Lead({ lead, card, today, now, timeZone, nameOf, scanner, handInOf, arrived }: LeadProps) {
   const t = useToday();
   const text = leadText(lead, t, today, now, timeZone, nameOf);
   return (
@@ -126,22 +132,24 @@ export function Lead({ lead, card, today, now, timeZone, nameOf, scanner, arrive
           </div>
         )}
       </div>
-      {card && <Card card={card} now={now} timeZone={timeZone} nameOf={nameOf} scanner={scanner} />}
+      {card && <Card card={card} now={now} timeZone={timeZone} nameOf={nameOf} scanner={scanner} handInOf={handInOf} />}
     </div>
   );
 }
 
-function Card({ card, now, timeZone, nameOf, scanner }: { card: TodayCard } & Pick<LeadProps, 'now' | 'timeZone' | 'nameOf' | 'scanner'>) {
+function Card({ card, now, timeZone, nameOf, scanner, handInOf }: { card: TodayCard } & Pick<LeadProps, 'now' | 'timeZone' | 'nameOf' | 'scanner' | 'handInOf'>) {
   const t = useToday();
   const c = t.w.card;
   switch (card.kind) {
     case 'attendance':
       return (
-        <GlassCard icon="attendance" title={{ missing: c.attendanceMissing, unknown: c.attendanceCheck, recorded: c.attendanceDone }[card.state]} line={scanner && card.state !== 'recorded' ? c.attendanceHow : null}>
+        <GlassCard icon="attendance" title={{ missing: c.attendanceMissing, unknown: c.attendanceCheck, recorded: c.attendanceDone }[card.state]} line={card.status ? c.attendanceStatus[card.status] : scanner ? c.attendanceHow : null}>
           <CardLink href={`${SIKOLA_ORIGIN}${ATTENDANCE_PATH}?id=${card.cmid}`}>{c.attendanceOpen}</CardLink>
         </GlassCard>
       );
     case 'krs':
+      // Handed in: only waiting is left, so nothing asks to be pressed.
+      if (card.step === 'wait') return <GlassCard icon="reminder" title={c.krsSent} line={c.krsWaiting} />;
       return (
         <GlassCard icon={card.step === 'survey' ? 'survey' : 'krs'} title={c.nextStep} line={c.krs[card.step]}>
           <CardLink main href={card.step === 'fill' || card.step === 'check' ? NEOSIA_KRS : NEOSIA_HOME}>
@@ -157,18 +165,25 @@ function Card({ card, now, timeZone, nameOf, scanner }: { card: TodayCard } & Pi
           </CardLink>
         </GlassCard>
       );
-    case 'task':
+    case 'task': {
+      const handIn = handInOf(card.task);
       return (
         <GlassCard icon="task" title={card.task.name} line={t.w.comma(nameOf(card.task), dueInSentence(card.task.dueAt!, now, timeZone, t.m))}>
+          {handIn && (
+            <button type="button" data-main="" className="today-card-button" onClick={handIn}>
+              {c.handIn}
+            </button>
+          )}
           <a href={routeHash('tugas', card.task.eventId)} className="today-card-button">
             {c.openTask}
           </a>
         </GlassCard>
       );
+    }
   }
 }
 
-function GlassCard({ icon, title, line, children }: { icon: GlassName; title: string; line: string | null; children: ReactNode }) {
+function GlassCard({ icon, title, line, children }: { icon: GlassName; title: string; line: string | null; children?: ReactNode }) {
   return (
     <section className="today-card shell-glass" aria-label={title}>
       <div className="flex items-center gap-3">
@@ -184,7 +199,7 @@ function GlassCard({ icon, title, line, children }: { icon: GlassName; title: st
           )}
         </div>
       </div>
-      {children}
+      {children && <div className="today-card-buttons">{children}</div>}
     </section>
   );
 }

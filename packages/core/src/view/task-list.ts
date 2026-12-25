@@ -45,6 +45,8 @@ export interface ListInput {
   filter: ListFilter;
   courseId: CourseId | null;
   query: string;
+  /** What SIKOLA calls each course: a search finds it by that name too, not only by the student's own. */
+  fullNames?: ReadonlyMap<CourseId, string>;
   /** Just ticked: they keep their place for as long as "Urungkan" is offered. */
   lingering: ReadonlySet<number>;
   now: UnixSeconds;
@@ -67,9 +69,11 @@ export function groupOf(item: TaskItem, lingering: ReadonlySet<number>, now: Uni
 
 export const isFinishedGroup = (key: ListGroupKey): boolean => FINISHED.has(key);
 
-export function taskList({ items, filter, courseId, query, lingering, now, timeZone }: ListInput): { groups: ListGroup[]; shows: ListShows } {
+export function taskList({ items, filter, courseId, query, fullNames, lingering, now, timeZone }: ListInput): { groups: ListGroup[]; shows: ListShows } {
   const searching = query.trim() !== '';
-  const found = filterTasks(items, searching ? { courseId: null, status: 'all', query } : { courseId, status: 'all', query: '' });
+  const byId = new Map(items.map((i) => [i.task.eventId, i]));
+  const named = searching && fullNames ? items.map((i) => ({ ...i, courseName: `${i.courseName} ${(i.task.courseId !== null && fullNames.get(i.task.courseId)) || ''}` })) : items;
+  const found = filterTasks(named, searching ? { courseId: null, status: 'all', query } : { courseId, status: 'all', query: '' }).map((i) => byId.get(i.task.eventId)!);
   const byKey = new Map<ListGroupKey, TaskItem[]>();
   for (const item of found) {
     const key = groupOf(item, lingering, now, timeZone);

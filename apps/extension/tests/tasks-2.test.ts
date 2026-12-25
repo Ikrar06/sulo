@@ -7,7 +7,7 @@ import { DEFAULT_REMINDERS, type ReminderSettings } from '@sulo/core/reminders/s
 import type { Task } from '@sulo/core/types';
 import { dueGroup, firstPick, taskList, type ListInput } from '@sulo/core/view/task-list';
 import { nextReminder, snoozeOptions } from '@sulo/core/view/task-reminder';
-import { rowDue, spanLabel, taskFigures } from '@sulo/core/view/task-words';
+import { finishedDue, rowDue, spanLabel, taskFigures } from '@sulo/core/view/task-words';
 
 const TZ = 'Asia/Makassar';
 /** Monday 16 November 2026 unless told otherwise. */
@@ -55,6 +55,16 @@ describe('the groups of Tugas', () => {
     const ticked = item(2, at(17), { status: 'done' });
     expect(shape(list([ticked], { lingering: new Set([2]) }))).toEqual([['today', [2]]]);
     expect(list([ticked]).shows).toBe('all_clear');
+  });
+  it('finds a course by what SIKOLA calls it too', () => {
+    const fullNames = new Map([[7, 'MEKANIKA FLUIDA DASAR']]);
+    expect(list([open[1]!], { query: 'dasar' }).shows).toBe('no_match');
+    const found = list([open[1]!], { query: 'dasar', fullNames });
+    expect(found.groups[0]!.items[0]).toBe(open[1]);
+  });
+  it('writes the time of a finished task as a day, never as how late it is', () => {
+    const words = (due: number) => finishedDue(due, NOW, TZ, messagesFor('id'), taskWords('id'));
+    expect([at(9), at(9, 0, 15), at(9, 0, 13), at(9, 0, 10), at(9, 0, 9), at(9, 0, 20)].map(words)).toEqual(['09.00', 'Kemarin', 'Jumat', 'Selasa', '9 Nov', '20 Nov']);
   });
   it('searches every task whatever the filter and the course say, finished ones last', () => {
     const items = [...open, ...finished, elsewhere];

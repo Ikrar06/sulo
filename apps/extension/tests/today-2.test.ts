@@ -54,6 +54,13 @@ describe('the title of Hari ini', () => {
     expect(lead({ meetings })).toMatchObject({ kind: 'next', day: '2026-11-18' });
     expect(lead({ meetings, holidays: [{ mulai: '2026-11-18', selesai: '2026-11-18', nama: 'Libur' }] })).toMatchObject({ kind: 'next', day: '2026-11-25' });
   });
+  it('names a holiday that takes classes away, but not without a timetable or in a break', () => {
+    const holidays = [{ mulai: '2026-11-16', selesai: '2026-11-16', nama: 'Hari Contoh' }];
+    expect(lead({ holidays, meetings: [meeting(), meeting({ weekday: 3 })], tasks: [task(1, at(17))] })).toMatchObject({ kind: 'holiday', name: 'Hari Contoh', next: { day: '2026-11-18' } });
+    expect(lead({ holidays }).kind).toBe('free');
+    const now = at(10, 0, 23, 12);
+    expect(lead({ now, meetings: [meeting({ weekday: 3 })], holidays: [{ mulai: '2026-12-07', selesai: '2027-02-13', nama: 'Libur' }] }).kind).toBe('break');
+  });
   it('never speaks of classes without NEOSIA', () => {
     expect(lead({ tasks: [task(1, at(9, 0, 20))] })).toMatchObject({ kind: 'nearest', task: { eventId: 1 } });
     expect(lead().kind).toBe('free');
@@ -70,17 +77,24 @@ describe('the glass card', () => {
   const running = lead({ meetings: [meeting()] });
 
   it('says attendance is missing only from a list read after the class began', () => {
-    const read = (fetchedAt: number, sessions: SessionRow[]) => attendanceNow({ 70: { fetchedAt, sessions } }, 70, at(13), TZ);
+    const read = (fetchedAt: number, sessions: SessionRow[]) => attendanceNow({ 70: { fetchedAt, sessions } }, 70, at(13), TZ).state;
     expect(read(at(12, 59), [])).toBe('unknown');
     expect(read(at(13, 20), [session({ at: at(13, 0, 9) })])).toBe('missing');
     expect(read(at(13, 20), [session()])).toBe('recorded');
     expect(read(at(13, 20), [session({ status: 'unknown' })])).toBe('unknown');
-    expect(attendanceNow(undefined, 70, at(13), TZ)).toBe('unknown');
+    expect(attendanceNow(undefined, 70, at(13), TZ).state).toBe('unknown');
   });
   it('is the attendance of the running class, else the nearest task', () => {
-    expect(todayCard(running, base)).toEqual({ kind: 'attendance', cmid: 70, state: 'unknown' });
+    expect(todayCard(running, base)).toEqual({ kind: 'attendance', cmid: 70, state: 'unknown', status: null });
     expect(todayCard(running, { ...base, presensi: { recap, details: { 70: { fetchedAt: at(13, 20), sessions: [session()] } } } })).toMatchObject({ kind: 'attendance', state: 'recorded' });
     expect(todayCard(running, { ...base, presensi: null })).toMatchObject({ kind: 'task' });
+  });
+  it('gives its place to a deadline within three hours once attendance is settled', () => {
+    const after = (status: SessionRow['status'], due: number) => todayCard(running, { ...base, tasks: [task(1, due)], presensi: { recap, details: { 70: { fetchedAt: at(13, 20), sessions: [session({ status })] } } } });
+    expect(after('present', at(16, 48))).toMatchObject({ kind: 'task' });
+    expect(after('late', at(16))).toMatchObject({ kind: 'task' });
+    expect(after('present', at(16, 49))).toMatchObject({ kind: 'attendance', status: 'present' });
+    expect(after('absent', at(16))).toMatchObject({ kind: 'attendance', status: 'absent' });
   });
   it('names one task at most, so the list below can leave it out', () => {
     const due = lead({ tasks: base.tasks });

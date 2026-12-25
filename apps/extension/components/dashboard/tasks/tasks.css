@@ -155,6 +155,10 @@
 }
 .tasks-note::placeholder { color: var(--muted); opacity: 1; }
 .tasks-note:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
+.tasks-comment { display: flex; align-items: center; gap: 12px; margin-top: 12px; border-radius: 12px; padding: 4px 0; outline: none; }
+.tasks-comment > svg { flex-shrink: 0; color: var(--muted); }
+.tasks-comment:hover > svg { color: var(--text); }
+:root:not([data-input="mouse"]) .tasks-comment:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
 .tasks-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-top: auto; padding-top: 32px; color: var(--muted); font-size: 15px; }
 
 .tasks-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 16px; text-align: center; }

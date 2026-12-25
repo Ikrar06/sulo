@@ -96,7 +96,8 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
     neosia: neosiaOn ? { profile: profile(snapshots), quota: sksQuota(snapshots), mkpk, load: prefs.mkpkLoad } : null,
     sksTarget: prefs.sksTarget,
     krsWindow: window,
-    attendance: attendanceSummary(user.presensi?.recap?.rows, user.courses),
+    // Not told while someone may be looking along, like the card on the sky.
+    attendance: prefs.privacyMode ? null : attendanceSummary(user.presensi?.recap?.rows, user.courses),
   });
 
   // What to take care of, and the two optional sources not connected yet.
@@ -141,17 +142,21 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
     );
   }
 
+  const handInOf = (task: Task) => {
+    const row = rows.find((r) => r.task.eventId === task.eventId);
+    return row && handIn.takes(row) ? () => handIn.pick(row) : null;
+  };
   const withTasks = season !== 'krs' || rows.length > 0;
   return (
     <>
       {note}
       <HeaderHero>
-        <Lead arrived={arrived} lead={lead} card={card} today={today} now={now} timeZone={timeZone} nameOf={(t: Task) => courseOf.get(t.eventId) ?? ''} scanner={attendanceScanAllowed(data.input.remoteConfig)} />
+        <Lead arrived={arrived} lead={lead} card={card} today={today} now={now} timeZone={timeZone} nameOf={(t: Task) => courseOf.get(t.eventId) ?? ''} scanner={attendanceScanAllowed(data.input.remoteConfig)} handInOf={handInOf} />
       </HeaderHero>
       <div className={`today-columns ${arrived ?? ''}`}>
         <div className="today-column">
           {season === 'krs' && <Krs snapshots={snapshots} dataDate={neosiaDate} />}
-          {withTasks && <Tasks d={d} now={now} timeZone={timeZone} today={today} groups={groups} open={open.length} named={named !== null} days={days} done={done} countdown={prefs.dueFormat === 'countdown'} onOpen={actions.openTab} drop={drag.count > 0 ? { takes: handIn.takes, over: drag.over } : null} />}
+          {withTasks && <Tasks d={d} now={now} timeZone={timeZone} today={today} groups={groups} never={items.length === 0} open={open.length} named={named !== null} days={days} done={done} countdown={prefs.dueFormat === 'countdown'} onOpen={actions.openTab} drop={drag.count > 0 ? { takes: handIn.takes, over: drag.over } : null} />}
           {(season !== 'teaching' || open.length <= FEW_TASKS) && <Dates dates={importantDates(calendar, today)} year={calendar.tahun_ajaran} />}
         </div>
         <div className="today-column" data-side="">

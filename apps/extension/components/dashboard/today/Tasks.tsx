@@ -34,6 +34,8 @@ export interface TasksProps {
   groups: readonly OverviewGroup<Row>[];
   /** Tasks still to do, undated ones included. */
   open: number;
+  /** Not one task this semester. */
+  never: boolean;
   /** One of them is already named above, so it is not in `groups`. */
   named: boolean;
   days: readonly LoadDay[];
@@ -44,7 +46,7 @@ export interface TasksProps {
   drop: { takes: (row: Row) => boolean; over: string | null } | null;
 }
 
-export function Tasks({ d, now, timeZone, today, groups, open, named, days, done, countdown, onOpen, drop }: TasksProps) {
+export function Tasks({ d, now, timeZone, today, groups, open, never, named, days, done, countdown, onOpen, drop }: TasksProps) {
   const { m, w, weekday, locale } = useToday();
   const handIn = submitWords(locale);
   const list = useRef<HTMLUListElement>(null);
@@ -61,8 +63,8 @@ export function Tasks({ d, now, timeZone, today, groups, open, named, days, done
       {rows.length === 0 && named ? null : rows.length === 0 ? (
         <div className="flex flex-col items-center px-4 pt-7 pb-3 text-center">
           <SuloMascot mood={done.justCleared ? 'celebrate' : 'happy'} size={96} followCursor effects />
-          <p className="mt-3 text-[16.5px] leading-5 font-semibold">{w.tasks.emptyTitle}</p>
-          <p className="mt-1 text-[14.5px] leading-[18px] text-muted-foreground">{w.tasks.emptyText}</p>
+          <p className="mt-3 text-[16.5px] leading-5 font-semibold">{never ? w.tasks.neverTitle : w.tasks.emptyTitle}</p>
+          <p className="mt-1 text-[14.5px] leading-[18px] text-muted-foreground">{never ? w.tasks.neverText : w.tasks.emptyText}</p>
         </div>
       ) : (
         <ul ref={list} className="mt-3.5">

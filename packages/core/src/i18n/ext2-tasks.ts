@@ -12,6 +12,7 @@ export interface Ext2TaskWords {
   allCourses: string;
   groups: Record<ListGroupKey, string>;
   tomorrow: string;
+  yesterday: string;
   noTasks: string;
   empty: Record<'none_yet' | 'all_clear' | 'no_match', { title: string; text: string }>;
   nothingHere: Record<ListFilter, string>;
@@ -46,6 +47,10 @@ export interface Ext2TaskWords {
   remindersOffHint: string;
   change: string;
   snoozeTitle: string;
+  snoozeQuestion: (moment: string) => string;
+  onSikola: string;
+  comment: string;
+  commentHint: string;
   snooze: Record<SnoozeOption['kind'], string>;
   snoozeCancel: string;
   personalDue: string;
@@ -111,6 +116,7 @@ const id: Ext2TaskWords = {
     unfollowed: 'Mata kuliah tidak dipantau',
   },
   tomorrow: 'Besok',
+  yesterday: 'Kemarin',
   noTasks: 'Belum ada tugas semester ini',
   empty: {
     none_yet: { title: 'Belum ada tugas', text: 'Tugas dari SIKOLA muncul di sini dengan sendirinya.' },
@@ -147,6 +153,10 @@ const id: Ext2TaskWords = {
   remindersOffHint: 'Nyalakan lagi di halaman Kamu',
   change: 'Ubah',
   snoozeTitle: 'Tunda pengingat',
+  snoozeQuestion: (moment) => `Tenggatnya ${/^(Hari ini|Besok)/.test(moment) ? moment.charAt(0).toLowerCase() + moment.slice(1) : moment}. Ingatkan lagi kapan?`,
+  onSikola: 'Tugas ini diisi langsung di SIKOLA.',
+  comment: 'Komentar dosen',
+  commentHint: 'Dibaca di halaman SIKOLA',
   snooze: { hour: '1 jam lagi', hours3: '3 jam lagi', morning: 'Besok pagi' },
   snoozeCancel: 'Kembalikan pengingat biasa',
   personalDue: 'Tenggat pribadi',
@@ -212,6 +222,7 @@ const en: Ext2TaskWords = {
     unfollowed: 'Course not followed',
   },
   tomorrow: 'Tomorrow',
+  yesterday: 'Yesterday',
   noTasks: 'No tasks this semester yet',
   empty: {
     none_yet: { title: 'No tasks yet', text: 'Tasks from SIKOLA show up here by themselves.' },
@@ -248,6 +259,10 @@ const en: Ext2TaskWords = {
   remindersOffHint: 'Turn them on again under You',
   change: 'Change',
   snoozeTitle: 'Put off the reminder',
+  snoozeQuestion: (moment) => `Due ${/^(Today|Tomorrow)/.test(moment) ? moment.charAt(0).toLowerCase() + moment.slice(1) : moment}. When should Sulo remind you again?`,
+  onSikola: 'This one is filled in on SIKOLA itself.',
+  comment: "Lecturer's comment",
+  commentHint: 'Read on the SIKOLA page',
   snooze: { hour: 'In 1 hour', hours3: 'In 3 hours', morning: 'Tomorrow morning' },
   snoozeCancel: 'Back to the usual reminders',
   personalDue: 'Personal due date',

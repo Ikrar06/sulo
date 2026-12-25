@@ -1,5 +1,6 @@
 // Words of the extension's "Hari ini", 2.0.0 (view/today-lead.ts, view/today-parts.ts).
 
+import type { AttendanceStatus } from '../presensi/types';
 import type { KrsStep } from '../view/today-lead';
 import type { Locale } from './index';
 
@@ -32,15 +33,21 @@ export interface Ext2TodayWords {
     rest: string;
     nextIs: (when: string, name: string) => string;
     tomorrow: string;
+    holiday: string;
+    noClass: string;
     free: string;
   };
   card: {
     attendanceMissing: string;
     attendanceCheck: string;
     attendanceDone: string;
+    attendanceStatus: Record<Exclude<AttendanceStatus, 'unknown'>, string>;
     attendanceHow: string;
     attendanceOpen: string;
     nextStep: string;
+    krsSent: string;
+    krsWaiting: string;
+    handIn: string;
     krs: Record<KrsStep, string>;
     survey: string;
     surveyWhy: string;
@@ -55,6 +62,9 @@ export interface Ext2TodayWords {
     none: string;
     more: (n: number) => string;
     undated: string;
+    /** Not one task this semester. */
+    neverTitle: string;
+    neverText: string;
     emptyTitle: string;
     emptyText: string;
     noneInBreak: string;
@@ -172,15 +182,21 @@ const id: Ext2TodayWords = {
     rest: 'Selamat istirahat',
     nextIs: (when, name) => `Berikutnya ${when}, ${name}`,
     tomorrow: 'Besok',
+    holiday: 'Hari libur',
+    noClass: 'Tidak ada kelas hari ini',
     free: 'Tidak ada tenggat',
   },
   card: {
     attendanceMissing: 'Presensi belum tercatat',
     attendanceCheck: 'Cek presensi',
     attendanceDone: 'Presensi tercatat',
+    attendanceStatus: { present: 'Hadir', late: 'Terlambat', excused: 'Izin', absent: 'Alpa' },
     attendanceHow: 'Pindai kode QR lewat Sulo di HP',
     attendanceOpen: 'Buka presensi di SIKOLA',
     nextStep: 'Langkah berikutnya',
+    krsSent: 'KRS sudah diajukan',
+    krsWaiting: 'Menunggu persetujuan dosen PA',
+    handIn: 'Kumpulkan',
     krs: { pay: 'Bayar UKT dulu', survey: 'Isi survei dosen di NEOSIA', fill: 'Isi KRS di NEOSIA', wait: 'Tunggu persetujuan dosen PA', check: 'Cek KRS di NEOSIA' },
     survey: 'Survei dosen belum diisi',
     surveyWhy: 'KHS terkunci sampai survei diisi',
@@ -195,6 +211,8 @@ const id: Ext2TodayWords = {
     none: 'Tidak ada tenggat',
     more: (n) => `${n} tugas lainnya`,
     undated: 'Tanpa tenggat',
+    neverTitle: 'Belum ada tugas',
+    neverText: 'Tugas dari SIKOLA muncul di sini.',
     emptyTitle: 'Tidak ada tugas dua pekan ke depan',
     emptyText: 'Tugas baru muncul di sini begitu dosen membukanya.',
     noneInBreak: 'Tidak ada tugas selama libur semester.',
@@ -300,15 +318,21 @@ const en: Ext2TodayWords = {
     rest: 'Take a rest',
     nextIs: (when, name) => `Next up ${when}, ${name}`,
     tomorrow: 'Tomorrow',
+    holiday: 'Holiday',
+    noClass: 'No classes today',
     free: 'No deadlines',
   },
   card: {
     attendanceMissing: 'Attendance not recorded',
     attendanceCheck: 'Check attendance',
     attendanceDone: 'Attendance recorded',
+    attendanceStatus: { present: 'Present', late: 'Late', excused: 'Excused', absent: 'Absent' },
     attendanceHow: 'Scan the QR code with Sulo on your phone',
     attendanceOpen: 'Open attendance in SIKOLA',
     nextStep: 'Next step',
+    krsSent: 'KRS handed in',
+    krsWaiting: 'Waiting for your advisor',
+    handIn: 'Hand in',
     krs: { pay: 'Pay your UKT first', survey: 'Fill in the survey in NEOSIA', fill: 'Fill in your KRS in NEOSIA', wait: 'Wait for your advisor', check: 'Check your KRS in NEOSIA' },
     survey: 'Survey not filled in',
     surveyWhy: 'KHS stays locked until then',
@@ -323,6 +347,8 @@ const en: Ext2TodayWords = {
     none: 'No deadlines',
     more: (n) => plural(n, 'more task'),
     undated: 'No deadline',
+    neverTitle: 'No tasks yet',
+    neverText: 'Tasks from SIKOLA show up here.',
     emptyTitle: 'No tasks in the next two weeks',
     emptyText: 'New tasks appear here once a lecturer opens them.',
     noneInBreak: 'No tasks during the semester break.',

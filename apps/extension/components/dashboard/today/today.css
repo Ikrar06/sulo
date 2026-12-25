@@ -89,13 +89,21 @@
   font-size: 14.5px;
   line-height: 18px;
 }
+/* Two buttons share the row, each as wide as the other. */
+.today-card-buttons {
+  display: flex;
+  gap: 9px;
+  margin-top: 14px;
+}
 .today-card-button {
   display: flex;
+  min-width: 0;
+  flex: 1;
   align-items: center;
   justify-content: center;
   height: 46px;
-  margin-top: 14px;
-  padding: 0 18px;
+  padding: 0 12px;
+  white-space: nowrap;
   border-radius: 9999px;
   background: var(--glass-inset);
   font-size: 16.5px;

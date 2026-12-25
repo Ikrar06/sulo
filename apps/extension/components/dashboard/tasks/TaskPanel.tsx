@@ -64,6 +64,9 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
   const cmid = task.cmId;
   const hasGrade = cmid !== null && (item.gradeRead !== null || actions.onGrade !== null);
   const steps = status === 'pending' || item.state.steps.length > 0;
+  // A finished task shows what was written, but no longer asks for more. Once here, the field stays while the panel does.
+  const noted = useRef(false);
+  noted.current ||= !isFinishedItem(item) || item.state.note !== '';
   const left = hasGrade || undated || waiting;
 
   return (
@@ -134,6 +137,7 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
         )}
       </div>
 
+      {status === 'pending' && !own && task.module !== 'assign' && <p className="mt-4 text-[14.5px] leading-[18px] text-muted-foreground">{w.onSikola}</p>}
       {actions.onHandIn && cmid !== null && (
         <>
           <Limits cmid={cmid} gate={actions.handIn} />
@@ -145,6 +149,15 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
         {left && (
           <div>
             {hasGrade && <Grade item={item} d={d} now={now} shown={gradesShown} onShow={actions.onShowGrades} onGrade={actions.onGrade} />}
+            {item.graded && !own && (
+              <a href={task.url} target="_blank" rel="noopener noreferrer" className="tasks-comment">
+                <span className="min-w-0 flex-1">
+                  <span className="kit-card-title">{w.comment}</span>
+                  <span className="kit-card-hint">{w.commentHint}</span>
+                </span>
+                <ExternalIcon />
+              </a>
+            )}
             {undated && (
               <Part title={w.personalDue}>
                 <Card title={due === null ? w.personalNone : momentLabel(due, now, timeZone, m, w)} hint={due === null ? w.personalNoneHint : w.personalHint}>
@@ -161,7 +174,7 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
         )}
         <div>
           {steps && <Steps item={item} actions={actions} />}
-          <Note key={task.eventId} saved={item.state.note} onNote={actions.onNote} />
+          {noted.current && <Note key={task.eventId} saved={item.state.note} onNote={actions.onNote} />}
         </div>
       </div>
 
@@ -359,6 +372,14 @@ function NewStep({ onAdd }: { onAdd: (text: string) => void }) {
 function Note({ saved, onNote }: { saved: string; onNote: (note: string) => void }) {
   const { w } = useTaskWords();
   const [note, setNote] = useState(saved);
+  // Saved while writing: there is no button to forget. A moment's rest, so that not every letter is written down.
+  const save = useRef(onNote);
+  save.current = onNote;
+  useEffect(() => {
+    if (note === saved) return;
+    const timer = setTimeout(() => save.current(note), 500);
+    return () => clearTimeout(timer);
+  }, [note, saved]);
   return (
     <Part title={w.note}>
       <textarea

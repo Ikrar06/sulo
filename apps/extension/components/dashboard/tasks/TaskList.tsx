@@ -9,12 +9,12 @@ import { useFlip } from '@/lib/ui/flip';
 import { routeHash } from '@sulo/core/dashboard/routes';
 import type { TaskItem } from '@sulo/core/dashboard/tasks';
 import { countdownLabel } from '@sulo/core/format/countdown';
-import { countdownOrLate, formatDue, formatShortDate } from '@sulo/core/format/time';
+import { countdownOrLate, formatDue } from '@sulo/core/format/time';
 import type { ReminderSettings } from '@sulo/core/reminders/settings';
 import { gradeBadge } from '@sulo/core/tasks/grade-view';
 import type { UnixSeconds } from '@sulo/core/types';
 import { isFinishedGroup, type ListGroup, type ListGroupKey } from '@sulo/core/view/task-list';
-import { rowDue } from '@sulo/core/view/task-words';
+import { finishedDue, rowDue } from '@sulo/core/view/task-words';
 import type { useDoneUndo } from '@sulo/ui/dashboard/done-undo';
 import { timeZone } from '../data';
 import { CalendarMenu, MoreMenu } from './TaskMenus';
@@ -77,7 +77,7 @@ function TaskRow({ item, group, selected, now, countdown, reminders, grades, col
   const due = task.dueAt;
   const ticking = countdown && !finished && !done && due !== null && due >= now;
   const grade = gradeBadge(item.gradeRead, grades, m.intl);
-  const time = due === null ? '' : finished ? formatShortDate(due, timeZone, m) : ticking ? countdownOrLate(due, now, timeZone, m) : rowDue(due, now, timeZone, m, w);
+  const time = due === null ? '' : finished || done ? finishedDue(due, now, timeZone, m, w) : ticking ? countdownOrLate(due, now, timeZone, m) : rowDue(due, now, timeZone, m, w);
   const tone = finished || done ? 'quiet' : group === 'overdue' ? 'late' : group === 'today' ? 'soon' : undefined;
   const active = (near || menu) && !done;
   const left = (e: FocusEvent) => {

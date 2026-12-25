@@ -61,7 +61,8 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
 
   const loading = data.view.syncing && data.view.lastSyncAt === null && items.length === 0;
   const arrived = useArrived(loading);
-  const { groups, shows } = taskList({ items, filter, courseId, query, lingering: done.lingering, now, timeZone });
+  const fullNames = useMemo(() => new Map(user.courses.map((c) => [c.id, c.parsed.name])), [user.courses]);
+  const { groups, shows } = taskList({ items, filter, courseId, query, fullNames, lingering: done.lingering, now, timeZone });
   const open = items.filter((i) => i.status === 'pending').length;
   const searching = query.trim() !== '';
 
