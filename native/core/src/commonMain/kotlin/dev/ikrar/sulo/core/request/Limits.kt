@@ -76,4 +76,14 @@ public object Limits {
 
     /** An ordinary sync does not extend the SIKOLA session. */
     public const val SEND_NOSESSIONUPDATE: Boolean = true
+
+    // The browser's periodic light check, and the light check when the app is opened.
+    public const val WATCH_ACTIVE_MIN: Int = 15
+    public const val WATCH_IDLE_MIN: Int = 30
+    public const val WATCH_SLACK_MIN: Int = 1
+    public const val POPUP_FRESH_MIN: Int = 2
+
+    /** The remote config may slow the light checks down this far, never speed them up. */
+    public const val WATCH_ACTIVE_MAX_MIN: Int = 60
+    public const val WATCH_IDLE_MAX_MIN: Int = 110
 }

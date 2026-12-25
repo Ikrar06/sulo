@@ -22,6 +22,8 @@ internal data class CalendarEvent(
     val isOverdue: Boolean,
     val courseId: Long,
     val url: String,
+    /** The address of the action's button, for an event without one of its own. */
+    val actionUrl: String?,
 )
 
 internal data class CourseState(val courseId: Long, val sections: List<CourseSection>, val items: List<CourseItem>)
@@ -102,8 +104,8 @@ private fun FieldReader.calendarEvent(): CalendarEvent {
         isOverdue = boolean("overdue"),
         courseId = child("course").integer("id"),
         url = "",
+        actionUrl = childOrNull("action")?.plainTextOf("url"),
     )
-    childOrNull("action")
     return event.copy(url = text("url"))
 }
 

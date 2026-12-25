@@ -1,12 +1,11 @@
 package dev.ikrar.sulo.core.write
 
-import dev.ikrar.sulo.core.json.asBoolean
-import dev.ikrar.sulo.core.json.asObject
-import dev.ikrar.sulo.core.json.parseJson
 import dev.ikrar.sulo.core.net.SerialQueue
 import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.prefs.readPrefs
 import dev.ikrar.sulo.core.platform.PickedFile
 import dev.ikrar.sulo.core.request.MoodleWriter
+import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.time.Clock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +18,8 @@ public class UserWrites(
     private val writer: MoodleWriter,
     private val store: KeyValueStore,
     private val clock: Clock,
+    /** The same one as in SikolaReads. */
+    private val turn: StoreTurn,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val queue = SerialQueue(dispatcher)
@@ -27,13 +28,13 @@ public class UserWrites(
 
     /** After the undo time of a done mark is over, or when the user takes the mark away. */
     public suspend fun markCompletion(eventId: Long, isDone: Boolean): WriteResult =
-        action(WriteResult.FAILED) { completionToSikola(writer, store, isChosen("doneToSikola"), eventId, isDone) }
+        action(WriteResult.FAILED) { completionToSikola(writer, store, readPrefs(store).doneToSikola, eventId, isDone) }
 
     public suspend fun markNewsRead(entryId: String): WriteResult =
-        action(WriteResult.FAILED) { markNotificationRead(writer, store, clock, entryId) }
+        action(WriteResult.FAILED) { markNotificationRead(writer, store, clock, turn, entryId) }
 
     public suspend fun updateCalendar(edit: OwnTaskEdit): WriteResult =
-        action(WriteResult.FAILED) { calendar.update(isChosen("ownToSikolaCalendar"), edit) }
+        action(WriteResult.FAILED) { calendar.update(readPrefs(store).ownToSikolaCalendar, edit) }
 
     public suspend fun prepareHandIn(cmId: Long): PrepareResult =
         action(PrepareResult(PrepareKind.FAILED, why = THREW)) { handIn.prepare(cmId) }
@@ -55,9 +56,6 @@ public class UserWrites(
             ifItThrows
         }
     }
-
-    private suspend fun isChosen(name: String): Boolean =
-        store.get("global:prefs")?.let(::parseJson).asObject()?.get(name).asBoolean() == true
 
     private companion object {
         const val THREW = "threw"

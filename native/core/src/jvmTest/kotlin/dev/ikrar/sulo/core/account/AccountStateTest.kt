@@ -1,0 +1,76 @@
+package dev.ikrar.sulo.core.account
+
+import dev.ikrar.sulo.core.model.TaskLocalState
+import dev.ikrar.sulo.core.platform.writeJson
+import dev.ikrar.sulo.core.request.TestClock
+import dev.ikrar.sulo.core.storage.StoreTurn
+import dev.ikrar.sulo.core.storage.UserEdits
+import dev.ikrar.sulo.core.storage.UserKeys
+import dev.ikrar.sulo.core.storage.readUser
+import dev.ikrar.sulo.core.support.MemoryStore
+import dev.ikrar.sulo.core.sync.SYNC_LOCK_KEY
+import dev.ikrar.sulo.core.sync.SyncLock
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+
+class AccountStateTest {
+    private val store = MemoryStore()
+    private val clock = TestClock()
+    private val turn = StoreTurn()
+    private val edits = UserEdits(store, turn)
+    private val steps = mutableListOf<String>()
+
+    private inner class Host(val breaks: Boolean = false) : WipeHost {
+        override suspend fun stopSchedules() { steps += "schedules, lock ${store.get(SYNC_LOCK_KEY) != null}" }
+        override suspend fun clearNotifications() { steps += "notifications" }
+        override suspend fun forgetSessions() { steps += "sessions"; if (breaks) error("no cookies") }
+    }
+
+    @Test
+    fun wipingWaitsForTheSyncAndLeavesNothing() = runBlocking {
+        store.set("global:currentUser", "7")
+        store.set("u:7:tasks", "[]")
+        store.writeJson(SYNC_LOCK_KEY, SyncLock("a", clock.now + 100))
+        launch { delay(700); store.set("u:7:courses", "[]"); store.remove(listOf(SYNC_LOCK_KEY)) }
+        wipeAllData(store, clock, turn, Host())
+        assertEquals(listOf("schedules, lock false", "notifications", "sessions"), steps)
+        assertEquals(emptyMap(), store.data.toMap())
+    }
+
+    @Test
+    fun aBrokenLogoutStillDeletesTheData() = runBlocking {
+        store.set("global:currentUser", "7")
+        assertTrue(runCatching { wipeAllData(store, clock, turn, Host(breaks = true)) }.isFailure)
+        assertEquals(emptyMap(), store.data.toMap())
+    }
+
+    @Test
+    fun manyTapsAtOnceAllCount() = runBlocking {
+        store.set("global:currentUser", "7")
+        val taps = List(200) { index ->
+            launch(Dispatchers.Default) { assertTrue(edits.taskState { it + ("t$index" to TaskLocalState(index.toLong(), true, null, emptyList(), "")) }) }
+        }
+        taps.forEach { it.join() }
+        assertEquals(200, readUser(store, 7, UserKeys.taskState).size)
+    }
+
+    @Test
+    fun nothingIsStoredWithoutAnAccount() = runBlocking {
+        assertFalse(edits.news { error("not asked") })
+        store.set("global:currentUser", "7")
+        store.set(ACCOUNT_PENDING_KEY, """{"userId":8}""")
+        assertFalse(edits.news { error("not asked") })
+        assertFalse(useNewAccount(store, turn), "a broken note never deletes data")
+        assertEquals("7", store.get("global:currentUser"))
+        markPending(store, 8, clock.now)
+        assertTrue(useNewAccount(store, turn))
+        assertEquals("8", store.get("global:currentUser"))
+        assertFalse(useNewAccount(store, turn))
+    }
+}

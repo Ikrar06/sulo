@@ -2,13 +2,19 @@ package dev.ikrar.sulo.core.support
 
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import java.io.File
+import java.text.Collator
+import java.util.Locale
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -48,6 +54,22 @@ fun JsonElement.withoutNulls(): JsonElement = when (this) {
     is JsonArray -> JsonArray(map { it.withoutNulls() })
     else -> this
 }
+
+/** Numbers as numbers, because Kotlin writes 85.0 where TypeScript writes 85, and without the keys that hold null. */
+fun JsonElement.plain(): JsonElement = when {
+    this is JsonObject -> JsonObject(filterValues { it !is JsonNull }.mapValues { it.value.plain() })
+    this is JsonArray -> JsonArray(map { it.plain() })
+    this is JsonPrimitive && !isString -> contentOrNull?.toDoubleOrNull()?.let(::JsonPrimitive) ?: this
+    else -> this
+}
+
+inline fun <reified T> JsonElement.read(): T = Json.decodeFromJsonElement(this)
+
+inline fun <reified T> assertSame(expected: JsonElement, actual: T, what: String = "") =
+    assertEquals(expected.plain(), Json.encodeToJsonElement(actual).plain(), what)
+
+/** The platform's own order of names, which the core is given. */
+val NAMES: Comparator<String> = Collator.getInstance(Locale.of("id")).let { order -> Comparator { a, b -> order.compare(a, b) } }
 
 class MemoryStore(initial: Map<String, String> = emptyMap()) : KeyValueStore {
     var data: Map<String, String> = initial

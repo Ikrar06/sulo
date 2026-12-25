@@ -6,13 +6,16 @@ import dev.ikrar.sulo.core.platform.coreJson
 import dev.ikrar.sulo.core.request.GateHost
 import dev.ikrar.sulo.core.request.SikolaGate
 import dev.ikrar.sulo.core.request.SikolaWriter
+import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.support.MemoryStore
 import dev.ikrar.sulo.core.support.get
 import dev.ikrar.sulo.core.support.text
+import dev.ikrar.sulo.core.sync.SikolaReads
 import dev.ikrar.sulo.core.time.Clock
 import dev.ikrar.sulo.core.write.UserWrites
 import dev.ikrar.sulo.core.write.WriteFeature
 import java.security.MessageDigest
+import java.util.UUID
 import kotlin.test.assertEquals
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -28,8 +31,10 @@ class PracticeClock : Clock {
 class Phone(val session: PracticeSession) : GateHost {
     val store = MemoryStore()
     val clock = PracticeClock()
+    val turn = StoreTurn()
     val gate = SikolaGate(Scheduler(session, store, clock, { 1.0 }), store, clock, this)
-    val writes = UserWrites(SikolaWriter(gate), store, clock)
+    val writes = UserWrites(SikolaWriter(gate), store, clock, turn)
+    val reads = SikolaReads(gate, store, clock, turn, { 1.0 }, { UUID.randomUUID().toString() })
     var user = 0L
     val ended = mutableListOf<String>()
 

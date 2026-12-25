@@ -1,6 +1,7 @@
 package dev.ikrar.sulo.core.request
 
 import dev.ikrar.sulo.core.support.coreVectors
+import dev.ikrar.sulo.core.support.get
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.serialization.json.JsonArray
@@ -16,11 +17,17 @@ class LimitsTest {
         "LOOP_GUARD.pauseSec" to "LOOP_GUARD_PAUSE_SEC",
         "QUIET_HOURS.startHour" to "QUIET_START_HOUR",
         "QUIET_HOURS.endHour" to "QUIET_END_HOUR",
+        "EXTENSION_WATCH.activeMinutes" to "WATCH_ACTIVE_MIN",
+        "EXTENSION_WATCH.idleMinutes" to "WATCH_IDLE_MIN",
+        "EXTENSION_WATCH.slackMinutes" to "WATCH_SLACK_MIN",
+        "EXTENSION_WATCH.popupFreshMinutes" to "POPUP_FRESH_MIN",
+        "EXTENSION_WATCH.limits.activeMinutes.max" to "WATCH_ACTIVE_MAX_MIN",
+        "EXTENSION_WATCH.limits.idleMinutes.max" to "WATCH_IDLE_MAX_MIN",
         "SESSKEY_FALLBACK_POPUP_GAP_H" to "SESSKEY_FALLBACK_GAP_H",
     )
 
     private fun flat(name: String, value: JsonElement): List<Pair<String, String>> = when (value) {
-        is JsonObject -> value.map { (key, part) -> "$name.$key" to part.toString() }
+        is JsonObject -> value.flatMap { (key, part) -> flat("$name.$key", part) }
         is JsonArray -> listOf(name to value.joinToString(", ", "[", "]"))
         else -> listOf(name to value.toString().trim('"'))
     }
@@ -28,9 +35,11 @@ class LimitsTest {
     /** Every limit of limits.ts, both ways: none missing here, none that exists only here. */
     @Test
     fun theSameLimitsAsTypeScript() {
-        // The extension's own watching while a computer is idle or locked; the phone has the watch plan instead.
-        val limits = coreVectors("time").getValue("limits").jsonObject - "EXTENSION_WATCH"
-        val expected = limits.flatMap { (name, value) -> flat(name, value) }
+        val all = coreVectors("time").getValue("limits").jsonObject
+        val watch = all.getValue("EXTENSION_WATCH")
+        // The least minutes are the ordinary ones.
+        for (kind in listOf("activeMinutes", "idleMinutes")) assertEquals(watch[kind], watch["limits"][kind]["min"])
+        val expected = all.flatMap { (name, value) -> flat(name, value) }.filterNot { it.first.endsWith("Minutes.min") }
             .associate { (name, value) -> (renamed[name] ?: name.replace('.', '_').uppercase()) to value }
         val actual = Limits::class.java.declaredFields.filter { it.name != "INSTANCE" }
             .associate { it.isAccessible = true; it.name to it.get(Limits).toString() }

@@ -57,6 +57,9 @@ internal class FieldReader(private val fields: JsonObject, private val path: Str
     /** Null is fine, absent is not. */
     fun textOrNull(name: String): String? = if (fields[name] is JsonNull) null else text(name)
 
+    /** Whatever is there, without a complaint when it is something else. */
+    fun plainTextOf(name: String): String? = fields[name].asText()
+
     fun integerOrNull(name: String): Long? = if (fields[name] is JsonNull) null else integer(name)
 
     /** Absent and null are both fine. */

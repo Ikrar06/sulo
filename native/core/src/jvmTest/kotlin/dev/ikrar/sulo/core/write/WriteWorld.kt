@@ -12,6 +12,7 @@ import dev.ikrar.sulo.core.request.SikolaGate
 import dev.ikrar.sulo.core.request.SikolaWriter
 import dev.ikrar.sulo.core.request.TestClock
 import dev.ikrar.sulo.core.request.reply
+import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.support.MemoryStore
 import dev.ikrar.sulo.core.support.bool
 import dev.ikrar.sulo.core.support.get
@@ -43,7 +44,7 @@ class WriteWorld(private val setup: JsonElement) : HttpClient, GateHost {
         Scheduler(this, store, clock, { 1.0 }, dispatcher = Dispatchers.Unconfined), store, clock, this,
         GateSettings(confirmsLogin = setup["confirm"].bool), dispatcher = Dispatchers.Unconfined,
     )
-    private val writes = UserWrites(SikolaWriter(gate), store, clock, Dispatchers.Unconfined)
+    private val writes = UserWrites(SikolaWriter(gate), store, clock, StoreTurn(), Dispatchers.Unconfined)
 
     override suspend fun send(request: HttpRequest): HttpReply {
         sent += request

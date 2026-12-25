@@ -38,7 +38,7 @@ private fun practiceAddress(name: String): String = setting(name).trimEnd('/').a
  * A browser session on the practice server, standing in for the phone's network. The core asks the campus address and
  * passes all its own checks; only here, after them, the address becomes the practice one, and back in the answers.
  */
-class PracticeSession(private val account: String, private val agent: String = "Sulo/2.0.0 (uji inti)") : HttpClient {
+class PracticeSession(private var account: String, private val agent: String = "Sulo/2.0.0 (uji inti)") : HttpClient {
     private val base = practiceAddress("SULO_UJI_SIKOLA")
     private var cookies: Map<String, String> = emptyMap()
     private val shared = newClient()
@@ -53,7 +53,8 @@ class PracticeSession(private val account: String, private val agent: String = "
     private fun newClient(): JavaClient =
         JavaClient.newBuilder().followRedirects(JavaClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(10)).version(JavaClient.Version.HTTP_1_1).build()
 
-    fun signIn(): PracticeSession {
+    fun signIn(student: String = account): PracticeSession {
+        account = student
         cookies = emptyMap()
         val form = plain("GET", "$base/login/index.php").body()
         val token = Regex("name=\"logintoken\" value=\"([^\"]+)\"").find(form)!!.groupValues[1]

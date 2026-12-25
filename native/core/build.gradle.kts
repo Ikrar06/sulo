@@ -38,8 +38,8 @@ val practiceTests = "**/practice/**"
 val jvmTest = tasks.named<Test>("jvmTest") { exclude(practiceTests) }
 tasks.register<Test>("practiceTest") {
     description = "Runs the core against the practice server named by SULO_UJI_SIKOLA."
-    testClassesDirs = files(jvmTest.map { it.testClassesDirs })
-    classpath = files(jvmTest.map { it.classpath })
+    testClassesDirs = jvmTest.get().testClassesDirs
+    classpath = jvmTest.get().classpath
     include(practiceTests)
     outputs.upToDateWhen { false }
     testLogging.showStandardStreams = true

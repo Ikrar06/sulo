@@ -10,6 +10,7 @@ import dev.ikrar.sulo.core.request.GateHost
 import dev.ikrar.sulo.core.request.SikolaGate
 import dev.ikrar.sulo.core.request.SikolaWriter
 import dev.ikrar.sulo.core.request.TestClock
+import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.support.MemoryStore
 import dev.ikrar.sulo.core.support.coreVectors
 import dev.ikrar.sulo.core.support.get
@@ -50,7 +51,7 @@ class UserWritesTest {
         val http = object : HttpClient {
             override suspend fun send(request: HttpRequest) = send(request)
         }
-        return UserWrites(SikolaWriter(SikolaGate(Scheduler(http, store, TestClock(), { 1.0 }), store, TestClock(), host)), store, TestClock())
+        return UserWrites(SikolaWriter(SikolaGate(Scheduler(http, store, TestClock(), { 1.0 }), store, TestClock(), host)), store, TestClock(), StoreTurn())
     }
 
     @Test
