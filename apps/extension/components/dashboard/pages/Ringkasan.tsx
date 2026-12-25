@@ -19,6 +19,7 @@ import { localParts } from '@sulo/core/reminders/zoned';
 import { attendanceScanAllowed } from '@sulo/core/remote/attendance-scan';
 import { dismissSipakamaseInvite, mkpkCardShown, showSipakamaseInvite } from '@sulo/core/sipakamase/invite';
 import type { Task } from '@sulo/core/types';
+import { nextTask } from '@sulo/core/view/task-list';
 import { krsOpen, namedTask, semesterBreak, todayCard, todayLead } from '@sulo/core/view/today-lead';
 import { importantDates, needsList, studyTiles, type Need } from '@sulo/core/view/today-parts';
 import { useDoneUndo } from '@sulo/ui/dashboard/done-undo';
@@ -34,6 +35,8 @@ import { Lead } from '../today/Lead';
 import { TodayLoading } from '../today/Loading';
 import { Needs, News } from '../today/Side';
 import { Study } from '../today/Study';
+import { useFileDrag } from '../submit/useFileDrag';
+import { useHandIn } from '../submit/useHandIn';
 import { ROWS_MAX, Tasks, type Row } from '../today/Tasks';
 import { useToday } from '../today/words';
 import type { PageProps } from '../types';
@@ -56,6 +59,17 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
   const open = useMemo(() => rows.filter((r) => r.status === 'pending').map((r) => r.task), [rows]);
   const days = useMemo(() => loadMap(open, calendar.kegiatan, now, timeZone), [open, calendar, now]);
   const courseOf = useMemo(() => new Map(items.map((i) => [i.task.eventId, i.courseName])), [items]);
+
+  // A file can be dropped right on the task it is for.
+  const handIn = useHandIn(data, actions, (sent) => nextTask(items, sent, now));
+  const drag = useFileDrag(
+    rows.some(handIn.takes),
+    (at) => {
+      const id = at.closest<HTMLElement>('.today-row[data-task]')?.dataset.task;
+      return id !== undefined && rows.some((r) => String(r.task.eventId) === id && handIn.takes(r)) ? id : null;
+    },
+    (id, files) => handIn.take(rows.find((r) => String(r.task.eventId) === id)!, files),
+  );
 
   // NEOSIA and the academic calendar.
   const meetings = useMemo(() => (neosiaOn ? linkedMeetings(classMeetings(snapshots), user.courses, data.neosia.courseMap) : []), [neosiaOn, snapshots, user.courses, data.neosia.courseMap]);
@@ -137,7 +151,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
       <div className={`today-columns ${arrived ?? ''}`}>
         <div className="today-column">
           {season === 'krs' && <Krs snapshots={snapshots} dataDate={neosiaDate} />}
-          {withTasks && <Tasks d={d} now={now} timeZone={timeZone} today={today} groups={groups} open={open.length} named={named !== null} days={days} done={done} countdown={prefs.dueFormat === 'countdown'} onOpen={actions.openTab} />}
+          {withTasks && <Tasks d={d} now={now} timeZone={timeZone} today={today} groups={groups} open={open.length} named={named !== null} days={days} done={done} countdown={prefs.dueFormat === 'countdown'} onOpen={actions.openTab} drop={drag.count > 0 ? { takes: handIn.takes, over: drag.over } : null} />}
           {(season !== 'teaching' || open.length <= FEW_TASKS) && <Dates dates={importantDates(calendar, today)} year={calendar.tahun_ajaran} />}
         </div>
         <div className="today-column" data-side="">
@@ -156,6 +170,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
         </div>
       </div>
       <FeedbackAskDialog store={local} now={now} onboarded={user.onboarding.completedAt != null} problem={banner !== undefined && banner !== 'syncing'} />
+      {handIn.node}
       {neosiaConnect.dialog}
       {sipakamaseConnect.dialog}
     </>

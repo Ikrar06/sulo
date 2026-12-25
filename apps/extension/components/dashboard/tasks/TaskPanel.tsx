@@ -2,11 +2,12 @@
 // student keeps about it. Everything written here stays in this browser.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CalendarPlusIcon, CheckIcon, ChevronLeftIcon, CloseIcon, EditIcon, ExternalIcon, MoreIcon, PlusIcon } from '@/components/kit/icons';
+import { CalendarPlusIcon, CheckIcon, ChevronLeftIcon, CloseIcon, EditIcon, ExternalIcon, MoreIcon, PlusIcon, UploadIcon } from '@/components/kit/icons';
 import { routeHash } from '@sulo/core/dashboard/routes';
 import { isFinishedItem, type TaskItem } from '@sulo/core/dashboard/tasks';
 import { countdownOrLate, formatAgo } from '@sulo/core/format/time';
 import type { DashMessages } from '@sulo/core/i18n/dashboard';
+import { submitWords } from '@sulo/core/i18n/ext2-submit';
 import type { ReminderSettings } from '@sulo/core/reminders/settings';
 import type { TaskGradeOutcome } from '@sulo/core/tasks/grade-service';
 import { formatGrade, gradeLine } from '@sulo/core/tasks/grade-view';
@@ -16,9 +17,10 @@ import type { UnixSeconds } from '@sulo/core/types';
 import { nextReminder } from '@sulo/core/view/task-reminder';
 import { momentLabel, spanLabel, taskFigures } from '@sulo/core/view/task-words';
 import { useTaskGrade } from '@sulo/ui/dashboard/task-grade';
-import { SubmitSection, type TaskSubmitActions } from '@sulo/ui/dashboard/task-submit';
 import { Private } from '@sulo/ui/private';
 import { timeZone } from '../data';
+import type { HandInGate } from '../submit/gate';
+import { CutOff, Limits } from '../submit/PanelNotes';
 import { CalendarMenu, canSnooze, MoreMenu, SnoozeMenu } from './TaskMenus';
 import { useTaskWords } from './words';
 
@@ -35,8 +37,9 @@ export interface PanelActions {
   onShowGrades: (shown: boolean) => void;
   /** Only for an assignment that can have a grade by now: one read, only when asked. */
   onGrade: ((cmid: number, again: boolean) => Promise<TaskGradeOutcome>) | null;
-  /** Only while the maintainer has the submit switch on. */
-  onSubmit: TaskSubmitActions | null;
+  /** Opens the file picker; null where Sulo cannot hand it in. */
+  onHandIn: (() => void) | null;
+  handIn: HandInGate;
 }
 
 export interface TaskPanelProps {
@@ -50,7 +53,7 @@ export interface TaskPanelProps {
 }
 
 export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, actions }: TaskPanelProps) {
-  const { m, w } = useTaskWords();
+  const { m, w, locale } = useTaskWords();
   const { task, status } = item;
   const own = isOwnTask(task);
   const figures = taskFigures(item, now, timeZone, m, w);
@@ -61,7 +64,7 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
   const cmid = task.cmId;
   const hasGrade = cmid !== null && (item.gradeRead !== null || actions.onGrade !== null);
   const steps = status === 'pending' || item.state.steps.length > 0;
-  const left = hasGrade || undated || waiting || (actions.onSubmit !== null && cmid !== null);
+  const left = hasGrade || undated || waiting;
 
   return (
     <article className="tasks-detail" aria-label={task.name}>
@@ -87,6 +90,11 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
             <EditIcon width={18} height={18} />
             {w.editTask}
           </button>
+        ) : actions.onHandIn ? (
+          <button type="button" className="kit-button" data-kind="main" onClick={actions.onHandIn}>
+            <UploadIcon width={18} height={18} />
+            {submitWords(locale).pick}
+          </button>
         ) : (
           <a className="kit-button" data-kind={status === 'pending' ? 'main' : undefined} href={task.url} target="_blank" rel="noopener noreferrer">
             <ExternalIcon />
@@ -105,6 +113,11 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
             }
           />
         )}
+        {actions.onHandIn && (
+          <a className="kit-button" data-round="" href={task.url} target="_blank" rel="noopener noreferrer" aria-label={w.openOnSikola} title={w.openOnSikola}>
+            <ExternalIcon />
+          </a>
+        )}
         {(!own || canSnooze(item, now, reminders)) && (
           <MoreMenu
             item={item}
@@ -120,6 +133,13 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
           />
         )}
       </div>
+
+      {actions.onHandIn && cmid !== null && (
+        <>
+          <Limits cmid={cmid} gate={actions.handIn} />
+          <CutOff cmid={cmid} url={task.url} gate={actions.handIn} />
+        </>
+      )}
 
       <div className="tasks-columns" data-two={(left && steps) || undefined}>
         {left && (
@@ -137,7 +157,6 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
                 <ReminderCard item={item} now={now} reminders={reminders} onSnooze={actions.onSnooze} />
               </Part>
             )}
-            {actions.onSubmit && cmid !== null && <SubmitSection cmid={cmid} url={task.url} d={d} actions={actions.onSubmit} />}
           </div>
         )}
         <div>

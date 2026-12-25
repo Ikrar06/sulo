@@ -94,3 +94,9 @@ export function taskList({ items, filter, courseId, query, lingering, now, timeZ
 export function firstPick(groups: readonly ListGroup[]): TaskItem | null {
   return (groups.find((g) => g.key !== 'overdue') ?? groups[0])?.items[0] ?? null;
 }
+
+/** What is due next once `sent` is handed in: the nearest deadline still ahead, and one that has passed only when nothing else waits. */
+export function nextTask(items: readonly TaskItem[], sent: TaskItem, now: UnixSeconds): TaskItem | null {
+  const waiting = items.filter((i) => i.status === 'pending' && i.task.eventId !== sent.task.eventId && i.task.dueAt !== null).sort((a, b) => a.task.dueAt! - b.task.dueAt!);
+  return waiting.find((i) => i.task.dueAt! >= now) ?? waiting[0] ?? null;
+}

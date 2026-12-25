@@ -13,6 +13,7 @@ import { countdownLabel } from '@sulo/core/format/countdown';
 import { calendarDaysBetween, countdownOrLate, formatDue } from '@sulo/core/format/time';
 import { formatDateKey } from '@sulo/core/calendar/countdown';
 import type { DashMessages } from '@sulo/core/i18n/dashboard';
+import { submitWords } from '@sulo/core/i18n/ext2-submit';
 import type { UnixSeconds } from '@sulo/core/types';
 import { DOTS_MAX, dueLabel, FULL_DAY, fullestDay } from '@sulo/core/view/today-parts';
 import type { useDoneUndo } from '@sulo/ui/dashboard/done-undo';
@@ -39,10 +40,13 @@ export interface TasksProps {
   done: ReturnType<typeof useDoneUndo>;
   countdown: boolean;
   onOpen: (url: string) => void;
+  /** While files are held over the page: which rows take them, and the one under the pointer. */
+  drop: { takes: (row: Row) => boolean; over: string | null } | null;
 }
 
-export function Tasks({ d, now, timeZone, today, groups, open, named, days, done, countdown, onOpen }: TasksProps) {
-  const { m, w, weekday } = useToday();
+export function Tasks({ d, now, timeZone, today, groups, open, named, days, done, countdown, onOpen, drop }: TasksProps) {
+  const { m, w, weekday, locale } = useToday();
+  const handIn = submitWords(locale);
   const list = useRef<HTMLUListElement>(null);
   useFlip(list);
   const shown = limitGroups(groups, ROWS_MAX);
@@ -52,7 +56,7 @@ export function Tasks({ d, now, timeZone, today, groups, open, named, days, done
   const note = open === 0 ? w.tasks.none : full ? w.tasks.openFull(open, `${weekday(full.dateKey)} ${formatDateKey(full.dateKey, m.intl, { day: 'numeric' })}`) : w.tasks.open(open);
 
   return (
-    <Section title={w.tasks.title} aside={note}>
+    <Section title={w.tasks.title} aside={drop ? <span className="drop-word">{handIn.dragToTask}</span> : note}>
       <Days days={days} today={today} d={d} />
       {rows.length === 0 && named ? null : rows.length === 0 ? (
         <div className="flex flex-col items-center px-4 pt-7 pb-3 text-center">
@@ -63,7 +67,7 @@ export function Tasks({ d, now, timeZone, today, groups, open, named, days, done
       ) : (
         <ul ref={list} className="mt-3.5">
           {rows.map((row) => (
-            <TaskRow key={row.task.eventId} row={row} d={d} now={now} timeZone={timeZone} done={done} countdown={countdown} onOpen={onOpen} />
+            <TaskRow key={row.task.eventId} row={row} d={d} now={now} timeZone={timeZone} done={done} countdown={countdown} onOpen={onOpen} drop={!drop ? undefined : !drop.takes(row) ? 'no' : drop.over === String(row.task.eventId) ? 'over' : 'yes'} />
           ))}
         </ul>
       )}
@@ -99,7 +103,7 @@ function Days({ days, today, d }: { days: readonly LoadDay[]; today: string; d: 
   );
 }
 
-function TaskRow({ row, d, now, timeZone, done, countdown, onOpen }: { row: Row } & Pick<TasksProps, 'd' | 'now' | 'timeZone' | 'done' | 'countdown' | 'onOpen'>) {
+function TaskRow({ row, d, now, timeZone, done, countdown, onOpen, drop }: { row: Row; drop: 'yes' | 'no' | 'over' | undefined } & Pick<TasksProps, 'd' | 'now' | 'timeZone' | 'done' | 'countdown' | 'onOpen'>) {
   const { m, locale, w } = useToday();
   const { task, dueAt } = row;
   const isDone = row.status === 'done';
@@ -108,7 +112,7 @@ function TaskRow({ row, d, now, timeZone, done, countdown, onOpen }: { row: Row 
   const withButton = dueAt !== null && !isDone;
   const tone = isDone || dueAt === null ? 'none' : dueAt < now ? 'late' : isToday(dueAt, now, timeZone) ? 'soon' : undefined;
   return (
-    <li data-flip-key={task.eventId} className={`today-row group ${done.collapsing.has(task.eventId) ? 'db-collapse' : ''}`}>
+    <li data-flip-key={task.eventId} data-drop={drop} data-task={task.eventId} className={`today-row group ${done.collapsing.has(task.eventId) ? 'db-collapse' : ''}`}>
       <TaskCheck checked={isDone} onChange={(v) => (v ? done.mark(task.eventId) : done.unmark(task.eventId))} label={`${isDone ? d.tugas.markUndone : d.tugas.markDone}: ${task.name}`} />
       <a href={routeHash('tugas', task.eventId)} className="today-row-main">
         <span className="min-w-0 flex-1">
@@ -118,9 +122,9 @@ function TaskRow({ row, d, now, timeZone, done, countdown, onOpen }: { row: Row 
           <span className="mt-0.5 block truncate text-[14.5px] leading-[18px] text-muted-foreground">{row.courseName}</span>
         </span>
         <span className={`today-row-time ${withButton ? FADES_FOR_CALENDAR : ''}`} data-tone={tone} title={dueAt === null ? undefined : formatDue(dueAt, locale, timeZone)}>
-          <span data-due-at={ticking ? dueAt : undefined} aria-label={ticking ? (countdownLabel((dueAt - now) * 1000, locale) ?? undefined) : undefined}>
+          {drop === 'over' ? <span className="drop-word">{submitWords(locale).dropHere}</span> : <span data-due-at={ticking ? dueAt : undefined} aria-label={ticking ? (countdownLabel((dueAt - now) * 1000, locale) ?? undefined) : undefined}>
             {time}
-          </span>
+          </span>}
         </span>
       </a>
       {withButton && (

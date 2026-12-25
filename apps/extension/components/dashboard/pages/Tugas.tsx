@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@sulo/ui/i18n';
 import { useToast } from '@sulo/ui/ui/toast';
 import { useDoneUndo } from '@sulo/ui/dashboard/done-undo';
-import type { TaskSubmitActions } from '@sulo/ui/dashboard/task-submit';
 import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@sulo/ui/ui/select';
 import { Bone } from '@/components/kit/Bone';
@@ -19,18 +18,17 @@ import { courseAlias } from '@sulo/core/courses/display-name';
 import { buildTaskItems, type TaskItem } from '@sulo/core/dashboard/tasks';
 import { formatAgo } from '@sulo/core/format/time';
 import { ext2Words } from '@sulo/core/i18n';
-import { writeAllowed } from '@sulo/core/moodle/write-calls';
-import { readRemoteConfig } from '@sulo/core/remote/remote-config';
 import type { CourseGradeOutcome, TaskGradeOutcome } from '@sulo/core/tasks/grade-service';
 import type { SweepResult } from '@sulo/core/tasks/grade-sweep';
 import { showsGradeCard } from '@sulo/core/tasks/grade-view';
 import { addStep, removeStep, setCustomDue, setNote, setSnooze, toggleStep, type TaskStateMap } from '@sulo/core/tasks/local-state';
-import { addOwnTask, isOwnTask, removeOwnTask, updateOwnTask } from '@sulo/core/tasks/own';
+import { addOwnTask, removeOwnTask, updateOwnTask } from '@sulo/core/tasks/own';
 import type { CourseId, UnixSeconds } from '@sulo/core/types';
-import { firstPick, taskList, type ListFilter } from '@sulo/core/view/task-list';
-import type { PrepareResult, SubmitResult } from '@sulo/core/write/submit';
-import { clearSubmitInterrupted, isSubmittableModule, MESSAGE_FILE_MAX_BYTES, submitInterrupted } from '@sulo/core/write/submit-current';
+import { firstPick, nextTask, taskList, type ListFilter } from '@sulo/core/view/task-list';
 import { local, timeZone } from '../data';
+import { DropPanel } from '../submit/DropPanel';
+import { useFileDrag } from '../submit/useFileDrag';
+import { useHandIn } from '../submit/useHandIn';
 import { HeaderNote, HeaderTools } from '../header-tools';
 import { ListLoading, PanelLoading } from '../tasks/Loading';
 import { OwnTaskDialog, PersonalDueDialog } from '../tasks/TaskDialogs';
@@ -40,15 +38,6 @@ import { useTaskWords } from '../tasks/words';
 import type { PageProps } from '../types';
 import '@/components/kit/kit.css';
 import '../tasks/tasks.css';
-
-/** The picked file as base64, for the runtime message (it carries JSON only). */
-const fileBase64 = (file: File): Promise<string> =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result).replace(/^data:[^,]*,/, ''));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
 
 const NO_ANSWER = { status: 'failed', reason: 'NO_ANSWER' } as const;
 
@@ -137,24 +126,20 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
   const anyGrade = groups.some((g) => g.items.some((i) => i.gradeRead !== null));
 
   // ---------- Handing in ----------
-  // Only while the maintainer has the submit switch on (owner decision 9 Dec 2026).
-  const [submitOn, setSubmitOn] = useState(false);
-  useEffect(() => {
-    void readRemoteConfig(local)
-      .then((c) => setSubmitOn(c !== null && writeAllowed(c, 'submit')))
-      .catch(() => setSubmitOn(false));
-  }, []);
-  const submitActions: TaskSubmitActions = {
-    prepare: async (cmid) => ((await actions.send({ type: 'task/submitPrepare', cmid })) as PrepareResult | null) ?? { kind: 'failed', why: 'no_answer' },
-    send: async (cmid, file) => {
-      const base64 = await fileBase64(file).catch(() => null);
-      if (base64 === null) return { kind: 'failed', why: 'read_file' };
-      return ((await actions.send({ type: 'task/submitFile', cmid, file: { name: file.name, type: file.type, base64 } })) as SubmitResult | null) ?? { kind: 'failed', why: 'no_answer' };
-    },
-    maxBytes: MESSAGE_FILE_MAX_BYTES,
-    interrupted: (cmid) => submitInterrupted(local, cmid),
-    dismissInterrupted: (cmid) => clearSubmitInterrupted(local, cmid),
+  const handIn = useHandIn(data, actions, (sent) => nextTask(items, sent, now));
+  /** Beside the list the panel must not go on to another task while one is being handed in. */
+  const stay = (item: TaskItem) => {
+    if (linked === null) location.replace(`#tugas/${item.task.eventId}`);
   };
+  const pickedTakes = picked !== null && handIn.takes(picked);
+  const drag = useFileDrag(
+    pickedTakes,
+    (at) => (at.closest('.tasks-panel') ? 'panel' : null),
+    (_, files) => {
+      stay(picked!);
+      handIn.take(picked!, files);
+    },
+  );
 
   // ---------- One task ----------
   const mark = (item: TaskItem, on: boolean) => {
@@ -179,7 +164,13 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
       onNote: (note) => state((map) => setNote(map, id, note)),
       onShowGrades: (gradesShown) => void actions.setPrefs({ gradesShown }),
       onGrade: showsGradeCard(task, item.status === 'done', now) ? async (cmid, again) => ((await actions.send({ type: 'task/grade', cmid, again })) as TaskGradeOutcome | null) ?? NO_ANSWER : null,
-      onSubmit: submitOn && !isOwnTask(task) && task.cmId !== null && isSubmittableModule(task.module) ? submitActions : null,
+      onHandIn: handIn.takes(item)
+        ? () => {
+            stay(item);
+            handIn.pick(item);
+          }
+        : null,
+      handIn: handIn.gate,
     };
   };
 
@@ -284,6 +275,7 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
         ) : picked ? (
           <div className={`tasks-panel ${arrived ?? ''}`}>
             <TaskPanel key={picked.task.eventId} item={picked} d={d} now={now} countdown={prefs.dueFormat === 'countdown'} reminders={prefs.reminders} gradesShown={prefs.gradesShown} actions={panelActions(picked)} />
+            {pickedTakes && drag.count > 0 && <DropPanel item={picked} count={drag.count} over={drag.over !== null} />}
           </div>
         ) : null}
 
@@ -301,6 +293,7 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
         )}
       </div>
 
+      {handIn.node}
       {dialog?.kind === 'own' && (
         <OwnTaskDialog
           editing={editing}
