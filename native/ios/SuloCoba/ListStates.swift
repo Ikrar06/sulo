@@ -67,7 +67,7 @@ struct ListSkeleton: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(TaskSkeleton.shared.groups.enumerated()), id: \.offset) { i, rows in
                         bone(104, 13).padding(.top, i == 0 ? 15.5 : 18.5).padding(.bottom, 4.5)
-                        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in line(row) }
+                        ForEach(Array(rows.enumerated()), id: \.offset) { _, row in TaskBone(row: row) }
                     }
                 }
                 .padding(.horizontal, edge)
@@ -77,21 +77,41 @@ struct ListSkeleton: View {
             .accessibilityLabel(Texts.shared.LOADING)
     }
 
-    private func line(_ row: SkeletonRow) -> some View {
+    private func bone(_ width: CGFloat, _ height: CGFloat) -> some View {
+        Bone(width: width, height: height, tone: Palette.bone, light: Palette.boneLight)
+    }
+}
+
+private struct TaskBone: View {
+    let row: SkeletonRow
+
+    var body: some View {
         HStack(spacing: 13) {
             bone(26, 26)
             VStack(alignment: .leading, spacing: 8.5) {
-                bone(CGFloat(row.name), 11.9)
-                bone(CGFloat(row.course), 10.1)
+                bone(CGFloat(row.name), 11.9, gives: true)
+                bone(CGFloat(row.course), 10.1, gives: true)
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
             bone(CGFloat(row.due), 10.4)
         }
         .frame(height: 54)
     }
 
-    private func bone(_ width: CGFloat, _ height: CGFloat) -> some View {
-        Bone(width: width, height: height, tone: Palette.bone, light: Palette.boneLight)
+    private func bone(_ width: CGFloat, _ height: CGFloat, gives: Bool = false) -> some View {
+        Bone(width: width, height: height, tone: Palette.bone, light: Palette.boneLight, gives: gives)
+    }
+}
+
+/// Only a few rows, for a page that shows more than tasks.
+struct TaskBones: View {
+    let rows: Int
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(TaskSkeleton.shared.groups.flatMap { $0 }.prefix(rows).enumerated()), id: \.offset) { _, row in TaskBone(row: row) }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -99,9 +119,9 @@ struct ListSkeleton: View {
 struct DetailBones: View {
     var body: some View {
         Palette.page
-            .overlay(alignment: .topLeading) {
-                ZStack(alignment: .topLeading) {
-                    ForEach(Array(DetailSkeleton.shared.bars.enumerated()), id: \.offset) { _, bar in
+            .overlay {
+                GeometryReader { space in
+                    ForEach(Array(DetailSkeleton.shared.bars(width: space.size.width).enumerated()), id: \.offset) { _, bar in
                         Bone(width: bar.width, height: bar.height, tone: Palette.bone, light: Palette.boneLight, radius: bar.radius)
                             .offset(x: bar.x, y: bar.y)
                     }
@@ -120,13 +140,16 @@ struct Bone: View {
     let light: Color
     /// Half the height when not given.
     var radius: CGFloat?
-    @Environment(\.accessibilityReduceMotion) private var still
+    /// Gets shorter where the column is thinner than drawn, instead of pushing the row out of it.
+    var gives = false
+    @Environment(\.still) private var still
     @State private var middle: CGFloat = -0.5
 
     var body: some View {
         RoundedRectangle(cornerRadius: radius ?? height / 2, style: .continuous)
             .fill(LinearGradient(colors: [tone, light, tone], startPoint: UnitPoint(x: middle - 0.5, y: 0.5), endPoint: UnitPoint(x: middle + 0.5, y: 0.5)))
-            .frame(width: width, height: height)
+            .frame(minWidth: gives ? 0 : width, maxWidth: width)
+            .frame(height: height)
             .onAppear {
                 guard !still else { return }
                 withAnimation(.linear(duration: 1.6).repeatForever(autoreverses: false)) { middle = 1.5 }

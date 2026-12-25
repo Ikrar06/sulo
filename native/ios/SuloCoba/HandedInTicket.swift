@@ -168,6 +168,7 @@ struct Ticket: View {
             Text(label).font(Face.of(15 * scale, .medium, .subheadline)).foregroundStyle(Palette.muted)
             Text(value).font(Face.of(15 * scale, .semibold, .subheadline)).tracking(-0.2).foregroundStyle(ink)
                 .multilineTextAlignment(.trailing)
+                .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .trailing)
         }
@@ -192,7 +193,7 @@ struct NextCard: View {
                 Image("clock-glass").resizable().frame(width: 46 * scale, height: 46 * scale).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(SubmitTexts.shared.NEXT).font(Face.of(13.5 * scale, .medium, .subheadline)).foregroundStyle(Palette.momentHint)
-                    Text(next.line).font(Face.of(16 * scale, .semibold, .body)).foregroundStyle(Palette.text)
+                    Text(next.line).font(Face.of(16 * scale, .semibold, .body)).foregroundStyle(Palette.text).lineLimit(2)
                         // Always as high as its words need. Without this it may be cut to one line, and while the card
                         // moves in it was: one line and two in turn, frame after frame.
                         .fixedSize(horizontal: false, vertical: true)

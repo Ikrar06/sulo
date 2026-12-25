@@ -101,7 +101,7 @@ private struct SheetRow: View {
 }
 
 /// Sulo only opens the subscription's address. The calendar app reads it, and asks before it adds anything.
-private struct AcademicSheet: View {
+struct AcademicSheet: View {
     let state: CalendarState
     @State private var chosen = AcademicFeed.lectures
     @Environment(\.dismiss) private var dismiss

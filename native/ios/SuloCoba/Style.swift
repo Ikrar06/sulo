@@ -46,6 +46,9 @@ enum Palette {
     static let sheetCard = pair(0xEDF2F9, 0x26365A)
     static let input = pair(0xEFF5FD, 0x26365A)
     static let grab = pair(0xCBD6E6, 0x4A5A7C)
+    /// The chosen task when files are shared to Sulo.
+    static let rowChosen = pair(0xE9F2FE, 0x1C3052)
+    static let radio = pair(0x2467D8, 0x6FA5FF)
     static let tick = pair(0x2467D8, 0x2F74EC)
     static let link = pair(0x2061CB, 0x8DB8FF)
     static let onTime = pair(0x0B6B40, 0x8DE4BB)
@@ -64,10 +67,42 @@ enum Palette {
     static let badInk = pair(0xA81C24, 0xFFB3AE)
     static let examGround = pair(0xFFE6E3, 0x4A2128)
     static let examInk = pair(0xA81E27, 0xFFB3AE)
+    static let cardGlass = pair(color(0xFFFFFF, 0.62), color(0x0E1A38, 0.40))
+    static let cardHint = pair(0x3F5B86, 0xEAF2FE)
+    static let softGlass = pair(color(0xFFFFFF, 0.82), color(0x08142D, 0.36))
+    static let skyTrack = pair(color(0xFFFFFF, 0.50), color(0xFFFFFF, 0.26))
+    static let dueGround = pair(0xFFEBE1, 0x4A2519)
+    static let dueInk = pair(0xAE3206, 0xFFBE9E)
+    static let tileFill = pair(0x2F74EC, 0x6FA8FF)
+    static let weekPast = pair(0x9CC6FB, 0x3C6FB4)
+    static let weekNow = pair(0x2467D8, 0x8EC0FF)
+    static let weekAhead = pair(0xE6EDF7, 0x24345A)
+    static let dayDot = pair(0xE8551C, 0xFF7A3D)
+    static let onChosenHint = pair(0xC3D0E6, 0x4A5A7C)
     static let nowGround = LinearGradient(colors: [pair(0xE4F0FF, 0x1C3052), pair(0xEFF6FF, 0x1C3052)], startPoint: .top, endPoint: .bottom)
+
+    /// The lines of a chart and under a row of grades.
+    static let rule = pair(0xE3EAF4, 0x24334F)
+    static let veil = pair(0xF3F7FD, 0x1C2A48)
+
+    static let markGround = pair(0xE4EDFB, 0x1D3563)
+    static let markInk = pair(0x1D55BE, 0xA9C8FF)
+
+    // The camera's screen, the same by day and by night.
+    static let lensGround = Color(color(0x2B3345))
+    static let lensDim = Color(color(0x0A1020, 0.62))
+    static let lensFrame = Color(color(0xFF7A3D))
+    static let lensRefused = Color(color(0xFF7A70))
+    static let lensRefusedInk = Color(color(0xFFB4B0))
+    static let lensHint = Color(color(0xCFDBEE))
+    static let lensGlass = Color.white.opacity(0.18)
+    static let lensInk = Color(color(0x0F2547))
+    static let scrim = Color(color(0x0A1836, 0.5))
 
     // The same in both looks.
     static let done = Color(color(0x138050))
+    /// A button that erases. White stands on it in both looks.
+    static let erase = Color(color(0xB9212A))
     static let toastText = Color(color(0xF1F5FE))
     static let toastAction = Color(color(0x9CC4FF))
     static let emberShade = Color(color(0xD43C08))
@@ -77,6 +112,8 @@ enum Palette {
     static let paperShade = Color(color(0x102C60))
     static let paperLine = Color(color(0xC9D8EC))
     static let dot = Color(color(0xF04E1E))
+    static let live = pair(0x12935A, 0x4AD991)
+    static let stepDone = Color(color(0x12935A))
     static let point = Color(color(0x2F74EC))
     static let due = Color(color(0xEA5418))
     static let starGold = Color(color(0xFFC13B))
@@ -91,6 +128,11 @@ enum Palette {
     static let avatar = down(0x3E7FE8, 0x1F57C2)
     static let paper = down(0xFFFFFF, 0xEAF1FB)
     static let tag = down(0xFF7E50, 0xEF4B2B)
+
+    static let sikola = down(0x6DB3FF, 0x2F74EC)
+    static let neosia = down(0xFF8A50, 0xE0450F)
+    static let sipakamase = down(0xA98BFF, 0x6C48E0)
+    static let icon = down(0x2F7BEA, 0x8CCBFF)
 
     /// The eight course tiles, the same in both looks. Teal and pink are flat in Figma.
     static func tile(_ color: CourseColor) -> LinearGradient {
@@ -120,6 +162,7 @@ enum Face {
     static let large = of(39, .semibold, .largeTitle)
     static let count = of(16, .medium, .body)
     static let title = of(27, .semibold, .title)
+    static let panelTitle = of(30, .semibold, .title)
     static let figure = of(21, .semibold, .title3)
     static let section = of(18, .semibold, .headline)
     static let heading = of(16, .semibold, .body)
@@ -146,10 +189,24 @@ enum Face {
     static let fact = of(15, .medium, .subheadline)
     static let mark = of(13.5, .semibold, .footnote)
     static let small = of(15, .semibold, .subheadline)
+    static let tileLabel = of(14, .medium, .subheadline)
+    static let tileValue = of(34, .semibold, .title)
+    static let tileUnit = of(17, .semibold, .body)
+    static let dayName = of(13.5, .medium, .footnote)
+    static let gradeHero = of(58, .semibold, .largeTitle)
+    static let youName = of(32, .semibold, .largeTitle)
+    static let pageTitle = of(28, .semibold, .title)
+    static let estimate = of(24, .semibold, .title2)
+    static let cardTitle = of(17, .semibold, .body)
+    static let pointChosen = of(17, .bold, .body)
+    static let axis = of(12.5, .medium, .caption)
+    static let rail = of(12, .medium, .caption)
     /// Inside fixed drawings, so these stay as drawn.
     static let tile = Font.custom("Instrument Sans", fixedSize: 15.5).weight(.semibold)
     static let tilePlain = Font.custom("Instrument Sans", fixedSize: 14.5).weight(.semibold)
     static let ringNumber = Font.custom("Instrument Sans", fixedSize: 13.5).weight(.semibold)
+    static let ringValue = Font.custom("Instrument Sans", fixedSize: 30).weight(.semibold)
+    static let ringUnit = Font.custom("Instrument Sans", fixedSize: 13.5).weight(.medium)
     static let avatar = Font.custom("Instrument Sans", fixedSize: 18).weight(.semibold)
     static let tag = Font.custom("Instrument Sans", fixedSize: 14).weight(.bold)
 }

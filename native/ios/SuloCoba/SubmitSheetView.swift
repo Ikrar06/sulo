@@ -49,6 +49,9 @@ private struct SubmitSheetView: View {
     /// What the picker gives comes beside the files that are there already.
     @State private var adding = false
     @State private var stopped = 0
+    /// The name being typed, without its ending.
+    @State private var typed = ""
+    @FocusState private var typing: Bool
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -64,7 +67,7 @@ private struct SubmitSheetView: View {
         }
         .task(id: sheet.stage) {
             guard sheet.stage == .sending else { return }
-            let hour = SkyMood.companion.at(now: Int64(Date().timeIntervalSince1970), dark: false)
+            let hour = submit.hour
             await submit.pictures.load(Way(hour: hour, wide: submit.wide, dark: scheme == .dark || hour == .night))
         }
         .onAppear { if sheet.stage == .problem { stopped += 1 } }
@@ -74,8 +77,10 @@ private struct SubmitSheetView: View {
 
     /// The files, and what there is to know about them.
     @ViewBuilder private var told: some View {
+        if let field = sheet.naming { nameEntry(field) }
         if !sheet.files.isEmpty { SheetFiles(submit: submit, sheet: sheet, onChange: { pick() }, onAdd: { pick(more: true) }) }
         switch sheet.stage {
+        case .naming: EmptyView()
         case .checking, .confirm:
             Arriving(loading: sheet.stage == .checking) { PointBones() } content: { Points(points: sheet.points) }
         default:
@@ -83,6 +88,37 @@ private struct SubmitSheetView: View {
                 Text(sheet.hint).font(Face.emptyHint).lineSpacing(3).foregroundStyle(Palette.muted)
                     .padding(.top, sheet.files.isEmpty ? 0 : 16)
             }
+        }
+        if !sheet.statement.isEmpty { Statement(words: sheet.statement, agreed: sheet.agreed) { submit.ask(.agree) } }
+    }
+
+    /// The ending stands beside the field: it cannot be typed over, because the lecturer's limits go by it.
+    private func nameEntry(_ field: NameField) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                TextField(SubmitTexts.shared.RENAME, text: $typed)
+                    .accessibilityLabel(SubmitTexts.shared.RENAME)
+                    .foregroundStyle(Palette.text)
+                    .tint(Palette.text)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .focused($typing)
+                    .onSubmit { submit.rename(typed) }
+                Text(field.ending).foregroundStyle(Palette.muted)
+            }
+            .font(Face.input)
+            .padding(.trailing, 16)
+            .fieldGround()
+            Text(submit.nameHint(typed)).font(Face.emptyHint).foregroundStyle(Palette.muted).padding(.leading, 2)
+        }
+        .onAppear {
+            typed = field.text
+            typing = true
+        }
+        // Everything is selected at first, so a new name can be typed straight over it.
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+            guard let entry = note.object as? UITextField else { return }
+            DispatchQueue.main.async { entry.selectAll(nil) }
         }
     }
 
@@ -97,7 +133,7 @@ private struct SubmitSheetView: View {
     @ViewBuilder
     private func draw(_ button: SubmitButton) -> some View {
         switch button.look {
-        case .ember: EmberButton(label: button.label) { act(button.ask) }
+        case .ember: EmberButton(label: button.label) { act(button.ask) }.disabled(!(button.ask == .name ? submit.nameReady(typed) : button.enabled))
         case .soft: SoftButton(label: button.label, icon: button.ask == .openSikola ? "external" : nil, ground: Palette.sheetCard) { act(button.ask) }
         default: PlainButton(label: button.label) { act(button.ask) }
         }
@@ -107,6 +143,7 @@ private struct SubmitSheetView: View {
         switch ask {
         case .pick: pick()
         case .openSikola: onSikola()
+        case .name: submit.rename(typed)
         default: submit.ask(ask)
         }
     }
@@ -127,6 +164,7 @@ private struct SheetFiles: View {
     let sheet: SubmitSheet
     let onChange: () -> Void
     let onAdd: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
     /// A list longer than this scrolls by itself, so the button to send stays in sight.
     private let rowsSeen = 3.5
 
@@ -146,7 +184,7 @@ private struct SheetFiles: View {
     private var rows: some View {
         VStack(spacing: 0) {
             ForEach(Array(sheet.files.enumerated()), id: \.offset) { i, line in
-                FileRow(file: line.file, boxed: sheet.boxed) {
+                FileRow(file: line.file, boxed: sheet.boxed, onRename: line.canRename ? { submit.startRename(line.place) } : nil) {
                     FileIcon(name: line.file.look.icon)
                         // On "Terkumpul" the file takes off from here, and is not left behind as well.
                         .onGeometryChange(for: CGPoint.self) { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) } action: {
@@ -203,9 +241,14 @@ private struct SheetFiles: View {
         Button(action: onAdd) {
             HStack(spacing: 15) {
                 Image("add").resizable().frame(width: 20, height: 20).foregroundStyle(Palette.link).frame(width: 44).accessibilityHidden(true)
-                Text(SubmitTexts.shared.ADD).font(Face.tab).foregroundStyle(Palette.link)
-                Spacer(minLength: 0)
-                Text(sheet.room).font(Face.caption).foregroundStyle(Palette.muted)
+                // Beside large words the hint would leave them no room.
+                let place = size.large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 15))
+                place {
+                    Text(SubmitTexts.shared.ADD).font(Face.tab).foregroundStyle(Palette.link)
+                    if !size.large { Spacer(minLength: 0) }
+                    if !sheet.room.isEmpty { Text(sheet.room).font(Face.caption).foregroundStyle(Palette.muted) }
+                }
+                if size.large { Spacer(minLength: 0) }
             }
             .padding(.horizontal, 16)
             .frame(maxWidth: .infinity, minHeight: 52)
@@ -218,22 +261,38 @@ private struct SheetFiles: View {
 private struct FileRow<Icon: View, End: View>: View {
     let file: TaskFile
     let boxed: Bool
+    let onRename: (() -> Void)?
     @ViewBuilder let icon: Icon
     @ViewBuilder let end: End
 
     var body: some View {
         HStack(spacing: 15) {
             icon
-            TwoLines(title: file.name, hint: [file.kind, file.size].filter { !$0.isEmpty }.joined(separator: ", "))
-                .lineLimit(2)
-                .truncationMode(.middle)
-                .padding(.vertical, 8)
-            Spacer(minLength: 0)
+            if let onRename {
+                Button(action: onRename) { words }.buttonStyle(PressStyle()).accessibilityHint(SubmitTexts.shared.RENAME)
+            } else {
+                words
+            }
             end
         }
         .padding(.leading, boxed ? 16 : 0)
         .padding(.trailing, boxed ? 6 : 0)
         .frame(maxWidth: .infinity, minHeight: boxed ? 72 : 44, alignment: .leading)
+    }
+
+    /// The whole of the words is the button; the pencil only shows that they can be changed.
+    private var words: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(file.name).font(Face.row).tracking(-0.3).foregroundStyle(Palette.text).lineLimit(2).truncationMode(.middle)
+                .multilineTextAlignment(.leading)
+            HStack(spacing: 7) {
+                Text([file.kind, file.size].filter { !$0.isEmpty }.joined(separator: ", ")).font(Face.caption).foregroundStyle(Palette.muted)
+                if onRename != nil { Image("edit").resizable().frame(width: 15, height: 15).foregroundStyle(Palette.link).accessibilityHidden(true) }
+            }
+        }
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(.rect)
     }
 }
 
@@ -265,6 +324,7 @@ private struct Points: View {
         case .onTime, .late: "clock"
         case .limits: "received"
         case .beside: "add"
+        case .locks: "lock"
         default: "info"
         }
     }
@@ -272,9 +332,42 @@ private struct Points: View {
     private func tone(_ kind: PointKind) -> Color {
         switch kind {
         case .late: Palette.late
-        case .graded: Palette.soon
+        case .graded, .locks: Palette.soon
         default: Palette.point
         }
+    }
+}
+
+/// SIKOLA's own words, ticked by the student and by nobody else.
+private struct Statement: View {
+    let words: String
+    let agreed: Bool
+    let onToggle: () -> Void
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack(alignment: .top, spacing: 12) {
+                let box = RoundedRectangle(cornerRadius: 7, style: .continuous)
+                box.fill(agreed ? Palette.tick : .clear)
+                    .overlay { box.strokeBorder(agreed ? Palette.tick : Palette.ring, lineWidth: 2) }
+                    .overlay { if agreed { Image("check").resizable().frame(width: 14, height: 14).foregroundStyle(.white) } }
+                    .frame(width: 22, height: 22)
+                Text(words).font(Face.emptyHint).lineSpacing(2).foregroundStyle(Palette.body)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 14)
+            .background(Palette.input, in: .rect(cornerRadius: 18, style: .continuous))
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 18)
+        .accessibilityLabel(words)
+        .accessibilityAddTraits(.isToggle)
+        .accessibilityValue(agreed ? "Dicentang" : "Belum dicentang")
+        .sensoryFeedback(.selection, trigger: agreed)
     }
 }
 
@@ -304,7 +397,7 @@ private struct PointBones: View {
 }
 
 /// In the main button's place while there is only waiting to do.
-private struct BusyButton: View {
+struct BusyButton: View {
     let label: String
 
     var body: some View {

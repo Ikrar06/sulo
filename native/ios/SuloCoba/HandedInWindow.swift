@@ -25,10 +25,10 @@ struct ReceiptCover: ViewModifier {
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .normal + 1
         window.backgroundColor = .clear
-        let hour = SkyMood.companion.at(now: Int64(Date().timeIntervalSince1970), dark: false)
+        let hour = submit.hour
         // The night looks the same in light mode, so its cards and words are the dark ones.
-        window.overrideUserInterfaceStyle = hour == .night ? .dark : .unspecified
-        let page = UIHostingController(rootView: HandedInView(submit: submit, receipt: receipt, hour: hour))
+        window.overrideUserInterfaceStyle = hour == .night ? .dark : SuloCobaApp.model.you.style
+        let page = UIHostingController(rootView: HandedInView(submit: submit, receipt: receipt, hour: hour).suloLook(SuloCobaApp.model.you))
         page.view.backgroundColor = .clear
         page.view.accessibilityViewIsModal = true
         window.rootViewController = page

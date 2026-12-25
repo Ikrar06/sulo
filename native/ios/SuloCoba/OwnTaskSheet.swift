@@ -74,7 +74,7 @@ struct OwnTaskSheet: View {
             }
         } label: {
             HStack(spacing: 12) {
-                Text(course.isEmpty ? Texts.shared.NO_COURSE : course).font(Face.input).foregroundStyle(Palette.text)
+                Text(course.isEmpty ? Texts.shared.NO_COURSE : course).font(Face.input).foregroundStyle(Palette.text).lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 Image("down").resizable().frame(width: 20, height: 20).foregroundStyle(Palette.muted)

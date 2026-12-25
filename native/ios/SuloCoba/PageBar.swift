@@ -1,16 +1,18 @@
 import SwiftUI
 
-/// Back and more over a page's sky. Once the sheet has covered the sky, the bar gets the page's own ground and its
+/// Back and one more button over a page's sky. Once the sheet has covered the sky, the bar gets the page's own ground and its
 /// name, so that the text scrolling by never runs through the clock and the buttons.
 struct PageBar: View {
     let title: String
     let more: String
+    var icon = "more"
     let covered: Bool
     let onBack: () -> Void
-    let onMore: () -> Void
+    /// Nil: only the way back.
+    let onMore: (() -> Void)?
 
     /// Below the status bar: the buttons with 7 above and below them.
-    static let height: CGFloat = 58
+    nonisolated static let height: CGFloat = 58
 
     var body: some View {
         HStack(spacing: 12) {
@@ -20,13 +22,16 @@ struct PageBar: View {
                 .frame(maxWidth: .infinity)
                 .opacity(covered ? 1 : 0)
                 .accessibilityHidden(true)
-            GlassButton(icon: "more", label: more, action: onMore)
+            if let onMore { GlassButton(icon: icon, label: more, action: onMore) } else { Color.clear.frame(width: 44, height: 44) }
         }
+        // Off the sky the bar has the page's own colours again.
+        .onSky(!covered)
         .padding(.leading, 24)
         .padding(.trailing, 20)
         .padding(.vertical, 7)
         .background { Palette.page.opacity(covered ? 1 : 0).ignoresSafeArea(edges: .top) }
         .animation(.easeOut(duration: 0.14), value: covered)
+        .coveringSky(covered)
     }
 }
 

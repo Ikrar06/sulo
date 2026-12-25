@@ -15,7 +15,7 @@ struct MonthPager: View {
     let model: CalendarModel
     let edge: CGFloat
     let size: GridSize
-    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.still) private var still
     /// Grows with the text size chosen in iOS.
     @ScaledMetric(relativeTo: .body) private var grown: CGFloat = 1
     @State private var shown: Int?
@@ -38,6 +38,8 @@ struct MonthPager: View {
             HStack(spacing: 0) {
                 ForEach(CalendarTexts.shared.weekdays, id: \.self) { name in
                     Text(name).font(size.headFace).foregroundStyle(Palette.muted).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity)
+                        // Seven names share one row, so they stop growing before they touch.
+                        .dynamicTypeSize(...DynamicTypeSize.xLarge)
                 }
             }
             .frame(height: size.head * grown, alignment: .top)

@@ -20,7 +20,10 @@ final class SubmitModel {
     @ObservationIgnored var window: UIWindow?
     /// Changes the page under "Terkumpul".
     @ObservationIgnored var onLeave: (String?) -> Void = { _ in }
-    @ObservationIgnored private let store: SubmitStore
+    @ObservationIgnored let store: SubmitStore
+    @ObservationIgnored private let clock: SuloClock
+    /// The sky the files fly through.
+    var hour: SkyMood { SkyMood.companion.at(now: clock.now(), dark: false) }
     @ObservationIgnored private var subscription: Subscription?
 
     struct Open: Identifiable {
@@ -38,6 +41,7 @@ final class SubmitModel {
         let play = SampleSend.companion.of(word: UserDefaults.standard.string(forKey: "kiriman"))
         let store = SubmitStore.companion.sample(tasks: tasks, clock: clock, play: play)
         self.store = store
+        self.clock = clock
         self.state = store.current()
         subscription = store.observe { [weak self] next in
             MainActor.assumeIsolated { self?.show(next) }
@@ -62,6 +66,11 @@ final class SubmitModel {
     func remove(_ place: Int) { store.remove(place: Int32(place)) }
     func ask(_ what: SubmitAsk) { store.ask(what: what) }
     func close() { store.close() }
+    func finish(_ taskId: String) { store.finish(taskId: taskId) }
+    func startRename(_ place: Int32) { store.startRename(place: place) }
+    func nameHint(_ text: String) -> String { store.nameHint(text: text) }
+    func nameReady(_ text: String) -> Bool { store.nameReady(text: text) }
+    func rename(_ text: String) { store.rename(text: text) }
     func resume(_ taskId: String) { store.resume(taskId: taskId) }
 
     /// It has faded out by itself already.

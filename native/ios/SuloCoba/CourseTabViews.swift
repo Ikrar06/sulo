@@ -16,7 +16,15 @@ struct CourseBody: View {
     let course: CourseDetail
     let onTask: (String) -> Void
     let onMissing: (String) -> Void
-    @State private var tab = CourseTab.materials
+    @State private var tab: CourseTab
+
+    init(model: TaskListModel, course: CourseDetail, first: CourseTab, onTask: @escaping (String) -> Void, onMissing: @escaping (String) -> Void) {
+        self.model = model
+        self.course = course
+        self.onTask = onTask
+        self.onMissing = onMissing
+        _tab = State(initialValue: first)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -27,7 +35,7 @@ struct CourseBody: View {
                 part(tasks.shows) { TasksTab(tasks: tasks, onToggle: model.toggle, onOpen: onTask) }
             case .attendance:
                 part(course.attendanceShows) {
-                    if let attendance = course.attendance { AttendanceTab(id: course.id, attendance: attendance, scanOn: model.study.state.scanOn, onMissing: onMissing) }
+                    if let attendance = course.attendance { AttendanceTab(id: course.id, attendance: attendance, scanOn: model.study.state.scanOn) }
                 }
             case .grades:
                 part(course.gradesShow) { if let grades = course.grades { GradesTab(grades: grades) } }
@@ -99,7 +107,7 @@ private struct MaterialsTab: View {
             Button { if file.end == .openPage { openOnSikola(file.link, onMissing) } else { onMissing("Membuka materi") } } label: {
                 HStack(spacing: 13) {
                     FileIcon(name: file.kind.icon).frame(width: 44, height: 44)
-                    RowWords(title: file.name, line: file.line, lines: 1)
+                    RowWords(title: file.name, line: file.line)
                 }
                 .frame(minHeight: 65)
                 .contentShape(.rect)
@@ -164,11 +172,10 @@ private struct AttendanceTab: View {
     let id: String
     let attendance: Attendance
     let scanOn: Bool
-    let onMissing: (String) -> Void
 
     var body: some View {
         AttendanceSummary(id: id, attendance: attendance)
-        if scanOn { ScanButtons(onMissing: onMissing).padding(.top, 16) }
+        if scanOn { ScanButtons(courseId: id).padding(.top, 16) }
         SectionLine(title: CourseTexts.shared.MEETINGS).padding(.top, 18).padding(.bottom, 4)
         ForEach(attendance.meetings, id: \.id) { meeting in
             HStack(spacing: 13) {
@@ -239,6 +246,7 @@ private struct TasksTab: View {
 private struct GradesTab: View {
     let grades: CourseGrades
     @State private var shown = false
+    @Environment(YouModel.self) private var you
 
     var body: some View {
         HStack(spacing: 12) {
@@ -259,6 +267,7 @@ private struct GradesTab: View {
         .frame(minHeight: 63)
         .background(Palette.card, in: .rect(cornerRadius: 22))
         .padding(.top, 16)
+        .onChange(of: you.opensGrades, initial: true) { shown = you.opensGrades }
         SectionLine(title: CourseTexts.shared.GRADES, end: grades.count).padding(.top, 18).padding(.bottom, 2)
         ForEach(Array(grades.rows.enumerated()), id: \.offset) { _, row in
             HStack(spacing: 13) {

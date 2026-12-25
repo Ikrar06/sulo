@@ -8,11 +8,13 @@ struct CalendarCalls {
     let toCourse: (String) -> Void
     let ask: (CalendarQuestion) -> Void
 
-    func open(_ row: TimedRow) {
-        switch row.opens {
-        case .task: toTask(row.target)
-        case .course: toCourse(row.target)
-        case .link: ask(.link(row.target))
+    func open(_ row: TimedRow) { open(row.opens, row.target) }
+
+    func open(_ opens: RowOpens, _ target: String) {
+        switch opens {
+        case .task: toTask(target)
+        case .course: toCourse(target)
+        case .link: ask(.link(target))
         default: break
         }
     }
@@ -48,16 +50,10 @@ struct CalendarScreen: View {
             }
         }
         .safeAreaInset(edge: .top, spacing: 0) {
-            VStack(spacing: 23) {
+            SkyHead(gap: 23) {
                 CalendarTitle(state: state, avatar: true, onAcademic: { calls.ask(.academic) }, onMissing: onMissing).padding(.leading, 24).padding(.trailing, 20)
+            } controls: {
                 CalendarControls(model: model).padding(.horizontal, 22)
-            }
-            .padding(.top, 11)
-            .background {
-                Palette.page
-                    .overlay { Color.clear.overlay { Image("SkyShort").resizable().scaledToFill() }.clipped() }
-                    .ignoresSafeArea(edges: .top)
-                    .accessibilityHidden(true)
             }
         }
         .background(Palette.page)
@@ -130,7 +126,7 @@ struct CalendarTitle: View {
         .overlay(alignment: .topTrailing) {
             HStack(spacing: 8) {
                 GlassButton(icon: "calendar-add", label: CalendarTexts.shared.ACADEMIC, action: onAcademic)
-                if avatar { Avatar(initial: "I") { onMissing("Halaman Kamu") } }
+                if avatar { YouAvatar() }
             }
         }
     }
@@ -141,11 +137,30 @@ private struct CalendarControls: View {
     @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
+        // With the largest letters both views no longer fit beside the arrows.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                views.frame(maxWidth: width == .regular ? 212 : .infinity)
+                if width == .regular { Spacer(minLength: 0) }
+                turns
+            }
+            VStack(spacing: 8) {
+                views
+                HStack(spacing: 8) {
+                    turns
+                    Spacer(minLength: 0)
+                }
+            }
+        }
+    }
+
+    private var views: some View {
         let views = CalendarView.entries
-        HStack(spacing: 8) {
-            SlidingTabs(labels: views.map { CalendarTexts.shared.label(view: $0) }, chosen: Int(model.state.view.ordinal)) { model.select(views[$0]) }
-                .frame(maxWidth: width == .regular ? 212 : .infinity)
-            if width == .regular { Spacer(minLength: 0) }
+        return SlidingTabs(labels: views.map { CalendarTexts.shared.label(view: $0) }, chosen: Int(model.state.view.ordinal)) { model.select(views[$0]) }
+    }
+
+    private var turns: some View {
+        Group {
             Button { model.goToday() } label: {
                 Text(CalendarTexts.shared.TODAY).font(Face.time).foregroundStyle(Palette.text)
                     .padding(.horizontal, 14)

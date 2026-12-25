@@ -96,10 +96,13 @@ extension MeetingStatus {
 
 /// The switch as drawn, a little larger than the system's own; the words beside it belong to the touch area.
 struct SuloSwitch: ToggleStyle {
+    /// Only the switch itself: its words stand beside it and lead somewhere of their own.
+    var bare = false
+
     func makeBody(configuration: Configuration) -> some View {
         Button { configuration.isOn.toggle() } label: {
             HStack(spacing: 13) {
-                configuration.label.frame(maxWidth: .infinity, alignment: .leading)
+                if !bare { configuration.label.frame(maxWidth: .infinity, alignment: .leading) }
                 Capsule().fill(configuration.isOn ? Palette.tick : Palette.switchOff)
                     .frame(width: 52, height: 32)
                     .overlay(alignment: configuration.isOn ? .trailing : .leading) {
@@ -123,9 +126,9 @@ struct SectionLine: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Text(title).font(Face.section).tracking(-0.4).foregroundStyle(Palette.text).accessibilityAddTraits(.isHeader)
+            Text(title).font(Face.section).tracking(-0.4).foregroundStyle(Palette.text).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
             Spacer(minLength: 0)
-            if !end.isEmpty { Text(end).font(Face.timeDone).foregroundStyle(Palette.muted) }
+            if !end.isEmpty { Text(end).font(Face.timeDone).foregroundStyle(Palette.muted).multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true) }
         }
     }
 }
@@ -147,19 +150,23 @@ struct RowWords: View {
     }
 }
 
+/// `courseId`: the course whose page they stand on; empty in the list, where the class going on is meant.
 struct ScanButtons: View {
-    let onMissing: (String) -> Void
+    var courseId = ""
+    @Environment(ScanModel.self) private var scan
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
-        HStack(spacing: 10) {
-            button(CourseTexts.shared.SCAN, "scan")
-            button(CourseTexts.shared.CODE, "code")
+        let row = size.large ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        row {
+            button(CourseTexts.shared.SCAN, "scan") { scan.scan(courseId) }
+            button(CourseTexts.shared.CODE, "code") { scan.code(courseId) }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private func button(_ label: String, _ icon: String) -> some View {
-        Button { onMissing(label) } label: {
+    private func button(_ label: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             HStack(spacing: 8) {
                 Image(icon).resizable().frame(width: 20, height: 20).accessibilityHidden(true)
                 Text(label).font(Face.row).tracking(-0.3)
@@ -178,13 +185,15 @@ struct EmptyWords<Action: View>: View {
     let art: String
     let title: String
     let hint: String
+    /// Narrower where the last line would hold a word or two alone.
+    var hintWidth: CGFloat = 300
     @ViewBuilder let action: Action
 
     var body: some View {
         VStack(spacing: 8) {
             Image(art).resizable().frame(width: 92, height: 92).accessibilityHidden(true)
             Text(title).font(Face.emptyTitle).tracking(-0.7).foregroundStyle(Palette.text).accessibilityAddTraits(.isHeader)
-            Text(hint).font(Face.emptyHint).lineSpacing(3).foregroundStyle(Palette.muted)
+            Text(hint).font(Face.emptyHint).lineSpacing(3).foregroundStyle(Palette.muted).frame(maxWidth: hintWidth)
             action
         }
         .multilineTextAlignment(.center)

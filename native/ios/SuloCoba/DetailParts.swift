@@ -3,12 +3,15 @@ import SwiftUI
 
 struct Facts: View {
     let task: TaskDetail
+    /// Kept free beside the name for the round button; the figures under it use the whole width.
+    var besideName: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(task.name).font(Face.title).tracking(-1.1).foregroundStyle(Palette.text)
                 .lineSpacing(-3)
                 .accessibilityAddTraits(.isHeader)
+                .padding(.trailing, besideName)
             Text(task.course).font(Face.count).foregroundStyle(Palette.muted).padding(.top, 6)
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 22) { figures }
@@ -54,6 +57,8 @@ struct TwoLines: View {
 
 struct Instructions: View {
     let task: TaskDetail
+    /// Beside another column its heading stands on the same line as the one there.
+    let wide: Bool
 
     var body: some View {
         if !task.instructions.isEmpty {
@@ -61,7 +66,7 @@ struct Instructions: View {
                 Heading(text: Texts.shared.INSTRUCTIONS)
                 Text(task.instructions).font(Face.body).lineSpacing(3.2).foregroundStyle(Palette.body)
             }
-            .padding(.top, 15)
+            .padding(.top, wide ? 18 : 15)
         }
     }
 }
@@ -138,6 +143,7 @@ struct CardSection: View {
 struct GradeCard: View {
     let grade: String
     @State private var shown = false
+    @Environment(YouModel.self) private var you
 
     var body: some View {
         InfoCard(button: shown ? Texts.shared.GRADE_HIDE : Texts.shared.GRADE_SHOW, action: { shown.toggle() }) {
@@ -155,7 +161,8 @@ struct GradeCard: View {
             }
         }
         .padding(.top, 18)
-        .onDisappear { shown = false }
+        .onChange(of: you.opensGrades, initial: true) { shown = you.opensGrades }
+        .onDisappear { shown = you.opensGrades }
     }
 }
 

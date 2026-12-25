@@ -20,7 +20,7 @@ struct DayRows: View {
         VStack(alignment: .leading, spacing: 0) {
             if day.empty, !emptyHint.isEmpty { nothing }
             ForEach(Array(day.timed.enumerated()), id: \.element.id) { i, row in
-                TimedLine(calls: calls, row: row, edge: edge, first: i == 0, last: i == day.timed.count - 1)
+                DayRow(calls: calls, row: row, edge: edge, first: i == 0, last: i == day.timed.count - 1)
             }
             ForEach(day.dated, id: \.id) { DatedLine(row: $0, edge: edge) }
             if let ahead = day.ahead {
@@ -46,58 +46,21 @@ struct DayRows: View {
     }
 }
 
-private struct TimedLine: View {
+private struct DayRow: View {
     let calls: CalendarCalls
     let row: TimedRow
     let edge: CGFloat
     let first: Bool
     let last: Bool
-    private let inset: CGFloat = 12
-    /// Grows with the words in it; the dot and the title keep their distance to it.
-    @ScaledMetric(relativeTo: .subheadline) private var time: CGFloat = 50
 
     var body: some View {
-        HStack(spacing: 0) {
-            Button { calls.open(row) } label: {
-                HStack(spacing: 0) {
-                    Text(row.time).font(Face.tab).foregroundStyle(Palette.text).lineLimit(1).frame(width: time, alignment: .leading)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(row.title).font(Face.row).tracking(-0.3).foregroundStyle(Palette.text).lineLimit(2)
-                        if !row.line.isEmpty { Text(row.line).font(Face.caption).foregroundStyle(Palette.muted).lineLimit(1) }
-                    }
-                    .multilineTextAlignment(.leading)
-                    .padding(.vertical, 6)
-                    .padding(.leading, 34)
-                    .padding(.trailing, 10)
-                    Spacer(minLength: 0)
-                    if row.now { Mark(label: CalendarTexts.shared.NOW, ground: Palette.tick, ink: .white) }
-                }
-                .frame(minHeight: 56)
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
+        TimedLine(clock: row.time, title: row.title, words: row.line, kind: row.kind, edge: edge, first: first, last: last, now: row.now) {
+            calls.open(row)
+        } inside: {
+            if row.now { Mark(label: CalendarTexts.shared.NOW, ground: Palette.tick, ink: .white) }
+        } beside: {
             if row.kind == .deadline { add }
         }
-        .padding(.horizontal, inset)
-        .background(alignment: .leading) { rail.padding(.leading, inset + time + 3) }
-        .background { if row.now { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.nowGround) } }
-        .padding(.horizontal, edge - inset)
-    }
-
-    /// The dot, 13 after the time, on the line that joins it to its neighbours.
-    private var rail: some View {
-        ZStack {
-            VStack(spacing: 0) {
-                Rectangle().fill(first ? .clear : Palette.dash)
-                Rectangle().fill(last ? .clear : Palette.dash)
-            }
-            .frame(width: 2)
-            Circle().fill(Palette.page).frame(width: 20, height: 20)
-            Circle().fill(row.kind == .deadline ? Palette.due : Palette.point).frame(width: 12, height: 12)
-        }
-        .frame(width: 20)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     /// 40 to look at, 44 to touch.
@@ -116,7 +79,82 @@ private struct TimedLine: View {
     }
 }
 
-private struct DatedLine: View {
+/// One moment on the line of a day: its time, its dot, its words, a mark `inside` the button and a button `beside` it.
+struct TimedLine<Inside: View, Beside: View>: View {
+    let clock: String
+    let title: String
+    let words: String
+    let kind: TimedKind
+    let edge: CGFloat
+    let first: Bool
+    let last: Bool
+    var now = false
+    let action: () -> Void
+    @ViewBuilder let inside: Inside
+    @ViewBuilder let beside: Beside
+    private let inset: CGFloat = 12
+    @Environment(\.dynamicTypeSize) private var size
+    /// Grows with the words in it; the dot and the title keep their distance to it.
+    @ScaledMetric(relativeTo: .subheadline) private var time: CGFloat = 50
+
+    init(
+        clock: String, title: String, words: String, kind: TimedKind, edge: CGFloat, first: Bool, last: Bool, now: Bool = false,
+        action: @escaping () -> Void, @ViewBuilder inside: () -> Inside, @ViewBuilder beside: () -> Beside
+    ) {
+        (self.clock, self.title, self.words, self.kind, self.edge) = (clock, title, words, kind, edge)
+        (self.first, self.last, self.now, self.action) = (first, last, now, action)
+        self.inside = inside()
+        self.beside = beside()
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button { action() } label: {
+                HStack(spacing: 0) {
+                    Text(clock).font(Face.tab).foregroundStyle(Palette.text).lineLimit(1).frame(width: time, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(title).font(Face.row).tracking(-0.3).foregroundStyle(Palette.text).lineLimit(2)
+                        if !words.isEmpty { Text(words).font(Face.caption).foregroundStyle(Palette.muted).lineLimit(size.large ? 2 : 1) }
+                        // Beside large words it would leave them no room.
+                        if size.large { inside.padding(.top, 5) }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .padding(.vertical, 6)
+                    .padding(.leading, 34)
+                    .padding(.trailing, 10)
+                    Spacer(minLength: 0)
+                    if !size.large { inside }
+                }
+                .frame(minHeight: 56)
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            beside
+        }
+        .padding(.horizontal, inset)
+        .background(alignment: .leading) { rail.padding(.leading, inset + time + 3) }
+        .background { if now { RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Palette.nowGround) } }
+        .padding(.horizontal, edge - inset)
+    }
+
+    /// The dot, 13 after the time, on the line that joins it to its neighbours.
+    private var rail: some View {
+        ZStack {
+            VStack(spacing: 0) {
+                Rectangle().fill(first ? .clear : Palette.dash)
+                Rectangle().fill(last ? .clear : Palette.dash)
+            }
+            .frame(width: 2)
+            Circle().fill(Palette.page).frame(width: 20, height: 20)
+            Circle().fill(kind == .deadline ? Palette.due : Palette.point).frame(width: 12, height: 12)
+        }
+        .frame(width: 20)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+struct DatedLine: View {
     let row: DatedRow
     let edge: CGFloat
 

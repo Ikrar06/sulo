@@ -1,12 +1,68 @@
+import Observation
 import SwiftUI
+import UIKit
 
 @main
-struct SuloCobaApp: App {
-    @State private var model = TaskListModel()
+final class SuloCobaApp: UIResponder, UIApplicationDelegate {
+    static let model = TaskListModel()
+}
 
-    var body: some Scene {
-        WindowGroup {
-            RootView(model: model)
+/// Named in Info.plist and not in code: the system remembers a scene's delegate across updates of the app, and asks only for new scenes.
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+    var window: UIWindow?
+    private var shared: ShareWindow?
+
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = SkyHost(model: SuloCobaApp.model)
+        window.makeKeyAndVisible()
+        self.window = window
+        shared = ShareWindow(model: SuloCobaApp.model, over: window)
+        SuloCobaApp.model.receive(options.urlContexts)
+        follow()
+    }
+
+    /// Light, dark or as the phone has it, for everything in the window at once.
+    private func follow() {
+        withObservationTracking { window?.overrideUserInterfaceStyle = SuloCobaApp.model.you.style } onChange: { [weak self] in
+            Task { @MainActor in self?.follow() }
+        }
+    }
+
+    /// Shared while Sulo was open already.
+    func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+        SuloCobaApp.model.receive(contexts)
+    }
+
+    /// Hours may have passed since the last look.
+    func sceneWillEnterForeground(_ scene: UIScene) {
+        SuloCobaApp.model.look()
+    }
+}
+
+/// Holds the whole app for one reason: SwiftUI cannot make the system's clock light on a night sky in light mode.
+private final class SkyHost: UIHostingController<RootView> {
+    private let sky: SkyModel
+
+    init(model: TaskListModel) {
+        sky = model.sky
+        super.init(rootView: RootView(model: model))
+        follow()
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("Not from a storyboard") }
+
+    override var childForStatusBarStyle: UIViewController? { nil }
+    override var preferredStatusBarStyle: UIStatusBarStyle { sky.lightClock ? .lightContent : .default }
+
+    private func follow() {
+        withObservationTracking { _ = sky.lightClock } onChange: { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.follow()
+                UIView.animate(withDuration: 0.14) { self.setNeedsStatusBarAppearanceUpdate() }
+            }
         }
     }
 }

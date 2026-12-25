@@ -6,6 +6,8 @@ struct TaskListScreen: View {
     let model: TaskListModel
     let onOpen: (String) -> Void
     let onMissing: (String) -> Void
+    @Environment(SkyModel.self) private var sky
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Group {
@@ -17,38 +19,35 @@ struct TaskListScreen: View {
         .background(Palette.page)
     }
 
-    /// The bar is lower than the title it replaces, so the sky goes behind the first results at its usual height.
-    private var search: some View {
-        VStack(spacing: 0) {
-            SearchBar(model: model).padding(.leading, 22).padding(.trailing, 26).padding(.top, 15).padding(.bottom, 12)
-            ListSpace(model: model, edge: 22, chosen: nil, listEnd: 90, emptyEnd: 111, onOpen: onOpen)
-        }
-        .background(alignment: .top) {
-            GeometryReader { space in
-                let top = space.safeAreaInsets.top
-                Image("SkyShort").resizable().scaledToFill()
-                    .frame(width: space.size.width, height: top + 141)
-                    .clipped()
-                    .offset(y: -top)
+    @ViewBuilder private var search: some View {
+        let results = ListSpace(model: model, edge: 22, chosen: nil, listEnd: 90, emptyEnd: 111, onOpen: onOpen)
+        if sky.night, scheme == .light {
+            VStack(spacing: 0) {
+                SkyHead(gap: 0) { SearchBar(model: model).padding(.leading, 22).padding(.trailing, 26).padding(.top, 4) } controls: {}
+                results
             }
-            .accessibilityHidden(true)
+        } else {
+            VStack(spacing: 0) {
+                SearchBar(model: model).onSky().padding(.leading, 22).padding(.trailing, 26).padding(.top, 15).padding(.bottom, 12)
+                results
+            }
+            // The bar is lower than the title it replaces, so the sky goes behind the first results at its usual height.
+            .background(alignment: .top) {
+                GeometryReader { space in
+                    let top = space.safeAreaInsets.top
+                    Sky(shape: .head).frame(height: top + 141).offset(y: -top)
+                }
+            }
         }
     }
 
     private var list: some View {
         ListSpace(model: model, edge: 22, chosen: nil, listEnd: 90, emptyEnd: 81, onOpen: onOpen)
             .safeAreaInset(edge: .top, spacing: 0) {
-                VStack(spacing: 17) {
+                SkyHead(gap: 17) {
                     ListTitle(state: model.state, avatar: true, onSearch: model.openSearch, onMissing: onMissing).padding(.leading, 24).padding(.trailing, 20)
+                } controls: {
                     Filters(model: model, edge: 22)
-                }
-                .padding(.top, 11)
-                .background {
-                    // The clear colour takes the size (status bar included); the picture only fills it.
-                    Color.clear
-                        .overlay { Image("SkyShort").resizable().scaledToFill() }
-                        .clipped()
-                        .ignoresSafeArea(edges: .top)
                 }
             }
     }
@@ -89,7 +88,7 @@ struct ListTitle: View {
             .foregroundStyle(Palette.text)
             Spacer(minLength: 0)
             GlassButton(icon: "search", label: Texts.shared.SEARCH, action: onSearch)
-            if avatar { Avatar(initial: "I") { onMissing("Halaman Kamu") } }
+            if avatar { YouAvatar() }
         }
     }
 }
@@ -146,13 +145,18 @@ private struct TaskRows: View {
         let state = model.state
         List {
             ForEach(Array(state.sections.enumerated()), id: \.element.group) { i, section in
-                Text(Texts.shared.title(group: section.group))
-                    .font(Face.section)
-                    .tracking(-0.4)
-                    .foregroundStyle(section.group == .overdue ? Palette.late : Palette.text)
+                HStack(spacing: 12) {
+                    Text(Texts.shared.title(group: section.group))
+                        .font(Face.section)
+                        .tracking(-0.4)
+                        .foregroundStyle(section.group == .overdue ? Palette.late : Palette.text)
+                        .fixedSize()
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                    if i == 0, !state.updated.isEmpty { Text(state.updated).font(Face.caption).foregroundStyle(Palette.muted).multilineTextAlignment(.trailing) }
+                }
                     .padding(.top, i == 0 ? 11 : 14)
-                    .padding(.leading, edge)
-                    .accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, edge)
                     .plainRow()
                 ForEach(section.rows, id: \.id) { row in
                     TaskRowView(row: row, edge: edge, chosen: row.id == chosen, onToggle: { model.toggle(row.id) }, onOpen: { onOpen(row.id) })

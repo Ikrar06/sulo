@@ -8,7 +8,7 @@ final class StateTests: XCTestCase {
     override func setUp() async throws { continueAfterFailure = false; await turn() }
 
     private func open(_ state: String) {
-        app.launchArguments = ["-keadaan", state]
+        app.launchArguments = ["-tempat", "tugas", "-keadaan", state]
         app.launch()
     }
 

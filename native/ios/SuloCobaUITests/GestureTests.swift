@@ -9,6 +9,7 @@ final class GestureTests: XCTestCase {
     override func setUp() async throws {
         continueAfterFailure = false
         await turn()
+        app.launchArguments = ["-tempat", "tugas"]
         app.launch()
         XCTAssertTrue(app.staticTexts[first].firstMatch.waitForExistence(timeout: 20))
     }

@@ -4,39 +4,15 @@ import SwiftUI
 /// "Tidak dipantau": the courses left out, each with a switch to bring it back.
 struct OthersScreen: View {
     let model: CourseModel
-    @Environment(\.dismiss) private var dismiss
 
-    var body: some View {
-        GeometryReader { space in
-            let top = space.safeAreaInsets.top
-            ScrollView {
-                Others(model: model)
-                    .padding(.horizontal, 22)
-                    .padding(.top, top + 75)
-                    .padding(.bottom, 24)
-                    .background(alignment: .top) {
-                        Color.clear
-                            .overlay { Image("SkyShort").resizable().scaledToFill() }
-                            .frame(height: top + 143)
-                            .clipped()
-                            .accessibilityHidden(true)
-                    }
-            }
-            .ignoresSafeArea(edges: .top)
-        }
-        .background(Palette.page)
-        .background(SwipeBack())
-        .overlay(alignment: .topLeading) {
-            GlassButton(icon: "back", label: "Kembali") { dismiss() }.padding(.leading, 24).padding(.top, 7)
-        }
-    }
+    var body: some View { HeadPage(title: CourseTexts.shared.OTHERS) { Others(model: model) } }
 }
 
 struct OthersPanel: View {
     let model: CourseModel
 
     var body: some View {
-        ScrollView { Others(model: model).padding(.horizontal, 32).padding(.vertical, 31) }.background(Palette.page)
+        SidePage { Others(model: model) }
     }
 }
 

@@ -104,11 +104,13 @@ private struct ButtonLabel: View {
     let icon: String?
     var scale: CGFloat = 1
     var height: CGFloat = 55
+    @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
         HStack(spacing: 8) {
             if let icon { Image(icon).resizable().frame(width: 20, height: 20).accessibilityHidden(true) }
-            Text(label).font(scale == 1 ? Face.button : Face.of(16.5 * scale, .semibold, .body))
+            // Two buttons side by side on a narrow phone: a little smaller reads better than a name broken in two.
+            Text(label).font(scale == 1 ? Face.button : Face.of(16.5 * scale, .semibold, .body)).lineLimit(size.large ? 2 : 1).minimumScaleFactor(0.75)
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: height * scale)
@@ -140,12 +142,15 @@ struct SoftButton: View {
     let label: String
     var icon: String?
     var ground = Palette.card
+    var ink = Palette.text
+    var scale: CGFloat = 1
+    var height: CGFloat = 55
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            ButtonLabel(label: label, icon: icon).foregroundStyle(Palette.text)
-                .background(ground, in: .rect(cornerRadius: 27.5))
+            ButtonLabel(label: label, icon: icon, scale: scale, height: height).foregroundStyle(ink)
+                .background(ground, in: .rect(cornerRadius: 27.5 * scale))
         }
         .buttonStyle(PressStyle())
     }

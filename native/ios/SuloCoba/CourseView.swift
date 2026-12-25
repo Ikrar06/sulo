@@ -5,6 +5,8 @@ import SwiftUI
 struct CourseScreen: View {
     let model: TaskListModel
     let id: String
+    /// What it opens on, when something led straight there.
+    var first = CourseTab.materials
     let onTask: (String) -> Void
     let onMissing: (String) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -24,7 +26,8 @@ struct CourseScreen: View {
                             .padding(.top, space.safeAreaInsets.top + 82)
                             .padding(.bottom, 10 + round)
                             .frame(maxWidth: .infinity, alignment: .leading)
-                            .background { Color.clear.overlay { Image("SkyDetail").resizable().scaledToFill() }.clipped().accessibilityHidden(true) }
+                            .onSky()
+                            .background { Sky(shape: .tall) }
                         page(course).coversSky(space.safeAreaInsets.top, $covered).padding(.top, -round)
                     }
                 }
@@ -42,7 +45,7 @@ struct CourseScreen: View {
 
     private func page(_ course: CourseDetail) -> some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: round, topTrailingRadius: round, style: .continuous)
-        return CourseBody(model: model, course: course, onTask: onTask, onMissing: onMissing)
+        return CourseBody(model: model, course: course, first: first, onTask: onTask, onMissing: onMissing)
             .padding(.horizontal, 22)
             .padding(.top, 20)
             .padding(.bottom, 24)
@@ -55,6 +58,7 @@ struct CourseScreen: View {
 struct CoursePanel: View {
     let model: TaskListModel
     let id: String
+    var first = CourseTab.materials
     let onTask: (String) -> Void
     let onMissing: (String) -> Void
     @State private var setting = false
@@ -64,7 +68,7 @@ struct CoursePanel: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 26) {
                     CourseHead(course: course).padding(.trailing, 60)
-                    CourseBody(model: model, course: course, onTask: onTask, onMissing: onMissing)
+                    CourseBody(model: model, course: course, first: first, onTask: onTask, onMissing: onMissing)
                 }
                 .padding(.horizontal, 32)
                 .padding(.top, 31)
@@ -85,9 +89,10 @@ private struct CourseHead: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(course.name).font(Face.course).tracking(-2).lineSpacing(-8)
+            let long = CutMiddleKt.isLongTitle(name: course.name)
+            Text(course.name).font(long ? Face.title : Face.course).tracking(long ? -1.1 : -2).lineSpacing(long ? 0 : -8)
                 // Figma sets the line as tall as the letters; the font asks for 8 points more.
-                .padding(.vertical, -4)
+                .padding(.vertical, long ? 0 : -4)
                 .accessibilityAddTraits(.isHeader)
             if !course.line.isEmpty { Text(course.line).font(Face.courseLine).padding(.top, 8) }
             if !course.lecturer.isEmpty { Text(course.lecturer).font(Face.fact).opacity(0.85).padding(.top, 2) }

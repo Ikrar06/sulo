@@ -1,4 +1,3 @@
-import Foundation
 import Observation
 import Shared
 
@@ -7,17 +6,25 @@ import Shared
 @Observable
 final class CalendarModel {
     private(set) var state: CalendarState
-    @ObservationIgnored private let store: CalendarStore
+    /// The first page reads the days from the same store.
+    @ObservationIgnored let store: CalendarStore
     @ObservationIgnored private var subscription: Subscription?
 
-    init(tasks: TaskListStore, courses: CourseStore, clock: SuloClock) {
-        let store = CalendarStore.companion.sample(tasks: tasks, courses: courses, clock: clock)
+    init(tasks: TaskListStore, courses: CourseStore, clock: SuloClock, start: SampleStart) {
+        let store = CalendarStore.companion.sample(tasks: tasks, courses: courses, clock: clock, start: start)
         self.store = store
         self.state = store.current()
         // The store lives on the main thread and calls back there.
         subscription = store.observe { [weak self] next in
             MainActor.assumeIsolated { self?.state = next }
         }
+    }
+
+    /// Opens a day in the month, when something led there.
+    func lookAt(_ key: String) {
+        guard !key.isEmpty else { return }
+        select(CalendarView.month)
+        choose(key)
     }
 
     func select(_ view: CalendarView) { store.select(view: view) }
@@ -36,11 +43,7 @@ final class CalendarModel {
 
     /// Looks again as the minutes pass: a class begins, a day ends.
     func watch() async {
-        while !Task.isCancelled {
-            store.look()
-            let second = Date().timeIntervalSince1970.truncatingRemainder(dividingBy: 60)
-            try? await Task.sleep(for: .seconds(60 - second))
-        }
+        await everyMinute { store.look() }
     }
 
     /// Returns when the refresh is over, because the system's spinner stays for as long as this runs.

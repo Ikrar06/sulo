@@ -6,27 +6,17 @@ struct CourseListScreen: View {
     let model: CourseModel
     let onOpen: (String) -> Void
     let onOthers: () -> Void
+    let onStudy: () -> Void
     let onMissing: (String) -> Void
 
     var body: some View {
-        CourseSpace(model: model, edge: 22, chosen: nil, othersChosen: false, onOpen: onOpen, onOthers: onOthers, onMissing: onMissing)
+        CourseSpace(model: model, edge: 22, chosen: nil, othersChosen: false, onOpen: onOpen, onOthers: onOthers, onStudy: onStudy, onMissing: onMissing)
             .safeAreaInset(edge: .top, spacing: 0) {
-                VStack(spacing: 23) {
+                // The buttons hang 11 under the sky; behind them the page's own colour hides the rows.
+                SkyHead(gap: model.state.scanOn ? 23 : 20, hang: model.state.scanOn ? 11 : 0) {
                     CourseListTitle(state: model.state, avatar: true, onMissing: onMissing).padding(.leading, 24).padding(.trailing, 20)
-                    if model.state.scanOn { ScanButtons(onMissing: onMissing).padding(.horizontal, 22) }
-                }
-                .padding(.top, 11)
-                .background {
-                    // The buttons hang 11 under the sky; behind them the page's own colour hides the rows.
-                    Palette.page
-                        .overlay {
-                            Color.clear
-                                .overlay { Image("SkyShort").resizable().scaledToFill() }
-                                .clipped()
-                                .padding(.bottom, model.state.scanOn ? 11 : 0)
-                        }
-                        .ignoresSafeArea(edges: .top)
-                        .accessibilityHidden(true)
+                } controls: {
+                    if model.state.scanOn { ScanButtons().padding(.horizontal, 22) }
                 }
             }
             .overlay(alignment: .bottom) { NoticeBar(words: model.state.notice, onUndo: nil).padding(.horizontal, 22).padding(.bottom, 14) }
@@ -41,12 +31,13 @@ struct CourseListPanel: View {
     let othersChosen: Bool
     let onOpen: (String) -> Void
     let onOthers: () -> Void
+    let onStudy: () -> Void
     let onMissing: (String) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            if model.state.scanOn { ScanButtons(onMissing: onMissing).padding(.horizontal, 24).padding(.top, 22) }
-            CourseSpace(model: model, edge: 24, chosen: chosen, othersChosen: othersChosen, onOpen: onOpen, onOthers: onOthers, onMissing: onMissing)
+            if model.state.scanOn { ScanButtons().padding(.horizontal, 24).padding(.top, 22) }
+            CourseSpace(model: model, edge: 24, chosen: chosen, othersChosen: othersChosen, onOpen: onOpen, onOthers: onOthers, onStudy: onStudy, onMissing: onMissing)
         }
         .overlay(alignment: .bottom) { NoticeBar(words: model.state.notice, onUndo: nil).padding(20) }
         .background(Palette.page)
@@ -68,7 +59,7 @@ struct CourseListTitle: View {
             }
             .foregroundStyle(Palette.text)
             Spacer(minLength: 0)
-            if avatar { Avatar(initial: "I") { onMissing("Halaman Kamu") } }
+            if avatar { YouAvatar() }
         }
     }
 }
@@ -81,6 +72,7 @@ private struct CourseSpace: View {
     let othersChosen: Bool
     let onOpen: (String) -> Void
     let onOthers: () -> Void
+    let onStudy: () -> Void
     let onMissing: (String) -> Void
 
     var body: some View {
@@ -142,7 +134,7 @@ private struct CourseSpace: View {
             Chevron()
         }
         .frame(minHeight: 65)
-        .asRow(edge, chosen: false) { onMissing(CourseTexts.shared.STUDY) }
+        .asRow(edge, chosen: false, action: onStudy)
     }
 }
 
@@ -166,7 +158,7 @@ private struct CourseRowView: View {
     }
 }
 
-private extension View {
+extension View {
     /// The whole width is touched; the row whose page stands beside the list has a grey ground.
     func asRow(_ edge: CGFloat, chosen: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {

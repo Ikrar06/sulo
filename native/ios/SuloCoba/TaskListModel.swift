@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import Shared
+import UIKit
 
 private final class PhoneClock: SuloClock {
     func now() -> Int64 { Int64(Date().timeIntervalSince1970) }
@@ -12,25 +13,60 @@ private final class PhoneClock: SuloClock {
 final class TaskListModel {
     private(set) var state: TaskListState
     let submit: SubmitModel
+    let share: ShareModel
     let study: CourseModel
     let calendar: CalendarModel
+    let news: NewsModel
+    let today: TodayModel
+    let grades: StudyModel
+    let scan: ScanModel
+    let sky: SkyModel
+    let you: YouModel
     @ObservationIgnored private let store: TaskListStore
     @ObservationIgnored private var subscription: Subscription?
 
     init() {
         // Started with "-keadaan kosong" the trial opens an empty list, and so on: see SampleStart.
         let start = SampleStart.companion.of(word: UserDefaults.standard.string(forKey: "keadaan"))
-        let clock = PhoneClock()
+        // "-jam 2026-11-16T13:48" starts at that moment.
+        let clock = SampleClock.shared.of(start: UserDefaults.standard.string(forKey: "jam"), real: PhoneClock())
         let store = TaskListStore.companion.sample(clock: clock, start: start)
         self.store = store
         self.state = store.current()
         self.submit = SubmitModel(tasks: store, clock: clock)
+        self.share = ShareModel(tasks: store, submit: submit.store, clock: clock)
         self.study = CourseModel(tasks: store, clock: clock, start: start)
-        self.calendar = CalendarModel(tasks: store, courses: study.store, clock: clock)
+        self.calendar = CalendarModel(tasks: store, courses: study.store, clock: clock, start: start)
+        self.news = NewsModel(tasks: store, courses: study.store, clock: clock, start: start)
+        // One cover: shown on one page, the grades are shown on the other too.
+        let cover = GradeCover()
+        self.today = TodayModel(tasks: store, courses: study.store, calendar: calendar.store, news: news.store, clock: clock, start: start, cover: cover)
+        self.grades = StudyModel(clock: clock, start: start, cover: cover)
+        self.scan = ScanModel(courses: study.store, calendar: calendar.store, clock: clock)
+        self.sky = SkyModel(clock: clock)
+        self.you = YouModel(stores: SuloStores(
+            tasks: store, courses: study.store, calendar: calendar.store, news: news.store, today: today.store, study: grades.store, cover: cover,
+            submit: submit.store, share: share.store
+        ), clock: clock, start: start)
         // The store lives on the main thread and calls back there.
         subscription = store.observe { [weak self] next in
             MainActor.assumeIsolated { self?.state = next }
         }
+    }
+
+    /// Back in view, or a minute later: every page tells how long ago SIKOLA was read.
+    func look() {
+        sky.look()
+        store.look()
+        today.look()
+        grades.look()
+        you.look()
+    }
+
+    /// Files from another app, through the share extension. A camera that is still open makes way.
+    func receive(_ urls: Set<UIOpenURLContext>) {
+        guard let url = urls.first?.url, share.receive(url) else { return }
+        if scan.state.camera != nil { scan.close() }
     }
 
     func select(_ filter: TaskFilter) { store.select(filter: filter) }

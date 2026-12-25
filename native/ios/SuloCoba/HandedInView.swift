@@ -12,7 +12,7 @@ struct HandedInView: View {
     @State private var clock: StageClock
     @State private var leaving = false
     @State private var missing: String?
-    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.still) private var still
     @Environment(\.colorScheme) private var scheme
 
     /// On an iPad the ticket is drawn 1.28 times as large, the mascot 1.65 times.

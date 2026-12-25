@@ -1,11 +1,11 @@
-"""The sounds of "Terkumpul", made from nothing: noise through moving filters, and soft bells. No one else's rights in them.
+"""The sounds of "Terkumpul" and "Presensi berhasil", made from nothing: noise through moving filters, and soft bells. No one else's rights in them.
 
-usage: python3 sounds/make.py    (needs ffmpeg; writes the .m4a files for iOS and the .ogg files for Android)
+usage: python3 sounds/make.py [beginning of a name …]    (needs ffmpeg; writes the .m4a files for iOS and the .ogg files for Android)
 
-Each cue is a file of its own, started by the moment it belongs to (`CelebrationCue` in the core): the picture slows down
+Each cue is a file of its own, started by the moment it belongs to (`CelebrationCue` and `ScanCue` in the core): the picture slows down
 when a phone cannot keep up, and one long recording would run ahead of it.
 """
-import array, math, pathlib, random, subprocess, tempfile, wave
+import array, math, pathlib, random, subprocess, sys, tempfile, wave
 R=48000; LEN=0; pi2=2*math.pi; LEVEL=.686
 HERE=pathlib.Path(__file__).resolve().parent.parent
 def smooth(a,b,x):
@@ -110,6 +110,38 @@ def cheer(dry,wet):
         m=(6,5.0397,8,6,7.5510,5.9932,8)[i]; at+=34+i*13+g.uniform(-9,9); side=g.uniform(-.95,.95)
         b=bell(D*m*.5,.6,.002,.2,.10+.012*i); dry.add(b,at,.046*(1-i/9),lambda t,p=side:p); wet.add(b,at,.09*(1-i/9))
 
+def scan_taken(dry,wet):
+    """The code is read and comes apart: two small bells upwards, and a little glass."""
+    for m,at,g in ((1,0,.17),(1.4983,95,.19)):
+        b=bell(D*m,1.0,.010,.35,.26); dry.add(b,at,g); wet.add(b,at,g*.8)
+    g=random.Random(7)
+    for i in range(5):
+        b=bell(D*(4,5.9932,5.0397,8,5.9932)[i]*.5,.5,.004,.1,.12); side=g.uniform(-.8,.8)
+        dry.add(b,130+62*i,.030*(1-i/7),lambda t,p=side:p); wet.add(b,130+62*i,.055*(1-i/7))
+
+def scan_lift(dry,wet):
+    """Up through the clouds: air, and one warm fifth that swells under it."""
+    air=rush(1.75,lambda t:240+1150*smooth(.05,.75,t)-650*smooth(.85,1.6,t),lambda t:smooth(0,.45,t)*(1-smooth(.7,1.7,t)),.75,61); dry.add(air,0,.20); wet.add(air,0,.18)
+    for m,side in ((.5,-.2),(.7492,.2),(1,0)):
+        o=[]
+        for k in range(int(1.8*R)):
+            t=k/R; f=D*m*(1-.03*(1-smooth(0,.5,t))); o.append((math.sin(pi2*f*t)+.4*math.sin(pi2*f*1.003*t))*smooth(0,.7,t)*(1-smooth(1.0,1.75,t))/1.4)
+        dry.add(o,0,.055,lambda t,p=side:p); wet.add(o,0,.07)
+
+def scan_done(dry,wet):
+    """Sulo is on the card: something soft gives, and a warm open chord. Then the badge, with the one note that was missing."""
+    def thud(low,drop,dec,secs):
+        ph=0; o=[]
+        for k in range(int(secs*R)):
+            t=k/R; ph+=pi2*(low+drop*math.exp(-t/.025))/R; o.append(math.sin(ph)*min(1,t/.005)*math.exp(-t/dec)*(1-smooth(secs*.6,secs,t)))
+        return o
+    dry.add(thud(140,95,.06,.26),0,.24)
+    for m,at,g,side in ((.5,0,.17,0),(1,26,.19,-.25),(1.4983,62,.17,.25)):
+        b=bell(D*m,2.2,.009,.4,.62); dry.add(b,at,g,lambda t,p=side:p); wet.add(b,at,g*.8)
+    dry.add(thud(190,70,.035,.16),430,.15)
+    for m,g,side in ((2,.17,.1),(2.5198,.11,-.2)):
+        b=bell(D*m,1.9,.007,.35,.50); dry.add(b,434,g,lambda t,p=side:p); wet.add(b,434,g)
+
 def room(x,combs,seed):
     o=[0.0]*LEN
     for d,g in combs:
@@ -138,4 +170,7 @@ def write(name,make,secs):
         for where,how in ((HERE/'ios/SuloCoba/Sounds'/f'{name}.m4a',('aac','112k')),(HERE/'android/src/main/res/raw'/f'{name}.ogg',('libopus','96k'))):
             subprocess.run(['ffmpeg','-v','error','-y','-i',raw,'-map_metadata','-1','-c:a',how[0],'-b:a',how[1],str(where)],check=True)
 
-for cue in (('sent_whoosh',whoosh,1.75),('sent_catch',catch,.8),('sent_peep',peep,.5),('sent_jump',jump,.75),('sent_land',land,2.3),('sent_cheer',cheer,2.6)): write(*cue)
+CUES=(('sent_whoosh',whoosh,1.75),('sent_catch',catch,.8),('sent_peep',peep,.5),('sent_jump',jump,.75),('sent_land',land,2.3),('sent_cheer',cheer,2.6),
+      ('scan_taken',scan_taken,1.5),('scan_lift',scan_lift,2.3),('scan_done',scan_done,2.9))
+for cue in CUES:
+    if cue[0].startswith(tuple(sys.argv[1:]) or ''): write(*cue)

@@ -25,11 +25,7 @@ struct TaskDetailScreen: View {
                 let sheetTop = space.safeAreaInsets.top + skyBelowBar
                 ScrollView {
                     ZStack(alignment: .top) {
-                        Color.clear
-                            .overlay { Image("SkyDetail").resizable().scaledToFill() }
-                            .frame(height: sheetTop + skyBehindSheet)
-                            .clipped()
-                            .accessibilityHidden(true)
+                        Sky(shape: .tall).frame(height: sheetTop + skyBehindSheet)
                         Papers(kind: task.file?.kind).frame(height: sheetTop)
                         page(task, parts).coversSky(space.safeAreaInsets.top, $covered).padding(.top, sheetTop)
                     }
@@ -92,23 +88,16 @@ struct TaskDetailPanel: View {
     @State private var picking = false
     @State private var picked: TaskAction?
 
-    /// Under this width the two columns would each be too thin to read.
-    private let twoColumns: CGFloat = 560
-
     var body: some View {
         if let task = model.detail(id) {
             let parts = DetailBlocks(model: model, task: task, wide: true, sheet: $sheet, picking: $picking, onMissing: onMissing)
             GeometryReader { space in
-                let inside = space.size.width - 64
+                let inside = space.size.width - 2 * DetailPanel.shared.EDGE
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
-                        Facts(task: task).padding(.trailing, 60)
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 12) { actions(task, parts) }
-                            VStack(alignment: .leading, spacing: 12) { actions(task, parts) }
-                        }
-                        .padding(.top, 21)
-                        if inside >= twoColumns { columns(parts, inside) } else { stacked(parts) }
+                        Facts(task: task, besideName: 60)
+                        actions(task, parts, inside).padding(.top, 21)
+                        if hasMine(task), inside >= DetailPanel.shared.TWO_COLUMNS { columns(parts, inside) } else { stacked(parts) }
                     }
                     .padding(.horizontal, 32)
                     .padding(.vertical, 24)
@@ -127,11 +116,15 @@ struct TaskDetailPanel: View {
         }
     }
 
-    /// 298 beside 342 on a landscape iPad, in the same proportion when there is less room.
+    /// A finished task has nothing of the student's own to put in the second column.
+    private func hasMine(_ task: TaskDetail) -> Bool {
+        task.personalDue != nil || task.reminder != nil || task.showsSteps || !task.explanation.isEmpty
+    }
+
+    /// Two equal columns, each right under its own button.
     private func columns(_ parts: DetailBlocks, _ inside: CGFloat) -> some View {
-        let left = (inside - 26) * 298 / 640
-        return HStack(alignment: .top, spacing: 26) {
-            VStack(alignment: .leading, spacing: 0) { parts.given; parts.note }.frame(width: left, alignment: .leading)
+        HStack(alignment: .top, spacing: DetailPanel.shared.GAP) {
+            VStack(alignment: .leading, spacing: 0) { parts.given; parts.note }.frame(width: DetailPanel.shared.column(inside: inside), alignment: .leading)
             VStack(alignment: .leading, spacing: 0) { parts.mine; parts.explanation }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.top, 2)
@@ -164,10 +157,15 @@ struct TaskDetailPanel: View {
             }
     }
 
-    @ViewBuilder
-    private func actions(_ task: TaskDetail, _ parts: DetailBlocks) -> some View {
-        if task.main != .onlyTick { parts.mainButton.frame(width: 320) }
-        SoftButton(label: Texts.shared.tick(done: task.done)) { model.toggle(task.id) }.frame(width: task.done ? 240 : 180)
+    /// Beside each other where every word fits, else under one another; always as wide as the cards below.
+    private func actions(_ task: TaskDetail, _ parts: DetailBlocks, _ inside: CGFloat) -> some View {
+        let count: Int32 = task.main == .onlyTick ? 1 : task.main == .finish ? 3 : 2
+        let panel = DetailPanel.shared
+        let row = panel.beside(inside: inside, buttons: count) ? AnyLayout(HStackLayout(spacing: panel.GAP)) : AnyLayout(VStackLayout(spacing: panel.STACKED_GAP))
+        return row {
+            parts.mainButton
+            SoftButton(label: Texts.shared.tick(done: task.done)) { model.toggle(task.id) }
+        }
     }
 }
 
@@ -194,10 +192,10 @@ struct DetailBlocks {
     /// From SIKOLA: the grade, the instructions and the files.
     @ViewBuilder var given: some View {
         if let grade = task.grade { GradeCard(grade: grade) }
-        Instructions(task: task)
+        Instructions(task: task, wide: wide)
         if let file = task.file { FileLine(title: Texts.shared.ATTACHMENT, file: file, line: Texts.shared.saved(file: file, wide: wide)) }
         ForEach(Array(task.handedInFiles.enumerated()), id: \.offset) { i, file in
-            FileLine(title: i == 0 ? Texts.shared.HANDED_IN : nil, file: file, line: Texts.shared.size(file: file))
+            FileLine(title: i == 0 ? task.filesTitle : nil, file: file, line: Texts.shared.size(file: file))
         }
         if task.grade != nil { CommentLine(action: toSikola) }
     }
@@ -223,6 +221,10 @@ struct DetailBlocks {
         let label = Texts.shared.main(action: task.main)
         switch task.main {
         case .submit: EmberButton(label: label, action: handIn).padding(.top, wide ? 0 : 26)
+        case .finish:
+            let gap: CGFloat = wide ? 0 : 26
+            EmberButton(label: label) { model.submit.finish(task.id) }.padding(.top, gap)
+            SoftButton(label: SubmitTexts.shared.ADD, icon: "add", action: handIn).padding(.top, wide ? 0 : 10)
         case .handInOnSikola: EmberButton(label: label, icon: "external", action: toSikola).padding(.top, wide ? 0 : 26)
         case .openOnSikola: SoftButton(label: label, icon: "external", action: toSikola).padding(.top, wide ? 0 : 26)
         default: EmptyView()

@@ -1,25 +1,31 @@
 import AVFoundation
 import Shared
 
-/// What is heard at "Terkumpul". Ambient: the silent switch silences it, and music that is playing goes on.
+/// What is heard at the great moments, each sound by the name of its file. Ambient: the silent switch silences it, and music that is playing goes on.
 @MainActor
 final class StageSound {
+    /// The student may want none of them.
+    static var on = true
     private var players: [String: AVAudioPlayer] = [:]
 
-    /// While the files are on their way: opened only when they are heard, they would hold up a frame.
-    func load() {
+    /// Ahead of time: opened only when they are heard, they would hold up a frame.
+    func load(_ files: [String]) {
         guard players.isEmpty else { return }
         try? AVAudioSession.sharedInstance().setCategory(.ambient, options: .mixWithOthers)
-        for cue in CelebrationCue.entries {
-            guard let url = Bundle.main.url(forResource: cue.file, withExtension: "m4a"), let player = try? AVAudioPlayer(contentsOf: url) else { continue }
+        for file in files {
+            guard let url = Bundle.main.url(forResource: file, withExtension: "m4a"), let player = try? AVAudioPlayer(contentsOf: url) else { continue }
             player.prepareToPlay()
-            players[cue.file] = player
+            players[file] = player
         }
     }
 
     @discardableResult
-    func play(_ cue: CelebrationCue) -> Bool {
-        players[cue.file]?.play() ?? false
+    func play(_ file: String) -> Bool {
+        guard Self.on, let player = players[file] else { return false }
+        // Hushed the last time, perhaps.
+        player.volume = 1
+        player.currentTime = 0
+        return player.play()
     }
 
     /// What is still sounding fades out; cut off it would click.

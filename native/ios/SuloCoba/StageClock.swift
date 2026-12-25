@@ -48,7 +48,7 @@ final class StageClock {
         guard !still else { return go(to: motion.REST_MS) }
         if StageTrial.films { return StageTrial.film(until: motion.LAND_MS + 3500) { self.go(to: $0) } }
         self.sound = sound
-        sound.load()
+        sound.load(CelebrationCue.entries.map(\.file))
         let link = CADisplayLink(target: Beat(self), selector: #selector(Beat.tick))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
@@ -65,7 +65,7 @@ final class StageClock {
         guard early else { return }
         go(to: motion.LAND_MS)
         sound?.hush()
-        sound?.play(.land)
+        sound?.play(CelebrationCue.land.file)
     }
 
     /// A frame that takes too long slows it down rather than tearing a hole in it.
@@ -76,7 +76,7 @@ final class StageClock {
         let before = ms
         go(to: ms + min((link.targetTimestamp - last) * 1000, Self.longestFrame) / slowness)
         guard !settled else { return }
-        for cue in CelebrationCue.companion.passed(from: before, to: ms, hides: hides) { trial.heard(cue, sound?.play(cue) == true, ms: ms) }
+        for cue in CelebrationCue.companion.passed(from: before, to: ms, hides: hides) { trial.heard(cue, sound?.play(cue.file) == true, ms: ms) }
     }
 
     private func go(to next: Double) {

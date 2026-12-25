@@ -42,7 +42,7 @@ struct FillOnce<Content: View>: View {
     @MainActor private static var filled: Set<String> { get { Filled.keys } set { Filled.keys = newValue } }
     private let key: String?
     private let content: (CGFloat) -> Content
-    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.still) private var still
     @State private var fill: CGFloat
 
     init(_ key: String?, @ViewBuilder content: @escaping (CGFloat) -> Content) {

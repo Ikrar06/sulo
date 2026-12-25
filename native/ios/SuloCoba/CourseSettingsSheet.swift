@@ -24,7 +24,7 @@ struct CourseSettingsSheet: View {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 6) {
                         Labelled(label: texts.NICKNAME) { field(course) }
-                        if !course.nickname.isEmpty { Text("Di SIKOLA: \(course.name)").font(Face.caption).foregroundStyle(Palette.muted) }
+                        if !course.nickname.isEmpty { Text("Di SIKOLA: \(course.name)").font(Face.caption).foregroundStyle(Palette.muted).lineLimit(2) }
                     }
                     Labelled(label: texts.COLOR) { swatches(course) }
                 }

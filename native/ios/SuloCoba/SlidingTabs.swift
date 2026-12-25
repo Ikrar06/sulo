@@ -6,13 +6,14 @@ struct SlidingTabs: View {
     let chosen: Int
     let onSelect: (Int) -> Void
     @Namespace private var places
-    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.still) private var still
 
     var body: some View {
         HStack(spacing: 0) {
             ForEach(labels.indices, id: \.self) { i in
                 Button { onSelect(i) } label: {
                     Text(labels[i]).font(Face.tab).lineLimit(1).minimumScaleFactor(0.7)
+                        .padding(.horizontal, 8)
                         .foregroundStyle(i == chosen ? Palette.text : Palette.muted)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .matchedGeometryEffect(id: i, in: places)

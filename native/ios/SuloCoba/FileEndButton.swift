@@ -65,7 +65,7 @@ struct FileEndButton: View {
 }
 
 private struct Ring: View {
-    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.still) private var still
     @State private var turned = false
 
     var body: some View {

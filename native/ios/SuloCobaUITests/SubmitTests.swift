@@ -11,7 +11,7 @@ final class SubmitTests: XCTestCase {
     }
 
     private func start(_ play: String, press: Bool = true) {
-        app.launchArguments = ["-kiriman", play]
+        app.launchArguments = ["-tempat", "tugas", "-kiriman", play]
         app.launch()
         let task = app.staticTexts["Laporan praktikum aliran pipa"].firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: 20))
@@ -44,6 +44,18 @@ final class SubmitTests: XCTestCase {
         app.buttons["Kembali ke Tugas"].tap()
         XCTAssertTrue(app.staticTexts["Tugas"].firstMatch.waitForExistence(timeout: 12))
         XCTAssertFalse(app.staticTexts["Terkumpul"].exists)
+    }
+
+    /// The wait between the tap and "Terkumpul": which file is on its way, and that SIKOLA is asked at the end.
+    func testWhatIsShownWhileItGoes() {
+        start("lima")
+        let send = app.buttons["Kirim ke SIKOLA"]
+        XCTAssertTrue(send.waitForExistence(timeout: 12))
+        send.tap()
+        XCTAssertTrue(app.staticTexts["Mengirim file 3 dari 5"].waitForExistence(timeout: 12))
+        keep("kumpul-mengirim")
+        if app.staticTexts["Memastikan sudah terkumpul"].waitForExistence(timeout: 12) { keep("kumpul-memastikan") }
+        XCTAssertTrue(app.staticTexts["Terkumpul"].waitForExistence(timeout: 20))
     }
 
     func testSeveralKindsGoTogether() {
@@ -87,10 +99,73 @@ final class SubmitTests: XCTestCase {
         XCTAssertTrue(app.buttons["Pilih file dan kumpulkan"].waitForExistence(timeout: 12))
     }
 
+    func testADraftIsHandedInWithTheSameTap() {
+        start("draf")
+        let send = app.buttons["Kirim ke SIKOLA"]
+        XCTAssertTrue(send.waitForExistence(timeout: 12))
+        XCTAssertTrue(app.buttons["Simpan draf dulu"].exists)
+        keep("kumpul-draf")
+        send.tap()
+        XCTAssertTrue(app.staticTexts["Terkumpul"].waitForExistence(timeout: 15))
+    }
+
+    func testWhatIsStillADraftIsNeverCalledArrived() {
+        start("masihdraf")
+        let send = app.buttons["Kirim ke SIKOLA"]
+        XCTAssertTrue(send.waitForExistence(timeout: 12))
+        send.tap()
+        XCTAssertTrue(app.staticTexts["Masih draf, belum terkirim"].waitForExistence(timeout: 15))
+        XCTAssertFalse(app.staticTexts["Terkumpul"].exists)
+        XCTAssertTrue(app.buttons["Kirim sekarang"].exists)
+        keep("kumpul-masih-draf")
+    }
+
+    func testTheStatementIsTickedFirst() {
+        start("pernyataan")
+        let send = app.buttons["Kirim ke SIKOLA"]
+        XCTAssertTrue(send.waitForExistence(timeout: 12))
+        XCTAssertFalse(send.isEnabled)
+        app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Tugas ini hasil kerjaku'")).firstMatch.tap()
+        XCTAssertTrue(send.isEnabled)
+        keep("kumpul-pernyataan")
+    }
+
+    func testAFileGetsAnotherName() {
+        start("nama")
+        XCTAssertTrue(app.staticTexts["Nama filenya perlu diganti"].waitForExistence(timeout: 12))
+        app.buttons["Ganti nama"].firstMatch.tap()
+        let field = app.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 12))
+        XCTAssertFalse(app.buttons["Pakai nama ini"].isEnabled)
+        Thread.sleep(forTimeInterval: 1)
+        keep("kumpul-ganti-nama")
+        // Everything is selected, so typing replaces it.
+        app.typeText("laporan-revisi")
+        XCTAssertTrue(app.buttons["Pakai nama ini"].isEnabled)
+        app.buttons["Pakai nama ini"].tap()
+        XCTAssertTrue(app.staticTexts["Kumpulkan file ini?"].waitForExistence(timeout: 12))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'laporan-revisi.pdf'")).firstMatch.waitForExistence(timeout: 12))
+        keep("kumpul-nama-baru")
+    }
+
+    func testADraftMadeOnSikola() {
+        app.launchArguments = ["-tempat", "tugas"]
+        app.launch()
+        let task = app.staticTexts["Laporan survei topografi"].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 20))
+        task.tap()
+        XCTAssertTrue(app.staticTexts["Masih draf di SIKOLA"].waitForExistence(timeout: 12))
+        Thread.sleep(forTimeInterval: 1)
+        keep("rincian-draf")
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["Kirim draf ini"].waitForExistence(timeout: 12))
+        keep("rincian-draf-bawah")
+    }
+
     /// Only for making a recording: "-lambat 6" stretches every moment, and nothing is touched on the way.
     func testFilmTheArrival() throws {
         guard let slow = ProcessInfo.processInfo.environment["SULO_LAMBAT"] else { throw XCTSkip("Hanya untuk merekam") }
-        app.launchArguments = ["-kiriman", ProcessInfo.processInfo.environment["SULO_KIRIMAN"] ?? "lima", "-lambat", slow]
+        app.launchArguments = ["-tempat", "tugas", "-kiriman", ProcessInfo.processInfo.environment["SULO_KIRIMAN"] ?? "lima", "-lambat", slow]
         if let way = ProcessInfo.processInfo.environment["SULO_CARA"] { app.launchArguments += ["-\(way)", "YES"] }
         app.launch()
         let task = app.staticTexts["Laporan praktikum aliran pipa"].firstMatch

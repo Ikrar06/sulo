@@ -9,6 +9,11 @@ struct TaskRowView: View {
     let chosen: Bool
     let onToggle: () -> Void
     let onOpen: () -> Void
+    @Environment(\.dynamicTypeSize) private var size
+    @Environment(\.horizontalSizeClass) private var width
+
+    /// Beside the open task the list is narrow, and large letters need the whole of it for the name.
+    private var under: Bool { size.large && width == .regular }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -25,9 +30,10 @@ struct TaskRowView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(row.name).font(Face.row).tracking(-0.3).foregroundStyle(Palette.text).lineLimit(2)
                         Text(row.course).font(Face.caption).foregroundStyle(Palette.muted).lineLimit(1)
+                        if under { due }
                     }
                     Spacer(minLength: 0)
-                    Text(row.due).font(row.done ? Face.timeDone : Face.time).foregroundStyle(dueColor)
+                    if !under { due }
                 }
                 .padding(.leading, 4)
                 .padding(.trailing, edge)
@@ -47,6 +53,10 @@ struct TaskRowView: View {
             Button(row.done ? "Belum" : "Selesai", action: onToggle).tint(Palette.done)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: row.done)
+    }
+
+    private var due: some View {
+        Text(row.due).font(row.done ? Face.timeDone : Face.time).foregroundStyle(dueColor)
     }
 
     private var dueColor: Color {

@@ -24,7 +24,7 @@ struct Way: Equatable {
 
     fileprivate var sky: String {
         guard wide, hour == .noon else { return "Sky" + shape + name }
-        return dark ? "SkyTopWideNoonDark" : "SkyWide"
+        return dark ? "SkyTopWideNoonDark" : "SkyWideNoon"
     }
 
     /// Under it on the way up: a deck of cloud, and the sky the files set off from.
@@ -76,9 +76,28 @@ final class WayPictures {
     }
 }
 
+/// Who tells how far the way up has come.
+@MainActor
+protocol ClimbClock: AnyObject {
+    /// A moment of `CelebrationMotion`.
+    var climb: Double { get }
+    /// The world still comes down.
+    var rises: Bool { get }
+    /// How much of the sky shows.
+    var shown: Double { get }
+    /// Something went out of sight at the top and leaves a glint there.
+    var glints: Bool { get }
+}
+
+extension StageClock: ClimbClock {
+    var climb: Double { ms }
+    var shown: Double { rises ? motion.sky(ms: ms) : 1 }
+    var glints: Bool { true }
+}
+
 /// The sky, the way up to it, the wind, and the glint the files leave where they went out of sight.
 struct SkyClimb: View {
-    let clock: StageClock
+    let clock: any ClimbClock
     let pictures: WayPictures
     let way: Way
     let size: CGSize
@@ -87,14 +106,14 @@ struct SkyClimb: View {
     var body: some View {
         let rises = clock.rises
         // Once it has come down it is one still picture.
-        let ms = rises ? clock.ms : motion.REST_MS
+        let ms = rises ? clock.climb : motion.REST_MS
         ZStack(alignment: .topLeading) {
             climb(pictures.pictures(way, rises: rises), motion.skies(ms: ms).map(\.doubleValue))
             if rises { Wind(clock: clock, top: top) }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipped()
-        .opacity(motion.sky(ms: ms))
+        .opacity(clock.shown)
         .accessibilityHidden(true)
         .allowsHitTesting(false)
     }
@@ -115,11 +134,12 @@ struct SkyClimb: View {
 }
 
 private struct Wind: View {
-    let clock: StageClock
+    let clock: any ClimbClock
     let top: CGFloat
 
     var body: some View {
-        let ms = clock.ms
+        let ms = clock.climb
+        let glints = clock.glints
         Canvas { context, size in
             for wind in TakeOff.shared.wind(ms: ms) {
                 let x = wind.x * size.width
@@ -134,6 +154,7 @@ private struct Wind: View {
                 }
                 context.fill(streak, with: .color(.white.opacity(0.85 * wind.strength)))
             }
+            guard glints else { return }
             let glint = Spark(x: 0, y: 0, size: 64 * TakeOff.shared.glint(ms: ms), turn: TakeOff.shared.glintTurn(ms: ms), shown: 1, tone: .white)
             context.stars([glint], origin: CGPoint(x: size.width / 2 + 14, y: top + 44), unit: 1)
         }
