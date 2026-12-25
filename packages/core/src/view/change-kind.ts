@@ -3,7 +3,7 @@
 import { isNewTaskActivity } from '../radar/task-modules';
 import type { Change } from '../types';
 
-export type ChangePicture = 'grade' | 'task' | 'material' | 'announcement' | 'other';
+export type ChangePicture = 'grade' | 'task' | 'time' | 'material' | 'announcement' | 'other';
 
 export function changePicture(change: Change): ChangePicture {
   switch (change.kind) {
@@ -11,8 +11,9 @@ export function changePicture(change: Change): ChangePicture {
     case 'neosia_grade':
       return 'grade';
     case 'task_added':
-    case 'due_changed':
       return 'task';
+    case 'due_changed':
+      return 'time';
     case 'added':
     case 'shown':
       return isNewTaskActivity(change) ? 'task' : 'material';

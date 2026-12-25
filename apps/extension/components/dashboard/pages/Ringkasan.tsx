@@ -6,6 +6,7 @@ import { useMemo } from 'react';
 import { currentWeek } from '@sulo/core/calendar/current-week';
 import { loadMap } from '@sulo/core/dashboard/load-map';
 import { groupOverview, withNext } from '@sulo/core/dashboard/overview';
+import { activeCourseIds } from '@sulo/core/courses/active-score';
 import { buildTaskItems } from '@sulo/core/dashboard/tasks';
 import { summarizeSipakamase } from '@sulo/core/mkpk/sipakamase-summary';
 import { mkpkProgress } from '@sulo/core/mkpk/progress';
@@ -170,7 +171,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
             onConnectSipakamase={sipakamaseConnect.start}
             onLaterSipakamase={() => void dismissSipakamaseInvite(local, now)}
           />
-          <News updates={data.view.updates} courseNames={data.view.courseNames} timeZone={timeZone} />
+          <News updates={data.view.updates} facts={{ tasks: items, followed: activeCourseIds(user.courses), courseNames: data.view.courseNames, now, timeZone }} />
           {!withTasks && <p className="text-[14.5px] leading-[18px] text-muted-foreground">{pause ? w.tasks.noneInBreak : w.tasks.none}</p>}
         </div>
       </div>

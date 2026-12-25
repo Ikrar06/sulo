@@ -6,11 +6,12 @@ import { CloseIcon } from '@/components/kit/icons';
 import { MiddleText } from '@/components/kit/MiddleText';
 import { Section, SectionLink } from '@/components/kit/Section';
 import { routeHash } from '@sulo/core/dashboard/routes';
+import { newsWords } from '@sulo/core/i18n/ext2-news';
 import { NEOSIA_HOME } from '@sulo/core/links';
-import { describeChange } from '@sulo/core/radar/describe';
 import type { ChangeLogEntry } from '@sulo/core/types';
-import { changePicture, type ChangePicture } from '@sulo/core/view/change-kind';
+import { newsRow, type NewsFacts } from '@sulo/core/view/news-page';
 import type { Need } from '@sulo/core/view/today-parts';
+import { NEWS_PICTURE } from '../news/NewsLine';
 import { useToday } from './words';
 
 type Target = { href: string; outside?: boolean } | { onClick: () => void };
@@ -72,26 +73,20 @@ export function Needs({ needs, neosiaDate, sipakamaseDate, onConnectNeosia, onLa
   );
 }
 
-const PICTURE: Record<ChangePicture, GlassName> = { grade: 'grade', task: 'task', material: 'material', announcement: 'announcement', other: 'reminder' };
 /** The newest two not read yet; everything is on Kabar. */
 const NEWS_MAX = 2;
 
-export function News({ updates, courseNames, timeZone }: { updates: readonly ChangeLogEntry[]; courseNames: Readonly<Record<string, string>>; timeZone: string }) {
-  const { w, m } = useToday();
+export function News({ updates, facts }: { updates: readonly ChangeLogEntry[]; facts: Omit<NewsFacts, 'm' | 'w'> }) {
+  const { w, m, locale } = useToday();
   const unread = updates.filter((u) => !u.seen).slice(0, NEWS_MAX);
   if (unread.length === 0) return null;
   return (
     <Section title={w.news.title} aside={<SectionLink href={routeHash('kabar')}>{w.tasks.all}</SectionLink>}>
       <ul className="mt-2">
-        {unread.map(({ id, change }) => (
-          <PictureRow
-            key={id}
-            icon={PICTURE[changePicture(change)]}
-            title={describeChange(change, timeZone, m)}
-            line={(change.courseId !== null && courseNames[String(change.courseId)]) || (change.kind === 'neosia_grade' ? 'NEOSIA' : 'SIKOLA')}
-            to={{ href: routeHash('kabar') }}
-          />
-        ))}
+        {unread.map((entry) => {
+          const row = newsRow(entry, { ...facts, m, w: newsWords(locale) });
+          return <PictureRow key={row.id} icon={NEWS_PICTURE[row.picture]} title={row.title} line={row.line} to={{ href: routeHash('kabar') }} />;
+        })}
       </ul>
     </Section>
   );

@@ -190,6 +190,7 @@ describe('pictures of changes', () => {
   it('has one for every kind', () => {
     const note = { subject: 's' } as never;
     expect(changePicture({ kind: 'neosia_grade', courseId: null, key: 'k', name: 'n' })).toBe('grade');
+    expect(changePicture({ kind: 'due_changed', courseId: 1 } as Change)).toBe('time');
     expect(changePicture({ kind: 'forum', courseId: 1, notification: note })).toBe('announcement');
     expect(changePicture({ kind: 'added', courseId: 1, cmId: 1, module: 'resource', name: 'n', url: null } as Change)).toBe('material');
     expect(changePicture({ kind: 'added', courseId: 1, cmId: 1, module: 'assign', name: 'n', url: null } as Change)).toBe('task');
