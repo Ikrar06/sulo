@@ -50,6 +50,9 @@ public data class NewsState(
     val noMatch: String = "",
     val notices: List<NewsNotice> = emptyList(),
     val refreshing: Boolean = false,
+    /** "Ditandai dibaca", for a few seconds. */
+    val notice: String = "",
+    val canUndo: Boolean = false,
 )
 
 /** Bar widths while loading, as drawn. */

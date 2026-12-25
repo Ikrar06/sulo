@@ -15,6 +15,9 @@ public object NewsTexts {
     public const val KINDS_SHORT: String = "Jenis"
     public const val COURSES_SHORT: String = "Kuliah"
     public const val MARK_ALL: String = "Tandai dibaca"
+    /** On the button behind a row. */
+    public const val READ: String = "Dibaca"
+    public const val MARKED: String = "Ditandai dibaca"
     public const val UNREAD: String = "Belum dibaca"
     public const val FILTER: String = "Saring kabar"
     public const val KIND: String = "Jenis"

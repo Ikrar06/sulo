@@ -1,6 +1,7 @@
 package dev.ikrar.sulo.shared
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,10 @@ public class NewsStore(
     private var category: NewsCategory? = null
     private var courseId: String? = null
     private var silent: Set<NewsCategory> = emptySet()
+
+    /** What "Urungkan" makes unread again. */
+    private var marked: Set<String> = emptySet()
+    private var undoJob: Job? = null
 
     private val mutable = MutableStateFlow(build())
     public val state: StateFlow<NewsState> = mutable.asStateFlow()
@@ -83,13 +88,23 @@ public class NewsStore(
 
     /** The student tapped this one. */
     public fun open(id: String) {
+        // Really opened now, so a swipe before it cannot be taken back any more.
+        if (id in marked) offerBack(marked - id)
         val news = loaded?.firstOrNull { it.id == id }?.takeIf { !it.seen } ?: return
-        mark { it.id == id }
+        mark(setOf(id))
         if (markOn) gate.opened(news.id)
     }
 
-    /** Only here: SIKOLA hears of what was really opened. */
-    public fun markAll(): Unit = mark { true }
+    /** The student swiped this one away. */
+    public fun markRead(id: String): Unit = markHere { it.id == id }
+
+    public fun markAll(): Unit = markHere { true }
+
+    public fun undo() {
+        val back = marked
+        loaded = loaded?.map { if (it.id in back) it.copy(seen = false) else it }
+        offerBack(emptySet())
+    }
 
     public fun notify(category: NewsCategory, on: Boolean) {
         silent = if (on) silent - category else silent + category
@@ -107,7 +122,7 @@ public class NewsStore(
         category = null
         courseId = null
         silent = emptySet()
-        look()
+        offerBack(emptySet())
     }
 
     /** Null for everything that has a page of its own. */
@@ -122,9 +137,30 @@ public class NewsStore(
 
     internal fun hasUnread(): Boolean = visible().any { !it.seen }
 
-    private fun mark(which: (News) -> Boolean) {
-        loaded = loaded?.map { if (which(it)) it.copy(seen = true) else it }
+    private fun mark(ids: Set<String>) {
+        loaded = loaded?.map { if (it.id in ids) it.copy(seen = true) else it }
         look()
+    }
+
+    /** Only here: SIKOLA hears of what was really opened. */
+    private fun markHere(which: (News) -> Boolean) {
+        val ids = loaded.orEmpty().filter { !it.seen && which(it) }.map { it.id }.toSet()
+        if (ids.isEmpty()) return
+        mark(ids)
+        offerBack(ids)
+    }
+
+    /** Offers to take these back, for a few seconds. Empty: no offer. */
+    private fun offerBack(ids: Set<String>) {
+        undoJob?.cancel()
+        marked = ids
+        look()
+        if (ids.isEmpty()) return
+        undoJob = scope.launch {
+            delay(TaskListStore.UNDO_MS)
+            marked = emptySet()
+            look()
+        }
     }
 
     private fun courseOf(news: News): Course? = courses.followed().firstOrNull { it.name == news.course }
@@ -148,6 +184,8 @@ public class NewsStore(
             courses = followed.map { NewsCourse(it.id, it.shownName) }.takeIf { it.size > 1 }.orEmpty(),
             notices = NewsTexts.notices(silent),
             refreshing = tasks.state.value.refreshing,
+            notice = if (marked.isEmpty()) "" else NewsTexts.MARKED,
+            canUndo = marked.isNotEmpty(),
         )
         if (loaded == null || courses.isLoading() || tasks.isLoading()) return base
         val all = visible()

@@ -182,6 +182,61 @@ class NewsStoreTest {
     }
 
     @Test
+    fun aSwipedOneIsReadAndCanBeTakenBack() = runTest {
+        val store = store()
+        store.markRead("grade")
+        assertFalse(store.row("grade").unread)
+        assertEquals(listOf("notice", "module"), store.latest().map { it.id })
+        assertEquals("Ditandai dibaca" to true, store.current().run { notice to canUndo })
+        store.undo()
+        assertTrue(store.row("grade").unread)
+        assertEquals(listOf("grade", "notice"), store.latest().map { it.id })
+        assertEquals("" to false, store.current().run { notice to canUndo })
+        // It was never opened, so SIKOLA hears nothing.
+        assertEquals(emptyList(), opened)
+    }
+
+    @Test
+    fun takingBackAllLeavesWhatWasReadBefore() = runTest {
+        val store = store()
+        store.open("module")
+        store.markAll()
+        store.undo()
+        assertEquals("2 baru, diperbarui 5 menit lalu", store.current().count)
+        assertFalse(store.row("module").unread)
+        assertFalse(store.row("moved").unread)
+    }
+
+    @Test
+    fun whatWasOpenedAfterTheSwipeStaysRead() = runTest {
+        val store = store()
+        store.markAll()
+        store.open("grade")
+        store.undo()
+        assertFalse(store.row("grade").unread)
+        assertTrue(store.row("notice").unread)
+        store.markRead("notice")
+        store.open("notice")
+        assertEquals("" to false, store.current().run { notice to canUndo })
+    }
+
+    @Test
+    fun theWayBackIsGoneAfterAWhileAndWhenTheStudentLeaves() = runTest {
+        val store = store()
+        store.markRead("grade")
+        advanceTimeBy(TaskListStore.UNDO_MS + 1)
+        runCurrent()
+        assertEquals("" to false, store.current().run { notice to canUndo })
+        store.undo()
+        assertFalse(store.row("grade").unread)
+        store.markRead("grade")
+        assertEquals("", store.current().notice)
+        store.markRead("notice")
+        store.forget()
+        assertEquals("" to false, store.current().run { notice to canUndo })
+    }
+
+    @Test
     fun filtersJoinAndCanBeTakenAway() = runTest {
         val store = store()
         store.filter(NewsCategory.MATERIALS, null)
