@@ -3,11 +3,13 @@ package dev.ikrar.sulo.coba
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.CalendarContract
 import android.provider.OpenableColumns
+import androidx.core.content.IntentCompat
 import dev.ikrar.sulo.shared.CalendarEvent
 import dev.ikrar.sulo.shared.PickedFile
 
@@ -41,6 +43,31 @@ fun Context.addToCalendar(event: CalendarEvent): Boolean {
         .putExtra(CalendarContract.Events.TITLE, event.title)
         .putExtra(CalendarContract.Events.DESCRIPTION, event.notes)
     return start(insert) || openPage(event.google)
+}
+
+/** Another app shared something to Sulo. Not when the phone only brings back an old start from its list of recent apps. */
+val Intent.isShare: Boolean
+    get() = (action == Intent.ACTION_SEND || action == Intent.ACTION_SEND_MULTIPLE) && flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
+
+/**
+ * The files another app shared, for which it gave Sulo leave to read. Any app may write anything here, so an address
+ * of Sulo's own, or one that is no shared file at all, is left out: Sulo could read its own private files for a stranger.
+ */
+fun Context.sharedFiles(intent: Intent): List<Uri> {
+    val all = try {
+        if (intent.action == Intent.ACTION_SEND) listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+        else IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty().filterNotNull()
+    } catch (_: RuntimeException) {
+        // Something that cannot even be unpacked.
+        emptyList()
+    }
+    return all.filter { it.scheme == ContentResolver.SCHEME_CONTENT && !isOwn(it) }.distinct()
+}
+
+/** "10@name" is the same provider, asked for another user of the phone. */
+private fun Context.isOwn(uri: Uri): Boolean {
+    val name = uri.authority?.substringAfterLast('@') ?: return true
+    return packageManager.resolveContentProvider(name, 0)?.packageName == packageName
 }
 
 /**

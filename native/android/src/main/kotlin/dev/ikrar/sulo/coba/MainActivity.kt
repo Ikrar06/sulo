@@ -1,5 +1,8 @@
 package dev.ikrar.sulo.coba
 
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -10,43 +13,167 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.ikrar.sulo.shared.PhoneKind
+import dev.ikrar.sulo.shared.SuloStores
+import dev.ikrar.sulo.shared.TextSize
+import dev.ikrar.sulo.shared.YouStore
+import androidx.compose.runtime.collectAsState
 import dev.ikrar.sulo.shared.CalendarStore
+import dev.ikrar.sulo.shared.CalendarView
 import dev.ikrar.sulo.shared.CourseStore
+import dev.ikrar.sulo.shared.CourseTab
+import dev.ikrar.sulo.shared.GradeCover
+import dev.ikrar.sulo.shared.NewsStore
+import dev.ikrar.sulo.shared.SampleClock
+import dev.ikrar.sulo.shared.SampleScan
 import dev.ikrar.sulo.shared.SampleSend
 import dev.ikrar.sulo.shared.SampleStart
+import dev.ikrar.sulo.shared.ScanStore
+import dev.ikrar.sulo.shared.ShareStore
+import dev.ikrar.sulo.shared.StudyStore
 import dev.ikrar.sulo.shared.SubmitStore
-import dev.ikrar.sulo.shared.SuloClock
 import dev.ikrar.sulo.shared.TaskListStore
+import dev.ikrar.sulo.shared.TodayStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data object ListPlace
 
 data class DetailPlace(val id: String)
 
-data class CoursePlace(val id: String)
+/** [tab]: what it opens on, when something led straight there. */
+data class CoursePlace(val id: String, val tab: CourseTab = CourseTab.MATERIALS)
 
 /** "Tidak dipantau". */
 data object OthersPlace
 
+/** "Kabar", over whichever tab the bell was on. */
+data object NewsPlace
+
+/** "Studi dan nilai", and the simulation over it on a phone. */
+data object StudyPlace
+
+data object SimulationPlace
+
+/** "Kamu", and one of the pages behind it. */
+data object YouPlace
+
+data class YouPagePlace(val page: YouPage)
+
 /** Outlives a rotation or a fold, so the place and the list stay as they were. */
-class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab) : ViewModel() {
-    private val clock = SuloClock { System.currentTimeMillis() / 1_000 }
+class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: String?, look: SampleScan) : ViewModel() {
+    val clock = SampleClock.of(moment) { System.currentTimeMillis() / 1_000 }
     val store = TaskListStore.sample(clock, start)
     val submit = SubmitStore.sample(store, clock, play)
+    val share = ShareStore.sample(store, submit, clock)
     val courses = CourseStore.sample(store, clock, start)
-    val calendar = CalendarStore.sample(store, courses, clock)
+    val calendar = CalendarStore.sample(store, courses, clock, start)
+    val news = NewsStore.sample(store, courses, clock, start)
+    private val cover = GradeCover()
+    val today = TodayStore.sample(store, courses, calendar, news, clock, start, cover)
+    val study = StudyStore.sample(clock, start, cover)
+    val you = YouStore.sample(SuloStores(store, courses, calendar, news, today, study, cover, submit, share), PhoneKind.ANDROID, clock, start)
+    val scan = ScanStore.sample(courses, calendar, clock, look, slowness = 1)
     var tab by mutableStateOf(firstTab)
     val places = mutableStateListOf<Any>(ListPlace)
 
+    /** What a tablet shows beside the list of news. Null: the first that can be opened. */
+    var chosenNews by mutableStateOf<String?>(null)
+    private var reading: Job? = null
+
     fun open(id: String) = go(DetailPlace(id))
 
-    fun openCourse(id: String) {
+    fun openCourse(id: String, tab: CourseTab = CourseTab.MATERIALS) {
         courses.opened(id)
-        go(CoursePlace(id))
+        go(CoursePlace(id, tab))
+    }
+
+    fun openNews(row: String? = null) {
+        chosenNews = row
+        closeYou()
+        go(NewsPlace)
+    }
+
+    fun openYou() {
+        closeNews()
+        go(YouPlace)
+    }
+
+    fun openYouPage(page: YouPage) = go(YouPagePlace(page))
+
+    /** Tablet: the page open beside the list. Null: none was chosen yet. */
+    val youPage: YouPage? get() = places.filterIsInstance<YouPagePlace>().lastOrNull()?.page
+
+    fun showYouPage(page: YouPage) {
+        places.removeAll { it is YouPagePlace }
+        places.add(YouPagePlace(page))
+    }
+
+    fun closeYou() {
+        places.removeAll { it == YouPlace || it is YouPagePlace }
+    }
+
+    /** Everything goes, so there is nothing to come back to either. */
+    fun leaveSulo() {
+        you.signOut()
+        switchTo(Tab.TODAY)
+        chosenNews = null
+    }
+
+    fun closeNews() {
+        places.removeAll { it == NewsPlace }
+    }
+
+    /** Tablet: the tab comes back as it was left, and news make room for it. Pressed again, Kuliah shows its list. */
+    fun showTab(next: Tab) {
+        if (next == Tab.COURSES && tab == next && NewsPlace !in places && YouPlace !in places) closeStudy()
+        closeNews()
+        closeYou()
+        tab = next
+    }
+
+    fun showTask(id: String) {
+        beside(DetailPlace(id))
+        showTab(Tab.TASKS)
+    }
+
+    fun showCourse(id: String) {
+        beside(CoursePlace(id))
+        showTab(Tab.COURSES)
     }
 
     fun openOthers() = go(OthersPlace)
+
+    fun openStudy() = go(StudyPlace)
+
+    fun openSimulation() = go(SimulationPlace)
+
+    fun showStudy() {
+        closeStudy()
+        showTab(Tab.COURSES)
+        go(StudyPlace)
+    }
+
+    fun closeStudy() {
+        places.removeAll { it == StudyPlace || it == SimulationPlace }
+    }
+
+    /** [key]: a day as the calendar names it. Empty: wherever it stands. */
+    fun lookAt(key: String) {
+        if (key.isEmpty()) return
+        calendar.select(CalendarView.MONTH)
+        calendar.choose(key)
+    }
+
+    fun leadToDay(key: String, wide: Boolean) {
+        lookAt(key)
+        if (wide) showTab(Tab.CALENDAR) else switchTo(Tab.CALENDAR)
+    }
 
     private fun go(place: Any) {
         if (places.lastOrNull() != place) places.add(place)
@@ -60,7 +187,7 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab) : ViewMode
 
     /** On a tablet each tab keeps one page open beside its list. */
     fun beside(place: Any) {
-        places.removeAll { it != ListPlace && (it is DetailPlace) == (place is DetailPlace) }
+        places.removeAll { it != ListPlace && it != NewsPlace && it != YouPlace && it !is YouPagePlace && (it is DetailPlace) == (place is DetailPlace) }
         places.add(place)
         if (place is CoursePlace) courses.opened(place.id)
     }
@@ -77,29 +204,79 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab) : ViewMode
         submit.leaveReceipt()
     }
 
+    /** Reads names and sizes at once, while the leave to do so lasts. A rotation in between loses nothing. */
+    fun receive(context: Context, intent: Intent) {
+        scan.state.value.camera?.let { scan.close() }
+        share.coming()
+        reading?.cancel()
+        reading = viewModelScope.launch {
+            share.receive(withContext(Dispatchers.IO) { context.sharedFiles(intent).map(context::readPicked) })
+        }
+    }
+
+    /** The chosen task's page, with the usual sheet over it. */
+    fun openShared() {
+        val id = share.proceed() ?: return
+        switchTo(Tab.TASKS)
+        open(id)
+    }
+
     fun back() {
         if (places.size > 1) places.removeAt(places.lastIndex)
     }
 }
 
 class MainActivity : ComponentActivity() {
-    /** `adb shell am start -n dev.ikrar.sulo.coba/.MainActivity --es keadaan kosong` opens an empty list, `--es kiriman putus` loses a file on its way, `--es tempat kuliah` or `kalender` starts there, and so on. */
+    /** `adb shell am start -n dev.ikrar.sulo.coba/.MainActivity --es keadaan kosong` opens an empty list, `--es kiriman putus` loses a file on its way, `--es tempat tugas`, `kalender`, `kuliah`, `studi`, `simulasi` or `kabar` starts there, `--es teks kecil` starts with small letters, `--es jam 2026-11-16T13:48` starts at that moment, `--es pindai tercatat` lets the camera find a made-up code, and so on. */
     private val model: TrialModel by viewModels {
         viewModelFactory {
             initializer {
                 val first = when (intent.getStringExtra("tempat")) {
-                    "kuliah" -> Tab.COURSES
+                    "kuliah", "studi", "simulasi" -> Tab.COURSES
                     "kalender" -> Tab.CALENDAR
-                    else -> Tab.TASKS
+                    "tugas" -> Tab.TASKS
+                    else -> Tab.TODAY
                 }
-                TrialModel(SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first)
+                TrialModel(SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai"))).apply {
+                    TextSize.entries.firstOrNull { it.label.lowercase().replace(' ', '-') == intent.getStringExtra("teks") }?.let(you::textSize)
+                    when (intent.getStringExtra("tempat")) {
+                        "kabar" -> openNews()
+                        "kamu" -> openYou()
+                        "studi" -> openStudy()
+                        "simulasi" -> {
+                            openStudy()
+                            openSimulation()
+                        }
+                        else -> YouPage.entries.firstOrNull { "kamu-${it.name.lowercase()}" == intent.getStringExtra("tempat") }?.let {
+                            openYou()
+                            openYouPage(it)
+                        }
+                    }
+                }
             }
         }
+    }
+
+    /** Here and not in the page, because every dialog and menu opens its own window and reads the size from the activity. */
+    override fun attachBaseContext(base: Context) {
+        // The pages are drawn for their own size. Whoever needs larger letters than this chooses them in Sulo.
+        if (base.resources.configuration.fontScale > TextSize.MOST) applyOverrideConfiguration(Configuration().apply { fontScale = TextSize.MOST })
+        super.attachBaseContext(base)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        setContent { SuloTheme { TrialApp(model) } }
+        // A page that is drawn again, after a rotation or a rest, has had them already.
+        if (savedInstanceState == null && intent.isShare) model.receive(applicationContext, intent)
+        setContent(window.decorView.ownMotion(lifecycle) { model.you.state.value.settings.motion }) {
+            Look(model.you.state.collectAsState().value.settings) { TrialApp(model) }
+        }
+    }
+
+    /** Shared while Sulo was open already. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.isShare) model.receive(applicationContext, intent)
     }
 }

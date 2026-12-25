@@ -51,7 +51,7 @@ fun CourseSettingsSheet(calls: CourseCalls, wide: Boolean, onClose: () -> Unit) 
         Label(CourseTexts.NICKNAME)
         NicknameField(course.nickname, course.name) { store.rename(course.id, it) }
         if (course.nickname.isNotEmpty()) {
-            Text("Di SIKOLA: ${course.name}", Modifier.padding(top = 6.dp), style = Type.caption, color = colors.muted)
+            NameText("Di SIKOLA: ${course.name}", Modifier.padding(top = 6.dp), style = Type.caption, color = colors.muted, maxLines = 2)
         }
         Label(CourseTexts.COLOR, Modifier.padding(top = 16.dp))
         Swatches(course.color) { store.recolor(course.id, it) }
@@ -92,7 +92,7 @@ private fun NicknameField(saved: String, name: String, onChange: (String) -> Uni
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(colors.input).heightIn(min = 52.dp).padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (text.isEmpty()) Text(name, style = Type.input, color = colors.muted, maxLines = 1)
+                if (text.isEmpty()) NameText(name, style = Type.input, color = colors.muted, maxLines = 1)
                 field()
             }
         },
@@ -130,10 +130,10 @@ fun LargeFileQuestion(store: CourseStore) {
     val question = store.state.collectAsState().value.question ?: return
     AlertDialog(
         onDismissRequest = store::dismissQuestion,
-        title = { Text(question.title, style = Type.section) },
-        text = { Column { Text(question.hint, style = Type.emptyHint) } },
-        confirmButton = { TextButton(store::confirmSave) { Text(CourseTexts.SAVE_ANYWAY, style = Type.button, color = colors.text) } },
-        dismissButton = { TextButton(store::dismissQuestion) { Text(Texts.CANCEL, style = Type.button, color = colors.text) } },
+        title = { OwnTextSize { Text(question.title, style = Type.section) } },
+        text = { OwnTextSize { Text(question.hint, style = Type.emptyHint) } },
+        confirmButton = { OwnTextSize { TextButton(store::confirmSave) { Text(CourseTexts.SAVE_ANYWAY, style = Type.button, color = colors.text) } } },
+        dismissButton = { OwnTextSize { TextButton(store::dismissQuestion) { Text(Texts.CANCEL, style = Type.button, color = colors.text) } } },
         containerColor = colors.sheet,
         titleContentColor = colors.text,
         textContentColor = colors.muted,

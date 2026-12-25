@@ -24,7 +24,6 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -41,7 +40,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.Dialog
@@ -49,7 +47,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.launch
 
 /** Figma draws a tablet's window as the phone's sheet, this much larger. */
-private const val WINDOW_SCALE = 1.12f
+const val WINDOW_SCALE = 1.12f
 
 /** Leaves first, then does what was asked, so two sheets never overlap. */
 typealias Leave = (then: () -> Unit) -> Unit
@@ -77,7 +75,8 @@ private fun SheetBelow(title: String, onClose: () -> Unit, locked: Boolean, cont
     ModalBottomSheet(
         onDismissRequest = { if (!held) onClose() },
         sheetState = sheet,
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = !locked),
+        // The clock stands on the darkened sky, the lower bar on the sheet.
+        properties = ModalBottomSheetProperties(isAppearanceLightStatusBars = false, isAppearanceLightNavigationBars = !colors.dark, shouldDismissOnBackPress = !locked),
         shape = RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp),
         containerColor = colors.sheet,
         contentColor = colors.text,
@@ -90,9 +89,11 @@ private fun SheetBelow(title: String, onClose: () -> Unit, locked: Boolean, cont
             // 17 above the words stands the handle: that is where the sheet itself begins.
             flight.stands(Rect(Offset(from.x, from.y - with(density) { 17.dp.toPx() }), Size(it.size.width.toFloat(), it.size.height + with(density) { 17.dp.toPx() })), ground, atEdge = true)
         }
-        Column(told.imePadding().verticalScroll(rememberScrollState()).padding(start = 24.dp, top = 20.dp, end = 24.dp, bottom = 12.dp)) {
-            SheetTitle(title)
-            content(leave)
+        OwnTextSize {
+            Column(told.imePadding().verticalScroll(rememberScrollState()).padding(start = 24.dp, top = 20.dp, end = 24.dp, bottom = 12.dp)) {
+                SheetTitle(title)
+                content(leave)
+            }
         }
     }
 }
@@ -100,10 +101,9 @@ private fun SheetBelow(title: String, onClose: () -> Unit, locked: Boolean, cont
 @Composable
 private fun SheetWindow(title: String, onClose: () -> Unit, locked: Boolean, content: @Composable (Leave) -> Unit) {
     Dialog(onClose, DialogProperties(dismissOnBackPress = !locked, dismissOnClickOutside = !locked, usePlatformDefaultWidth = false)) {
-        val density = LocalDensity.current
         val flight = LocalFlight.current
         val ground = colors.sheet
-        CompositionLocalProvider(LocalDensity provides Density(density.density * WINDOW_SCALE, density.fontScale)) {
+        OwnTextSize(WINDOW_SCALE) {
             Column(
                 Modifier
                     .imePadding()

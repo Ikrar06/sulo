@@ -57,7 +57,7 @@ fun CourseTile(initials: String, color: CourseColor) {
             .topLight(TileShape, 0.5f, 1.5.dp)
             .clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
-    ) { Text(initials, style = Type.tile, color = Color.White, maxLines = 1) }
+    ) { GrowsAtMost(1.15f) { Text(initials, style = Type.tile, color = Color.White, maxLines = 1) } }
 }
 
 /** The quiet tile of a course that is not followed. */
@@ -66,7 +66,7 @@ fun PlainTile(initials: String) {
     Box(
         Modifier.size(42.dp).clip(RoundedCornerShape(13.dp)).background(colors.card).clearAndSetSemantics {},
         contentAlignment = Alignment.Center,
-    ) { Text(initials, style = Type.time, color = colors.muted, maxLines = 1) }
+    ) { GrowsAtMost(1.15f) { Text(initials, style = Type.time, color = colors.muted, maxLines = 1) } }
 }
 
 @Composable
@@ -85,7 +85,7 @@ fun PercentRing(id: String, percent: Int) {
                 drawArc(Fixed.point, -90f, 3.6f * percent.coerceIn(0, 100) * fill(), false, from, box, style = Stroke(line))
             },
         contentAlignment = Alignment.Center,
-    ) { Text("$percent", style = Type.mark, color = colors.text, maxLines = 1) }
+    ) { GrowsAtMost(1.1f) { Text("$percent", style = Type.mark, color = colors.text, maxLines = 1) } }
 }
 
 /** A small word in a pill: "Baru", "Tersimpan", "Hadir". */

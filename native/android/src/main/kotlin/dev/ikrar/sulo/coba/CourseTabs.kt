@@ -45,7 +45,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ikrar.sulo.shared.Attendance
 import dev.ikrar.sulo.shared.CourseFile
@@ -111,8 +110,8 @@ private fun FileRow(calls: CourseCalls, file: CourseFile) {
     ) {
         FileIcon(icon = iconOf(file.kind))
         Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(file.name, style = Type.row, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(file.line, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.caption, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            NameText(file.name, style = Type.row, color = colors.text, maxLines = 2)
+            NameText(file.line, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Type.caption, color = colors.muted, maxLines = 1)
         }
         if (file.end == FileEnd.OPEN_PAGE) {
             Icon(Icons.external, contentDescription = null, tint = colors.muted, modifier = Modifier.size(20.dp))
@@ -158,7 +157,7 @@ fun AttendanceTab(calls: CourseCalls, scanOn: Boolean) {
     Part(CourseTab.ATTENDANCE, calls.course.attendanceShows) {
         if (attendance == null) return@Part
         AttendanceSummary(calls.course.id, attendance)
-        if (scanOn) ScanButtons(calls.missing, Modifier.padding(top = 16.dp))
+        if (scanOn) ScanButtons(Modifier.padding(top = 16.dp), calls.course.id)
         SectionLine(CourseTexts.MEETINGS, "", Modifier.padding(top = 18.dp, bottom = 4.dp))
         attendance.meetings.forEach { key(it.id) { MeetingLine(it) } }
     }
@@ -200,7 +199,7 @@ private fun TaskLine(task: CourseTaskRow, onToggle: (String) -> Unit, onOpen: (S
         // The touch area is 48, the ring 26: moved out so the ring itself stands on the margin.
         Box(Modifier.size(39.dp, 48.dp)) { Box(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).offset((-11).dp)) { TickRing(task.done, task.name) { onToggle(task.id) } } }
         Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(task.name, style = Type.row, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            NameText(task.name, style = Type.row, color = colors.text, maxLines = 2)
             Text(task.line, style = Type.caption, color = colors.muted)
         }
         if (task.graded) Mark(CourseTexts.GRADED, colors.goodGround, colors.goodInk, Modifier.padding(start = 12.dp))
@@ -218,7 +217,8 @@ private fun TaskLine(task: CourseTaskRow, onToggle: (String) -> Unit, onOpen: (S
 /** Covered each time the page opens: shown only for as long as someone chose to look. */
 @Composable
 fun GradesTab(id: String, shows: PartShows, grades: CourseGrades?) {
-    var shown by remember(id) { mutableStateOf(false) }
+    val open = LocalSettings.current.run { showsGrades && !privacy }
+    var shown by remember(id, open) { mutableStateOf(open) }
     Part(CourseTab.GRADES, shows) {
         if (grades == null) return@Part
         Row(
@@ -251,7 +251,7 @@ private fun GradeLine(row: GradeRow, shown: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(row.name, style = Type.row, color = colors.text)
+            NameText(row.name, style = Type.row, color = colors.text, maxLines = 2)
             Text(row.line, style = Type.caption, color = colors.muted)
         }
         when {

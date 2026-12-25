@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,8 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -25,12 +30,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -40,16 +52,20 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.ikrar.sulo.shared.ButtonLook
 import dev.ikrar.sulo.shared.FileMark
+import dev.ikrar.sulo.shared.NameField
 import dev.ikrar.sulo.shared.PickedFile
 import dev.ikrar.sulo.shared.PointKind
 import dev.ikrar.sulo.shared.SheetFile
@@ -100,22 +116,29 @@ fun SubmitSheets(submit: SubmitStore, taskId: String, wide: Boolean, onPick: () 
         if (sheet.stage == SubmitStage.PROBLEM) haptics.performHapticFeedback(HapticFeedbackType.Reject)
     }
     SuloSheet(sheet.title, wide, submit::close, sheet.locked) { leave ->
-        if (sheet.files.isNotEmpty()) SheetFiles(sheet, onPick, onAdd, submit::remove)
+        // A name being typed stays while the sheet is redrawn around it, and is gone with the next file.
+        var typed by rememberSaveable(sheet.naming) { mutableStateOf(sheet.naming?.text.orEmpty()) }
+        sheet.naming?.let { NameEntry(it, typed, submit.nameHint(typed), { text -> typed = text }) { submit.rename(typed) } }
+        if (sheet.files.isNotEmpty()) SheetFiles(sheet, onPick, onAdd, submit::remove, submit::startRename)
         when (sheet.stage) {
             SubmitStage.CHECKING, SubmitStage.CONFIRM ->
                 Arriving(sheet.stage == SubmitStage.CHECKING, bones = { PointBones() }) { Points(sheet.points) }
-            SubmitStage.SENDING, SubmitStage.PROBLEM -> Hint(sheet)
+            SubmitStage.SENDING, SubmitStage.DRAFT, SubmitStage.PROBLEM -> Hint(sheet)
+            SubmitStage.NAMING -> Unit
         }
+        if (sheet.statement.isNotEmpty()) Statement(sheet.statement, sheet.agreed) { submit.ask(SubmitAsk.AGREE) }
         if (sheet.busy.isNotEmpty()) BusyButton(sheet.busy, Modifier.padding(top = 22.dp))
         Column(Modifier.padding(top = if (sheet.stage == SubmitStage.PROBLEM) 16.dp else 22.dp)) {
             sheet.buttons.forEachIndexed { i, button ->
-                SheetButton(button, first = i == 0) {
+                val enabled = if (button.ask == SubmitAsk.NAME) submit.nameReady(typed) else button.enabled
+                SheetButton(button, first = i == 0, enabled) {
                     when (button.ask) {
                         SubmitAsk.PICK -> onPick()
                         // The sheet stays, so what to do next is still there on the way back.
                         SubmitAsk.OPEN_SIKOLA -> onSikola()
                         SubmitAsk.CLOSE -> leave {}
-                        SubmitAsk.SEND, SubmitAsk.CHECK_AGAIN, SubmitAsk.DROP -> submit.ask(button.ask)
+                        SubmitAsk.NAME -> submit.rename(typed)
+                        else -> submit.ask(button.ask)
                     }
                 }
             }
@@ -124,12 +147,12 @@ fun SubmitSheets(submit: SubmitStore, taskId: String, wide: Boolean, onPick: () 
 }
 
 @Composable
-private fun SheetButton(button: SubmitButton, first: Boolean, onClick: () -> Unit) {
+private fun SheetButton(button: SubmitButton, first: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val icon = Icons.external.takeIf { button.ask == SubmitAsk.OPEN_SIKOLA && button.look == ButtonLook.SOFT }
     val wide = Modifier.padding(top = if (first) 0.dp else 10.dp).fillMaxWidth()
     when (button.look) {
-        ButtonLook.EMBER -> EmberButton(button.label, wide, icon, onClick = onClick)
-        ButtonLook.SOFT -> SoftButton(button.label, wide, icon, colors.sheetCard, onClick)
+        ButtonLook.EMBER -> EmberButton(button.label, wide, icon, enabled, onClick = onClick)
+        ButtonLook.SOFT -> SoftButton(button.label, wide, icon, colors.sheetCard, onClick = onClick)
         ButtonLook.PLAIN -> PlainButton(button.label, Modifier.padding(top = if (first) 0.dp else 4.dp), onClick = onClick)
     }
 }
@@ -138,13 +161,13 @@ private fun SheetButton(button: SubmitButton, first: Boolean, onClick: () -> Uni
 private const val ROWS_SEEN = 3.5f
 
 @Composable
-private fun SheetFiles(sheet: SubmitSheet, onChange: () -> Unit, onAdd: () -> Unit, onRemove: (Int) -> Unit) {
+private fun SheetFiles(sheet: SubmitSheet, onChange: () -> Unit, onAdd: () -> Unit, onRemove: (Int) -> Unit, onRename: (Int) -> Unit) {
     val ground = if (sheet.boxed) Modifier.clip(RoundedCornerShape(22.dp)).background(colors.input) else Modifier
     val scrolls = if (sheet.files.size > ROWS_SEEN) Modifier.heightIn(max = 72.dp * ROWS_SEEN).verticalScroll(rememberScrollState()) else Modifier
     Column(Modifier.fillMaxWidth().then(ground)) {
         Column(scrolls) {
             sheet.files.forEachIndexed { i, line ->
-                FileRow(i, line, sheet.boxed) {
+                FileRow(i, line, sheet.boxed, { onRename(line.place) }.takeIf { line.canRename }) {
                     when {
                         sheet.canChange -> TextEnd(SubmitTexts.CHANGE, onChange)
                         line.canRemove -> CrossEnd(SubmitTexts.remove(line.file)) { onRemove(i) }
@@ -158,7 +181,7 @@ private fun SheetFiles(sheet: SubmitSheet, onChange: () -> Unit, onAdd: () -> Un
 }
 
 @Composable
-private fun FileRow(place: Int, line: SheetFile, boxed: Boolean, end: @Composable () -> Unit) {
+private fun FileRow(place: Int, line: SheetFile, boxed: Boolean, onRename: (() -> Unit)?, end: @Composable () -> Unit) {
     val flight = LocalFlight.current
     // Only its place: on "Terkumpul" the file takes off from there.
     val told = Modifier.onGloballyPositioned { flight.icons[place] = it.positionOnScreen() + Offset(it.size.width / 2f, it.size.height / 2f) }
@@ -168,12 +191,72 @@ private fun FileRow(place: Int, line: SheetFile, boxed: Boolean, end: @Composabl
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FileIcon(told, iconOf(line.file.look))
-        Column(Modifier.weight(1f).padding(vertical = 8.dp).semantics(mergeDescendants = true) {}) {
-            Text(line.file.name, style = Type.row, color = colors.text, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
+        val tap = if (onRename == null) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = SubmitTexts.RENAME, onClick = onRename).heightIn(min = 48.dp)
+        Column(Modifier.weight(1f).then(tap).padding(vertical = 8.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.Center) {
+            NameText(line.file.name, style = Type.row, color = colors.text, maxLines = 2)
             val size = listOf(line.file.kind, line.file.size).filter { it.isNotEmpty() }.joinToString(", ")
-            Text(size, style = Type.caption, color = colors.muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(size, style = Type.caption, color = colors.muted)
+                // The whole of the words is the button; this only shows that they can be changed.
+                if (onRename != null) Icon(Icons.edit, contentDescription = null, tint = colors.link, modifier = Modifier.size(15.dp))
+            }
         }
         end()
+    }
+}
+
+/** The ending stands beside the field: it cannot be typed over, because the lecturer's limits go by it. */
+@Composable
+private fun NameEntry(field: NameField, text: String, hint: String, onChange: (String) -> Unit, onDone: () -> Unit) {
+    // Everything is selected at first, so a new name can be typed straight over it.
+    var value by remember(field) { mutableStateOf(TextFieldValue(text, TextRange(0, text.length))) }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(field) { focus.requestFocus() }
+    BasicTextField(
+        value,
+        {
+            value = it
+            onChange(it.text)
+        },
+        Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = SubmitTexts.RENAME },
+        textStyle = Type.input.copy(color = colors.text),
+        singleLine = true,
+        cursorBrush = SolidColor(colors.text),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions { onDone() },
+        decorationBox = { inner ->
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(colors.input).heightIn(min = 52.dp).padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(Modifier.weight(1f)) { inner() }
+                Text(field.ending, Modifier.padding(start = 8.dp), style = Type.input, color = colors.muted)
+            }
+        },
+    )
+    Text(hint, Modifier.padding(start = 2.dp, top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Type.emptyHint, color = colors.muted)
+}
+
+/** SIKOLA's own words, ticked by the student and by nobody else. */
+@Composable
+private fun Statement(words: String, agreed: Boolean, onToggle: () -> Unit) {
+    val box = RoundedCornerShape(7.dp)
+    Row(
+        Modifier
+            .padding(top = 18.dp)
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.input)
+            .toggleable(agreed, role = Role.Checkbox) { onToggle() }
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            Modifier.size(22.dp).clip(box).background(if (agreed) colors.tick else Color.Transparent).border(2.dp, if (agreed) colors.tick else colors.ring, box),
+            contentAlignment = Alignment.Center,
+        ) { if (agreed) Icon(Icons.check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp)) }
+        Text(words, Modifier.weight(1f), style = Type.point, color = colors.body)
     }
 }
 
@@ -206,8 +289,13 @@ private fun AddRow(room: String, onAdd: () -> Unit) = Row(
     verticalAlignment = Alignment.CenterVertically,
 ) {
     Box(Modifier.width(44.dp), contentAlignment = Alignment.Center) { Icon(Icons.add, contentDescription = null, tint = colors.link, modifier = Modifier.size(20.dp)) }
-    Text(SubmitTexts.ADD, Modifier.weight(1f), style = Type.change, color = colors.link)
-    if (room.isNotEmpty()) Text(room, style = Type.caption, color = colors.muted)
+    val large = largeText()
+    Column(Modifier.weight(1f)) {
+        Text(SubmitTexts.ADD, style = Type.change, color = colors.link)
+        // Beside large words it would leave them no room.
+        if (large && room.isNotEmpty()) Text(room, style = Type.caption, color = colors.muted)
+    }
+    if (!large && room.isNotEmpty()) Text(room, style = Type.caption, color = colors.muted)
 }
 
 @Composable
@@ -239,7 +327,7 @@ private fun sign(kind: PointKind): Pair<ImageVector, Color> = when (kind) {
     PointKind.LIMITS -> Icons.received to Fixed.point
     PointKind.BESIDE -> Icons.add to Fixed.point
     PointKind.GRADED -> Icons.info to colors.soon
-    PointKind.NOTE -> Icons.info to Fixed.point
+    PointKind.LOCKS -> Icons.lock to colors.soon
 }
 
 /** Stands where the lines will come while the form is being read; the button below says so aloud. */
@@ -274,7 +362,7 @@ private fun Hint(sheet: SubmitSheet) {
 
 /** In the main button's place while there is only waiting to do. */
 @Composable
-private fun BusyButton(label: String, modifier: Modifier) {
+fun BusyButton(label: String, modifier: Modifier) {
     Row(
         modifier
             .fillMaxWidth()

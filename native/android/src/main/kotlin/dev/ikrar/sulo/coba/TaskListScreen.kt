@@ -5,7 +5,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,9 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -88,18 +85,16 @@ private val AloneOnTablet = Place(edge = 24.dp, firstTop = 9.dp, listEnd = 98.dp
 fun TaskListScreen(store: TaskListStore, onOpen: (String) -> Unit, onMissing: (String) -> Unit) {
     val state by store.state.collectAsState()
     Box(Modifier.fillMaxSize().background(colors.page)) {
-        if (state.searching) SearchSky()
+        val sheet = nightOverWhite()
+        if (state.searching && !sheet) SearchSky()
         Column(Modifier.fillMaxSize()) {
-            if (state.searching) {
-                SearchBar(store, Modifier.statusBarsPadding().padding(start = OnPhone.edge, top = 15.dp, end = 26.dp, bottom = 12.dp))
-            } else {
-                Box {
-                    Sky(R.drawable.sky_short_day, R.drawable.sky_short_night, Modifier.matchParentSize())
-                    Column(Modifier.statusBarsPadding().padding(top = 11.dp)) {
-                        ListTitle(state, Modifier.padding(start = 24.dp, end = 20.dp), store::openSearch, onMissing, avatar = true)
-                        Filters(state.filter, store::select, OnPhone.edge, Modifier.padding(top = 17.dp))
-                    }
-                }
+            when {
+                !state.searching -> SkyHead(
+                    gap = 17.dp,
+                    title = { ListTitle(state, Modifier.padding(start = 24.dp, end = 20.dp), store::openSearch, onMissing, avatar = true) },
+                ) { Filters(state.filter, store::select, OnPhone.edge, Modifier) }
+                sheet -> SkyHead(gap = 0.dp, title = { SearchBar(store, Modifier.padding(start = OnPhone.edge, top = 4.dp, end = 26.dp)) }) {}
+                else -> OnSky { SearchBar(store, Modifier.statusBarsPadding().padding(start = OnPhone.edge, top = 15.dp, end = 26.dp, bottom = 12.dp)) }
             }
             Tasks(store, state, OnPhone, chosen = null, onOpen)
         }
@@ -125,12 +120,7 @@ fun TaskListPanel(store: TaskListStore, chosen: String?, alone: Boolean, onOpen:
 @Composable
 private fun SearchSky() {
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    Sky(R.drawable.sky_short_day, R.drawable.sky_short_night, Modifier.fillMaxWidth().height(top + 141.dp))
-}
-
-@Composable
-fun Sky(day: Int, night: Int, modifier: Modifier = Modifier) {
-    Image(painterResource(if (colors.dark) night else day), contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
+    Sky(SkyShape.HEAD, Modifier.fillMaxWidth().height(top + 141.dp))
 }
 
 @Composable
@@ -141,7 +131,7 @@ fun ListTitle(state: TaskListState, modifier: Modifier, onSearch: () -> Unit, on
             Arriving(state.shows == ListShows.LOADING, bones = { CountSkeleton() }) { Text(Texts.count(state), style = Type.count, color = colors.text) }
         }
         GlassButton(Icons.search, Texts.SEARCH, onClick = onSearch)
-        if (avatar) Avatar("I") { onMissing("Halaman Kamu") }
+        if (avatar) YouAvatar()
     }
 }
 
@@ -185,15 +175,20 @@ private fun Rows(store: TaskListStore, state: TaskListState, place: Place, chose
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = place.listEnd)) {
         state.sections.forEachIndexed { i, section ->
             item(key = section.group, contentType = "title") {
-                Text(
-                    Texts.title(section.group),
-                    Modifier
-                        .animateItem()
-                        .padding(start = place.edge, top = if (i == 0) place.firstTop else 14.dp)
-                        .semantics { heading() },
-                    style = Type.section,
-                    color = if (section.group == TaskGroup.OVERDUE) colors.late else colors.text,
-                )
+                Row(
+                    Modifier.animateItem().fillMaxWidth().padding(start = place.edge, top = if (i == 0) place.firstTop else 14.dp, end = place.edge),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        Texts.title(section.group),
+                        Modifier.weight(1f).semantics { heading() },
+                        style = Type.section,
+                        color = if (section.group == TaskGroup.OVERDUE) colors.late else colors.text,
+                    )
+                    // Large letters leave the heading the whole line; Hari ini still says it.
+                    if (i == 0 && !largeText() && state.updated.isNotEmpty()) Text(state.updated, style = Type.caption, color = colors.muted)
+                }
             }
             items(section.rows, key = { it.id }, contentType = { "row" }) { row ->
                 TaskRowItem(row, place.edge, row.id == chosen, { store.toggleDone(row.id) }, { onOpen(row.id) }, Modifier.animateItem())

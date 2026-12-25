@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -35,13 +37,17 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /** A shadow in Figma's own four numbers. */
 fun Modifier.shade(shape: Shape, color: Color, alpha: Float, y: Dp, blur: Dp, spread: Dp): Modifier =
@@ -126,8 +132,8 @@ fun EmberButton(label: String, modifier: Modifier = Modifier, icon: ImageVector?
 }
 
 @Composable
-fun SoftButton(label: String, modifier: Modifier = Modifier, icon: ImageVector? = null, ground: Color = colors.card, onClick: () -> Unit) {
-    WideBox(modifier.clip(CircleShape).background(ground), label, colors.text, icon, enabled = true, 55.dp, onClick)
+fun SoftButton(label: String, modifier: Modifier = Modifier, icon: ImageVector? = null, ground: Color = colors.card, ink: Color = colors.text, height: Dp = 55.dp, onClick: () -> Unit) {
+    WideBox(modifier.clip(CircleShape).background(ground), label, ink, icon, enabled = true, height, onClick)
 }
 
 @Composable
@@ -138,7 +144,7 @@ private fun WideBox(modifier: Modifier, label: String, ink: Color, icon: ImageVe
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
-        Text(label, style = Type.button, color = ink, textAlign = TextAlign.Center)
+        PressLabel(label, Type.button, ink)
     }
 }
 
@@ -184,4 +190,30 @@ fun FileIcon(modifier: Modifier = Modifier, icon: ImageVector = Icons.file) {
         Spacer(Modifier.size(28.dp, 34.dp).rotate(-6f).shade(RoundedCornerShape(7.dp), Fixed.shade, 0.24f, 5.dp, 10.dp, 0.dp))
         Image(icon, contentDescription = null, modifier = Modifier.size(44.dp))
     }
+}
+
+/** From here on two buttons no longer fit side by side. */
+private const val LARGE_TEXT = 1.3f
+
+@Composable
+fun largeText(): Boolean = LocalDensity.current.fontScale > LARGE_TEXT
+
+/** For letters inside a fixed shape, whose words also stand beside it or are spoken: they grow only as far as the shape allows. */
+@Composable
+fun GrowsAtMost(scale: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, scale)), content = content)
+}
+
+/** The words of a button. Two of them side by side on a narrow phone: a little smaller reads better than a name broken in two. */
+@Composable
+fun PressLabel(label: String, style: TextStyle, color: Color) {
+    Text(
+        label,
+        style = style,
+        color = color,
+        textAlign = TextAlign.Center,
+        maxLines = if (largeText()) 2 else 1,
+        autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize, stepSize = 0.25.sp),
+    )
 }

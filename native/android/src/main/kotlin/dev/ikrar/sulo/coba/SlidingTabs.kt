@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /** One pill that travels between the words; what stands under them changes at once, so nobody waits for it. */
@@ -49,7 +48,7 @@ fun SlidingTabs(labels: List<String>, chosen: Int, onSelect: (Int) -> Unit, modi
                 Box(
                     Modifier.weight(1f).selectable(i == chosen, interactionSource = null, indication = null, role = Role.Tab) { onSelect(i) }.heightIn(min = 44.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(label, style = Type.tab, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                ) { NameText(label, style = Type.tab, color = ink, maxLines = 1) }
             }
         }
     }

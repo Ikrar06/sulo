@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.ikrar.sulo.shared.CourseDetail
+import dev.ikrar.sulo.shared.isLongTitle
 import dev.ikrar.sulo.shared.CourseFile
 import dev.ikrar.sulo.shared.CourseStore
 import dev.ikrar.sulo.shared.CourseTab
@@ -64,7 +65,7 @@ private fun rememberCourse(store: CourseStore, id: String, onMissing: (String) -
 }
 
 @Composable
-fun CourseScreen(store: CourseStore, tasks: TaskListStore, id: String, onBack: () -> Unit, onTask: (String) -> Unit, onMissing: (String) -> Unit) {
+fun CourseScreen(store: CourseStore, tasks: TaskListStore, id: String, first: CourseTab, onBack: () -> Unit, onTask: (String) -> Unit, onMissing: (String) -> Unit) {
     val calls = rememberCourse(store, id, onMissing) ?: return
     val course = calls.course
     var setting by rememberSaveable { mutableStateOf(false) }
@@ -75,10 +76,10 @@ fun CourseScreen(store: CourseStore, tasks: TaskListStore, id: String, onBack: (
     Box(Modifier.fillMaxSize().background(colors.page)) {
         Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
             Box(Modifier.fillMaxWidth().onSizeChanged { skyHeight = it.height }) {
-                Sky(R.drawable.sky_detail_day, R.drawable.sky_detail_night, Modifier.matchParentSize())
+                Sky(SkyShape.TALL, Modifier.matchParentSize())
                 // The last 34 lie behind the sheet's round corners.
                 Column(Modifier.statusBarsPadding().padding(start = 24.dp, top = 82.dp, end = 24.dp, bottom = 10.dp + SheetRound)) {
-                    CourseHead(course)
+                    OnSky { Column { CourseHead(course) } }
                 }
             }
             val sheet = RoundedCornerShape(topStart = SheetRound, topEnd = SheetRound)
@@ -91,7 +92,7 @@ fun CourseScreen(store: CourseStore, tasks: TaskListStore, id: String, onBack: (
                     .background(colors.page)
                     .navigationBarsPadding()
                     .padding(start = 22.dp, top = 20.dp, end = 22.dp, bottom = 86.dp),
-            ) { CourseBody(calls, tasks, onTask) }
+            ) { CourseBody(calls, tasks, first, onTask) }
         }
         PageBar(course.name, CourseTexts.SETTINGS, covered, onBack) { setting = true }
         CourseNotice(store, tasks, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 80.dp))
@@ -104,19 +105,19 @@ private val SheetRound = 34.dp
 
 /** The tablet's right panel: no sky of its own. */
 @Composable
-fun CoursePanel(store: CourseStore, tasks: TaskListStore, id: String, onTask: (String) -> Unit, onMissing: (String) -> Unit) = key(id) {
-    CoursePanelBody(store, tasks, id, onTask, onMissing)
+fun CoursePanel(store: CourseStore, tasks: TaskListStore, id: String, first: CourseTab, onTask: (String) -> Unit, onMissing: (String) -> Unit) = key(id, first) {
+    CoursePanelBody(store, tasks, id, first, onTask, onMissing)
 }
 
 /** The body is a function of its own: Kotlin 2.5.0 leaves a marker behind for "return@key", and R8 stops on it. */
 @Composable
-private fun CoursePanelBody(store: CourseStore, tasks: TaskListStore, id: String, onTask: (String) -> Unit, onMissing: (String) -> Unit) {
+private fun CoursePanelBody(store: CourseStore, tasks: TaskListStore, id: String, first: CourseTab, onTask: (String) -> Unit, onMissing: (String) -> Unit) {
     val calls = rememberCourse(store, id, onMissing) ?: return
     var setting by rememberSaveable { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 32.dp, top = 31.dp, end = 32.dp, bottom = 24.dp)) {
             CourseHead(calls.course, Modifier.padding(end = 60.dp))
-            Box(Modifier.padding(top = 26.dp)) { Column { CourseBody(calls, tasks, onTask) } }
+            Box(Modifier.padding(top = 26.dp)) { Column { CourseBody(calls, tasks, first, onTask) } }
         }
         Box(Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 32.dp)) {
             RoundButton(Icons.more, CourseTexts.SETTINGS, colors.card) { setting = true }
@@ -129,14 +130,14 @@ private fun CoursePanelBody(store: CourseStore, tasks: TaskListStore, id: String
 
 @Composable
 private fun CourseHead(course: CourseDetail, modifier: Modifier = Modifier) {
-    Text(course.name, modifier.semantics { heading() }, style = Type.course, color = colors.text)
+    Text(course.name, modifier.semantics { heading() }, style = if (isLongTitle(course.name)) Type.title else Type.course, color = colors.text)
     if (course.line.isNotEmpty()) Text(course.line, Modifier.padding(top = 8.dp), style = Type.courseLine, color = colors.text)
     if (course.lecturer.isNotEmpty()) Text(course.lecturer, Modifier.padding(top = 2.dp).alpha(0.85f), style = Type.fact, color = colors.text)
 }
 
 @Composable
-private fun CourseBody(calls: CourseCalls, tasks: TaskListStore, onTask: (String) -> Unit) {
-    var tab by rememberSaveable { mutableStateOf(CourseTab.MATERIALS) }
+private fun CourseBody(calls: CourseCalls, tasks: TaskListStore, first: CourseTab, onTask: (String) -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(first) }
     val id = calls.course.id
     val state by calls.store.state.collectAsState()
     CourseTabBar(tab, { tab = it })

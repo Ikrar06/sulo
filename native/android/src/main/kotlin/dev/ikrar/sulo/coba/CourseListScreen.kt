@@ -37,8 +37,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.ikrar.sulo.shared.CourseListState
@@ -51,20 +49,16 @@ import dev.ikrar.sulo.shared.CoursesShow
 private val BelowSky = 11.dp
 
 @Composable
-fun CourseListScreen(store: CourseStore, onOpen: (String) -> Unit, onOthers: () -> Unit, onMissing: (String) -> Unit) {
+fun CourseListScreen(store: CourseStore, onOpen: (String) -> Unit, onOthers: () -> Unit, onStudy: () -> Unit, onMissing: (String) -> Unit) {
     val state by store.state.collectAsState()
     Box(Modifier.fillMaxSize().background(colors.page)) {
         Column(Modifier.fillMaxSize()) {
-            Box {
-                Box(Modifier.matchParentSize().padding(bottom = if (state.scanOn) BelowSky else 0.dp)) {
-                    Sky(R.drawable.sky_short_day, R.drawable.sky_short_night, Modifier.fillMaxSize())
-                }
-                Column(Modifier.statusBarsPadding().padding(top = 11.dp)) {
-                    CourseListTitle(state, Modifier.padding(start = 24.dp, end = 20.dp), avatar = true, onMissing)
-                    if (state.scanOn) ScanButtons(onMissing, Modifier.padding(start = 22.dp, top = 23.dp, end = 22.dp)) else Box(Modifier.size(20.dp))
-                }
-            }
-            Courses(store, state, edge = 22.dp, end = 110.dp, chosen = null, othersChosen = false, onOpen, onOthers, onMissing)
+            SkyHead(
+                gap = if (state.scanOn) 23.dp else 20.dp,
+                title = { CourseListTitle(state, Modifier.padding(start = 24.dp, end = 20.dp), avatar = true, onMissing) },
+                hang = if (state.scanOn) BelowSky else 0.dp,
+            ) { if (state.scanOn) ScanButtons(Modifier.padding(horizontal = 22.dp)) }
+            Courses(store, state, edge = 22.dp, end = 110.dp, chosen = null, othersChosen = false, onOpen, onOthers, onStudy)
         }
         Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 80.dp)) {
             NoticeBar(state.notice, canUndo = false, onUndo = {})
@@ -74,12 +68,12 @@ fun CourseListScreen(store: CourseStore, onOpen: (String) -> Unit, onOthers: () 
 
 /** The tablet's left panel; its title stands on the sky above it. */
 @Composable
-fun CourseListPanel(store: CourseStore, chosen: String?, othersChosen: Boolean, onOpen: (String) -> Unit, onOthers: () -> Unit, onMissing: (String) -> Unit) {
+fun CourseListPanel(store: CourseStore, chosen: String?, othersChosen: Boolean, onOpen: (String) -> Unit, onOthers: () -> Unit, onStudy: () -> Unit, onMissing: (String) -> Unit) {
     val state by store.state.collectAsState()
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            if (state.scanOn) ScanButtons(onMissing, Modifier.padding(start = 24.dp, top = 22.dp, end = 24.dp))
-            Courses(store, state, edge = 24.dp, end = 20.dp, chosen, othersChosen, onOpen, onOthers, onMissing)
+            if (state.scanOn) ScanButtons(Modifier.padding(start = 24.dp, top = 22.dp, end = 24.dp))
+            Courses(store, state, edge = 24.dp, end = 20.dp, chosen, othersChosen, onOpen, onOthers, onStudy)
         }
         Box(Modifier.align(Alignment.BottomCenter).padding(20.dp)) { NoticeBar(state.notice, canUndo = false, onUndo = {}) }
     }
@@ -92,32 +86,43 @@ fun CourseListTitle(state: CourseListState, modifier: Modifier, avatar: Boolean,
             Text(CourseTexts.TITLE, Modifier.semantics { heading() }, style = Type.large, color = colors.text)
             Arriving(state.shows == CoursesShow.LOADING, bones = { CountSkeleton(155.dp) }) { Text(state.count, style = Type.count, color = colors.text) }
         }
-        if (avatar) Avatar("I") { onMissing("Halaman Kamu") }
+        if (avatar) YouAvatar()
     }
 }
 
+/** [courseId]: the course whose page they stand on; empty in the list, where the class going on is meant. */
 @Composable
-fun ScanButtons(onMissing: (String) -> Unit, modifier: Modifier = Modifier) {
+fun ScanButtons(modifier: Modifier = Modifier, courseId: String = "") {
+    val calls = LocalScan.current
+    val scan = @Composable { wide: Modifier -> ScanButton(CourseTexts.SCAN, Icons.scan, wide) { calls.scan(courseId) } }
+    val code = @Composable { wide: Modifier -> ScanButton(CourseTexts.CODE, Icons.code, wide) { calls.code(courseId) } }
+    if (largeText()) {
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            scan(Modifier.fillMaxWidth())
+            code(Modifier.fillMaxWidth())
+        }
+        return
+    }
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ScanButton(CourseTexts.SCAN, Icons.scan, Modifier.weight(1f), onMissing)
-        ScanButton(CourseTexts.CODE, Icons.code, Modifier.weight(1f), onMissing)
+        scan(Modifier.weight(1f))
+        code(Modifier.weight(1f))
     }
 }
 
 @Composable
-private fun ScanButton(label: String, icon: ImageVector, modifier: Modifier, onPress: (String) -> Unit) {
+private fun ScanButton(label: String, icon: ImageVector, modifier: Modifier, onPress: () -> Unit) {
     Row(
         modifier
             .clip(RoundedCornerShape(26.dp))
             .background(colors.card)
-            .clickable(role = Role.Button) { onPress(label) }
+            .clickable(role = Role.Button, onClick = onPress)
             .heightIn(min = 55.dp)
             .padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = colors.text, modifier = Modifier.size(20.dp))
-        Text(label, style = Type.row, color = colors.text, textAlign = TextAlign.Center)
+        PressLabel(label, Type.row, colors.text)
     }
 }
 
@@ -132,7 +137,7 @@ private fun Courses(
     othersChosen: Boolean,
     onOpen: (String) -> Unit,
     onOthers: () -> Unit,
-    onMissing: (String) -> Unit,
+    onStudy: () -> Unit,
 ) {
     val pull = rememberPullToRefreshState()
     PullToRefreshBox(
@@ -165,14 +170,14 @@ private fun Courses(
                     item(key = "others") { OthersRow(state.othersLabel, edge, othersChosen, onOthers) }
                 }
             }
-            item(key = "study") { StudyRow(edge) { onMissing(CourseTexts.STUDY) } }
+            item(key = "study") { StudyRow(edge, onStudy) }
         }
     }
 }
 
 /** The grey ground of the row whose page stands beside the list. */
 @Composable
-private fun Modifier.rowGround(edge: Dp, chosen: Boolean, onClick: () -> Unit): Modifier {
+fun Modifier.rowGround(edge: Dp, chosen: Boolean, onClick: () -> Unit): Modifier {
     val inset = if (chosen) 12.dp else 0.dp
     return fillMaxWidth()
         .padding(horizontal = inset)
@@ -192,8 +197,8 @@ private fun CourseRowItem(row: CourseRow, edge: Dp, chosen: Boolean, modifier: M
     ) {
         CourseTile(row.initials, row.color)
         Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(row.name, style = Type.row, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (row.line.isNotEmpty()) Text(row.line, style = Type.caption, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            NameText(row.name, style = Type.row, color = colors.text, maxLines = 2)
+            if (row.line.isNotEmpty()) NameText(row.line, style = Type.caption, color = colors.muted, maxLines = 1)
         }
         if (row.fresh) FreshMark(CourseTexts.FRESH)
         row.percent?.let { PercentRing(row.id, it) }

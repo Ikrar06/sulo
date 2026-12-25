@@ -143,14 +143,22 @@ fun ListSkeleton(edge: Dp) {
     }
 }
 
+/** Only a few rows, for a page that shows more than tasks. */
+@Composable
+fun TaskBones(edge: Dp, rows: Int) {
+    val sheen = rememberSheen()
+    val tones = listOf(colors.bone, colors.boneLight, colors.bone)
+    Column(Modifier.clearAndSetSemantics {}) { TaskSkeleton.groups.flatten().take(rows).forEach { SkeletonLine(it, edge, sheen, tones) } }
+}
+
 /** A tablet's right panel while the list beside it is still being read. */
 @Composable
 fun DetailBones() {
     val sheen = rememberSheen()
     val tones = listOf(colors.bone, colors.boneLight, colors.bone)
     // The list beside it already says that tasks are being read.
-    Box(Modifier.fillMaxSize().clipToBounds().clearAndSetSemantics {}) {
-        DetailSkeleton.bars.forEach {
+    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().clearAndSetSemantics {}) {
+        DetailSkeleton.bars(maxWidth.value.toDouble()).forEach {
             Bone(it.width.dp, it.height.dp, sheen, tones, Modifier.offset(it.x.dp, it.y.dp), it.radius.dp)
         }
     }

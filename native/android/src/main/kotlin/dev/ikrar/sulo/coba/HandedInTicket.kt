@@ -54,7 +54,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -152,8 +151,8 @@ private fun TicketFile(receipt: Receipt, now: () -> Double) {
     ) {
         FileStack(receipt.files)
         Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
-            Text(receipt.fileTitle, style = Type.row, color = colors.text, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
-            Text(receipt.fileLine, style = Type.caption, color = colors.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            NameText(receipt.fileTitle, style = Type.row, color = colors.text, maxLines = 2)
+            NameText(receipt.fileLine, style = Type.caption, color = colors.muted, maxLines = 2)
         }
         // Stamped when the ticket tears open.
         val arrived = Modifier.graphicsLayer {
@@ -200,7 +199,7 @@ private fun Facts(receipt: Receipt, onMissing: (String) -> Unit) {
 private fun Fact(label: String, value: String, ink: Color = colors.text) {
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Text(label, style = Type.fact, color = colors.muted)
-        Text(value, Modifier.weight(1f), style = Type.factValue, color = ink, textAlign = TextAlign.End)
+        NameText(value, Modifier.weight(1f), style = Type.factValue.copy(textAlign = TextAlign.End), color = ink, maxLines = 2)
     }
 }
 
@@ -227,7 +226,7 @@ fun NextCard(next: NextTask, now: () -> Double, onNext: (String) -> Unit) {
         Image(painterResource(R.drawable.clock_glass), null, Modifier.size(46.dp))
         Column(Modifier.weight(1f)) {
             Text(SubmitTexts.NEXT, style = Type.momentHint, color = colors.momentHint)
-            Text(next.line, style = Type.heading, color = colors.text)
+            NameText(next.line, style = Type.heading, color = colors.text, maxLines = 2)
         }
         Icon(Icons.next, contentDescription = null, tint = colors.text, modifier = Modifier.size(18.dp))
     }

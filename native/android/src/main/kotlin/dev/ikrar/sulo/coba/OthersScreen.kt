@@ -19,15 +19,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ikrar.sulo.shared.CourseStore
 import dev.ikrar.sulo.shared.CourseTexts
@@ -35,23 +37,10 @@ import dev.ikrar.sulo.shared.OtherCourse
 
 /** "Tidak dipantau": the courses left out, each with a switch to bring it back. */
 @Composable
-fun OthersScreen(store: CourseStore, onBack: () -> Unit) {
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    Box(Modifier.fillMaxSize().background(colors.page)) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Box {
-                Sky(R.drawable.sky_short_day, R.drawable.sky_short_night, Modifier.fillMaxWidth().height(top + 143.dp))
-                Column(Modifier.padding(start = 22.dp, top = top + 75.dp, end = 22.dp, bottom = 24.dp).navigationBarsPadding()) { Others(store) }
-            }
-        }
-        GlassButton(Icons.back, "Kembali", Modifier.statusBarsPadding().padding(start = 24.dp, top = 7.dp), onClick = onBack)
-    }
-}
+fun OthersScreen(store: CourseStore, onBack: () -> Unit) = HeadPage(CourseTexts.OTHERS, onBack) { Others(store) }
 
 @Composable
-fun OthersPanel(store: CourseStore) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 31.dp)) { Others(store) }
-}
+fun OthersPanel(store: CourseStore) = SidePage { Others(store) }
 
 @Composable
 private fun Others(store: CourseStore) {
@@ -74,7 +63,7 @@ private fun OtherRow(course: OtherCourse, onChange: (Boolean) -> Unit) {
     ) {
         PlainTile(course.initials)
         Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(course.name, style = Type.row, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            NameText(course.name, style = Type.row, color = colors.text, maxLines = 2)
             if (course.line.isNotEmpty()) Text(course.line, style = Type.caption, color = colors.muted)
         }
         SwitchFace(course.followed)

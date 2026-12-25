@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.ikrar.sulo.shared.Limits
@@ -85,9 +84,10 @@ fun Heading(text: String, modifier: Modifier = Modifier, top: Dp = 18.dp) {
 }
 
 @Composable
-fun Instructions(task: TaskDetail) {
+fun Instructions(task: TaskDetail, wide: Boolean) {
     if (task.instructions.isEmpty()) return
-    Heading(Texts.INSTRUCTIONS, top = 15.dp)
+    // Beside another column its heading stands on the same line as the one there.
+    Heading(Texts.INSTRUCTIONS, top = if (wide) 18.dp else 15.dp)
     Text(task.instructions, Modifier.padding(top = 5.dp), style = Type.body, color = colors.body)
 }
 
@@ -102,7 +102,7 @@ fun FileLine(title: String?, file: TaskFile, line: String) {
     ) {
         FileIcon(icon = iconOf(file.look))
         Column {
-            Text(file.name, style = Type.heading, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            NameText(file.name, style = Type.heading, color = colors.text, maxLines = 2)
             Text(line, style = Type.caption, color = colors.muted)
         }
     }
@@ -145,7 +145,8 @@ fun TwoLines(title: String, hint: String, modifier: Modifier = Modifier) {
 /** Hidden each time the page opens: shown only for as long as someone chose to look. */
 @Composable
 fun GradeCard(id: String, grade: String) {
-    var shown by remember(id) { mutableStateOf(false) }
+    val open = LocalSettings.current.run { showsGrades && !privacy }
+    var shown by remember(id, open) { mutableStateOf(open) }
     InfoCard(
         Modifier.padding(top = 18.dp),
         {

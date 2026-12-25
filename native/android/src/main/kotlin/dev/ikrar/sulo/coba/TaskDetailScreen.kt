@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,9 +39,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.ikrar.sulo.shared.DetailPanel
 import dev.ikrar.sulo.shared.MainAction
 import dev.ikrar.sulo.shared.SubmitStore
+import dev.ikrar.sulo.shared.SubmitTexts
 import dev.ikrar.sulo.shared.TaskDetail
 import dev.ikrar.sulo.shared.TaskListStore
 import dev.ikrar.sulo.shared.Texts
@@ -53,10 +54,9 @@ private val SkyBelowBar = 271.dp
 private val SkyBehindSheet = 152.dp
 
 /** Under this width the tablet's two columns would each be too thin to read. */
-private val TwoColumns = 560.dp
 
 /** What a detail can ask for; the screen and the tablet's panel answer it in the same way. */
-class DetailCalls(val store: TaskListStore, val task: TaskDetail, val open: (DetailSheet) -> Unit, val toSikola: () -> Unit, val submit: () -> Unit)
+class DetailCalls(val store: TaskListStore, val task: TaskDetail, val open: (DetailSheet) -> Unit, val toSikola: () -> Unit, val submit: () -> Unit, val finish: () -> Unit)
 
 /** A removed task keeps its last look while its page slides away. */
 @Composable
@@ -75,6 +75,7 @@ private fun rememberCalls(store: TaskListStore, submit: SubmitStore, task: TaskD
         open,
         toSikola = { if (task.link.isEmpty() || !context.openPage(task.link)) onMissing(Texts.OPEN_SIKOLA) },
         submit = rememberFilePicker(submit, onMissing) { submit.pick(task.id, it) },
+        finish = { submit.finish(task.id) },
     )
 }
 
@@ -89,7 +90,7 @@ fun TaskDetailScreen(store: TaskListStore, submit: SubmitStore, id: String, onBa
     val covered by remember(room) { derivedStateOf { scroll.value > room } }
     Box(Modifier.fillMaxSize().background(colors.page)) {
         Box(Modifier.fillMaxSize().imePadding().verticalScroll(scroll)) {
-            Sky(R.drawable.sky_detail_day, R.drawable.sky_detail_night, Modifier.fillMaxWidth().height(sheetTop + SkyBehindSheet))
+            Sky(SkyShape.TALL, Modifier.fillMaxWidth().height(sheetTop + SkyBehindSheet))
             Papers(task.file?.kind, Modifier.fillMaxWidth().height(sheetTop))
             Column(
                 Modifier
@@ -131,17 +132,20 @@ private fun DetailPanelBody(store: TaskListStore, submit: SubmitStore, id: Strin
     val calls = rememberCalls(store, submit, task, { sheet = it }, onMissing)
     Box(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.fillMaxSize().imePadding()) {
-            val inTwo = maxWidth - 64.dp >= TwoColumns
+            // A finished task has nothing of the student's own to put in the second column.
+            val hasMine = task.personalDue != null || task.reminder != null || task.showsSteps || task.explanation.isNotEmpty()
+            val inside = maxWidth - (2 * DetailPanel.EDGE).dp
+            val inTwo = hasMine && inside.value >= DetailPanel.TWO_COLUMNS
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 24.dp)) {
-                Facts(task, Modifier.padding(end = 60.dp))
-                PanelActions(calls)
+                Facts(task, titleModifier = Modifier.padding(end = 60.dp))
+                PanelActions(calls, inside)
                 if (inTwo) {
-                    Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(26.dp)) {
-                        Column(Modifier.weight(298f)) {
+                    Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(DetailPanel.GAP.dp)) {
+                        Column(Modifier.weight(1f)) {
                             Given(calls, wide = true)
                             Note(calls)
                         }
-                        Column(Modifier.weight(342f)) {
+                        Column(Modifier.weight(1f)) {
                             Mine(calls)
                             Explanation(task)
                         }
@@ -169,9 +173,9 @@ private fun DetailPanelBody(store: TaskListStore, submit: SubmitStore, id: Strin
 private fun Given(calls: DetailCalls, wide: Boolean) {
     val task = calls.task
     task.grade?.let { GradeCard(task.id, it) }
-    Instructions(task)
+    Instructions(task, wide)
     task.file?.let { FileLine(Texts.ATTACHMENT, it, Texts.saved(it, wide)) }
-    task.handedInFiles.forEachIndexed { i, file -> FileLine(if (i == 0) Texts.HANDED_IN else null, file, Texts.size(file)) }
+    task.handedInFiles.forEachIndexed { i, file -> FileLine(if (i == 0) task.filesTitle else null, file, Texts.size(file)) }
     if (task.grade != null) CommentLine(calls.toSikola)
 }
 
@@ -214,6 +218,7 @@ private fun MainButton(calls: DetailCalls, modifier: Modifier) {
     val label = Texts.main(calls.task.main)
     when (calls.task.main) {
         MainAction.SUBMIT -> EmberButton(label, modifier, onClick = calls.submit)
+        MainAction.FINISH -> EmberButton(label, modifier, onClick = calls.finish)
         MainAction.HAND_IN_ON_SIKOLA -> EmberButton(label, modifier, Icons.external, onClick = calls.toSikola)
         MainAction.OPEN_ON_SIKOLA -> SoftButton(label, modifier, Icons.external, onClick = calls.toSikola)
         MainAction.ONLY_TICK -> Unit
@@ -229,6 +234,7 @@ private fun PhoneActions(calls: DetailCalls) {
         return
     }
     MainButton(calls, Modifier.padding(top = 26.dp).fillMaxWidth())
+    if (calls.task.main == MainAction.FINISH) SoftButton(SubmitTexts.ADD, Modifier.padding(top = 10.dp).fillMaxWidth(), Icons.add, onClick = calls.submit)
     Box(
         Modifier.padding(top = 4.dp).fillMaxWidth().clip(CircleShape).clickable(role = Role.Button, onClick = toggle).heightIn(min = 48.dp),
         contentAlignment = Alignment.Center,
@@ -236,13 +242,21 @@ private fun PhoneActions(calls: DetailCalls) {
 }
 
 @Composable
-private fun PanelActions(calls: DetailCalls) {
-    FlowRow(
-        Modifier.padding(top = 21.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        MainButton(calls, Modifier.widthIn(min = 320.dp))
-        SoftButton(Texts.tick(calls.task.done), Modifier.widthIn(min = 180.dp), onClick = rememberToggle(calls))
+private fun PanelActions(calls: DetailCalls, inside: Dp) {
+    val toggle = rememberToggle(calls)
+    val main = calls.task.main
+    val buttons = buildList<@Composable (Modifier) -> Unit> {
+        if (main != MainAction.ONLY_TICK) add { MainButton(calls, it) }
+        if (main == MainAction.FINISH) add { SoftButton(SubmitTexts.ADD, it, Icons.add, onClick = calls.submit) }
+        add { SoftButton(Texts.tick(calls.task.done), it, onClick = toggle) }
+    }
+    if (DetailPanel.beside(inside.value.toDouble(), buttons.size)) {
+        Row(Modifier.padding(top = 21.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DetailPanel.GAP.dp)) {
+            buttons.forEach { it(Modifier.weight(1f)) }
+        }
+    } else {
+        Column(Modifier.padding(top = 21.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DetailPanel.STACKED_GAP.dp)) {
+            buttons.forEach { it(Modifier.fillMaxWidth()) }
+        }
     }
 }

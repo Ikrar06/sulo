@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
@@ -43,8 +42,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import dev.ikrar.sulo.shared.CourseTab
 import dev.ikrar.sulo.shared.CoursesShow
 import dev.ikrar.sulo.shared.ListShows
+import dev.ikrar.sulo.shared.NewsRow
+import dev.ikrar.sulo.shared.NewsShow
 import dev.ikrar.sulo.shared.Receipt
 
 /** From this width on, list and detail sit side by side (tablets, open foldables). */
@@ -55,20 +57,31 @@ private const val LEAVE_MS = 220
 @Composable
 fun TrialApp(model: TrialModel) {
     val flight = remember { Flight() }
-    CompositionLocalProvider(LocalFlight provides flight) { Everything(model) }
+    CompositionLocalProvider(LocalFlight provides flight) { UnderOneSky(model.clock) { Everything(model) } }
 }
 
 @Composable
 private fun Everything(model: TrialModel) {
+    // One look for every page: how long ago SIKOLA was read, and what has become late meanwhile.
+    EveryMinute(model.store, model.store::look)
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.page)) {
         val receipt = model.submit.state.collectAsState().value.receipt
         // Kept for as long as the page fades away.
         val last = remember { arrayOfNulls<Receipt>(1) }.also { if (receipt != null) it[0] = receipt }
         val wide = maxWidth >= TwoPanels
-        // Under "Terkumpul" everything is still there, but a screen reader must not walk into it.
-        Box(if (receipt == null) Modifier else Modifier.clearAndSetSemantics {}) {
-            if (wide) SideBySide(model, this@BoxWithConstraints.maxWidth) else OneAtATime(model)
+        val scan = model.scan.state.collectAsState().value
+        val scanning = scan.camera != null || scan.moment != null
+        StatusBarInk(onSky = wide || receipt != null || scan.moment != null || !LocalCovers.current.any, onCamera = scan.camera != null)
+        // Under "Terkumpul" and the camera everything is still there, but a screen reader must not walk into it.
+        Box(if (receipt == null && !scanning) Modifier else Modifier.clearAndSetSemantics {}) {
+            CompositionLocalProvider(LocalScan provides rememberScanCalls(model.scan, missing()),
+                LocalYou provides YouDoor(model.you.state.collectAsState().value.initial, model::openYou),
+            ) {
+                if (wide) SideBySide(model, this@BoxWithConstraints.maxWidth) else OneAtATime(model)
+            }
         }
+        ScanSpace(model.scan, wide, missing())
+        if (!scanning) ShareSheets(model.share, wide, model::openShared)
         // It brings itself on, from the sheet the file was sent in.
         AnimatedVisibility(receipt != null, enter = EnterTransition.None, exit = fadeOut(tween(LEAVE_MS))) {
             last[0]?.let { HandedInScreen(it, wide, missing(), onNext = model::leaveReceipt, onHome = { model.leaveReceipt() }) }
@@ -101,11 +114,16 @@ private fun Pages(model: TrialModel, forward: () -> ContentTransform, backward: 
             entry<DetailPlace> { TaskDetailScreen(model.store, model.submit, it.id, model::back, missing()) }
             entry<CoursePlace> {
                 Box(Modifier.fillMaxSize()) {
-                    CourseScreen(model.courses, model.store, it.id, model::back, model::open, missing())
+                    CourseScreen(model.courses, model.store, it.id, it.tab, model::back, model::open, missing())
                     FloatingTabs(model)
                 }
             }
             entry<OthersPlace> { OthersScreen(model.courses, model::back) }
+            entry<NewsPlace> { NewsScreen(model, missing()) }
+            entry<YouPlace> { YouScreen(model, missing()) }
+            entry<YouPagePlace> { YouPageScreen(model, it.page, missing()) }
+            entry<StudyPlace> { StudyScreen(model.study, model::openSimulation, model::back, missing()) }
+            entry<SimulationPlace> { SimulationScreen(model.study, model::back) }
         },
     )
 }
@@ -116,13 +134,13 @@ private fun Tabs(model: TrialModel) {
     Box(Modifier.fillMaxSize().background(colors.page)) {
         when (tab) {
             Tab.TASKS -> TaskListScreen(model.store, model::open, missing())
-            Tab.COURSES -> CourseListScreen(model.courses, model::openCourse, model::openOthers, missing())
+            Tab.COURSES -> CourseListScreen(model.courses, model::openCourse, model::openOthers, model::openStudy, missing())
             Tab.CALENDAR -> {
                 val calls = remember(model) { CalendarCalls(model.calendar, model.store, wide = false, model::open, model::openCourse) }
                 CalendarScreen(calls, missing())
                 CalendarSheets(calls)
             }
-            Tab.TODAY -> NotInTrial(tab)
+            Tab.TODAY -> TodayScreen(model, missing())
         }
         FloatingTabs(model)
     }
@@ -131,13 +149,6 @@ private fun Tabs(model: TrialModel) {
 @Composable
 private fun BoxScope.FloatingTabs(model: TrialModel) {
     TabBar(model.tab, model::switchTo, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 4.dp).staysOver("tabs"))
-}
-
-@Composable
-private fun NotInTrial(tab: Tab) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text("${tab.label} belum ada di percobaan ini.", style = Type.body, color = colors.muted)
-    }
 }
 
 /** Says so when a drawn button has nothing behind it yet. */
@@ -153,24 +164,21 @@ private fun SideBySide(model: TrialModel, width: Dp) {
     val missing = missing()
     // 394 on a 1280 wide tablet; narrower only when the page beside it would get too thin.
     val listWidth = min(394.dp, width * 0.36f)
+    val news = NewsPlace in model.places
+    val you = YouPlace in model.places
     Box(Modifier.fillMaxSize()) {
-        Sky(R.drawable.sky_wide_noon, R.drawable.sky_wide_noon_dark, Modifier.fillMaxSize())
+        Sky(SkyShape.WIDE, Modifier.fillMaxSize())
         Row(Modifier.safeDrawingPadding().padding(start = 18.dp, top = 12.dp, end = 24.dp, bottom = 12.dp)) {
             Box(Modifier.fillMaxHeight().width(80.dp)) {
-                Rail(model.tab, {
-                    if (it != Tab.TODAY) {
-                        model.tab = it
-                    } else {
-                        missing(it.label)
-                    }
-                }, Modifier.align(Alignment.Center))
-                Avatar("I", Modifier.align(Alignment.BottomCenter)) { missing("Halaman Kamu") }
+                Rail(model.tab.takeIf { !news && !you }, model::showTab, Modifier.align(Alignment.Center))
+                YouAvatar(Modifier.align(Alignment.BottomCenter))
             }
-            when (model.tab) {
-                Tab.COURSES -> CoursesBeside(model, listWidth, missing)
+            if (you) YouSpace(model, listWidth, missing) else if (news) NewsSpace(model, listWidth, missing) else when (model.tab) {
+                Tab.TODAY -> TodayBeside(model, missing)
+                Tab.COURSES -> if (StudyPlace in model.places) StudyBeside(model.study, model::closeStudy, missing) else CoursesBeside(model, listWidth, missing)
                 // Here the month is the wide one: 648 beside 476 on a 1280 wide tablet.
                 Tab.CALENDAR -> CalendarBeside(model, min(648.dp, width * 0.506f), missing)
-                else -> TasksBeside(model, listWidth, missing)
+                Tab.TASKS -> TasksBeside(model, listWidth, missing)
             }
         }
     }
@@ -178,10 +186,10 @@ private fun SideBySide(model: TrialModel, width: Dp) {
 
 /** A title on the sky with the list's sheet under it, and the open page's sheet at the right. [page] null: one wide sheet. */
 @Composable
-private fun RowScope.TwoSheets(listWidth: Dp, title: @Composable () -> Unit, list: @Composable () -> Unit, page: (@Composable () -> Unit)?) {
+fun RowScope.TwoSheets(listWidth: Dp, title: @Composable () -> Unit, list: @Composable () -> Unit, page: (@Composable () -> Unit)?) {
     val sheet = Modifier.clip(RoundedCornerShape(32.dp)).background(colors.page)
     Column(Modifier.padding(start = 18.dp).then(if (page == null) Modifier.weight(1f) else Modifier.width(listWidth))) {
-        title()
+        OnSky(title)
         Box(Modifier.padding(top = 15.dp).weight(1f).then(sheet)) { list() }
     }
     if (page != null) Box(Modifier.padding(start = 16.dp).fillMaxHeight().weight(1f).then(sheet)) { page() }
@@ -214,20 +222,34 @@ private fun RowScope.TasksBeside(model: TrialModel, listWidth: Dp, missing: (Str
 }
 
 @Composable
+private fun RowScope.NewsSpace(model: TrialModel, listWidth: Dp, missing: (String) -> Unit) {
+    val state by model.news.state.collectAsState()
+    val rows = state.sections.flatMap { it.rows }
+    // A filter that hides the open one leaves it standing beside the list.
+    val last = remember { arrayOfNulls<NewsRow>(1) }
+    val chosen = rows.firstOrNull { it.id == (model.chosenNews ?: last[0]?.id) } ?: last[0] ?: rows.firstOrNull { it.opens.beside }
+    last[0] = chosen
+    val alone = state.shows == NewsShow.NONE_YET
+    val choose = rememberNewsChooser(model, missing)
+    TwoSheets(
+        listWidth,
+        title = { NewsTitle(state, Modifier.padding(horizontal = 12.dp).heightIn(min = 65.dp)) },
+        list = { NewsPanel(model.news, chosen?.id, choose) },
+        page = if (alone) null else {
+            { Arriving(state.shows == NewsShow.LOADING, Modifier.fillMaxSize(), bones = { DetailBones() }) { chosen?.let { NewsBeside(model, it, missing) } } }
+        },
+    )
+}
+
+@Composable
 private fun RowScope.CalendarBeside(model: TrialModel, monthWidth: Dp, missing: (String) -> Unit) {
     val state by model.calendar.state.collectAsState()
     // What a row opens has its own place on a tablet: its tab, open beside the list there.
     val calls = remember(model) {
         CalendarCalls(
             model.calendar, model.store, wide = true,
-            toTask = {
-                model.beside(DetailPlace(it))
-                model.tab = Tab.TASKS
-            },
-            toCourse = {
-                model.beside(CoursePlace(it))
-                model.tab = Tab.COURSES
-            },
+            toTask = model::showTask,
+            toCourse = model::showCourse,
         )
     }
     TwoSheets(
@@ -250,7 +272,7 @@ private fun RowScope.CoursesBeside(model: TrialModel, listWidth: Dp, missing: (S
         listWidth,
         title = { CourseListTitle(state, Modifier.padding(horizontal = 12.dp).heightIn(min = 65.dp), avatar = false, missing) },
         list = {
-            CourseListPanel(model.courses, chosen, others, { model.beside(CoursePlace(it)) }, { model.beside(OthersPlace) }, missing)
+            CourseListPanel(model.courses, chosen, others, { model.beside(CoursePlace(it)) }, { model.beside(OthersPlace) }, model::showStudy, missing)
         },
         page = if (alone) null else {
             {
@@ -262,12 +284,9 @@ private fun RowScope.CoursesBeside(model: TrialModel, listWidth: Dp, missing: (S
                     when {
                         others -> OthersPanel(model.courses)
                         chosen != null -> CoursePanel(
-                            model.courses, model.store, chosen,
+                            model.courses, model.store, chosen, (place as? CoursePlace)?.tab ?: CourseTab.MATERIALS,
                             // A task has its own place on a tablet: the Tugas tab, open beside its list.
-                            onTask = {
-                                model.beside(DetailPlace(it))
-                                model.tab = Tab.TASKS
-                            },
+                            onTask = model::showTask,
                             missing,
                         )
                     }

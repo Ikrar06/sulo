@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -48,7 +49,7 @@ fun EmptyWords(art: Int, title: String, hint: String, modifier: Modifier = Modif
     Column(modifier.widthIn(max = 300.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Image(painterResource(art), contentDescription = null, modifier = Modifier.size(92.dp))
         Text(title, Modifier.semantics { heading() }, style = Type.emptyTitle, color = colors.text, textAlign = TextAlign.Center)
-        Text(hint, style = Type.emptyHint, color = colors.muted, textAlign = TextAlign.Center)
+        Text(hint, style = Type.emptyHint.copy(lineBreak = LineBreak.Heading), color = colors.muted, textAlign = TextAlign.Center)
         action()
     }
 }

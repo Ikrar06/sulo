@@ -2,7 +2,6 @@
 
 package dev.ikrar.sulo.coba
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -74,6 +73,25 @@ data class SuloColors(
     val examGround: Color,
     val examInk: Color,
     val nowGround: Brush,
+    val cardGlass: Color,
+    val cardHint: Color,
+    val softGlass: Color,
+    val skyTrack: Color,
+    val live: Color,
+    val dueGround: Color,
+    val dueInk: Color,
+    val tileFill: Color,
+    val weekPast: Color,
+    val weekNow: Color,
+    val weekAhead: Color,
+    val dayDot: Color,
+    val onChosenHint: Color,
+    val markGround: Color,
+    val markInk: Color,
+    val rowChosen: Color,
+    val radio: Color,
+    val rule: Color,
+    val veil: Color,
 )
 
 private val Light = SuloColors(
@@ -123,6 +141,25 @@ private val Light = SuloColors(
     examGround = Color(0xFFFFE6E3),
     examInk = Color(0xFFA81E27),
     nowGround = Brush.verticalGradient(listOf(Color(0xFFE4F0FF), Color(0xFFEFF6FF))),
+    cardGlass = Color.White.copy(alpha = 0.62f),
+    cardHint = Color(0xFF3F5B86),
+    softGlass = Color.White.copy(alpha = 0.82f),
+    skyTrack = Color.White.copy(alpha = 0.50f),
+    live = Color(0xFF12935A),
+    dueGround = Color(0xFFFFEBE1),
+    dueInk = Color(0xFFAE3206),
+    tileFill = Color(0xFF2F74EC),
+    weekPast = Color(0xFF9CC6FB),
+    weekNow = Color(0xFF2467D8),
+    weekAhead = Color(0xFFE6EDF7),
+    dayDot = Color(0xFFE8551C),
+    onChosenHint = Color(0xFFC3D0E6),
+    markGround = Color(0xFFE4EDFB),
+    markInk = Color(0xFF1D55BE),
+    rowChosen = Color(0xFFE9F2FE),
+    radio = Color(0xFF2467D8),
+    rule = Color(0xFFE3EAF4),
+    veil = Color(0xFFF3F7FD),
 )
 
 private val Dark = SuloColors(
@@ -173,10 +210,31 @@ private val Dark = SuloColors(
     examGround = Color(0xFF4A2128),
     examInk = Color(0xFFFFB3AE),
     nowGround = SolidColor(Color(0xFF1C3052)),
+    cardGlass = Color(0xFF0E1A38).copy(alpha = 0.56f),
+    cardHint = Color(0xFFEAF2FE),
+    softGlass = Color(0xFF08142D).copy(alpha = 0.46f),
+    skyTrack = Color.White.copy(alpha = 0.26f),
+    live = Color(0xFF4AD991),
+    dueGround = Color(0xFF4A2519),
+    dueInk = Color(0xFFFFBE9E),
+    tileFill = Color(0xFF6FA8FF),
+    weekPast = Color(0xFF3C6FB4),
+    weekNow = Color(0xFF8EC0FF),
+    weekAhead = Color(0xFF24345A),
+    dayDot = Color(0xFFFF7A3D),
+    onChosenHint = Color(0xFF4A5A7C),
+    markGround = Color(0xFF1D3563),
+    markInk = Color(0xFFA9C8FF),
+    rowChosen = Color(0xFF1C3052),
+    radio = Color(0xFF6FA5FF),
+    rule = Color(0xFF24334F),
+    veil = Color(0xFF1C2A48),
 )
 
 /** The same in both looks. */
 object Fixed {
+    /** A button that erases. White stands on it in both looks. */
+    val erase = Color(0xFFB9212A)
     val done = Color(0xFF138050)
     val toastText = Color(0xFFF1F5FE)
     val toastAction = Color(0xFF9CC4FF)
@@ -195,6 +253,19 @@ object Fixed {
     val present = Color(0xFF2FA873)
     val late = Color(0xFFF5B942)
     val absent = Color(0xFFE5535A)
+
+    val bellDot = Color(0xFFF04E1E)
+    val stepDone = Color(0xFF12935A)
+
+    /** The camera's screen, the same by day and by night. */
+    val lensGround = Color(0xFF2B3345)
+    val lensDim = Color(0x9E0A1020)
+    val lensFrame = Color(0xFFFF7A3D)
+    val lensRefused = Color(0xFFFF7A70)
+    val lensRefusedInk = Color(0xFFFFB4B0)
+    val lensHint = Color(0xFFCFDBEE)
+    val lensGlass = Color(0x2EFFFFFF)
+    val lensInk = Color(0xFF0F2547)
 
     /** A deadline in the calendar. */
     val due = Color(0xFFEA5418)
@@ -266,6 +337,8 @@ object Type {
     val tag = of(14.0, 700)
     val step = of(16.5, 500)
     val input = of(16.5, 500)
+    val lensHint = of(16.5, 600, -0.33)
+    val panelTitle = of(30.0, 600, -1.2, 37.0)
     val sheetTitle = of(27.0, 600, -1.1, 31.0)
     val point = of(15.5, 500, 0.0, 21.0)
     val change = of(15.0, 600)
@@ -280,6 +353,19 @@ object Type {
     val tile = of(15.5, 600)
     val small = of(15.0, 600, -0.2)
     val dayWide = of(21.0, 600)
+    val hero = of(43.0, 600, -2.2, 44.0)
+    val cardTitle = of(17.0, 600, -0.3)
+    val tileValue = of(34.0, 600, -1.5, 38.0)
+    val tileUnit = of(17.0, 600, -0.3)
+    val tileLabel = of(14.0, 500)
+    val dayName = of(13.5, 500)
+    val gradeHero = of(58.0, 600, -3.02, 58.0)
+    val youName = of(32.0, 600, -1.44, 36.0)
+    val pageTitle = of(28.0, 600, -1.1, 34.0)
+    val estimate = of(24.0, 600, -0.7)
+    val ringValue = of(30.0, 600, -1.2, 30.0)
+    val point17 = of(17.0, 700)
+    val axis = of(12.5, 500)
 }
 
 private val LocalColors = staticCompositionLocalOf { Light }
@@ -288,7 +374,7 @@ val colors: SuloColors
     @Composable get() = LocalColors.current
 
 @Composable
-fun SuloTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun SuloTheme(dark: Boolean = isDark(), content: @Composable () -> Unit) {
     val palette = if (dark) Dark else Light
     MaterialTheme(colorScheme = pickers(palette), typography = PickerType) {
         CompositionLocalProvider(LocalColors provides palette, content = content)

@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ikrar.sulo.shared.Deadlines
 import dev.ikrar.sulo.shared.Limits
@@ -52,7 +51,7 @@ import dev.ikrar.sulo.shared.TaskListStore
 import dev.ikrar.sulo.shared.Texts
 
 private const val DAY_MS = 86_400_000L
-private val FieldShape = RoundedCornerShape(16.dp)
+val FieldShape = RoundedCornerShape(16.dp)
 
 /** "Tambah tugas" when [id] is null, "Ubah tugas" otherwise. */
 @Composable
@@ -87,10 +86,10 @@ fun OwnTaskSheet(store: TaskListStore, id: String?, wide: Boolean, onClose: () -
 private fun AskRemove(onKeep: () -> Unit, onRemove: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeep,
-        title = { Text(Texts.REMOVE_QUESTION, style = Type.section) },
-        text = { Text(Texts.REMOVE_HINT, style = Type.emptyHint) },
-        confirmButton = { TextButton(onRemove) { Text(Texts.REMOVE_TASK, style = Type.button, color = colors.late) } },
-        dismissButton = { TextButton(onKeep) { Text(Texts.CANCEL, style = Type.button, color = colors.text) } },
+        title = { OwnTextSize { Text(Texts.REMOVE_QUESTION, style = Type.section) } },
+        text = { OwnTextSize { Text(Texts.REMOVE_HINT, style = Type.emptyHint) } },
+        confirmButton = { OwnTextSize { TextButton(onRemove) { Text(Texts.REMOVE_TASK, style = Type.button, color = colors.late) } } },
+        dismissButton = { OwnTextSize { TextButton(onKeep) { Text(Texts.CANCEL, style = Type.button, color = colors.text) } } },
         containerColor = colors.sheet,
         titleContentColor = colors.text,
         textContentColor = colors.muted,
@@ -98,7 +97,7 @@ private fun AskRemove(onKeep: () -> Unit, onRemove: () -> Unit) {
 }
 
 @Composable
-private fun Labelled(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun Labelled(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(7.dp)) {
         Text(label, style = Type.time, color = colors.text)
         content()
@@ -131,7 +130,7 @@ private fun TitleField(title: String, onChange: (String) -> Unit) {
 
 /** Looks like a field, opens something to choose from. */
 @Composable
-private fun ChoiceField(label: String, value: String, onPress: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, end: @Composable () -> Unit = {}) {
+fun ChoiceField(label: String, value: String, onPress: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, end: @Composable () -> Unit = {}) {
     Row(
         modifier
             .fillMaxWidth()
@@ -143,13 +142,12 @@ private fun ChoiceField(label: String, value: String, onPress: () -> Unit, modif
             .padding(start = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
+        NameText(
             value,
             Modifier.weight(1f).padding(vertical = 8.dp).alpha(if (enabled) 1f else 0.5f),
             style = Type.input,
             color = colors.text,
             maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
         end()
     }
@@ -165,14 +163,18 @@ private fun CourseField(course: String, courses: List<String>, modifier: Modifie
             }
             DropdownMenu(open, { open = false }, shape = FieldShape, containerColor = colors.sheet) {
                 // A course that is no longer followed stays choosable for the task that has it.
-                (listOf("") + courses + course).distinct().forEach { name ->
-                    DropdownMenuItem(
-                        text = { Text(name.ifEmpty { Texts.NO_COURSE }, style = if (name == course) Type.row else Type.input, color = colors.text) },
-                        onClick = {
-                            open = false
-                            onChange(name)
-                        },
-                    )
+                OwnTextSize {
+                    Column {
+                        (listOf("") + courses + course).distinct().forEach { name ->
+                            DropdownMenuItem(
+                                text = { NameText(name.ifEmpty { Texts.NO_COURSE }, style = if (name == course) Type.row else Type.input, color = colors.text, maxLines = 2) },
+                                onClick = {
+                                    open = false
+                                    onChange(name)
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -227,7 +229,7 @@ private fun PickDay(due: Long?, onClose: () -> Unit, onPick: (Long) -> Unit) {
 }
 
 @Composable
-private fun PickClock(minute: Int, onClose: () -> Unit, onPick: (Int) -> Unit) {
+fun PickClock(minute: Int, onClose: () -> Unit, onPick: (Int) -> Unit) {
     val state = rememberTimePickerState(minute / 60, minute % 60, is24Hour = true)
     AlertDialog(
         onDismissRequest = onClose,

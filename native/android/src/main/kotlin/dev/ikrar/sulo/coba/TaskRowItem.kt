@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -116,14 +115,13 @@ fun TaskRowItem(row: TaskRow, edge: Dp, chosen: Boolean, onToggle: () -> Unit, o
         ) {
             TickRing(row.done, row.name, toggle)
             Column(Modifier.weight(1f).padding(start = 2.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
+                NameText(
                     row.name,
                     style = Type.row,
                     color = colors.text,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
-                Text(row.course, style = Type.caption, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                NameText(row.course, style = Type.caption, color = colors.muted, maxLines = 1)
             }
             if (row.due.isNotEmpty()) {
                 val ink = when {

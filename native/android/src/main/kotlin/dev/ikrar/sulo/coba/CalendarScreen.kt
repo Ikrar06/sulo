@@ -53,17 +53,18 @@ import dev.ikrar.sulo.shared.CalendarView
 import dev.ikrar.sulo.shared.RowOpens
 import dev.ikrar.sulo.shared.TaskListStore
 import dev.ikrar.sulo.shared.TimedRow
-import kotlinx.coroutines.delay
 
 /** What the calendar can open. A class that no SIKOLA course has claimed asks first. */
 class CalendarCalls(val store: CalendarStore, val tasks: TaskListStore, val wide: Boolean, val toTask: (String) -> Unit, val toCourse: (String) -> Unit) {
     /** Set by [CalendarSheets]. */
     var ask: (CalendarSheet) -> Unit = {}
 
-    fun open(row: TimedRow) = when (row.opens) {
-        RowOpens.TASK -> toTask(row.target)
-        RowOpens.COURSE -> toCourse(row.target)
-        RowOpens.LINK -> ask(CalendarSheet.Link(row.target))
+    fun open(row: TimedRow) = open(row.opens, row.target)
+
+    fun open(what: RowOpens, target: String) = when (what) {
+        RowOpens.TASK -> toTask(target)
+        RowOpens.COURSE -> toCourse(target)
+        RowOpens.LINK -> ask(CalendarSheet.Link(target))
         RowOpens.NOTHING -> Unit
     }
 }
@@ -73,13 +74,10 @@ fun CalendarScreen(calls: CalendarCalls, onMissing: (String) -> Unit) {
     val state = watched(calls.store)
     Box(Modifier.fillMaxSize().background(colors.page)) {
         Column(Modifier.fillMaxSize()) {
-            Box {
-                Sky(R.drawable.sky_short_day, R.drawable.sky_short_night, Modifier.matchParentSize())
-                Column(Modifier.statusBarsPadding().padding(top = 11.dp)) {
-                    CalendarTitle(state, Modifier.padding(start = 24.dp, end = 20.dp), avatar = true, { calls.ask(CalendarSheet.Academic) }, onMissing)
-                    Controls(calls.store, state, Modifier.padding(start = 22.dp, top = 23.dp, end = 22.dp), wide = false)
-                }
-            }
+            SkyHead(
+                gap = 23.dp,
+                title = { CalendarTitle(state, Modifier.padding(start = 24.dp, end = 20.dp), avatar = true, { calls.ask(CalendarSheet.Academic) }, onMissing) },
+            ) { Controls(calls.store, state, Modifier.padding(horizontal = 22.dp), wide = false) }
             Refreshable(calls.store, state) {
                 Arriving(state.loading, Modifier.fillMaxSize(), bones = { Loading(calls, state, edge = 22.dp) }) {
                     if (state.view == CalendarView.LIST) {
@@ -132,16 +130,9 @@ fun DayPanel(calls: CalendarCalls) {
 @Composable
 private fun watched(store: CalendarStore): CalendarState {
     val state by store.state.collectAsState()
-    LaunchedEffect(store) {
-        while (true) {
-            store.look()
-            delay(MINUTE - System.currentTimeMillis() % MINUTE)
-        }
-    }
+    EveryMinute(store, store::look)
     return state
 }
-
-private const val MINUTE = 60_000L
 
 @Composable
 fun CalendarTitle(state: CalendarState, modifier: Modifier, avatar: Boolean, onAcademic: () -> Unit, onMissing: (String) -> Unit) {
@@ -155,13 +146,13 @@ fun CalendarTitle(state: CalendarState, modifier: Modifier, avatar: Boolean, onA
         }
         Row(Modifier.align(Alignment.TopEnd), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GlassButton(Icons.calendarAdd, CalendarTexts.ACADEMIC, onClick = onAcademic)
-            if (avatar) Avatar("I") { onMissing("Halaman Kamu") }
+            if (avatar) YouAvatar()
         }
     }
 }
 
 @Composable
-private fun Controls(store: CalendarStore, state: CalendarState, modifier: Modifier, wide: Boolean) {
+private fun Controls(store: CalendarStore, state: CalendarState, modifier: Modifier, wide: Boolean) = GrowsAtMost(1.15f) {
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         // On an upright tablet the tabs give way, never the buttons.
         Box(Modifier.weight(1f)) {

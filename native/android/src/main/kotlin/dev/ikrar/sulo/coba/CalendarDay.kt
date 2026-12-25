@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,15 +79,27 @@ private fun Nothing(hint: String) {
 
 /** The time column grows with the words in it; the dot and the title keep their distance to it. */
 @Composable
-private fun timeWidth(): Dp = with(LocalDensity.current) { 50.sp.toDp() }
+private fun timeWidth(): Dp = with(LocalDensity.current) { 15.sp.toDp() * (50f / 15f) }
 
 @Composable
 private fun Timed(calls: CalendarCalls, row: TimedRow, edge: Dp, first: Boolean, last: Boolean) {
+    TimedLine(row.time, row.title, row.line, row.kind, edge, first, last, row.now, { calls.open(row) }, mark = { if (row.now) Mark(CalendarTexts.NOW, colors.tick, Color.White) }) {
+        if (row.kind == TimedKind.DEADLINE) AddToCalendar(row) { calls.ask(CalendarSheet.Add(row.target)) }
+    }
+}
+
+/** One moment on the line of a day: its time, its dot, its words, and what stands at the [end]. [mark]: beside the words, or under them when the letters are large. */
+@Composable
+fun TimedLine(
+    clock: String, title: String, words: String, kind: TimedKind, edge: Dp, first: Boolean, last: Boolean, now: Boolean = false, onClick: () -> Unit,
+    mark: @Composable () -> Unit, end: @Composable () -> Unit = {},
+) {
+    val large = largeText()
     val inset = 12.dp
     val time = timeWidth()
     val line = colors.dash
     val ring = colors.page
-    val dot = if (row.kind == TimedKind.CLASS) Fixed.point else Fixed.due
+    val dot = if (kind == TimedKind.CLASS) Fixed.point else Fixed.due
     // Read while drawing: the middle of the dot, counted from the row's own ground.
     val at = inset + time + 13.dp
     Row(
@@ -96,8 +107,8 @@ private fun Timed(calls: CalendarCalls, row: TimedRow, edge: Dp, first: Boolean,
             .padding(horizontal = edge - inset)
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .then(if (row.now) Modifier.background(colors.nowGround) else Modifier)
-            .clickable(role = Role.Button) { calls.open(row) }
+            .then(if (now) Modifier.background(colors.nowGround) else Modifier)
+            .clickable(role = Role.Button, onClick = onClick)
             .drawBehind {
                 val x = at.toPx()
                 val middle = size.height / 2
@@ -110,13 +121,14 @@ private fun Timed(calls: CalendarCalls, row: TimedRow, edge: Dp, first: Boolean,
             .padding(horizontal = inset),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(row.time, Modifier.width(time), style = Type.tab, color = colors.text, maxLines = 1, softWrap = false)
+        Text(clock, Modifier.width(time), style = Type.tab, color = colors.text, maxLines = 1, softWrap = false)
         Column(Modifier.weight(1f).padding(start = 34.dp, end = 10.dp, top = 6.dp, bottom = 6.dp)) {
-            Text(row.title, style = Type.row, color = colors.text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (row.line.isNotEmpty()) Text(row.line, style = Type.caption, color = colors.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            NameText(title, style = Type.row, color = colors.text, maxLines = if (large) 3 else 2)
+            if (words.isNotEmpty()) NameText(words, style = Type.caption, color = colors.muted, maxLines = if (large) 2 else 1)
+            if (large) mark()
         }
-        if (row.now) Mark(CalendarTexts.NOW, colors.tick, Color.White)
-        if (row.kind == TimedKind.DEADLINE) AddToCalendar(row) { calls.ask(CalendarSheet.Add(row.target)) }
+        if (!large) mark()
+        end()
     }
 }
 
@@ -136,7 +148,7 @@ private fun AddToCalendar(row: TimedRow, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Dated(row: DatedRow, edge: Dp) {
+fun Dated(row: DatedRow, edge: Dp) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = edge).semantics(mergeDescendants = true) {},
         horizontalArrangement = Arrangement.spacedBy(13.dp),

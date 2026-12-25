@@ -7,7 +7,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,7 +29,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -60,7 +58,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionOnScreen
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -102,18 +99,19 @@ private const val BELOW = 700.0
  */
 @Composable
 fun HandedInScreen(receipt: Receipt, wide: Boolean, onMissing: (String) -> Unit, onNext: (String) -> Unit, onHome: () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val mood = remember(receipt, dark) { SkyMood.at(System.currentTimeMillis() / 1_000, dark) }
-    val sound = rememberSound()
+    val dark = isDark()
+    val here = LocalMood.current
+    // The sky they landed in stays, also when the hour turns.
+    val mood = remember(receipt, dark) { here }
+    val sound = rememberSound(SentSounds)
     val clock = rememberClock(receipt, sound, hides = !wide)
     val now = clock::now
     BackHandler(onBack = onHome)
     // The night looks the same in light mode, so its cards and words are the dark ones.
     SuloTheme(dark = mood.dark) {
-        StatusBarOver(mood.dark, dark)
         Box(Modifier.fillMaxSize().skips(clock, sound)) {
             LeavingScrim(now)
-            Sky(wayOf(mood, wide), now)
+            SkyClimb(wayOf(mood, wide), now, shown = { CelebrationMotion.sky(now()) }, glints = true)
             LeavingSheet(now)
             if (wide) Wide(receipt, now, onMissing, onNext, onHome) else Narrow(receipt, now, onMissing, onNext, onHome)
             val count = receipt.files.size.coerceAtMost(TakeOff.MOST)
@@ -155,14 +153,6 @@ private class StageClock(start: Double) {
     }
 }
 
-@Composable
-private fun rememberSound(): StageSound {
-    val context = LocalContext.current.applicationContext
-    val sound = remember { StageSound(context) }
-    DisposableEffect(sound) { onDispose(sound::release) }
-    return sound
-}
-
 /** Runs once for each receipt: turning or folding the phone shows how it ended, not the whole thing again. */
 @Composable
 private fun rememberClock(receipt: Receipt, sound: StageSound, hides: Boolean): StageClock {
@@ -181,7 +171,7 @@ private fun rememberClock(receipt: Receipt, sound: StageSound, hides: Boolean): 
         played = true
         var landed = clock.now() > CelebrationMotion.LAND_MS
         clock.run(slowness) { from, to ->
-            CelebrationCue.passed(from, to, hides).forEach(sound::play)
+            CelebrationCue.passed(from, to, hides).forEach { sound.play(it.file) }
             if (from < CelebrationMotion.LEAP_MS && to in CelebrationMotion.LEAP_MS..CelebrationMotion.TICKET_MS) {
                 haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
             }
@@ -200,7 +190,7 @@ private fun Modifier.skips(clock: StageClock, sound: StageSound) = pointerInput(
         val touch = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
         if (clock.skip()) {
             sound.hush()
-            sound.play(CelebrationCue.LAND)
+            sound.play(CelebrationCue.LAND.file)
             touch.consume()
             waitForUpOrCancellation(PointerEventPass.Initial)?.consume()
         }
@@ -222,16 +212,15 @@ private fun load(resources: Resources, way: Way): WayPictures {
 fun LoadSkyAhead(wide: Boolean) {
     val flight = LocalFlight.current
     val resources = LocalResources.current
-    val dark = isSystemInDarkTheme()
-    LaunchedEffect(wide, dark) {
-        val mood = SkyMood.at(System.currentTimeMillis() / 1_000, dark)
+    val mood = LocalMood.current
+    LaunchedEffect(wide, mood) {
         flight.pictures = withContext(Dispatchers.Default) { load(resources, wayOf(mood, wide)) }
     }
 }
 
-/** The sky, the way up to it, the wind, and the glint the files leave where they went out of sight. */
+/** The sky, the way up to it, the wind, and, where it [glints], what the files leave where they went out of sight. */
 @Composable
-private fun Sky(way: Way, now: () -> Double) {
+fun SkyClimb(way: Way, now: () -> Double, shown: () -> Double, glints: Boolean) {
     val flight = LocalFlight.current
     val resources = LocalResources.current
     fun ahead() = flight.pictures?.takeIf { it.way == way }
@@ -245,7 +234,7 @@ private fun Sky(way: Way, now: () -> Double) {
     val painter = remember { MascotPainter() }
     val streak = remember { Path() }
     val top = WindowInsets.statusBars.getTop(LocalDensity.current)
-    Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = CelebrationMotion.sky(now()).toFloat() }) {
+    Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = shown().toFloat() }) {
         val ms = now()
         climb(sky, under, CelebrationMotion.skies(ms))
         TakeOff.wind(ms).forEach { wind ->
@@ -260,6 +249,7 @@ private fun Sky(way: Way, now: () -> Double) {
             streak.quadraticTo(x - half, from + long * 0.75f, x, from)
             drawPath(streak, Color.White, alpha = 0.85f * wind.strength.toFloat())
         }
+        if (!glints) return@Canvas
         val glint = Spark(0.0, 0.0, 64 * TakeOff.glint(ms), TakeOff.glintTurn(ms), 1.0, StarTone.WHITE)
         with(painter) { stars(listOf(glint), Offset(size.width / 2 + 14.dp.toPx(), top + 44.dp.toPx()), density) }
     }
@@ -311,18 +301,7 @@ private fun LeavingSheet(now: () -> Double) {
     )
 }
 
-/** The clock and battery stay readable on this sky, and go back to what they were. */
-@Composable
-private fun StatusBarOver(darkSky: Boolean, darkMode: Boolean) {
-    val window = LocalActivity.current?.window ?: return
-    DisposableEffect(darkSky, darkMode) {
-        val bars = WindowCompat.getInsetsController(window, window.decorView)
-        bars.isAppearanceLightStatusBars = !darkSky
-        onDispose { bars.isAppearanceLightStatusBars = !darkMode }
-    }
-}
-
-private fun wayOf(mood: SkyMood, wide: Boolean) = if (wide) wideWay(mood) else fullWay(mood)
+fun wayOf(mood: SkyMood, wide: Boolean) = if (wide) wideWay(mood) else fullWay(mood)
 
 private fun fullWay(mood: SkyMood) = when (mood) {
     SkyMood.MORNING -> Way(R.drawable.sky_full_morning, R.drawable.deck_full_morning, R.drawable.start_full_morning)
