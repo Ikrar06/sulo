@@ -89,6 +89,10 @@ export interface RemoteConfig {
   announcement?: unknown;
   /** Writes to SIKOLA (owner decision 9 Dec 2026), one switch per feature, off unless true (moodle/write-calls.ts). */
   write?: unknown;
+  /** 2.0.0: messages, skies and percentages (remote/broadcast.ts, theme.ts, rollout.ts validate them on read). */
+  broadcasts?: unknown;
+  themes?: unknown;
+  rollout?: unknown;
 }
 
 export type ClientRefusal =
