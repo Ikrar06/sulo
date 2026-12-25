@@ -5,6 +5,7 @@ import dev.ikrar.sulo.core.platform.HttpClient
 import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
+import dev.ikrar.sulo.core.presensi.ScanLink
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.request.sesskeyInHtml
 import java.io.ByteArrayOutputStream
@@ -85,6 +86,31 @@ class PracticeSession(private var account: String, private val agent: String = "
         val answer = plain("GET", "$base/local/ujisulo/ajax.php?$query")
         check(answer.statusCode() == 200) { "$what: ${answer.statusCode()} ${answer.body().take(300)}" }
         return Json.parseToJsonElement(answer.body())
+    }
+
+    /** The address in a code on the lecturer's screen, as the campus would write it. */
+    fun screen(address: String): String = campus(address)
+
+    /** The code the lecturer's screen shows now, one of a list that each live some seconds. */
+    fun changingCode(session: Long): String {
+        val screen = "$base/mod/attendance/password.php?session=$session"
+        plain("GET", screen)
+        val codes = Json.parseToJsonElement(plain("GET", "$screen&returnpasswords=1").body()) as JsonObject
+        val now = System.currentTimeMillis() / 1000
+        return (codes.values.first { (it as JsonObject).getValue("expirytime").toString().trim('"').toLong() > now + 1 } as JsonObject)
+            .getValue("password").toString().trim('"')
+    }
+
+    /** SIKOLA's own page in the app's web view, opened by the user's scan. Gives the status of each answer on the way. */
+    fun visit(link: ScanLink): List<Int> {
+        var url = base + link.url.removePrefix(Limits.SIKOLA_ORIGIN)
+        val seen = mutableListOf<Int>()
+        while (seen.size < 5) {
+            val answer = plain("GET", url)
+            seen += answer.statusCode()
+            url = answer.headers().firstValue("location").orElse(null)?.takeIf { it.startsWith(base) } ?: break
+        }
+        return seen
     }
 
     private fun plain(method: String, url: String, type: String? = null, body: ByteArray? = null): JavaResponse<String> =
