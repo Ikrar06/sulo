@@ -25,6 +25,7 @@ final class TaskListModel {
     let you: YouModel
     let entry: EntryModel
     let lock: LockModel
+    let welcome: WelcomeModel
     @ObservationIgnored private let store: TaskListStore
     @ObservationIgnored private var subscription: Subscription?
 
@@ -55,6 +56,10 @@ final class TaskListModel {
         self.you = YouModel(stores: stores, clock: clock, start: start)
         self.entry = EntryModel(stores: stores, you: you, clock: clock, start: start)
         self.lock = LockModel(you: you)
+        // "-kembali kabar" opens after 17 days away: see SampleWelcome.
+        self.welcome = WelcomeModel(store: WelcomeStore.companion.sample(
+            tasks: store, news: news.store, notices: notices.store, entry: entry.store, clock: clock, start: SampleWelcome.companion.of(word: UserDefaults.standard.string(forKey: "kembali"))
+        ))
         // Also a file whose transfer is still going on: shared files outlive the sheet that handed them over.
         you.eraseFiles = share.close
         // The store lives on the main thread and calls back there.
@@ -76,6 +81,8 @@ final class TaskListModel {
     /// Files from another app, through the share extension. A camera that is still open makes way.
     func receive(_ urls: Set<UIOpenURLContext>) {
         guard let url = urls.first?.url, share.receive(url) else { return }
+        // The file is what they came for.
+        welcome.leave()
         if scan.state.camera != nil { scan.close() }
     }
 

@@ -44,7 +44,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     /// Hours may have passed since the last look.
     func sceneWillEnterForeground(_ scene: UIScene) {
         SuloCobaApp.model.look()
+        SuloCobaApp.model.welcome.store.back()
     }
+
+    func sceneDidEnterBackground(_ scene: UIScene) { SuloCobaApp.model.welcome.store.away() }
 }
 
 /// Holds the whole app for one reason: SwiftUI cannot make the system's clock light on a night sky in light mode.

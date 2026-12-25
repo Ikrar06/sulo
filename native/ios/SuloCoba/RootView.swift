@@ -57,7 +57,7 @@ struct RootView: View {
             if open { everything.transition(.opacity) } else { EntryScreen(model: model).transition(.opacity) }
         }
         .animation(.easeInOut(duration: 0.32), value: open)
-        .modifier(NoticeSheets(model: model, shows: open && model.entry.opening.over && model.notices.state.gate == nil))
+        .modifier(NoticeSheets(model: model, shows: open && model.entry.opening.over && model.notices.state.gate == nil && model.welcome.state == nil))
         .modifier(SignIn(entry: model.entry, lock: model.lock))
         .modifier(KnowsStillness(entry: model.entry))
         .environment(model.sky)
@@ -109,6 +109,9 @@ struct RootView: View {
             calendarPath = []
             taskPath = next.map { [.task($0)] } ?? []
         })
+        .onWelcome(model) { act in
+            (tab, todayPath, taskPath) = act == .news ? (todayPlace, [.news], taskPath) : (tasksPlace, todayPath, [])
+        }
     }
 
     /// Led there from another tab: a day of the calendar is on its first page.
@@ -132,6 +135,19 @@ private struct KnowsStillness: ViewModifier {
 }
 
 private extension View {
+    /// Where "Selamat datang kembali" leads: Kabar or Tugas. Signing in and staying are the same on every device.
+    func onWelcome(_ model: TaskListModel, go: @escaping (WelcomeAct) -> Void) -> some View {
+        onChange(of: model.welcome.lead) { _, act in
+            guard let act else { return }
+            model.welcome.lead = nil
+            switch act {
+            case .news, .tasks: go(act)
+            case .signIn: model.entry.openSignIn(.sikola)
+            default: break
+            }
+        }
+    }
+
     /// Every page draws its own back button; a task also takes the tab bar's place.
     func ownBar(hidesTabs: Bool) -> some View {
         navigationBarBackButtonHidden()
@@ -319,6 +335,7 @@ private struct SideBySideView: View {
             show(tasksPlace)
             chosen = $0
         })
+        .onWelcome(model) { if $0 == .news { openNews(nil) } else { show(tasksPlace) } }
     }
 
     private var today: some View {

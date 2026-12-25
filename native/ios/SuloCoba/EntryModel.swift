@@ -14,7 +14,7 @@ final class EntryModel {
     var offersLock = false
     /// Sulo's own setting and the phone's, as the pages last had it.
     @ObservationIgnored var still = false
-    @ObservationIgnored private let store: EntryStore
+    @ObservationIgnored let store: EntryStore
     @ObservationIgnored private let you: YouModel
     @ObservationIgnored private var subscription: Subscription?
 
