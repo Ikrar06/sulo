@@ -112,7 +112,11 @@ struct YouPageOf: View {
     }
 
     @ViewBuilder private var about: some View {
-        StatusCard(title: texts.VERSION_LINE, line: texts.NEWEST)
+        if let newer = calls.model.notices.state.newer, let button = newer.button {
+            StatusCard(title: newer.title, line: newer.line, button: button.label, ember: true, action: { calls.model.press(button) })
+        } else {
+            StatusCard(title: texts.VERSION_LINE, line: texts.NEWEST)
+        }
         section(texts.WHAT_IS, 22)
         YouWords(text: texts.WHAT_IS_TEXT).padding(.top, 8)
         section(texts.MORE_ABOUT)

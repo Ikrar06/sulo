@@ -13,7 +13,7 @@ struct LockScreen: View {
         let shows = lock.state.shows
         ZStack {
             Color("opening")
-            GeometryReader { space in Sky(shape: space.size.width >= Way.wideFrom ? .wide : .tall) }
+            GeometryReader { space in Sky(shape: space.size.width >= Way.wideFrom ? .wide : .full) }
             // Only passing by: nothing to read, nothing to press.
             if shows == .locked || shows == .noLock { words(gone: shows == .noLock) }
         }

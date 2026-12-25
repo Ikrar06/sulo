@@ -13,6 +13,11 @@ struct TodayCalls {
     let toStudy: () -> Void
     let missing: (String) -> Void
 
+    func press(_ button: NoticeButton) {
+        model.press(button)
+        if button.act == .openCourses { toTab(coursesPlace) }
+    }
+
     func press(_ button: TodayButton) { act(button.action, button.target, button.label) }
 
     func act(_ action: TodayAction, _ target: String = "", _ label: String = "") {

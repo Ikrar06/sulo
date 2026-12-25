@@ -74,14 +74,7 @@ struct YouSheetView: View {
     private var whatsNew: some View {
         let texts = YouTexts.shared
         return SheetBody(title: texts.NEW_TITLE) {
-            VStack(alignment: .leading, spacing: 12) {
-                ForEach(texts.newThings, id: \.title) { thing in
-                    HStack(spacing: 13) {
-                        GlassPicture(art: thing.icon == .clock ? "clock-glass" : thing.icon == .task ? "send-glass" : "attendance-glass")
-                        TwoLines(title: thing.title, hint: thing.line)
-                    }
-                }
-            }
+            NewThings(things: texts.newThings)
             EmberButton(label: texts.GOT_IT) { dismiss() }.padding(.top, 20)
             PlainButton(label: texts.ALL_NEW) {
                 dismiss()

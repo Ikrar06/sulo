@@ -2,7 +2,7 @@ import Shared
 import SwiftUI
 import UIKit
 
-/// The opening and the lock, in a window of their own above every sheet and camera: under a lock nothing else may stand out.
+/// The opening, the lock and "Sulo perlu diperbarui", in a window of their own above every sheet and camera: under a lock nothing else may stand out.
 @MainActor
 final class CoverWindow {
     private let model: TaskListModel
@@ -28,7 +28,8 @@ final class CoverWindow {
     }
 
     private func show() {
-        let (locked, film) = (model.lock.state.shows != .open, model.entry.opening)
+        let film = model.entry.opening
+        let locked = model.lock.state.shows != .open || model.notices.state.gate != nil
         window.overrideUserInterfaceStyle = model.you.style
         // Every day after the first, Sulo is out of the way before anyone would touch what is under it.
         window.isUserInteractionEnabled = locked || (!film.film.brief && !film.onHand)
@@ -47,11 +48,13 @@ private struct Cover: View {
     var body: some View {
         let film = model.entry.opening
         ZStack {
+            if let gate = model.notices.state.gate { UpdateGateScreen(gate: gate, onPress: model.press).transition(.opacity) }
             if model.lock.state.shows != .open {
                 LockScreen(lock: model.lock, asks: film.over) { model.you.signOut() }.transition(.opacity)
             }
             Opening(clock: film, phoneDark: phoneDark, hour: model.sky.hour)
         }
         .animation(.easeOut(duration: 0.22), value: model.lock.state.shows == .open)
+        .animation(.easeOut(duration: 0.22), value: model.notices.state.gate == nil)
     }
 }

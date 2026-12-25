@@ -16,6 +16,11 @@ extension LockWay {
     }
 }
 
+/// Counts on while the device sleeps, which `systemUptime` does not, and is not moved by setting the date.
+private final class BootClock: SecondsSinceBoot {
+    func now() -> Int64 { Int64(clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / 1_000_000_000) }
+}
+
 /// Sulo behind the lock of the iPhone or iPad itself. The system asks and answers; no code or face ever comes here.
 @MainActor
 @Observable
@@ -29,9 +34,9 @@ final class LockModel {
     /// Its question goes away with it, so it is kept until the answer.
     @ObservationIgnored private var asking: LAContext?
 
-    init(you: YouModel, clock: SuloClock) {
+    init(you: YouModel) {
         self.you = you
-        store = LockStore(you: you.store, clock: clock)
+        store = LockStore(you: you.store, sinceBoot: BootClock())
         // "-kunci nyala" starts with the lock on.
         if UserDefaults.standard.string(forKey: "kunci") == "nyala" {
             you.lock(true)

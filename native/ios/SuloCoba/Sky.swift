@@ -11,6 +11,7 @@ final class SkyModel {
     /// The iPhone pages whose sky is scrolled away, so that the clock above them stands on the page's own ground.
     private var covers: Set<UUID> = []
     @ObservationIgnored private let clock: SuloClock
+    @ObservationIgnored let others = SkyPictures.sample
 
     init(clock: SuloClock) {
         self.clock = clock
@@ -43,6 +44,16 @@ final class SkyModel {
         if covered { covers.insert(page) } else if covers.contains(page) { covers.remove(page) }
     }
 
+    func mood(dark: Bool) -> SkyMood {
+        guard dark else { return hour }
+        return switch hour {
+        case .morning: .morningDark
+        case .noon: .noonDark
+        case .afternoon: .afternoonDark
+        default: .night
+        }
+    }
+
     var name: String {
         switch hour {
         case .morning: "Morning"
@@ -58,8 +69,20 @@ enum SkyShape: String {
     case head = "SkyShort"
     /// Behind a page whose sheet lies over it.
     case tall = "SkyDetail"
+    /// An iPhone's whole screen; the ordinary sky has the same picture there.
+    case full = "SkyWhole"
     /// Behind both sheets of an iPad.
     case wide = "SkyWide"
+}
+
+private extension SkyShape {
+    var surface: SkySurface {
+        switch self {
+        case .head, .tall: .page
+        case .full: .full
+        case .wide: .tablet
+        }
+    }
 }
 
 /// Takes the size it is given; the picture only fills it.
@@ -73,17 +96,39 @@ struct Sky: View {
         guard sky.night else { return 1 }
         return switch shape {
         case .head: 1
-        case .tall: 1.17
+        case .tall, .full: 1.17
         case .wide: 1.06
         }
     }
 
     var body: some View {
         // Over a white page the night's head is the whole sky: a fade from black to white looks like fog.
-        let picture = (shape == .head && sky.night && scheme == .light ? SkyShape.tall : shape).rawValue + sky.name
+        let sheet = shape == .head && sky.night && scheme == .light
+        let picture = (sheet || shape == .full ? SkyShape.tall : shape).rawValue + sky.name
+        let other = sky.others.of(shape.surface, sky.mood(dark: scheme == .dark))
+        if let other {
+            // Its upper part, as wide as the page. A head fades out as the ordinary one does, except where the page lies over it as a sheet.
+            Color.clear
+                .overlay(alignment: shape == .head ? .top : .center) { Image(uiImage: other.image).resizable().scaledToFill().id(other.name).transition(.opacity) }
+                .clipped()
+                .mask { if shape == .head && !sheet { LinearGradient(stops: Self.headFade, startPoint: .top, endPoint: .bottom) } else { Color.black } }
+                .animation(.easeOut(duration: 0.6), value: other.name)
+                .accessibilityHidden(true)
+        } else {
+            ordinary(picture)
+        }
+    }
+
+    /// From the middle down, along the curve the ordinary pictures were made with (`langit3d/cfg2.mjs`).
+    private static let headFade: [Gradient.Stop] = (0...12).map { i in
+        let t = Double(i) / 12
+        return .init(color: .black.opacity(1 - t * t * (3 - 2 * t)), location: 0.5 + t / 2)
+    }
+
+    private func ordinary(_ picture: String) -> some View {
         Color.clear
             // The fade at a head's lower edge must never be cut off, and the night's moon stays above it, clear of the buttons.
-            .overlay(alignment: shape == .head ? .bottom : shape == .tall && sky.night ? .top : .center) { Image(picture).resizable().scaledToFill().scaleEffect(closer, anchor: shape == .wide ? .topLeading : .topTrailing).id(picture).transition(.opacity) }
+            .overlay(alignment: shape == .head ? .bottom : (shape == .tall || shape == .full) && sky.night ? .top : .center) { Image(picture).resizable().scaledToFill().scaleEffect(closer, anchor: shape == .wide ? .topLeading : .topTrailing).id(picture).transition(.opacity) }
             .clipped()
             .animation(.easeOut(duration: 0.6), value: picture)
             .accessibilityHidden(true)

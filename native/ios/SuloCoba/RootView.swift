@@ -57,6 +57,7 @@ struct RootView: View {
             if open { everything.transition(.opacity) } else { EntryScreen(model: model).transition(.opacity) }
         }
         .animation(.easeInOut(duration: 0.32), value: open)
+        .modifier(NoticeSheets(model: model, shows: open && model.entry.opening.over && model.notices.state.gate == nil))
         .modifier(SignIn(entry: model.entry, lock: model.lock))
         .modifier(KnowsStillness(entry: model.entry))
         .environment(model.sky)

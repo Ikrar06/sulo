@@ -9,8 +9,8 @@ final class TodayModel {
     @ObservationIgnored let store: TodayStore
     @ObservationIgnored private var subscription: Subscription?
 
-    init(tasks: TaskListStore, courses: CourseStore, calendar: CalendarStore, news: NewsStore, clock: SuloClock, start: SampleStart, cover: GradeCover) {
-        let store = TodayStore.companion.sample(tasks: tasks, courses: courses, calendar: calendar, news: news, clock: clock, start: start, cover: cover)
+    init(tasks: TaskListStore, courses: CourseStore, calendar: CalendarStore, news: NewsStore, clock: SuloClock, start: SampleStart, cover: GradeCover, notices: NoticeStore) {
+        let store = TodayStore.companion.sample(tasks: tasks, courses: courses, calendar: calendar, news: news, clock: clock, start: start, cover: cover, notices: notices)
         self.store = store
         self.state = store.current()
         // The store lives on the main thread and calls back there.

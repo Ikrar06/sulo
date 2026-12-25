@@ -13,6 +13,7 @@ extension TodayIcon {
         case .activity: "activity-glass"
         case .grade: "grade-glass"
         case .sulo: "mascot"
+        case .app: "app-tile"
         default: "notice-glass"
         }
     }
@@ -95,17 +96,29 @@ struct HeroCard: View {
     @Environment(\.dynamicTypeSize) private var size
 
     var body: some View {
+        if let open = card.open { Button { calls.press(open) } label: { whole }.buttonStyle(PressStyle()) } else { whole }
+    }
+
+    private var whole: some View {
         let shape = RoundedRectangle(cornerRadius: 28 * scale, style: .continuous)
-        VStack(alignment: .leading, spacing: 13 * scale) {
+        return VStack(alignment: .leading, spacing: 13 * scale) {
             HStack(spacing: 13 * scale) {
-                Image(card.icon.art).resizable().frame(width: 46 * scale, height: 46 * scale).accessibilityHidden(true)
+                Image(card.icon.art).resizable().scaledToFit().frame(width: 46 * scale, height: 46 * scale).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(card.title).font(Face.of(17 * scale, .semibold, .body)).tracking(-0.3).foregroundStyle(Palette.text).lineLimit(2)
                     if !card.line.isEmpty { Text(card.line).font(Face.of(14.5 * scale, .medium, .subheadline)).foregroundStyle(Palette.cardHint).lineLimit(2) }
                 }
                 Spacer(minLength: 0)
+                if card.open != nil { Image("next").resizable().frame(width: 18 * scale, height: 18 * scale).foregroundStyle(Palette.text).padding(.trailing, 4 * scale) }
             }
             .accessibilityElement(children: .combine)
+            if let button = card.notice {
+                if button.main {
+                    EmberButton(label: button.label, scale: scale, height: 50) { calls.press(button) }
+                } else {
+                    SoftButton(label: button.label, ground: Palette.softGlass, scale: scale, height: 50) { calls.press(button) }
+                }
+            }
             if let main = card.main {
                 let row = size.large ? AnyLayout(VStackLayout(spacing: 9 * scale)) : AnyLayout(HStackLayout(spacing: 9 * scale))
                 row {

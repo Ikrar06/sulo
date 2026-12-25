@@ -17,6 +17,7 @@ final class TaskListModel {
     let study: CourseModel
     let calendar: CalendarModel
     let news: NewsModel
+    let notices: NoticeModel
     let today: TodayModel
     let grades: StudyModel
     let scan: ScanModel
@@ -40,19 +41,20 @@ final class TaskListModel {
         self.study = CourseModel(tasks: store, clock: clock, start: start)
         self.calendar = CalendarModel(tasks: store, courses: study.store, clock: clock, start: start)
         self.news = NewsModel(tasks: store, courses: study.store, clock: clock, start: start)
+        self.notices = NoticeModel(tasks: store, news: news.store, clock: clock)
         // One cover: shown on one page, the grades are shown on the other too.
         let cover = GradeCover()
-        self.today = TodayModel(tasks: store, courses: study.store, calendar: calendar.store, news: news.store, clock: clock, start: start, cover: cover)
+        self.today = TodayModel(tasks: store, courses: study.store, calendar: calendar.store, news: news.store, clock: clock, start: start, cover: cover, notices: notices.store)
         self.grades = StudyModel(clock: clock, start: start, cover: cover)
         self.scan = ScanModel(courses: study.store, calendar: calendar.store, clock: clock)
         self.sky = SkyModel(clock: clock)
         let stores = SuloStores(
             tasks: store, courses: study.store, calendar: calendar.store, news: news.store, today: today.store, study: grades.store, cover: cover,
-            submit: submit.store, share: share.store
+            submit: submit.store, share: share.store, notices: notices.store
         )
         self.you = YouModel(stores: stores, clock: clock, start: start)
         self.entry = EntryModel(stores: stores, you: you, clock: clock, start: start)
-        self.lock = LockModel(you: you, clock: clock)
+        self.lock = LockModel(you: you)
         // Also a file whose transfer is still going on: shared files outlive the sheet that handed them over.
         you.eraseFiles = share.close
         // The store lives on the main thread and calls back there.
@@ -65,6 +67,7 @@ final class TaskListModel {
     func look() {
         sky.look()
         store.look()
+        notices.look()
         today.look()
         grades.look()
         you.look()
