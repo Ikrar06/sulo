@@ -5,21 +5,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.AnchoredDraggableState
-import androidx.compose.foundation.gestures.DraggableAnchors
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.anchoredDraggable
-import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,32 +20,21 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.ikrar.sulo.shared.TaskRow
 import dev.ikrar.sulo.shared.Urgency
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
-
-private val ActionWidth = 104.dp
-
-private enum class Swipe { CLOSED, OPEN }
 
 /**
  * Tap the ring to tick, tap the row to open, swipe left for the same tick as a button.
@@ -61,48 +43,15 @@ private enum class Swipe { CLOSED, OPEN }
 @Composable
 fun TaskRowItem(row: TaskRow, edge: Dp, chosen: Boolean, onToggle: () -> Unit, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    val reach = with(LocalDensity.current) { ActionWidth.toPx() }
-    val swipe = remember(reach) {
-        AnchoredDraggableState(
-            Swipe.CLOSED,
-            DraggableAnchors {
-                Swipe.CLOSED at 0f
-                Swipe.OPEN at -reach
-            },
-        )
-    }
     val inset = if (chosen) 12.dp else 0.dp
     val toggle = {
         haptics.performHapticFeedback(if (row.done) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
         onToggle()
     }
-    Box(modifier.fillMaxWidth()) {
-        // The same action is on the ring, so a screen reader hears it once.
-        Box(
-            Modifier.matchParentSize().padding(horizontal = 12.dp, vertical = 5.dp).clearAndSetSemantics {},
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            Box(
-                Modifier
-                    .graphicsLayer { alpha = (-swipe.requireOffset() / reach).coerceIn(0f, 1f) }
-                    .width(ActionWidth - 12.dp)
-                    .matchHeight()
-                    .clip(CircleShape)
-                    .background(Fixed.done)
-                    .clickable(enabled = swipe.currentValue == Swipe.OPEN) {
-                        toggle()
-                        scope.launch { swipe.animateTo(Swipe.CLOSED) }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(if (row.done) "Belum" else "Selesai", style = Type.time, color = Color.White)
-            }
-        }
+    // The same action is on the ring, so a screen reader hears it once.
+    SwipeAct(if (row.done) "Belum" else "Selesai", toggle, modifier) { moved ->
         Row(
-            Modifier
-                .offset { IntOffset(swipe.requireOffset().roundToInt(), 0) }
-                .anchoredDraggable(swipe, Orientation.Horizontal)
+            moved
                 .fillMaxWidth()
                 .padding(horizontal = inset)
                 .clip(RoundedCornerShape(if (chosen) 16.dp else 0.dp))
@@ -135,8 +84,6 @@ fun TaskRowItem(row: TaskRow, edge: Dp, chosen: Boolean, onToggle: () -> Unit, o
         }
     }
 }
-
-private fun Modifier.matchHeight() = this.heightIn(min = 48.dp)
 
 /** The round tick of a task, 48 to touch and 26 to look at. */
 @Composable

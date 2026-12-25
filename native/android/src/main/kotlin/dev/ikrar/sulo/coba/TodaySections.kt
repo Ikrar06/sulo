@@ -58,7 +58,7 @@ fun TodaySections(state: TodayState, calls: TodayCalls, edge: Dp, wide: Boolean,
         if (state.news.isNotEmpty()) {
             Column {
                 LineWithLink(TodayTexts.NEWS, TodayTexts.ALL, edge) { calls.model.openNews() }
-                state.news.forEach { row -> key(row.id) { IconRow(row.icon, row.title, row.line, Modifier.padding(horizontal = edge)) { calls.openNews(row) } } }
+                state.news.forEach { row -> key(row.id) { SwipeToRead(row.unread, { calls.model.news.markRead(row.id) }) { moved -> IconRow(row.icon, row.title, row.line, moved.padding(horizontal = edge)) { calls.openNews(row) } } } }
             }
         }
     }

@@ -185,8 +185,17 @@ fun TodayScreen(model: TrialModel, missing: (String) -> Unit) {
         CoveredBar(state, calls, covered)
         // Said here after leaving Sulo: the page it was said on is gone.
         val said = model.you.state.collectAsState().value.notice
-        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 80.dp)) { NoticeBar(said, canUndo = false, onUndo = {}) }
+        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 80.dp)) { 
+            if (said.isEmpty()) NewsNotice(model) else NoticeBar(said, canUndo = false, onUndo = {})
+        }
     }
+}
+
+/** A swiped row of news can be taken back here too. */
+@Composable
+private fun NewsNotice(model: TrialModel) {
+    val news by model.news.state.collectAsState()
+    NoticeBar(news.notice, news.canUndo, model.news::undo)
 }
 
 /** Once the sheet has scrolled over the sky, the day and the two buttons stand on the page's own ground. */
@@ -266,5 +275,6 @@ fun RowScope.TodayBeside(model: TrialModel, missing: (String) -> Unit) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 24.dp)) {
             Arriving(state.loading, bones = { SectionBones(24.dp) }) { TodaySections(state, calls, edge = 24.dp, wide = true, inFour) }
         }
+        Box(Modifier.align(Alignment.BottomCenter).padding(20.dp)) { NewsNotice(model) }
     }
 }

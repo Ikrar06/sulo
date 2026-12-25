@@ -83,7 +83,10 @@ fun NewsScreen(model: TrialModel, missing: (String) -> Unit) {
                 }
             },
         ) { if (state.shows != NewsShow.NONE_YET) NewsControls(state, Modifier.padding(horizontal = 22.dp), { sheet = NewsSheet.FILTER }, { sheet = NewsSheet.NOTICES }) }
-        NewsList(store, state, edge = 22.dp, chosen = null, Modifier.navigationBarsPadding(), open)
+        Box(Modifier.weight(1f)) {
+            NewsList(store, state, edge = 22.dp, chosen = null, Modifier.navigationBarsPadding(), open)
+            Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(horizontal = 22.dp, vertical = 14.dp)) { NoticeBar(state.notice, state.canUndo, store::undo) }
+        }
     }
     NewsSheetOf(sheet, state, store, wide = false) { sheet = NewsSheet.NONE }
 }
@@ -112,7 +115,10 @@ fun NewsPanel(store: NewsStore, chosen: String?, onOpen: (NewsRow) -> Unit) {
         if (state.shows != NewsShow.NONE_YET) {
             NewsControls(state, Modifier.padding(start = 24.dp, top = 16.dp, end = 24.dp), { sheet = NewsSheet.FILTER }, { sheet = NewsSheet.NOTICES })
         }
-        NewsList(store, state, edge = 24.dp, chosen, Modifier, onOpen)
+        Box(Modifier.weight(1f)) {
+            NewsList(store, state, edge = 24.dp, chosen, Modifier, onOpen)
+            Box(Modifier.align(Alignment.BottomCenter).padding(20.dp)) { NoticeBar(state.notice, state.canUndo, store::undo) }
+        }
     }
     NewsSheetOf(sheet, state, store, wide = true) { sheet = NewsSheet.NONE }
 }
@@ -167,7 +173,9 @@ private fun NewsList(store: NewsStore, state: NewsState, edge: Dp, chosen: Strin
                         item(key = section.title, contentType = "title") {
                             NewsHeading(section.title, edge, first = i == 0, store::markAll.takeIf { i == 0 && state.unread }, Modifier.animateItem())
                         }
-                        items(section.rows, key = { it.id }, contentType = { "row" }) { row -> NewsLine(row, edge, row.id == chosen, Modifier.animateItem()) { onOpen(row) } }
+                        items(section.rows, key = { it.id }, contentType = { "row" }) { row ->
+                            SwipeToRead(row.unread, { store.markRead(row.id) }, Modifier.animateItem()) { moved -> NewsLine(row, edge, row.id == chosen, moved) { onOpen(row) } }
+                        }
                     }
                 }
             }

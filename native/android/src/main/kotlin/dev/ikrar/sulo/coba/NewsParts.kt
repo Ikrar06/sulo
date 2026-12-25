@@ -22,12 +22,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
@@ -134,6 +138,26 @@ fun NewsLine(row: NewsRow, edge: Dp, chosen: Boolean, modifier: Modifier = Modif
             NameText(row.line, style = Type.caption, color = colors.muted, maxLines = 2)
         }
         if (row.unread) Spacer(Modifier.size(10.dp).background(Fixed.due, CircleShape).semantics { contentDescription = NewsTexts.UNREAD })
+    }
+}
+
+/** Swipe an unread row left to mark it read; a screen reader has the same as an action of the row. */
+@Composable
+fun SwipeToRead(unread: Boolean, onRead: () -> Unit, modifier: Modifier = Modifier, content: @Composable (Modifier) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    val read = {
+        haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+        onRead()
+    }
+    SwipeAct(NewsTexts.READ, read, modifier, enabled = unread, across = true) { moved ->
+        content(
+            if (!unread) moved else moved.semantics {
+                customActions = listOf(CustomAccessibilityAction(NewsTexts.MARK_ALL) {
+                    read()
+                    true
+                })
+            },
+        )
     }
 }
 
