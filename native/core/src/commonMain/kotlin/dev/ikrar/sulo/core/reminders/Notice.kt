@@ -73,7 +73,14 @@ public data class Notice(
     val nudge: Nudge? = null,
 )
 
-public data class KrsWindow(val start: String, val end: String, val caption: String?)
+public data class KrsWindow(
+    val start: String,
+    val end: String,
+    /** NEOSIA's own label, such as "Perubahan KRS". */
+    val caption: String?,
+    /** NEOSIA listed no window, so this is the academic calendar's. */
+    val isFromCalendar: Boolean = false,
+)
 
 /** What a tap needs: "task|<event>|<key>", "changes|<entry>", "changes|course:<id>|<key>", "session|<key>" and so on. */
 public fun notificationId(notice: Notice): String = when {
