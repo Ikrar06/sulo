@@ -13,6 +13,7 @@ import dev.ikrar.sulo.core.remote.keepAliveOf
 import dev.ikrar.sulo.core.remote.readRemoteConfig
 import dev.ikrar.sulo.core.request.MoodleCall
 import dev.ikrar.sulo.core.request.MoodleCalls
+import dev.ikrar.sulo.core.sipakamase.KeepPlan
 import dev.ikrar.sulo.core.storage.UserKeys
 import dev.ikrar.sulo.core.storage.currentUser
 import dev.ikrar.sulo.core.storage.readUser
@@ -63,12 +64,14 @@ public data class WatchPlan(
     val quiet: PlanQuiet,
     /** By course id. */
     val courseNames: Map<String, String>,
+    /** SIPAKAMASE's session, kept in the same wake-up; null when there is nothing to keep. */
+    val sipakamase: KeepPlan? = null,
 )
 
 public fun isPlanStale(plan: WatchPlan, now: Long): Boolean = now - plan.writtenAt > PLAN_STALE_SEC
 
-/** Null without an account, or while another one waits for the user's answer: then nothing may run. */
-public suspend fun readWatchPlan(store: KeyValueStore, now: Long, isSwitchedOn: Boolean, isConnected: Boolean): WatchPlan? {
+/** [keep] from readKeepPlan. Null without an account, or while another one waits for the user's answer: then nothing may run. */
+public suspend fun readWatchPlan(store: KeyValueStore, now: Long, isSwitchedOn: Boolean, isConnected: Boolean, keep: KeepPlan? = null): WatchPlan? {
     val userId = currentUser(store) ?: return null
     if (isAccountPending(store)) return null
     val courses = readUser(store, userId, UserKeys.courses)
@@ -82,6 +85,7 @@ public suspend fun readWatchPlan(store: KeyValueStore, now: Long, isSwitchedOn: 
         NewsCategory.entries.associate { it.name.lowercase() to prefs.news.allows(it) },
         PlanQuiet(prefs.reminders.quiet.enabled, prefs.reminders.quiet.startMin, prefs.reminders.quiet.endMin),
         courses.associate { it.id.toString() to courseAlias(it) },
+        keep,
     )
 }
 

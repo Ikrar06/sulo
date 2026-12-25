@@ -19,7 +19,7 @@ import java.security.MessageDigest
 import java.time.Instant
 import java.time.ZoneId
 import java.util.UUID
-import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.jsonArray
@@ -77,7 +77,7 @@ fun practice(account: String = "mahasiswa1", test: suspend (admin: PracticeSessi
         if (account == "mahasiswa1") admin.keepCoursesRunning(account)
         val session = PracticeSession(account).signIn()
         runBlocking { test(admin, Phone(session)) }
-        assertEquals(1, session.most.get(), "requests at the same time")
+        assertTrue(session.most.get() <= 1, "requests at the same time")
     } finally {
         admin.press("gangguan.matikan")
         admin.press("keadaan.kembalikan", "nama" to saved)

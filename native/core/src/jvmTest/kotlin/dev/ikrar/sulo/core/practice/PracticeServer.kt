@@ -26,11 +26,11 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
-private fun setting(name: String): String =
+internal fun setting(name: String): String =
     requireNotNull(System.getenv(name)?.ifEmpty { null }) { "Set $name to run the practice tests" }
 
 /** The practice server's address. Only a private one: these tests must never reach the campus. */
-private fun practiceAddress(name: String): String = setting(name).trimEnd('/').also { address ->
+internal fun practiceAddress(name: String): String = setting(name).trimEnd('/').also { address ->
     val host = URI(address).host
     require(host.all { it.isDigit() || it == '.' } && InetAddress.getByName(host).isSiteLocalAddress) { "$name is not on the home network" }
 }

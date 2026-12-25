@@ -1,5 +1,6 @@
 package dev.ikrar.sulo.core.neosia
 
+import dev.ikrar.sulo.core.mkpk.writeMkpkTranscript
 import dev.ikrar.sulo.core.net.TechLogEntry
 import dev.ikrar.sulo.core.net.recordTech
 import dev.ikrar.sulo.core.platform.KeyValueStore
@@ -54,6 +55,7 @@ public class NeosiaInbox(private val store: KeyValueStore, private val clock: Cl
             store.writeJson(key, next)
             return StoredCapture(capture.endpoint, previous, next, isChanged = false, isFirst = isFirst)
         }
+        if (capture.endpoint == NeosiaEndpoint.TRANSCRIPT) writeMkpkTranscript(store, capture.data, now)
         val isChanged = isFirst || stableText(previous.data ?: JsonNull) != stableText(capture.data)
         val changedAt = if (isChanged) now else previous.changedAt
         val next = NeosiaSnapshot(capture.endpoint.id, CAPTURE_VERSION, capture.data, changedAt, now, null)
