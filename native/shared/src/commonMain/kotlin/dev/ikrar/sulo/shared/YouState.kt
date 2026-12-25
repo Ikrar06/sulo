@@ -10,7 +10,13 @@ public enum class Account(public val title: String, public val letter: String) {
 public enum class AccountStatus { CONNECTED, ENDED, NOT_CONNECTED }
 
 /** Some sentences are true on one kind of phone only. */
-public enum class PhoneKind(internal val title: String) { ANDROID("HP"), IPHONE("iPhone"), IPAD("iPad") }
+/** [yours]: "HP-mu". An Android with a wide screen can be a tablet or an open foldable, so it is called neither. */
+public enum class PhoneKind(internal val title: String, internal val yours: String, public val android: Boolean = false) {
+    ANDROID("HP", "HP-mu", android = true),
+    ANDROID_WIDE("perangkat", "perangkatmu", android = true),
+    IPHONE("iPhone", "iPhone-mu"),
+    IPAD("iPad", "iPad-mu"),
+}
 
 /** What the phone itself asks for. An iPhone without Face ID or Touch ID set up still has its passcode; Sulo never has a code of its own. */
 public enum class LockWay { ANDROID, FACE_ID, TOUCH_ID, PASSCODE }

@@ -41,7 +41,7 @@ public object ScanTexts {
     private val close = ScanButton(CLOSE, ScanAction.CLOSE, ScanButtonLook.PLAIN)
 
     internal val intro = ScanSheet(
-        ScanSheetKind.INTRO, "Pindai presensi lewat Sulo", "Setelah ini HP-mu meminta izin kamera.",
+        ScanSheetKind.INTRO, "Pindai presensi lewat Sulo", "Setelah ini kamu dimintai izin kamera.",
         listOf(main("Lanjut", ScanAction.AGREE), close.copy(label = "Nanti saja")),
     )
 
@@ -80,7 +80,7 @@ public object ScanTexts {
     )
 
     internal val noPermission = ScanSheet(
-        ScanSheetKind.PROBLEM, "Kamera belum diizinkan", "Izinkan di pengaturan HP, atau masukkan kodenya.",
+        ScanSheetKind.PROBLEM, "Kamera belum diizinkan", "Izinkan di pengaturan, atau masukkan kodenya.",
         listOf(main("Buka pengaturan", ScanAction.SETTINGS), code, close),
     )
     internal val noCamera = ScanSheet(

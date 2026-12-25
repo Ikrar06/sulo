@@ -74,7 +74,7 @@ class YouStoreTest {
         assertEquals("Semua jenis", s.kindsLine)
         assertEquals("Setiap hari pukul 07.00", s.morningLine)
         assertEquals("22.00 sampai 06.00", s.quietLine)
-        assertEquals("1 berkas, 2 MB di HP ini", s.savedLine)
+        assertEquals("1 berkas, 2 MB di perangkat ini", s.savedLine)
         assertFalse(s.canTick || s.canOwn, "off until Sulo's public data says otherwise")
     }
 

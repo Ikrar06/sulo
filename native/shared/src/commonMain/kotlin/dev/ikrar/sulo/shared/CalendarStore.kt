@@ -125,6 +125,13 @@ public class CalendarStore(
         publish()
     }
 
+    internal fun load(loose: List<LooseClass>, readAt: Long) {
+        looseClasses = loose
+        scheduleReadAt = readAt
+        revision++
+        publish()
+    }
+
     /** NEOSIA's timetable goes; the courses forget theirs by themselves. */
     internal fun forgetSchedule() {
         looseClasses = emptyList()

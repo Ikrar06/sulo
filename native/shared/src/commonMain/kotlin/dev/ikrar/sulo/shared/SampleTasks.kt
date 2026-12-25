@@ -42,7 +42,14 @@ public enum class SampleStart(internal val word: String) {
 
     /** For Kamu: SIPAKAMASE asks to sign in again; and a phone that lets no notice and no check through. */
     ENDED("habis"),
+
+    /** SIKOLA itself asks to sign in again, and someone else may be the one who does. */
+    SIKOLA_ENDED("sikola-habis"),
     HELD("ditahan"),
+
+    /** Just installed; and the same with a first reading that fails once. */
+    NEW("baru"),
+    NEW_FAILS("baru-gagal"),
     ;
 
     public companion object {

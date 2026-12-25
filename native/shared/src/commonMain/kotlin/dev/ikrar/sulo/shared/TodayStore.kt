@@ -81,6 +81,11 @@ public class TodayStore(
         look()
     }
 
+    internal fun load(facts: StudyFacts) {
+        study = facts
+        look()
+    }
+
     /** Everything that came from there goes. */
     internal fun forget(account: Account) {
         study = study.without(account)

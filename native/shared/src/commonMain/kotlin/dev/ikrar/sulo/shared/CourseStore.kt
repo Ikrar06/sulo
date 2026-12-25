@@ -167,6 +167,12 @@ public class CourseStore(
         publish()
     }
 
+    internal fun all(): List<Course> = courses
+
+    /** Its colour and its line, for where it is chosen. */
+    internal fun lookOf(course: Course): Pair<CourseColor, String> =
+        colorsOf(courses).getValue(course.id) to (if (course.followed) lineOf(course, clock.now()) else otherLine(course).ifEmpty { course.code })
+
     internal fun followed(): List<Course> = courses.filter { it.followed }
 
     internal fun isLoading(): Boolean = loaded == null

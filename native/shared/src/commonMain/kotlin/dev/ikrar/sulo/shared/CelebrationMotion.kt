@@ -428,7 +428,7 @@ public object Landing {
         return if (ms < SLEEP_MS) spread(ms - roundStart(ms) - ROUND_HOP - 60, 8, 0.72) else emptyList()
     }
 
-    private fun spread(since: Double, count: Int, power: Double): List<Spark> = (0 until count).mapNotNull { i ->
+    internal fun spread(since: Double, count: Int, power: Double): List<Spark> = (0 until count).mapNotNull { i ->
         val far = i % 2 == 1
         val t = (since - 14 * i) / (1_050 + 300 * chance(i, 11))
         if (t <= 0 || t >= 1) return@mapNotNull null
@@ -447,23 +447,23 @@ public object Landing {
     }
 }
 
-private fun part(at: Double, from: Double, length: Double) = ((at - from) / length).coerceIn(0.0, 1.0)
+internal fun part(at: Double, from: Double, length: Double) = ((at - from) / length).coerceIn(0.0, 1.0)
 
-private fun easeOut(t: Double): Double = 1 - (1 - t) * (1 - t) * (1 - t)
+internal fun easeOut(t: Double): Double = 1 - (1 - t) * (1 - t) * (1 - t)
 
 private fun easeInOut(t: Double): Double = if (t < 0.5) 4 * t * t * t else 1 - 4 * (1 - t) * (1 - t) * (1 - t)
 
 /** Arrives with a little too much and settles: about 7 percent with 1.4. */
-private fun overshoot(t: Double, past: Double): Double {
+internal fun overshoot(t: Double, past: Double): Double {
     val back = t - 1
     return 1 + (past + 1) * back * back * back + past * back * back
 }
 
 /** Up and down again, as something thrown: 0, 1, 0. */
-private fun arc(t: Double) = 4 * t * (1 - t)
+internal fun arc(t: Double) = 4 * t * (1 - t)
 
 /** Once up and down around [middle]. */
-private fun bump(at: Double, middle: Double, length: Double): Double {
+internal fun bump(at: Double, middle: Double, length: Double): Double {
     val t = 1 - 2 * abs(at - middle) / length
     return if (t <= 0) 0.0 else t * t * (3 - 2 * t)
 }
@@ -472,12 +472,12 @@ private fun bump(at: Double, middle: Double, length: Double): Double {
 private fun during(at: Double, from: Double, until: Double, soft: Double) = smooth(from, from + soft, at) * (1 - smooth(until, until + soft, at))
 
 /** The same number for the same star every time: a throw of the dice would differ between two phones, and two frames. */
-private fun chance(i: Int, salt: Int): Double {
+internal fun chance(i: Int, salt: Int): Double {
     val x = sin(i * 12.9898 + salt * 78.233) * 43_758.5453
     return x - kotlin.math.floor(x)
 }
 
-private fun tone(i: Int) = when (i % 4) {
+internal fun tone(i: Int) = when (i % 4) {
     0, 3 -> StarTone.GOLD
     1 -> StarTone.WHITE
     else -> StarTone.ORANGE

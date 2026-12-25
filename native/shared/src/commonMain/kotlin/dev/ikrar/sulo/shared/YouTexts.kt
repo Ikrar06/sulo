@@ -55,11 +55,11 @@ public object YouTexts {
     // Ukuran teks
     public const val SAMPLE_TITLE: String = "Laporan aliran pipa"
     public const val SAMPLE_LINE: String = "Mekanika Fluida, besok pukul 23.59"
-    public fun sizeHint(size: TextSize): String = if (size == TextSize.USUAL) "Mengikuti ukuran teks HP" else ""
+    public fun sizeHint(size: TextSize): String = if (size == TextSize.USUAL) "Mengikuti ukuran teks perangkat" else ""
 
     // Pengingat
     public const val NOTICES_OFF: String = "Notifikasi Sulo mati"
-    public const val NOTICES_OFF_LINE: String = "Nyalakan di pengaturan HP"
+    public const val NOTICES_OFF_LINE: String = "Nyalakan di pengaturan perangkat"
     public const val REMIND_ME: String = "Ingatkan aku soal tenggat"
     public const val WHEN: String = "Kapan diingatkan"
     public const val NEWS: String = "Kabar baru dari SIKOLA"
@@ -77,30 +77,30 @@ public object YouTexts {
     public const val SOUND: String = "Suara notifikasi"
 
     public fun watchLine(phone: PhoneKind): String = when (phone) {
-        PhoneKind.ANDROID -> "Dicek sekitar tiap 15 menit, bisa lebih lama"
+        PhoneKind.ANDROID, PhoneKind.ANDROID_WIDE -> "Dicek sekitar tiap 15 menit, bisa lebih lama"
         PhoneKind.IPHONE, PhoneKind.IPAD -> "${phone.title} yang menentukan kapan Sulo mengecek"
     }
 
     public fun watchPoints(phone: PhoneKind): List<Point> = listOf(
         when (phone) {
-            PhoneKind.ANDROID -> Point(PointIcon.REFRESH, "Sekitar 15 menit sekali, dan lebih jarang di malam hari.")
+            PhoneKind.ANDROID, PhoneKind.ANDROID_WIDE -> Point(PointIcon.REFRESH, "Sekitar 15 menit sekali, dan lebih jarang di malam hari.")
             PhoneKind.IPHONE, PhoneKind.IPAD -> Point(PointIcon.REFRESH, "Makin sering Sulo kamu buka, makin sering ${phone.title} mengizinkannya.")
         },
         Point(PointIcon.LOCK, "Sesimu di SIKOLA ikut tetap aktif."),
         Point(PointIcon.CLOCK, "Berhenti sendiri kalau Sulo tidak dibuka 7 hari."),
         when (phone) {
-            PhoneKind.ANDROID -> Point(PointIcon.BELL, "Kalau kabarnya sering telat, izinkan Sulo berjalan di latar belakang.")
+            PhoneKind.ANDROID, PhoneKind.ANDROID_WIDE -> Point(PointIcon.BELL, "Kalau kabarnya sering telat, izinkan Sulo berjalan di latar belakang.")
             PhoneKind.IPHONE, PhoneKind.IPAD -> Point(PointIcon.BELL, "Kalau Sulo digeser dari daftar aplikasi, pengecekan berhenti sampai dibuka lagi.")
         },
     )
 
     /** On Hari ini, only while the phone really holds the checks back. */
     public fun heldTitle(phone: PhoneKind): String = when (phone) {
-        PhoneKind.ANDROID -> "HP-mu menahan pengecekan Sulo"
+        PhoneKind.ANDROID, PhoneKind.ANDROID_WIDE -> "${phone.yours.replaceFirstChar(Char::uppercase)} menahan pengecekan Sulo"
         PhoneKind.IPHONE, PhoneKind.IPAD -> "Penyegaran di latar belakang mati"
     }
     public const val HELD_LINE: String = "Kabar baru bisa terlambat"
-    public fun heldButton(phone: PhoneKind): String = if (phone == PhoneKind.ANDROID) "Izinkan" else OPEN
+    public fun heldButton(phone: PhoneKind): String = if (phone.android) "Izinkan" else OPEN
 
     // Kunci dan privasi
     public const val APP_LOCK: String = "Kunci aplikasi"
@@ -114,7 +114,7 @@ public object YouTexts {
     public const val SHOW_GRADES_LINE: String = "Kalau mati, muncul saat diketuk"
     public const val PRIVACY_MODE: String = "Mode privasi"
     public const val PRIVACY_MODE_LINE: String = "Menyamarkan nama, nilai, dan presensi"
-    public const val DATA_HERE: String = "Data di HP ini"
+    public const val DATA_HERE: String = "Data di perangkat ini"
     public const val POLICY: String = "Kebijakan privasi"
     public const val LEAVE_AND_ERASE: String = "Keluar dan hapus data"
 
@@ -145,7 +145,7 @@ public object YouTexts {
     public const val APP_SOUNDS: String = "Suara di dalam Sulo"
     public const val APP_SOUNDS_LINE: String = "Saat tugas terkumpul dan presensi tercatat"
     public const val SAVED: String = "Materi tersimpan"
-    public const val NONE_SAVED: String = "Belum ada materi di HP ini"
+    public const val NONE_SAVED: String = "Belum ada materi di perangkat ini"
     public const val ERASE: String = "Hapus"
     public const val ERASE_SAVED: String = "Hapus materi tersimpan?"
     public const val ERASE_SAVED_LINE: String = "Filenya tetap ada di SIKOLA."
@@ -153,8 +153,8 @@ public object YouTexts {
     // Akun
     public const val WHAT_IS_READ: String = "Yang dibaca Sulo"
     public fun whatIsRead(account: Account): String = when (account) {
-        Account.SIKOLA -> "Tugas, materi, presensi, dan nilai mata kuliahmu. Semuanya tersimpan di HP ini."
-        Account.NEOSIA -> "Jadwal, KRS, dan nilai dari halaman NEOSIA yang kamu buka. Semuanya tersimpan di HP ini."
+        Account.SIKOLA -> "Tugas, materi, presensi, dan nilai mata kuliahmu. Semuanya tersimpan di perangkat ini."
+        Account.NEOSIA -> "Jadwal, KRS, dan nilai dari halaman NEOSIA yang kamu buka. Semuanya tersimpan di perangkat ini."
         Account.SIPAKAMASE -> "Kegiatan, SKS, dan status konversinya. Sulo tidak mengubah apa pun di sana."
     }
 
@@ -194,16 +194,16 @@ public object YouTexts {
     public fun disconnect(account: Account): String = "Putuskan ${account.title}"
     public fun disconnectLine(account: Account): String = when (account) {
         Account.SIKOLA -> LEAVE_LINE
-        Account.NEOSIA -> "Jadwal, KRS, dan nilai dihapus dari HP ini. Datamu di NEOSIA tidak tersentuh."
-        Account.SIPAKAMASE -> "Kegiatan dan SKS-nya dihapus dari HP ini. Datamu di SIPAKAMASE tidak tersentuh."
+        Account.NEOSIA -> "Jadwal, KRS, dan nilai dihapus dari perangkat ini. Datamu di NEOSIA tidak tersentuh."
+        Account.SIPAKAMASE -> "Kegiatan dan SKS-nya dihapus dari perangkat ini. Datamu di SIPAKAMASE tidak tersentuh."
     }
     public const val DISCONNECT_AND_ERASE: String = "Putuskan dan hapus"
     internal fun disconnected(account: Account): String = "${account.title} sudah diputuskan"
 
     // Keluar
     public const val LEAVE_TITLE: String = "Keluar dan hapus data?"
-    public const val LEAVE_LINE: String = "Sesi SIKOLA dan semua data Sulo di HP ini dihapus. Datamu di SIKOLA tidak tersentuh."
-    public const val LEFT: String = "Semua data Sulo di HP ini sudah dihapus"
+    public const val LEAVE_LINE: String = "Sesi SIKOLA dan semua data Sulo di perangkat ini dihapus. Datamu di SIKOLA tidak tersentuh."
+    public const val LEFT: String = "Semua data Sulo di perangkat ini sudah dihapus"
 
     // Laporkan masalah
     public const val REPORT: String = "Laporkan masalah"
@@ -217,7 +217,7 @@ public object YouTexts {
     public const val NEWEST: String = "Ini versi terbaru"
     public const val WHAT_IS: String = "Apa itu Sulo"
     public const val WHAT_IS_TEXT: String =
-        "Tugas, kuliah, dan nilaimu di satu tempat. Gratis, tanpa iklan, dan semua datamu tetap di HP ini. $UNOFFICIAL."
+        "Tugas, kuliah, dan nilaimu di satu tempat. Gratis, tanpa iklan, dan semua datamu tetap di perangkat ini. $UNOFFICIAL."
     public const val MORE_ABOUT: String = "Selengkapnya"
     public const val WHATS_NEW: String = "Yang baru di versi ini"
     public const val SOURCE: String = "Kode sumber dan lisensi"
@@ -236,7 +236,7 @@ public object YouTexts {
     // Kebijakan privasi
     public val privacyPoints: List<Point> = listOf(
         Point(PointIcon.LOCK, "Kamu masuk di halaman resminya. Password-mu tidak pernah dibaca."),
-        Point(PointIcon.SHIELD, "Datamu hanya ada di HP ini. Sulo tidak punya server."),
+        Point(PointIcon.SHIELD, "Datamu hanya ada di perangkat ini. Sulo tidak punya server."),
         Point(PointIcon.EYE, "Tidak ada iklan atau pencatat pemakaian."),
     )
     public val privacyParts: List<Pair<String, String>> = listOf(

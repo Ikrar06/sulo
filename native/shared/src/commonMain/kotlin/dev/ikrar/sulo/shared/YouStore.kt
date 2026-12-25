@@ -196,8 +196,47 @@ public class YouStore(
         say(YouTexts.disconnected(account))
     }
 
+    /** Signed in on its official page. [name]: as SIKOLA writes it. */
+    internal fun connected(account: Account, name: String) {
+        when (account) {
+            Account.SIKOLA -> this.name = name
+            Account.NEOSIA -> neosiaAt = clock.now()
+            Account.SIPAKAMASE -> sipakamaseAt = clock.now()
+        }
+        accounts = accounts + (account to AccountStatus.CONNECTED)
+        signedOut = false
+        look()
+    }
+
+    /** Another student takes the phone over: nothing of the one before stays but how the phone is set. */
+    internal fun switchTo(name: String) {
+        val kept = settings
+        empty()
+        settings = Settings(
+            theme = kept.theme, language = kept.language, textSize = kept.textSize, motion = kept.motion, countdown = kept.countdown,
+            reminders = kept.reminders, morningSummary = kept.morningSummary, watch = kept.watch, sound = kept.sound, appSounds = kept.appSounds, campus = kept.campus, lock = kept.lock,
+        )
+        tellAll()
+        connected(Account.SIKOLA, name)
+    }
+
+    /** The trial starts as on a phone that never had Sulo, in the letters it was asked to start with. */
+    internal fun begin() {
+        val letters = settings.textSize
+        empty()
+        settings = settings.copy(textSize = letters)
+        tellAll()
+    }
+
     /** Nothing of the student stays on the phone, their settings neither. */
     public fun signOut() {
+        empty()
+        signedOut = true
+        tellAll()
+        say(YouTexts.LEFT)
+    }
+
+    private fun empty() {
         stores.submit?.close()
         stores.share?.close()
         stores.news.forget()
@@ -212,9 +251,6 @@ public class YouStore(
         name = ""
         neosiaAt = null
         sipakamaseAt = null
-        signedOut = true
-        tellAll()
-        say(YouTexts.LEFT)
     }
 
     public fun forgetSaved(): Unit = stores.courses.forgetSaved()
@@ -313,7 +349,7 @@ public class YouStore(
             },
             morningLine = "Setiap hari pukul ${clockLabel(by.morning)}",
             quietLine = "${clockLabel(by.quietFrom)} sampai ${clockLabel(by.quietUntil)}",
-            savedLine = if (saved.isEmpty()) YouTexts.NONE_SAVED else "${saved.size} berkas, ${sizeLabel(saved.sumOf { it.bytes ?: 0 })} di HP ini",
+            savedLine = if (saved.isEmpty()) YouTexts.NONE_SAVED else "${saved.size} berkas, ${sizeLabel(saved.sumOf { it.bytes ?: 0 })} di perangkat ini",
             hasSaved = saved.isNotEmpty(),
             canTick = start.canTick,
             canOwn = start.canOwn,
@@ -338,7 +374,7 @@ public class YouStore(
                 YouStart(
                     name = "Ikrar",
                     accounts = mapOf(
-                        Account.SIKOLA to AccountStatus.CONNECTED,
+                        Account.SIKOLA to if (start == SampleStart.SIKOLA_ENDED) AccountStatus.ENDED else AccountStatus.CONNECTED,
                         Account.NEOSIA to if (bare) AccountStatus.NOT_CONNECTED else AccountStatus.CONNECTED,
                         Account.SIPAKAMASE to when {
                             bare -> AccountStatus.NOT_CONNECTED

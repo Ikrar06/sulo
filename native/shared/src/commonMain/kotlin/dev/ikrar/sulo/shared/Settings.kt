@@ -5,9 +5,9 @@ public interface Choice {
     public val label: String
 }
 
-public enum class ThemeChoice(override val label: String) : Choice { LIGHT("Terang"), DARK("Gelap"), PHONE("Ikuti HP") }
+public enum class ThemeChoice(override val label: String) : Choice { LIGHT("Terang"), DARK("Gelap"), PHONE("Otomatis") }
 
-public enum class LanguageChoice(override val label: String) : Choice { INDONESIAN("Indonesia"), ENGLISH("English"), PHONE("Ikuti HP") }
+public enum class LanguageChoice(override val label: String) : Choice { INDONESIAN("Indonesia"), ENGLISH("English"), PHONE("Otomatis") }
 
 /** [scale] null follows the phone, but never past [MOST]: the pages are drawn for their own size. */
 public enum class TextSize(override val label: String, public val scale: Float?) : Choice {
@@ -30,7 +30,7 @@ public enum class NoticeSound(override val label: String, public val file: Strin
     TWO("Suara 2", "notif_2"),
     THREE("Suara 3", "notif_3"),
     FOUR("Suara 4", "notif_4"),
-    DEVICE("Bawaan HP", ""),
+    DEVICE("Bawaan perangkat", ""),
     SILENT("Tanpa suara", ""),
 }
 

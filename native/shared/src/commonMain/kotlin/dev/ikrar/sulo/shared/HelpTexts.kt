@@ -24,7 +24,7 @@ public object HelpTexts {
             listOf(
                 HelpEntry("resmi", "Apakah Sulo aplikasi resmi Unhas?", "Bukan. Sulo tidak resmi dan tidak berafiliasi dengan Universitas Hasanuddin."),
                 HelpEntry("password", "Apakah password-ku aman?", "Kamu masuk di halaman resmi SIKOLA. Sulo tidak pernah membaca atau menyimpan password-mu."),
-                HelpEntry("data", "Di mana dataku disimpan?", "Hanya di HP ini. Sulo tidak punya server."),
+                HelpEntry("data", "Di mana dataku disimpan?", "Hanya di perangkat ini. Sulo tidak punya server."),
                 HelpEntry("hapus", "Bagaimana cara menghapus semuanya?", "Buka halaman Kamu, lalu ketuk Keluar dari Sulo. Datamu di SIKOLA tetap ada."),
             ),
         ),
@@ -43,11 +43,11 @@ public object HelpTexts {
                 HelpEntry(
                     "cepat", "Seberapa cepat kabar baru masuk?",
                     when (phone) {
-                        PhoneKind.ANDROID -> "Paling cepat saat Sulo dibuka. Saat ditutup, sekitar 15 menit sekali dan lebih jarang di malam hari."
+                        PhoneKind.ANDROID, PhoneKind.ANDROID_WIDE -> "Paling cepat saat Sulo dibuka. Saat ditutup, sekitar 15 menit sekali dan lebih jarang di malam hari."
                         PhoneKind.IPHONE, PhoneKind.IPAD -> "Paling cepat saat Sulo dibuka. Saat ditutup, ${phone.title} yang menentukan kapan Sulo boleh mengecek."
                     },
                 ),
-                HelpEntry("diam", "Kenapa pengingatnya tidak muncul?", "Pastikan notifikasi Sulo menyala di pengaturan HP, lalu cek Pengingat dan notifikasi di halaman Kamu."),
+                HelpEntry("diam", "Kenapa pengingatnya tidak muncul?", "Pastikan notifikasi Sulo menyala di pengaturan perangkatmu, lalu cek Pengingat dan notifikasi di halaman Kamu."),
                 HelpEntry("berhenti", "Kenapa pantauannya berhenti?", "Setelah 7 hari tidak dibuka, Sulo berhenti mengecek. Buka lagi untuk melanjutkan."),
             ),
         ),
