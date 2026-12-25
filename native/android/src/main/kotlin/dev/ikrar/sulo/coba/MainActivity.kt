@@ -41,6 +41,8 @@ import dev.ikrar.sulo.shared.SampleNotice
 import dev.ikrar.sulo.shared.SampleScan
 import dev.ikrar.sulo.shared.SampleSend
 import dev.ikrar.sulo.shared.SampleStart
+import dev.ikrar.sulo.shared.SampleWelcome
+import dev.ikrar.sulo.shared.WelcomeStore
 import dev.ikrar.sulo.shared.ScanStore
 import dev.ikrar.sulo.shared.ShareStore
 import dev.ikrar.sulo.shared.StudyStore
@@ -77,7 +79,7 @@ data object YouPlace
 data class YouPagePlace(val page: YouPage)
 
 /** Outlives a rotation or a fold, so the place and the list stay as they were. */
-class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: String?, look: SampleScan, notice: SampleNotice, entryAt: EntryStep?, started: OpeningHour?, phone: PhoneKind) : ViewModel() {
+class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: String?, look: SampleScan, notice: SampleNotice, pause: SampleWelcome, entryAt: EntryStep?, started: OpeningHour?, phone: PhoneKind) : ViewModel() {
     val clock = SampleClock.of(moment) { System.currentTimeMillis() / 1_000 }
     val store = TaskListStore.sample(clock, start)
     val submit = SubmitStore.sample(store, clock, play)
@@ -92,6 +94,9 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     private val stores = SuloStores(store, courses, calendar, news, today, study, cover, submit, share, notices)
     val you = YouStore.sample(stores, phone, clock, start)
     val entry = EntryStore.sample(stores, you, clock, start, entryAt)
+
+    /** "Selamat datang kembali", after a long time away. */
+    val welcome = WelcomeStore.sample(store, news, notices, entry, clock, pause)
     val lock = LockStore(you) { SystemClock.elapsedRealtime() / 1_000 }
 
     /** The whole film only at the very first start; after that the short one. */
@@ -232,6 +237,8 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
 
     /** Reads names and sizes at once, while the leave to do so lasts. A rotation in between loses nothing. */
     fun receive(context: Context, intent: Intent) {
+        // The file is what they came for.
+        welcome.leave()
         scan.state.value.camera?.let { scan.close() }
         share.coming()
         reading?.cancel()
@@ -253,7 +260,7 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
 }
 
 class MainActivity : ComponentActivity() {
-    /** `adb shell am start -n dev.ikrar.sulo.coba/.MainActivity --es keadaan kosong` opens an empty list, `--es kiriman putus` loses a file on its way, `--es tempat tugas`, `kalender`, `kuliah`, `studi`, `simulasi` or `kabar` starts there, `--es teks kecil` starts with small letters, `--es jam 2026-11-16T13:48` starts at that moment, `--es pindai tercatat` lets the camera find a made-up code, `--es keadaan baru` starts as on a new phone, `--es tempat masuk-courses` at that step, `--es kunci nyala` with the lock on, `--es sulo gangguan` with a message from Sulo, `--es tema merdeka` under the sky in that folder of the app's own files, and so on. */
+    /** `adb shell am start -n dev.ikrar.sulo.coba/.MainActivity --es keadaan kosong` opens an empty list, `--es kiriman putus` loses a file on its way, `--es tempat tugas`, `kalender`, `kuliah`, `studi`, `simulasi` or `kabar` starts there, `--es teks kecil` starts with small letters, `--es jam 2026-11-16T13:48` starts at that moment, `--es pindai tercatat` lets the camera find a made-up code, `--es keadaan baru` starts as on a new phone, `--es tempat masuk-courses` at that step, `--es kunci nyala` with the lock on, `--es sulo gangguan` with a message from Sulo, `--es kembali kabar` after 17 days away, `--es tema merdeka` under the sky in that folder of the app's own files, and so on. */
     private val model: TrialModel by viewModels {
         viewModelFactory {
             initializer {
@@ -263,7 +270,7 @@ class MainActivity : ComponentActivity() {
                     "tugas" -> Tab.TASKS
                     else -> Tab.TODAY
                 }
-                TrialModel(SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai")), SampleNotice.of(intent.getStringExtra("sulo")), EntryStep.entries.firstOrNull { "masuk-${it.name.lowercase()}" == intent.getStringExtra("tempat") }, OpeningHour.started(applicationContext), resources.configuration.phone).apply {
+                TrialModel(SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai")), SampleNotice.of(intent.getStringExtra("sulo")), SampleWelcome.of(intent.getStringExtra("kembali")), EntryStep.entries.firstOrNull { "masuk-${it.name.lowercase()}" == intent.getStringExtra("tempat") }, OpeningHour.started(applicationContext), resources.configuration.phone).apply {
                     TextSize.entries.firstOrNull { it.label.lowercase().replace(' ', '-') == intent.getStringExtra("teks") }?.let(you::textSize)
                     if (intent.getStringExtra("kunci") == "nyala") {
                         you.lock(true)

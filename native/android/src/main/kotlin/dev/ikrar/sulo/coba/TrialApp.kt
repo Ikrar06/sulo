@@ -57,6 +57,7 @@ import dev.ikrar.sulo.shared.LockShows
 import dev.ikrar.sulo.shared.NewsRow
 import dev.ikrar.sulo.shared.NewsShow
 import dev.ikrar.sulo.shared.Receipt
+import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -84,9 +85,15 @@ private fun Layers(model: TrialModel) {
     val locked = lock.shows != LockShows.OPEN
     val official = entry.signIn != null
     val gated = model.notices.state.collectAsState().value.gate != null
+    val welcome = model.welcome.state.collectAsState().value?.takeIf { entry.open }
+    val welcomed = welcome != null
     WatchesLock(model.lock, settings.lock)
-    val ink = remember(film, locked, gated, official, dark, mood, phoneDark) {
-        { if (film.covers) phoneDark || film.beganDark else if (locked || gated) dark || mood.dark else if (official) dark else null }
+    LifecycleStartEffect(model.welcome) {
+        model.welcome.back()
+        onStopOrDispose { model.welcome.away() }
+    }
+    val ink = remember(film, locked, gated, welcomed, official, dark, mood, phoneDark) {
+        { if (film.covers) phoneDark || film.beganDark else if (locked || gated || welcomed) dark || mood.dark else if (official) dark else null }
     }
     val window = LocalActivity.current?.window
     LaunchedEffect(film.over) { if (film.over) window?.setBackgroundDrawableResource(R.color.page) }
@@ -96,21 +103,22 @@ private fun Layers(model: TrialModel) {
         val notices by model.notices.state.collectAsState()
         val gate = notices.gate
         // The gate covers what the lock covers, and also every sheet that was open under it.
-        CompositionLocalProvider(LocalLocked provides (locked || gate != null)) {
+        CompositionLocalProvider(LocalLocked provides (locked || gate != null || welcomed)) {
             // Nothing under the lock may be read out either.
-            Box(if (locked || official || gate != null) Modifier.clearAndSetSemantics {} else Modifier) {
+            Box(if (locked || official || gate != null || welcomed) Modifier.clearAndSetSemantics {} else Modifier) {
                 CompositionLocalProvider(LocalInk provides ink) {
                     Crossfade(entry.open, animationSpec = tween(OPEN_MS), label = "open") { open -> if (open) Everything(model) else EntryScreen(model, wide, ready) }
                 }
             }
             Box(if (locked || gate != null) Modifier.clearAndSetSemantics {} else Modifier) { SignIn(model, entry, wide) }
             val turnOn = rememberLockSwitch(model.you)
-            if (model.offersLock && entry.open && !locked && gate == null && film.over) LockOffer(wide, { turnOn(true) }) { model.offersLock = false }
+            if (model.offersLock && entry.open && !locked && gate == null && !welcomed && film.over) LockOffer(wide, { turnOn(true) }) { model.offersLock = false }
         }
+        Box(if (locked || gate != null) Modifier.clearAndSetSemantics {} else Modifier) { WelcomeLayer(model, welcome, wide, seen = film.over && !locked && gate == null) }
         CompositionLocalProvider(LocalLocked provides locked) {
             val press = rememberNoticePress(model, wide)
             if (gate != null) Box(if (locked) Modifier.clearAndSetSemantics {} else Modifier) { UpdateGateScreen(gate, wide, press) }
-            if (film.over && (entry.open || gate != null)) NoticeSheets(model.notices, wide, press)
+            if (film.over && !welcomed && (entry.open || gate != null)) NoticeSheets(model.notices, wide, press)
         }
         LockScreen(model.lock, wide, asks = film.over, onLeave = model::leaveSulo)
         Opening(film, wide, ready = ready || film.film.brief) { if (entry.step == EntryStep.OPENING) model.entry.next() }
