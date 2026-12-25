@@ -1,5 +1,5 @@
 @import "tailwindcss" source(none);
-@import "./tokens.css";
+@import "./theme.css";
 @import "./skin.css";
 
 /* The popup's stylesheet: only the files the popup renders are scanned, so

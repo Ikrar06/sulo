@@ -1,0 +1,322 @@
+/* The dashboard's frame, 2.0.0 (Figma 19:1597 dark 19:2060, 23:165 dark 23:2909, at 1440x960):
+   a sky across the top, a glass sidebar floating at the left, and the page itself on a plain
+   sheet with one round corner. Glass only over the sky; lists stay on the sheet.
+
+   What lies on the sky carries data-theme of its own: at night it is dark in light mode too,
+   while the sheet keeps the page's theme.
+
+   dashboard.css next to this file is shared with the phone app of 1.2.0 and is left as it is. */
+
+.shell {
+  /* The overview needs room for the class above its sheet, other pages for a title. */
+  --sheet-top: 128px;
+  --edge-right: 40px;
+  position: relative;
+  min-height: 100dvh;
+  color: var(--text);
+  background: var(--sky-floor);
+}
+.shell {
+  --sky-floor: var(--bg);
+}
+/* A dark sky fades into the dark page color, in light mode at night too. */
+.shell[data-sky="dark"] {
+  --sky-floor: #101b33;
+}
+.shell[data-shape="today"] {
+  --sheet-top: 320px;
+}
+
+/* ---------- Sky ---------- */
+
+.shell-sky {
+  position: fixed;
+  inset: 0 0 auto;
+  /* The whole picture keeps its proportions, so its fade into the page is never cut off. */
+  height: max(560px, 38.9vw);
+  overflow: hidden;
+}
+.shell-sky-picture {
+  position: absolute;
+  inset: 0;
+  background-position: top left;
+  background-repeat: no-repeat;
+  background-size: auto 100%;
+}
+.shell-sky-in {
+  animation: shell-sky-in 600ms ease-in-out;
+}
+@keyframes shell-sky-in {
+  from { opacity: 0; }
+}
+
+/* ---------- Glass ---------- */
+
+.shell-glass {
+  background: var(--glass);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 14px 30px -14px var(--glass-cast), inset 0 1.5px 0 var(--glass-edge-top), inset 0 0 0 1px var(--glass-edge);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .shell-glass {
+    background: var(--bg);
+    backdrop-filter: none;
+  }
+}
+
+/* A button on the sky: 44 tall on the overview, 46 beside a page's title. */
+.shell-button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 18px 0 14px;
+  border-radius: 9999px;
+  color: var(--sky-text);
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  outline: none;
+  transition: transform 150ms, background-color 150ms;
+}
+.shell[data-shape="today"] .shell-button {
+  height: 44px;
+}
+.shell-button[data-round] {
+  width: 46px;
+  padding: 0;
+}
+.shell[data-shape="today"] .shell-button[data-round] {
+  width: 44px;
+}
+.shell-button:hover {
+  background: color-mix(in oklab, var(--glass), var(--glass-inset) 60%);
+}
+.shell-button:active {
+  transform: scale(0.96);
+}
+.shell-button:disabled {
+  opacity: 0.7;
+}
+.shell-button[aria-pressed="true"] {
+  background: var(--nav-on);
+  color: var(--nav-on-text);
+}
+
+/* ---------- Sidebar ---------- */
+
+.shell-side {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 12px 0;
+  padding: 10px 12px;
+  border-radius: 28px;
+  color: var(--nav-text);
+  background: var(--glass-side);
+}
+.shell-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  padding: 0 8px;
+  border-radius: 14px;
+  color: var(--wordmark);
+}
+/* Narrow windows: the entries scroll sideways under the brand. */
+.shell-nav {
+  order: 3;
+  display: flex;
+  width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.shell-entry {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 23px;
+  font-size: 15.5px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  outline: none;
+  transition: background-color 120ms;
+}
+.shell-entry:hover {
+  background: color-mix(in srgb, var(--nav-on) 8%, transparent);
+}
+.shell-entry[aria-current] {
+  background: var(--nav-on);
+  color: var(--nav-on-text);
+}
+.shell-you {
+  min-width: 0;
+  gap: 12px;
+  min-height: 56px;
+  padding: 6px;
+}
+.shell-you-name {
+  color: var(--text);
+}
+.shell-you-line {
+  color: var(--nav-note);
+}
+.shell-you[aria-current] :is(.shell-you-name, .shell-you-line) {
+  color: inherit;
+}
+.shell-you[aria-current] .shell-you-line {
+  opacity: 0.8;
+}
+.shell-avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  background: #2467d8;
+  box-shadow: 0 0 0 1.5px light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.3)), 0 8px 16px -8px rgb(20 50 120 / 0.6);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 600;
+}
+.shell-small,
+.shell-you-text {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .shell-side {
+    position: fixed;
+    inset: 20px auto 20px 20px;
+    flex-flow: column nowrap;
+    align-items: stretch;
+    gap: 0;
+    width: 218px;
+    margin: 0;
+    padding: 20px 14px 16px;
+  }
+  .shell-brand {
+    align-self: flex-start;
+    margin: 0 0 18px;
+  }
+  .shell-nav {
+    order: 0;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden auto;
+  }
+  .shell-you-text {
+    display: block;
+    min-width: 0;
+    flex: 1;
+  }
+  .shell-small {
+    display: block;
+    padding: 6px 8px 0;
+    color: var(--nav-note);
+    font-size: 12.5px;
+    line-height: 15px;
+  }
+}
+
+/* ---------- Header and sheet ---------- */
+
+.shell-main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+.shell-header {
+  display: flex;
+  flex-direction: column;
+  min-height: 116px;
+  padding: 20px 16px 24px;
+  color: var(--sky-text);
+}
+.shell-title {
+  font-size: 40px;
+  line-height: 40px;
+  letter-spacing: -0.05em;
+}
+.shell-note {
+  font-size: 15.5px;
+  line-height: 19px;
+}
+.shell[data-shape="today"] .shell-note {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.shell-sheet {
+  flex: 1;
+  min-width: 0;
+  padding: 24px 16px 32px;
+  border-radius: 34px 34px 0 0;
+  background: var(--bg);
+  box-shadow: 0 -18px 40px -22px rgb(20 50 110 / 0.4);
+}
+/* The type of components shared with the phone and the popup, at the dashboard's size. */
+.shell-content {
+  --fs-body: 14px;
+  --fs-caption: 13.5px;
+  --panel-px: 20px;
+  --lh-body: 21px;
+  --lh-caption: 18px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+@media (min-width: 900px) {
+  .shell-main {
+    margin-left: 250px;
+  }
+  .shell-header {
+    min-height: var(--sheet-top);
+    padding: 28px var(--edge-right) 32px 20px;
+  }
+  .shell-sheet {
+    padding: 26px var(--edge-right) 40px 34px;
+    border-radius: 34px 0 0;
+  }
+}
+
+/* Pages that share one sidebar entry, until they are one page: pills on the sheet. */
+.shell-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 20px;
+}
+.shell-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 9999px;
+  background: var(--button);
+  color: var(--muted);
+  font-size: 14.5px;
+  font-weight: 600;
+  outline: none;
+}
+.shell-pill:hover {
+  color: var(--text);
+}
+.shell-pill[aria-current] {
+  background: var(--nav-on);
+  color: var(--nav-on-text);
+}

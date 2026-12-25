@@ -5,7 +5,7 @@ import { Button } from '@sulo/ui/ui/button';
 import { NEOSIA_PAGES, parseRoute, SENSITIVE_PAGES, type Page, type Route } from '@sulo/core/dashboard/routes';
 import { PrivacyProvider } from '@sulo/ui/private';
 import { NeosiaArrivals } from './NeosiaArrivals';
-import { messagesFor, resolveLocale } from '@sulo/core/i18n';
+import { ext2Words, messagesFor, resolveLocale } from '@sulo/core/i18n';
 import { dashFor } from '@sulo/core/i18n/dashboard';
 import { DashboardProvider, timeZone, useDashboard } from './data';
 import { DashboardShell } from './Shell';
@@ -13,6 +13,9 @@ import { StatusLine } from '@sulo/ui/status-line';
 import { sikolaUrl } from '@sulo/core/links';
 import { useCountdownTicker } from '@/components/countdown-ticker';
 import { ToastProvider } from '@sulo/ui/ui/toast';
+import { profile } from '@sulo/core/neosia/view';
+import { menuEntryOf } from '@sulo/core/dashboard/ext-menu';
+import { youOf } from '@sulo/core/view/you';
 import { refreshFeedback } from '@sulo/core/view/refresh-feedback';
 import { MismatchCard } from './MismatchCard';
 import type { PageProps } from './types';
@@ -88,8 +91,8 @@ function Router() {
   useCountdownTicker(pageRoot, data?.prefs.dueFormat === 'countdown', timeZone, words);
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.title = `${d.nav[route.page] ?? d.nav.ringkasan} · Sulo`;
-  }, [locale, d, route.page]);
+    document.title = `${ext2Words(locale).nav[menuEntryOf(route.page)]} · Sulo`;
+  }, [locale, route.page]);
 
   if (!data) return null;
   // Jadwal exists only while the NEOSIA module is on; its old links land on the overview.
@@ -124,8 +127,10 @@ function Router() {
         onRefresh={connected && !data.pending && (REFRESH_PAGES.has(page) || reloadsCourses) ? refresh : null}
         refreshLabel={reloadsCourses ? d.mataKuliah.refreshList : undefined}
         showUpdated={!reloadsCourses}
-        onOpenPrivacy={() => actions.openTab(browser.runtime.getURL('/privacy.html'))}
         hiddenPages={neosiaOn ? undefined : NEOSIA_PAGES}
+        theme={data.prefs.theme}
+        timeZone={timeZone}
+        you={youOf({ nickname: data.prefs.nickname, privacyMode: data.prefs.privacyMode, semester: neosiaOn ? (profile(data.neosia.snapshots)?.semester ?? null) : null, angkatan: data.prefs.angkatan }, ext2Words(locale))}
         privacy={SENSITIVE_PAGES.has(page) ? { on: data.prefs.privacyMode, toggle: () => void actions.setPrefs({ privacyMode: !data.prefs.privacyMode }) } : null}
       >
         {DevSession && devSession ? (
@@ -141,10 +146,11 @@ function Router() {
         ) : (
           <>
             {/* The popup's status line (packages/ui/src/status-line.tsx), one line under the header, no box. */}
-            {DATA_PAGES.has(page) && data.view.banner && (
+            {/* A running check is said beside Perbarui already; a line here would push the page down each time. */}
+            {DATA_PAGES.has(page) && data.view.banner && !(data.view.banner.kind === 'syncing' && REFRESH_PAGES.has(page)) && (
               <StatusLine
                 banner={data.view.banner}
-                className="-mt-2 mb-4"
+                className="mb-4"
                 actions={{
                   onOpenSikola: () => actions.openTab(sikolaUrl('expired')),
                   onRefresh: () => void refresh(),
@@ -154,8 +160,7 @@ function Router() {
               />
             )}
             <Suspense fallback={<p className="text-[14px] text-muted-foreground">{d.common.loading}</p>}>
-              {/* A new page rises in (skin.css .ext-page-in); the same page with new data does not. */}
-              <div key={page} className="ext-page-in">
+              <div key={page}>
                 <Page d={d} data={data} actions={actions} route={page === route.page ? route : { page, detail: null }} />
               </div>
             </Suspense>

@@ -7,6 +7,7 @@ import { id, type Messages } from './id';
 
 export type Locale = 'id' | 'en';
 export type { Messages };
+export { ext2Words, type Ext2Words } from './extension-2';
 
 export const LOCALES: readonly Locale[] = ['id', 'en'];
 

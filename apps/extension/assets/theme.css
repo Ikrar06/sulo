@@ -1,0 +1,350 @@
+/* Sulo 2.0.0: tokens, variants and base styles of the extension. Imported by every Tailwind
+   entry of the extension (assets/tailwind.css, assets/popup.css).
+
+   assets/tokens.css next to this file is the look of 1.2.0. The phone app and the landing page
+   still import it, so it stays as it was; nothing in the extension uses it any more.
+
+   Colors: one value for light and one for dark in light-dark(), chosen by the element's
+   color-scheme, which palette.css sets from the system or from data-theme. So a dark part inside
+   a light page (everything on a night sky) only needs data-theme="dark" on itself.
+   Measured on Figma, pages "Ekstensi" 19:1597 and 19:2060; contrast is checked by
+   tests/theme-contrast.test.ts. Components never write a color of their own. */
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "../../../packages/ui/src/tokens/palette.css";
+
+/* ---------- Font (bundled, Latin subset, OFL; see assets/fonts/instrument-sans) ---------- */
+
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 500 700;
+  font-display: swap;
+  src: url("./fonts/instrument-sans/instrument-sans-latin-500-700.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Type size of components shared by the popup and the dashboard; the dashboard has its own
+   (components/dashboard/shell.css). */
+:root {
+  --panel-px: 16px;
+  --fs-body: 13px;
+  --fs-caption: 12.5px;
+  --lh-body: 18px;
+  --lh-caption: 17px;
+  --radius: 0.625rem;
+}
+
+@custom-variant dark (&:is([data-theme="dark"] *, :root:not([data-theme="light"]) *));
+
+/* ---------- Colors ---------- */
+
+/* Repeated on purpose: these win over the 1.2.0 values of palette.css, whatever the theme setting. */
+:root:root:root,
+[data-theme][data-theme][data-theme] {
+  /* The page, a card or gray button on it, and a control on such a card. */
+  --bg: light-dark(#ffffff, #101b33);
+  --surface: light-dark(#edf2f9, #1c2a48);
+  --surface-raised: light-dark(#e1eaf5, #26365a);
+  --border: light-dark(#dce6f3, #2a3a5e);
+  --control-border: light-dark(#9db2d2, #6f84ad);
+  --text: light-dark(#0f2547, #f1f5fe);
+  --muted: light-dark(#54698c, #a9b8d6);
+  --focus: light-dark(#2f74ec, #6fa5ff);
+
+  /* What floats over the page: menus, dialogs. */
+  --sheet: light-dark(#ffffff, #1a2744);
+  --sheet-inset: light-dark(#edf2f9, #26365a);
+  --scrim: rgb(10 24 54 / 0.5);
+
+  /* A gray button on the page; on a card or a sheet it changes (skin.css). */
+  --button: light-dark(#edf2f9, #1c2a48);
+  --row-hover: light-dark(#edf2f9, #1c2a48);
+  --row-on: light-dark(#e4efff, #1d3563);
+  --row-line: light-dark(#e9eff7, #1f2d4b);
+
+  /* Blue is a class, orange a deadline, green present or handed in; red only deletes. */
+  --blue: light-dark(#2467d8, #6fa5ff);
+  --blue-tint: light-dark(#e4efff, #1d3563);
+  --blue-tint-text: light-dark(#1d56b8, #a9c8ff);
+  --green: light-dark(#12784a, #7ee0b0);
+  --green-tint: light-dark(#e0f5ea, #153b33);
+  --green-tint-text: light-dark(#12693f, #7ee0b0);
+  --orange-tint: light-dark(#ffe6db, #4a2418);
+  --dot: light-dark(#e8551c, #ff7a3d);
+  --track: light-dark(#d5e0ef, #33446a);
+
+  --urgency-overdue: light-dark(#c4232c, #ff9a9a);
+  --urgency-soon: light-dark(#b93a08, #ffb27d);
+  --urgency-week: var(--text);
+  --urgency-normal: var(--text);
+  --accent-text: var(--urgency-soon);
+  --accent-tint: var(--orange-tint);
+
+  --danger: light-dark(#b9212a, #ff9a9a);
+  --danger-foreground: light-dark(#ffffff, #0b0b10);
+  --danger-fill: #b9212a;
+
+  --status-stale: var(--muted);
+  --status-offline: var(--muted);
+  --status-broken: var(--urgency-soon);
+  --status-estimate: var(--muted);
+  --status-disabled: var(--muted);
+
+  /* The layers of 1.2.0's cards, for the pages not redrawn yet: no edge and no shadow. */
+  --layer-screen: var(--bg);
+  --layer-card: var(--surface);
+  --layer-inset: var(--surface-raised);
+  --layer-line: var(--border);
+  --layer-card-edge: transparent;
+  --layer-card-shadow: none;
+
+  /* The one gradient made in CSS: the main button, at most one on a screen. */
+  --primary-fill: linear-gradient(#dd4b12, #c73706); /* lint-ui-allow */
+  --primary-shadow: 0 12px 20px -10px rgb(212 60 8 / 0.8), inset 0 1.5px 0 rgb(255 255 255 / 0.5);
+
+  /* On the sky. */
+  --sky-text: light-dark(#0f2547, #f4f8ff);
+  --sky-muted: light-dark(#3f5b86, #eaf2fe);
+  --glass: light-dark(rgb(255 255 255 / 0.46), rgb(14 32 68 / 0.62));
+  --glass-card: light-dark(rgb(255 255 255 / 0.62), rgb(14 32 68 / 0.62));
+  --glass-inset: light-dark(rgb(255 255 255 / 0.82), rgb(8 20 45 / 0.36));
+  --glass-side: light-dark(rgb(255 255 255 / 0.66), rgb(27 41 72 / 0.86));
+  --glass-edge-top: light-dark(rgb(255 255 255 / 0.8), rgb(225 238 255 / 0.3));
+  --glass-edge: light-dark(rgb(255 255 255 / 0.55), rgb(205 224 255 / 0.17));
+  --glass-cast: light-dark(rgb(20 40 90 / 0.35), rgb(0 0 0 / 0.5));
+  --nav-text: light-dark(#465c82, #b4c3df);
+  --nav-note: light-dark(#54698c, #a6b7d6);
+  --nav-on: light-dark(#0f2547, #f1f5fe);
+  --nav-on-text: light-dark(#ffffff, #101b33);
+  --wordmark: light-dark(#0b0b10, #ffffff);
+}
+
+/* ---------- shadcn/ui variables, mapped onto Sulo tokens ---------- */
+
+:root,
+[data-theme] {
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--sheet);
+  --popover-foreground: var(--text);
+  /* The main button: white on orange. Its gradient is --primary-fill (skin.css). */
+  --primary: #c73706;
+  --primary-foreground: #ffffff;
+  --secondary: var(--button);
+  --secondary-foreground: var(--text);
+  --muted-foreground: var(--muted);
+  --accent: var(--surface-raised);
+  --accent-foreground: var(--text);
+  --destructive: var(--danger);
+  --destructive-foreground: var(--danger-foreground);
+  --input: var(--border);
+  --ring: var(--focus);
+}
+
+/* ---------- Tailwind theme ---------- */
+
+@theme inline {
+  --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Type scale sized for the 380 px popup. */
+  --text-2xs: 11px;
+  --text-2xs--line-height: 16px;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 22px;
+  --text-xl: 18px;
+  --text-xl--line-height: 24px;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-text: var(--text);
+  --color-brand-amber: var(--brand-amber);
+  --color-brand-orange: var(--brand-orange);
+  --color-brand-crimson: var(--brand-crimson);
+  --color-ink: var(--ink);
+  --color-urgency-overdue: var(--urgency-overdue);
+  --color-urgency-soon: var(--urgency-soon);
+  --color-urgency-week: var(--urgency-week);
+  --color-urgency-normal: var(--urgency-normal);
+  --color-status-stale: var(--status-stale);
+  --color-status-offline: var(--status-offline);
+  --color-status-broken: var(--status-broken);
+  --color-status-estimate: var(--status-estimate);
+  --color-status-disabled: var(--status-disabled);
+  --color-course-1: var(--course-1);
+  --color-course-2: var(--course-2);
+  --color-course-3: var(--course-3);
+  --color-course-4: var(--course-4);
+  --color-course-5: var(--course-5);
+  --color-course-6: var(--course-6);
+  --color-course-7: var(--course-7);
+  --color-course-8: var(--course-8);
+  --color-sheet: var(--sheet);
+  --color-sheet-inset: var(--sheet-inset);
+  --color-button: var(--button);
+  --color-row-hover: var(--row-hover);
+  --color-row-on: var(--row-on);
+  --color-blue: var(--blue);
+  --color-blue-tint: var(--blue-tint);
+  --color-blue-tint-text: var(--blue-tint-text);
+  --color-green: var(--green);
+  --color-green-tint: var(--green-tint);
+  --color-green-tint-text: var(--green-tint-text);
+  --color-orange-tint: var(--orange-tint);
+  --color-dot: var(--dot);
+  --color-track: var(--track);
+  --color-sky-text: var(--sky-text);
+  --color-layer-screen: var(--layer-screen);
+  --color-layer-card: var(--layer-card);
+  --color-layer-inset: var(--layer-inset);
+  --color-layer-line: var(--layer-line);
+  --color-att-present: var(--att-present);
+  --color-att-late: var(--att-late);
+  --color-att-excused: var(--att-excused);
+  --color-att-absent: var(--att-absent);
+
+  /* shadcn/ui names */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--surface-raised);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-control-border: var(--control-border);
+  /* Sidebar hover: half the active fill (surface-raised) over the sidebar. */
+  --color-nav-hover: color-mix(in oklch, var(--surface-raised) 50%, var(--bg));
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-focus: var(--focus);
+}
+
+@utility bg-brand-flame {
+  background-image: var(--brand-flame);
+}
+
+/*
+ * Focus: rings are for keyboard users only. lib/ui/input-modality.ts sets
+ * <html data-input="mouse|keyboard"> from the last input. Without the
+ * attribute (script not run yet) rings show, so keyboard users never lose
+ * them. Use these variants for every focus style, never plain `focus:` (lint-ui-allow):
+ *   focus-ring:        this element has keyboard focus
+ *   has-focus-ring:    something inside has keyboard focus (cards, rows)
+ *   group-focus-ring:  something inside the nearest .group has keyboard focus
+ * Text fields keep plain `focus-visible:`; the ring helps while typing.
+ */
+@custom-variant focus-ring (&:focus-visible:where(:root:not([data-input="mouse"]) *));
+@custom-variant has-focus-ring (&:has(:focus-visible):where(:root:not([data-input="mouse"]) *));
+@custom-variant group-focus-ring (&:where(:root:not([data-input="mouse"]) .group:has(:focus-visible) *));
+
+@layer base {
+  * {
+    @apply border-border;
+    /* No blue flash when a control is tapped. */
+    -webkit-tap-highlight-color: transparent;
+  }
+  /* Elements without their own focus style (plain links, summary, collapsible
+     triggers) get the same clear ring, keyboard only. */
+  :where(a, button, summary, label, [role="button"], [tabindex]):focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+  :root[data-input="mouse"] :focus-visible:not(input, textarea, select) {
+    outline: none;
+  }
+  html {
+    font-family: var(--font-sans);
+  }
+  body {
+    @apply bg-background text-foreground text-sm font-medium antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Chrome gives the body of an extension page the system's font, in a sheet of its own that wins
+   over anything in a layer; so this one stands outside the layers. */
+body {
+  font-family: var(--font-sans);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Checkbox: a short pop and the tick drawing itself when checked (M6).
+   The tick path has pathLength=1, so one dash covers it. Still with reduced motion. */
+[data-slot="checkbox"][data-state="checked"] {
+  animation: sulo-check-pop 150ms ease-out;
+}
+[data-slot="checkbox-indicator"] svg path {
+  stroke-dasharray: 1;
+  animation: sulo-check-draw 180ms ease-out;
+}
+@keyframes sulo-check-pop {
+  50% { transform: scale(1.15); }
+}
+@keyframes sulo-check-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="checkbox"][data-state="checked"],
+  [data-slot="checkbox-indicator"] svg path {
+    animation: none;
+  }
+}
+
+/* A done row leaving its list after the undo window (height to 0, 200 ms), dashboard and popup. */
+:root {
+  interpolate-size: allow-keywords;
+}
+.db-collapse {
+  overflow: hidden;
+  animation: db-collapse 200ms ease-in forwards;
+}
+@keyframes db-collapse {
+  from { height: auto; opacity: 1; }
+  to { height: 0; opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .db-collapse { animation: none; }
+}
+

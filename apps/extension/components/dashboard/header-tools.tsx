@@ -1,13 +1,28 @@
-// A page's own buttons in the dashboard header, beside Perbarui (the phone's shell/screen-header.tsx does the
-// same). Actions sit up there with the other pill buttons; the row under the title keeps only the filters,
-// whose fields and selects share the control radius.
+// What a page puts into the dashboard's header, on the sky above its sheet: its own buttons beside
+// Perbarui, and one line under the title. The overview has no title there; it fills the whole space
+// with what matters now (HeaderHero).
 
 import { createContext, useContext, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
-export const HeaderToolsSlot = createContext<HTMLElement | null>(null);
-
-export function HeaderTools({ children }: { children: ReactNode }) {
-  const slot = useContext(HeaderToolsSlot);
-  return slot ? createPortal(children, slot) : null;
+export interface HeaderSlots {
+  tools: HTMLElement | null;
+  note: HTMLElement | null;
+  hero: HTMLElement | null;
 }
+
+export const HeaderSlotsContext = createContext<HeaderSlots>({ tools: null, note: null, hero: null });
+
+function into(slot: keyof HeaderSlots) {
+  return function Slot({ children }: { children: ReactNode }) {
+    const target = useContext(HeaderSlotsContext)[slot];
+    return target ? createPortal(children, target) : null;
+  };
+}
+
+/** The page's own buttons, before Perbarui. */
+export const HeaderTools = into('tools');
+/** One short line under the title. */
+export const HeaderNote = into('note');
+/** The overview's class, countdown or greeting. */
+export const HeaderHero = into('hero');

@@ -43,6 +43,7 @@ import { CalendarHoverButton, FADES_FOR_CALENDAR } from '../CalendarHoverButton'
 import { CheckCircle } from '@sulo/ui/mobile/controls';
 import { FitLine } from '@sulo/ui/mobile/fit-line';
 import { HeroMascot } from '../HeroMascot';
+import { HeaderHero, HeaderNote } from '../header-tools';
 import { useFlip } from '@/lib/ui/flip';
 import { NeosiaOverviewChecklist } from '../NeosiaChecklist';
 import { MkpkCard } from '@sulo/ui/dashboard/MkpkCard';
@@ -119,7 +120,9 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
   return (
     <div className="space-y-4">
       {/* Hero: full width, no card, nothing else on its row. One mascot on this page; it idles and stops for reduced motion. */}
-      <section className="flex items-center gap-4 pb-2">
+      <HeaderNote>{formatDateKey(data.today, m.intl, { weekday: 'long', day: 'numeric', month: 'long' })}</HeaderNote>
+      <HeaderHero>
+      <section className="my-auto flex items-center gap-4">
         {/* 75 box: the drawing itself 64 tall, centred on the greeting and its line. */}
         <HeroMascot mood={mood} ticked={done.lingering.size} pending={pendingItems.filter((i) => i.status === 'pending').length} syncing={data.view.syncing} failed={banner === 'offline' || banner === 'parser_broken'} size={75} />
         <div className="min-w-0 flex-1">
@@ -129,6 +132,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
           <SummaryLine parts={summary} d={d} />
         </div>
       </section>
+      </HeaderHero>
 
       {/* Module off: the invite. Module on: the checklist until the required pages came in. Never both. */}
       {!neosiaOn && invite && <NeosiaInvite onConnect={consent.start} onLater={() => void dismissInvite(local, data.now, data.today)} />}

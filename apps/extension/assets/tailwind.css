@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "./tokens.css";
+@import "./theme.css";
 @import "./skin.css";
 
 /* Full pages (dashboard, onboarding, privacy, dev pages): Tailwind scans the

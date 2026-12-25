@@ -1,36 +1,34 @@
-/* The extension's skin (Tahap 2): the phone's card language at desktop
-   sizes. Only the extension imports this file (assets/tailwind.css and
-   assets/popup.css); the phone keeps its own (apps/mobile/src/tokens.css),
-   so shared components look the same on the phone as before.
+/* The extension's skin, 2.0.0: how the shared components (packages/ui) look here, without
+   editing them. Only the extension imports this file (assets/tailwind.css, assets/popup.css);
+   the phone keeps its own.
 
-   Unlayered on purpose: these rules win over Tailwind's utilities without
-   editing the shared components. Card selectors sit in :where() (no
-   specificity), so a floating surface's own rule below still wins.
+   Unlayered on purpose: these rules win over Tailwind's utilities. Card selectors sit in
+   :where() (no specificity), so a floating surface's own rule below still wins.
 
-   Layers (packages/ui/src/tokens/palette.css): the page on the screen
-   layer, cards one step above it, without an edge in dark and with a
-   hairline in light. Shape: card 16, control 10, primary buttons and chips
-   a full pill, icon buttons a circle. Desktop control heights unchanged. */
+   Shape: card 22, field 14, buttons a full pill, icon buttons a circle. A card is a flat step
+   away from the page: no edge and no shadow. */
 
 :root {
-  --radius-card: 16px;
-  --radius-ctl: 10px;
+  --radius-card: 22px;
+  --radius-ctl: 14px;
 }
 
 /* ---------- Layers ---------- */
 
-.db-layout,
-.db-side {
-  background-color: var(--layer-screen);
+/* A gray button changes with what it lies on. */
+.bg-surface {
+  --button: light-dark(#ffffff, #26365a);
+  --row-hover: var(--surface-raised);
 }
-.db-side {
-  border-color: var(--layer-line);
-}
-/* The raised fill (active nav item, the contents list, hovers, row highlights) is the inset
-   layer, as the phone marks a selection: on the light screen layer the old raised gray
-   (#f2f2f5 on #f1f1f4) all but vanished. */
-.db-layout {
-  --surface-raised: var(--layer-inset);
+[data-slot="popover-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="dropdown-menu-sub-content"],
+[data-slot="select-content"],
+[data-slot="alert-dialog-content"] {
+  --button: var(--sheet-inset);
+  --row-hover: var(--sheet-inset);
+  --surface: var(--sheet-inset);
+  --surface-raised: var(--sheet-inset);
 }
 
 :where(.rounded-xl.border.border-border.bg-surface),
@@ -45,27 +43,29 @@
   border-color: var(--layer-line);
 }
 
-/* Floating surfaces sit over cards: in dark they keep an edge, or they would
-   melt into the card under them. */
+/* Floating surfaces: white, or a step lighter than the page in dark, with one soft shadow. */
 [data-slot="popover-content"],
 [data-slot="dropdown-menu-content"],
 [data-slot="dropdown-menu-sub-content"],
 [data-slot="select-content"],
 [data-slot="alert-dialog-content"],
 .sulo-toast {
-  background-color: var(--layer-card);
-  border: 1px solid var(--layer-line);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  background-color: var(--sheet);
+  border: 0;
+  box-shadow: 0 18px 44px -14px light-dark(rgb(20 40 90 / 0.42), rgb(0 0 0 / 0.6)), 0 0 0 1px light-dark(rgb(20 40 90 / 0.06), rgb(205 224 255 / 0.08));
 }
 [data-slot="alert-dialog-content"] {
-  border-radius: var(--radius-card);
+  border-radius: 28px;
+}
+[data-slot="alert-dialog-overlay"] {
+  background-color: var(--scrim);
 }
 [data-slot="popover-content"],
 [data-slot="dropdown-menu-content"],
 [data-slot="dropdown-menu-sub-content"],
 [data-slot="select-content"],
 .sulo-toast {
-  border-radius: 14px;
+  border-radius: 22px;
 }
 
 /* ---------- Controls ---------- */
@@ -83,6 +83,39 @@
 :is(a, button).bg-primary,
 :is(button, a)[data-variant][data-size^="icon"] {
   border-radius: 9999px;
+}
+
+/* The main button: Sulo's one CSS gradient, white words. */
+:is(button, a)[data-variant="default"][data-size],
+:is(a, button).bg-primary {
+  background-image: var(--primary-fill);
+  box-shadow: var(--primary-shadow);
+  color: #ffffff;
+}
+:is(button, a)[data-variant="default"][data-size]:hover,
+:is(a, button).bg-primary:hover {
+  filter: brightness(1.05);
+}
+/* The others are gray pills without an edge. */
+:is(button, a):is([data-variant="outline"], [data-variant="secondary"])[data-size] {
+  background-color: var(--button);
+  border-color: transparent;
+}
+:is(button, a):is([data-variant="outline"], [data-variant="secondary"])[data-size]:is(:hover, [aria-expanded="true"]) {
+  background-color: color-mix(in oklab, var(--button), var(--text) 6%);
+}
+/* Red fills only what deletes data; the same red with white words in both themes. */
+:is(button, a)[data-variant="destructive-solid"][data-size] {
+  background-color: var(--danger-fill);
+  color: #ffffff;
+}
+:is(button, a)[data-variant][data-size]:active:not([aria-haspopup]) {
+  transform: scale(0.97);
+}
+[data-slot="input"],
+[data-slot="select-trigger"] {
+  background-color: var(--button);
+  border-color: transparent;
 }
 
 /* Motion of controls: color and transform only (never size or layout), 150 ms. */
@@ -112,7 +145,13 @@
 /* A switch that is off keeps a visible edge (3:1 or more, like the unchecked checkbox):
    in dark the inset track on a card was too close to the card itself. */
 [role="switch"][data-state="unchecked"] {
-  box-shadow: inset 0 0 0 1px var(--control-border);
+  background-color: var(--control-border);
+}
+[role="switch"][data-state="checked"] {
+  background-color: var(--blue);
+}
+[role="switch"] [data-slot="switch-thumb"] {
+  background-color: #ffffff;
 }
 
 /* ---------- Motion (Tahap 2, audit group b) ---------- */
@@ -143,18 +182,9 @@
 [data-slot="dropdown-menu-sub-content"][data-state="closed"],
 [data-slot="select-content"][data-state="closed"] { animation: ext-fade-out 120ms ease-in forwards; }
 
-/* The dashboard's toasts never cover a card: from 900 wide (a sidebar) they sit in the
-   sidebar's column, just above its footnote, outside the card column (Tahap 2); a long
-   message wraps there. Narrower, bottom centre as before. */
+/* The dashboard's toasts: bottom centre of the sheet, beside the sidebar. */
 @media (min-width: 900px) {
-  .db-toasts {
-    right: auto;
-    width: 232px;
-    padding-inline: 14px;
-    bottom: 64px;
-    justify-content: flex-start;
-  }
-  .db-toasts .sulo-toast { width: 100%; }
+  .db-toasts { left: 250px; }
 }
 
 /* A toast rises in (180 ms). */
@@ -162,9 +192,6 @@
 
 /* A fold that opens: its content drops in (160 ms); the height itself changes at once. */
 [data-slot="collapsible-content"][data-state="open"] { animation: ext-drop-in 160ms ease-out; }
-
-/* A new page of the dashboard: its content rises in (160 ms); the sidebar stays. */
-.ext-page-in { animation: ext-rise-in 160ms ease-out; }
 
 /* A row marked done leaves: fade and slide 8 px (180 ms), never its height; the rows
    below move up with a transform (lib/ui/flip.ts). Replaces db-collapse's height
@@ -176,7 +203,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   [data-slot="alert-dialog-content"], [data-slot="alert-dialog-overlay"], [data-slot="popover-content"], [data-slot="dropdown-menu-content"],
-  [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"], [data-slot="collapsible-content"], .sulo-toast, .ext-page-in, .db-collapse {
+  [data-slot="dropdown-menu-sub-content"], [data-slot="select-content"], [data-slot="collapsible-content"], .sulo-toast, .db-collapse {
     animation: none !important;
   }
 }
