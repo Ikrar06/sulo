@@ -28,6 +28,18 @@ public enum class Audience {
     @SerialName("umum") EVERYONE,
 }
 
+/** Who an event names. A title without a level is for everyone. */
+@Serializable
+public enum class StudyLevel {
+    @SerialName("semua") ALL,
+    @SerialName("S1") S1,
+    @SerialName("D4") D4,
+    @SerialName("S2") S2,
+    @SerialName("S3") S3,
+    @SerialName("profesi") PROFESSION,
+    @SerialName("spesialis") SPECIALIST,
+}
+
 /** What Sulo uses of one event of the academic calendar. Dates are days in Makassar, written YYYY-MM-DD. */
 @Serializable
 public data class AcademicEvent(
@@ -45,6 +57,7 @@ public data class AcademicEvent(
     @SerialName("audiens") val audience: Audience = Audience.STUDENTS,
     /** Copied word for word from the official file. */
     @SerialName("rincian") val details: List<String> = emptyList(),
+    @SerialName("jenjang") val levels: List<StudyLevel> = listOf(StudyLevel.ALL),
 ) {
     internal val lastDay: String get() = end ?: start
 

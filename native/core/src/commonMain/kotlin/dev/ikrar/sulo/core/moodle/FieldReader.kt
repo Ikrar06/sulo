@@ -47,6 +47,10 @@ internal class FieldReader(private val fields: JsonObject, private val path: Str
     /** Moodle writes some ids as text, straight from its database. */
     fun id(name: String): Long = idOf(fields[name]) ?: 0L.also { problem(name, "invalid_union") }
 
+    fun texts(name: String): List<String> = array(name) { index, value ->
+        value.asText() ?: "".also { problem("$name.$index") }
+    }
+
     fun ids(name: String): List<Long> = array(name) { index, value ->
         idOf(value) ?: 0L.also { problem("$name.$index", "invalid_union") }
     }

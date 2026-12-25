@@ -28,6 +28,9 @@ internal fun parseDateKey(dateKey: String): LocalDate {
 
 public fun addDays(dateKey: String, days: Int): String = parseDateKey(dateKey).plus(days, DateTimeUnit.DAY).toString()
 
+/** Whole days from one date to another, negative when [to] is earlier. */
+internal fun daysBetween(from: String, to: String): Int = (parseDateKey(to).toEpochDays() - parseDateKey(from).toEpochDays()).toInt()
+
 /** Whole local calendar days from [now] to [at], negative in the past. */
 public fun calendarDaysBetween(now: Long, at: Long, timeZone: String): Int =
     (epochDay(at, timeZone) - epochDay(now, timeZone)).toInt()
