@@ -22,6 +22,20 @@ import { applyWatchAnswers, markChangesHandled, type WatchAnswer } from '@sulo/c
 import { parseConfigResponse } from '@sulo/core/watch/remote';
 import { memoryStore } from './helpers';
 
+/**
+ * SIKOLA writes the ids of activities as text ("311"), and check.ts takes only numbers, so new material is never told
+ * from the background in 1.2.0. The Kotlin core reads both. The reference is asked about the same answer with numbers.
+ */
+function withNumbers(results: unknown, courses: number): unknown {
+  if (!Array.isArray(results) || courses === 0) return results;
+  const firstCourse = results.length - courses;
+  return results.map((result: { data?: unknown }, i) => {
+    if (i < firstCourse || typeof result.data !== 'string' || !result.data.startsWith('{')) return result;
+    const state = JSON.parse(result.data) as { cm?: { id: unknown }[] };
+    return { ...result, data: JSON.stringify({ ...state, cm: state.cm?.map((cm) => ({ ...cm, id: typeof cm.id === 'string' ? Number(cm.id) : cm.id })) }) };
+  });
+}
+
 const FILE = new URL('../../../native/core/vektor/watch.json', import.meta.url);
 const BASE = 'https://sikola-v2.unhas.ac.id';
 const each = <I, O>(inputs: readonly I[], answer: (input: I) => O) => inputs.map((input) => ({ in: input, out: answer(input) ?? null }));
@@ -244,7 +258,7 @@ async function story(seed: number) {
     const radarIds = r.chance(0.5) ? plan.radar.courseIds.filter(() => r.chance(0.6)) : [];
     const minute = r.pick([600, 600, 1200, 1319, 1320, 359, 360, 0]);
     const body = answer(radarIds);
-    const outcome = detect(plan, memory, w.now, body.startsWith('<') ? null : JSON.parse(body), radarIds);
+    const outcome = detect(plan, memory, w.now, body.startsWith('<') ? null : withNumbers(JSON.parse(body), radarIds.length), radarIds);
     const found = outcome.status === 'ok' ? outcome : null;
     if (found) memory = found.overlay;
     const said = found ? notices(plan, found.changes, held, w.now, minute) : null;

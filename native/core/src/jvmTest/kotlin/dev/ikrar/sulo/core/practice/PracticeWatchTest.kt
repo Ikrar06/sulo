@@ -84,24 +84,23 @@ class PracticeWatchTest {
         assertTrue(found.news.size > 1)
     }
 
-    /**
-     * Moodle writes the ids of activities as text, and the worker of 1.2.0 takes only numbers: such a check says
-     * nothing, as it did there. The app still reads all of it when it is opened.
-     */
+    /** Moodle writes the ids of activities as text; the worker of 1.2.0 took only numbers and said nothing. */
     @Test
-    fun aCheckWithCoursesIsOnlyForTheApp() = practice { admin, phone ->
+    fun newMaterialIsToldFromTheBackground() = practice { admin, phone ->
         val plan = phone.ready()
         admin.press("skenario.semua_kabar", "akun" to "mahasiswa1")
         val check = phone.check(plan, EMPTY_MEMORY, withRadar = true)
-        assertEquals(OutcomeKind.OK, check.outcome.kind)
-        assertEquals(null, check.found)
-        val user = assertNotNull(currentUser(phone.store))
-        val before = readUser(phone.store, user, UserKeys.changes).size
+        val found = assertNotNull(check.found)
+        val told = found.news.filter { it.kind == NewsKind.MATERIAL || it.kind == NewsKind.TASK_ACTIVITY }
+        println("from the courses: ${told.map { "${it.kind} ${it.name}" }}")
+        assertTrue(told.any { it.kind == NewsKind.MATERIAL })
+        val again = assertNotNull(phone.check(plan, found.memory, withRadar = true).found)
+        assertEquals(emptyList(), again.news, "told once")
+
         applyWatchAnswers(phone.store, phone.clock, phone.turn, { 1.0 }, listOfNotNull(check.answer))
-        val changes = readUser(phone.store, user, UserKeys.changes).dropLast(before).map { it.change }
-        val kinds = changes.map { it.kind }
-        println("the app: $kinds ${changes.mapNotNull { it.notification }.map { "${it.component} ${it.eventtype}" }}")
-        assertTrue(kinds.isNotEmpty())
+        val kept = readUser(phone.store, assertNotNull(currentUser(phone.store)), UserKeys.changes).map { it.id }
+        // The log adds the time, so an activity that went and came back is new again.
+        for (news in told) assertTrue(kept.any { it.startsWith("${news.key}:") }, "the app keeps ${news.key}")
     }
 
     @Test

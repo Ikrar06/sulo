@@ -7,6 +7,7 @@ import dev.ikrar.sulo.core.json.asObject
 import dev.ikrar.sulo.core.json.asText
 import dev.ikrar.sulo.core.json.parseJson
 import dev.ikrar.sulo.core.model.ChangeKind
+import dev.ikrar.sulo.core.moodle.idOf
 import dev.ikrar.sulo.core.radar.FAR_TASK_DAYS
 import dev.ikrar.sulo.core.radar.TASK_MODULES
 import dev.ikrar.sulo.core.radar.courseIdOf
@@ -154,7 +155,7 @@ private class NewsSearch(private val plan: WatchPlan, private val before: WatchM
         val seen = (baseline + cms["$courseId"].orEmpty()).toMutableSet()
         for (item in items) {
             val fields = item.asObject() ?: return false
-            val id = fields["id"].asInteger() ?: return false
+            val id = idOf(fields["id"]) ?: return false
             val module = fields["module"].asText() ?: return false
             val name = fields["name"].asText() ?: return false
             if (!seen.add(id)) continue

@@ -44,7 +44,6 @@ internal class FieldReader(private val fields: JsonObject, private val path: Str
         return value
     }
 
-    /** Moodle writes some ids as text, straight from its database. */
     fun id(name: String): Long = idOf(fields[name]) ?: 0L.also { problem(name, "invalid_union") }
 
     fun texts(name: String): List<String> = array(name) { index, value ->
@@ -84,13 +83,15 @@ internal class FieldReader(private val fields: JsonObject, private val path: Str
     private fun <T> array(name: String, readItem: (Int, JsonElement) -> T): List<T> =
         fields[name].asArray()?.mapIndexed(readItem) ?: emptyList<T>().also { problem(name) }
 
-    private fun idOf(value: JsonElement?): Long? =
-        value.asInteger() ?: value.asText()?.takeIf { isPlainNumber(it, MAX_ID_DIGITS) }?.toLong()
-
     internal companion object {
         const val WRONG_TYPE = "invalid_type"
         const val TOO_SMALL = "too_small"
-        private const val MAX_ID_DIGITS = 15
         private val NOTHING = JsonObject(emptyMap())
     }
 }
+
+private const val MAX_ID_DIGITS = 15
+
+/** Moodle writes some ids as text, straight from its database. */
+internal fun idOf(value: JsonElement?): Long? =
+    value.asInteger() ?: value.asText()?.takeIf { isPlainNumber(it, MAX_ID_DIGITS) }?.toLong()
