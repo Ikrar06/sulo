@@ -23,6 +23,7 @@ public class TodayStore(
     private val scope: CoroutineScope,
     private val news: NewsStore? = null,
     private val cover: GradeCover = GradeCover(),
+    private val notices: NoticeStore? = null,
 ) {
     private var study = study
     private var goals: Pair<Int, Int?>? = null
@@ -30,6 +31,9 @@ public class TodayStore(
     private var held = false
     private var waved = false
     private val studyShown get() = cover.shown.value
+
+    /** What led the page last, before any trouble took its card. */
+    private var lead: Top? = null
     private val mutable = MutableStateFlow(build())
     public val state: StateFlow<TodayState> = mutable.asStateFlow()
 
@@ -38,7 +42,8 @@ public class TodayStore(
         courses.state.onEach { look() }.launchIn(scope)
         calendar.state.onEach { look() }.launchIn(scope)
         cover.shown.onEach { look() }.launchIn(scope)
-        news?.run { state.onEach { look() }.launchIn(scope) }
+        notices?.state?.onEach { look() }?.launchIn(scope)
+        news?.state?.onEach { look() }?.launchIn(scope)
     }
 
     /** For Swift, which needs something to draw before the first [observe] call comes back. */
@@ -96,8 +101,13 @@ public class TodayStore(
         val refreshing = tasks.state.value.refreshing || courses.state.value.refreshing
         if (tasks.isLoading() || courses.isLoading()) return TodayState(refreshing = refreshing, studyShown = studyShown)
         val study = study.aimedAt(goals)
-        val f = TodayFacts(calendar.facts(), tasks.all(), courses.followed(), study, courses.state.value.scanOn, tasks::canSubmit, tasks.countdown, privacy)
-        val top = topOf(f)
+        val f = TodayFacts(calendar.facts(), tasks.all(), courses.followed(), study, courses.state.value.scanOn, tasks::canSubmit, tasks.countdown, privacy, courses::hasNew)
+        val told = notices?.current()
+        val inClass = f.running != null
+        // A running class keeps its card: the trouble is told in the row then.
+        val own = topOf(f).let { if (refreshing) it.steadied(lead, f) else it }
+        lead = own
+        val top = own.let { if (told?.trouble == null || inClass) it else it.copy(card = told.trouble, cardMeeting = null) }
         val season = f.krs?.takeIf { top.hero.kind == HeroKind.KRS }
         val upcoming = upcomingOf(f, top)
         return TodayState(
@@ -106,6 +116,7 @@ public class TodayStore(
             updated = tasks.state.value.updated,
             hero = top.hero,
             card = top.card,
+            notice = told?.troubleRow?.takeIf { inClass } ?: told?.row,
             krs = season?.let { krsPart(it, f) },
             upcoming = upcoming,
             unfinished = unfinishedOf(f, top, upcoming),
@@ -126,9 +137,9 @@ public class TodayStore(
 
     public companion object {
         /** The trial's page: made-up numbers, no request anywhere. */
-        public fun sample(tasks: TaskListStore, courses: CourseStore, calendar: CalendarStore, news: NewsStore, clock: SuloClock, start: SampleStart, cover: GradeCover = GradeCover()): TodayStore {
+        public fun sample(tasks: TaskListStore, courses: CourseStore, calendar: CalendarStore, news: NewsStore, clock: SuloClock, start: SampleStart, cover: GradeCover = GradeCover(), notices: NoticeStore? = null): TodayStore {
             val zone = TimeZone.currentSystemDefault()
-            return TodayStore(tasks, courses, calendar, clock, zone, sampleStudy(clock.now(), zone, start), MainScope(), news, cover)
+            return TodayStore(tasks, courses, calendar, clock, zone, sampleStudy(clock.now(), zone, start), MainScope(), news, cover, notices)
         }
     }
 }

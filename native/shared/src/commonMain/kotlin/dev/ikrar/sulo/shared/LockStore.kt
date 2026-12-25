@@ -14,10 +14,18 @@ public enum class LockShows { OPEN, COVERED, LOCKED, NO_LOCK }
 /** [asks] goes up each time the phone should put its question. */
 public data class LockState(val shows: LockShows, val asks: Int)
 
+/**
+ * Runs on while the phone sleeps, and nobody can set it. The phone's date can be set by hand, back to the moment Sulo was
+ * left, so the lock never measures with a [SuloClock].
+ */
+public fun interface SecondsSinceBoot {
+    public fun now(): Long
+}
+
 /** Sulo behind the phone's own lock. The phone asks and answers; no code or finger ever comes here. Main thread only. */
-public class LockStore(private val you: YouStore, private val clock: SuloClock, private val scope: CoroutineScope) {
+public class LockStore(private val you: YouStore, private val sinceBoot: SecondsSinceBoot, private val scope: CoroutineScope) {
     /** Swift knows no scopes, and has no default values either. */
-    public constructor(you: YouStore, clock: SuloClock) : this(you, clock, MainScope())
+    public constructor(you: YouStore, sinceBoot: SecondsSinceBoot) : this(you, sinceBoot, MainScope())
 
     private var leftAt: Long? = null
     private var asks = 0
@@ -43,16 +51,15 @@ public class LockStore(private val you: YouStore, private val clock: SuloClock, 
     /** Out of sight, also behind the phone's own question. */
     public fun away() {
         if (!on || state.value.shows != LockShows.OPEN) return
-        leftAt = clock.now()
+        leftAt = sinceBoot.now()
         show(LockShows.COVERED)
     }
 
     /** In view again. A file picker or the camera of another app takes a moment too: that is no reason to ask. */
     public fun back() {
         if (state.value.shows != LockShows.COVERED) return
-        val gone = clock.now() - (leftAt ?: 0)
-        // A clock that was set back proves nothing.
-        if (gone in 0 until GRACE_S) show(LockShows.OPEN) else ask()
+        val gone = leftAt?.let { sinceBoot.now() - it }
+        if (gone != null && gone in 0 until GRACE_S) show(LockShows.OPEN) else ask()
     }
 
     public fun ask() {

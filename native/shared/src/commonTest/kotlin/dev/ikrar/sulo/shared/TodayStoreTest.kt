@@ -121,6 +121,67 @@ class TodayStoreTest {
         assertEquals(TodayAction.COURSE, card.main?.action)
     }
 
+    private val withFresh = fluid.copy(materials = listOf(MaterialWeek("Pekan ke-12", listOf(Material("m", "Modul 6.pdf")), fresh = true)))
+
+    @Test
+    fun aDeadlineWithinThreeHoursComesBeforeNewMaterial() = runTest {
+        now = at("2026-11-16T12:25")
+        fun title(due: String) = today(listOf(SuloTask("logbook", "Logbook pekan 3", "Praktikum Lapangan", at(due))), listOf(withFresh)).current().card?.title
+        assertEquals("Logbook pekan 3", title("2026-11-16T12:55"))
+        assertEquals("Logbook pekan 3", title("2026-11-16T15:25"))
+        assertEquals("Materi baru", title("2026-11-16T15:26"))
+    }
+
+    @Test
+    fun onceThereTheCardMovesOn() = runTest {
+        now = at("2026-11-16T13:48")
+        fun title(status: MeetingStatus, course: Course, due: String = "2026-11-16T20:40") = today(
+            listOf(SuloTask("logbook", "Logbook pekan 3", "Praktikum Lapangan", at(due))),
+            listOf(course.copy(meetings = listOf(Meeting("m", 12, at("2026-11-16T13:00"), status)), meetingsReadAt = at("2026-11-16T13:30"))),
+        ).current().card?.title
+        assertEquals("Materi baru", title(MeetingStatus.PRESENT, withFresh))
+        assertEquals("Logbook pekan 3", title(MeetingStatus.PRESENT, withFresh, due = "2026-11-16T15:00"))
+        assertEquals("Presensi tercatat", title(MeetingStatus.PRESENT, fluid))
+        assertEquals("Presensi belum tercatat", title(MeetingStatus.NOT_YET, withFresh, due = "2026-11-16T15:00"), "nothing comes before the scan")
+        assertEquals("Presensi tercatat", title(MeetingStatus.ABSENT, withFresh), "this has to be known")
+    }
+
+    @Test
+    fun materialThatWasOpenedIsNoLongerNew() = runTest {
+        now = at("2026-11-16T12:25")
+        val clock = SuloClock { now }
+        val list = TaskListStore(clock, zone, all, backgroundScope, submitOn = true)
+        val shelf = CourseStore(list, { _, _ -> true }, clock, zone, listOf(withFresh), backgroundScope)
+        val calendar = CalendarStore(list, shelf, clock, zone, campus, emptyList(), neosia.neosiaAt, backgroundScope)
+        val s = TodayStore(list, shelf, calendar, clock, zone, neosia, backgroundScope)
+        assertEquals("Materi baru", s.current().card?.title)
+        shelf.opened("1")
+        s.look()
+        assertEquals("Logbook pekan 3", s.current().card?.title)
+    }
+
+    @Test
+    fun theCardStandsStillWhileSikolaIsRead() = runTest {
+        now = at("2026-11-16T12:25")
+        val clock = SuloClock { now }
+        val done = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val list = TaskListStore(clock, zone, all, backgroundScope, submitOn = true, fetch = { done.await() })
+        val shelf = CourseStore(list, { _, _ -> true }, clock, zone, listOf(fluid), backgroundScope)
+        val calendar = CalendarStore(list, shelf, clock, zone, campus, emptyList(), neosia.neosiaAt, backgroundScope)
+        val s = TodayStore(list, shelf, calendar, clock, zone, neosia, backgroundScope)
+        list.refresh()
+        s.look()
+        shelf.load(listOf(withFresh))
+        s.look()
+        assertEquals("Logbook pekan 3", s.current().card?.title, "the finger may be on its way to this button")
+        s.finish("logbook")
+        assertEquals("Materi baru", s.current().card?.title, "but a task that is done is never offered again")
+        done.complete(Unit)
+        runCurrent()
+        assertFalse(s.current().refreshing)
+        assertEquals("Materi baru", s.current().card?.title)
+    }
+
     @Test
     fun laterTodayWaitsCalmly() = runTest {
         now = at("2026-11-16T09:00")

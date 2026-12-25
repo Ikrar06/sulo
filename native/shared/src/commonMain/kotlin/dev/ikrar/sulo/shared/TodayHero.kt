@@ -11,6 +11,9 @@ private const val HOUR = 60
 private const val LOOK_AHEAD = 21
 private const val KRS_LEAD_DAYS = 14
 
+/** A deadline this many minutes away comes before anything that is only new. */
+private const val PRESSING = 3 * HOUR
+
 internal data class NextClass(val day: LocalDate, val meeting: WeeklyClass)
 
 /** Everything the page is worked out from, read once so its parts cannot disagree. */
@@ -24,6 +27,8 @@ internal data class TodayFacts(
     val countdown: Boolean = false,
     /** Attendance is not told while someone may be looking along. */
     val privacy: Boolean = false,
+    /** False for a course that was opened since its materials were read. */
+    val hasNew: (String) -> Boolean = { true },
 ) {
     val now = calendar.now
     val zone = calendar.zone
@@ -35,6 +40,8 @@ internal data class TodayFacts(
     /** The nearest deadline that can still be met. */
     val nearest: SuloTask? = calendar.tasks.filter { (it.due ?: 0) >= now }.minWithOrNull(compareBy({ it.due }, { it.name }))
     val dueToday: SuloTask? = nearest?.takeIf { isToday(it.due!!, now, zone) }
+
+    val pressing: Boolean = nearest != null && nearest.due!! - now <= PRESSING * 60L
 
     val running: WeeklyClass? = classes.filter { minute in it.slot.start - CLASS_LEAD until it.slot.end }.maxByOrNull { it.slot.start }
     val coming: WeeklyClass? = classes.firstOrNull { it.slot.start > minute }
@@ -67,13 +74,29 @@ internal data class Top(
     val cardTask: String? get() = card?.takeIf { it.icon == TodayIcon.TASK }?.main?.target
 }
 
+/**
+ * While SIKOLA is being read its parts arrive one after the other. The card stays what it was until all of it is there, so that no
+ * button changes under a finger. Not for attendance, which the student is waiting for, nor for what is done or opened meanwhile.
+ */
+internal fun Top.steadied(before: Top?, f: TodayFacts): Top {
+    val old = before?.card ?: return this
+    val same = before.hero.kind == hero.kind && before.meeting == meeting && before.task == task
+    val stands = when (old.icon) {
+        TodayIcon.ATTENDANCE -> false
+        TodayIcon.MATERIAL -> old.main?.target?.let(f.hasNew) == true
+        TodayIcon.TASK -> f.tasks.any { it.id == before.cardTask && !it.done }
+        else -> true
+    }
+    return if (same && stands) copy(card = old, cardMeeting = before.cardMeeting) else this
+}
+
 internal fun topOf(f: TodayFacts): Top {
     val running = f.running
     val coming = f.coming
     return when {
-        running != null -> Top(runningHero(running, f), attendanceCard(running, f), meeting = running.id)
+        running != null -> Top(runningHero(running, f), runningCard(running, f), meeting = running.id)
         coming != null && coming.slot.start - f.minute <= HOUR ->
-            Top(waitingHero(HeroKind.SOON, "${coming.slot.start - f.minute} menit lagi", coming), freshCard(coming, f) ?: taskCard(f), coming.id)
+            Top(waitingHero(HeroKind.SOON, "${coming.slot.start - f.minute} menit lagi", coming), taskCard(f).takeIf { f.pressing } ?: freshCard(coming, f) ?: taskCard(f), coming.id)
         coming != null -> Top(waitingHero(HeroKind.LATER, "Kelas berikutnya", coming), taskCard(f), coming.id)
         f.krs != null && f.classes.isEmpty() -> Top(krsHero(f.krs, f), krsCard(f.krs))
         f.holiday != null -> Top(Hero(HeroKind.HOLIDAY, "Hari libur", f.holiday.name, "Tidak ada kelas hari ini"), quietCard(f), cardMeeting = f.quietClass?.meeting?.id)
@@ -127,9 +150,21 @@ private fun noTimetableTop(f: TodayFacts): Top {
     return Top(Hero(HeroKind.NO_TIMETABLE, "Tenggat terdekat", task.name, line), invite, task = task.id)
 }
 
+private fun TodayFacts.courseOf(meeting: WeeklyClass): Course? = courses.firstOrNull { it.id == meeting.target && meeting.opens == RowOpens.COURSE }
+
+private fun TodayFacts.meetingOf(meeting: WeeklyClass): Meeting? = courseOf(meeting)?.meetings
+    ?.firstOrNull { isToday(it.at, now, zone) && Deadlines.minuteOf(it.at, zone) in meeting.slot.start - HOUR until meeting.slot.end }
+
+/** Attendance until it is recorded; after that whatever presses or is new, and otherwise that it was recorded. */
+private fun runningCard(meeting: WeeklyClass, f: TodayFacts): TodayCard? {
+    val there = f.meetingOf(meeting)?.status.let { it == MeetingStatus.PRESENT || it == MeetingStatus.LATE }
+    val next = if (there) taskCard(f).takeIf { f.pressing } ?: freshCard(meeting, f) else null
+    return next ?: attendanceCard(meeting, f)
+}
+
 private fun attendanceCard(meeting: WeeklyClass, f: TodayFacts): TodayCard? {
-    val course = f.courses.firstOrNull { it.id == meeting.target && meeting.opens == RowOpens.COURSE }
-    val today = course?.meetings?.firstOrNull { isToday(it.at, f.now, f.zone) && Deadlines.minuteOf(it.at, f.zone) in meeting.slot.start - HOUR until meeting.slot.end }
+    val course = f.courseOf(meeting)
+    val today = f.meetingOf(meeting)
     val begun = Deadlines.at(f.today.toEpochDays(), meeting.slot.start, f.zone)
     val fresh = (course?.meetingsReadAt ?: 0) >= begun
     val page = course?.let { TodayButton("Buka mata kuliah", TodayAction.COURSE, it.id) }
@@ -149,7 +184,7 @@ private fun attendanceCard(meeting: WeeklyClass, f: TodayFacts): TodayCard? {
 }
 
 private fun freshCard(meeting: WeeklyClass, f: TodayFacts): TodayCard? {
-    val course = f.courses.firstOrNull { it.id == meeting.target && meeting.opens == RowOpens.COURSE } ?: return null
+    val course = f.courseOf(meeting)?.takeIf { f.hasNew(it.id) } ?: return null
     val file = course.materials.orEmpty().firstOrNull { it.fresh }?.materials?.firstOrNull() ?: return null
     return TodayCard(TodayIcon.MATERIAL, "Materi baru", shownName(file), TodayButton("Buka materi", TodayAction.COURSE, course.id))
 }

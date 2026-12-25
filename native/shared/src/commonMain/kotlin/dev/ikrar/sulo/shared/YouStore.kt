@@ -24,6 +24,7 @@ public class SuloStores(
     internal val cover: GradeCover,
     internal val submit: SubmitStore? = null,
     internal val share: ShareStore? = null,
+    internal val notices: NoticeStore? = null,
 )
 
 /** What is known when the app opens. [name]: as SIKOLA writes it. */
@@ -205,6 +206,7 @@ public class YouStore(
         }
         accounts = accounts + (account to AccountStatus.CONNECTED)
         signedOut = false
+        if (account == Account.SIKOLA) stores.notices?.session(ended = false)
         look()
     }
 
@@ -240,6 +242,7 @@ public class YouStore(
         stores.submit?.close()
         stores.share?.close()
         stores.news.forget()
+        stores.notices?.forget()
         stores.calendar.forgetSchedule()
         stores.courses.forget()
         stores.tasks.forget()
@@ -281,6 +284,7 @@ public class YouStore(
         stores.courses.follow(settings)
         stores.study.follow(settings)
         stores.today.follow(settings, held)
+        stores.notices?.session(ended = accounts[Account.SIKOLA] == AccountStatus.ENDED)
         look()
     }
 

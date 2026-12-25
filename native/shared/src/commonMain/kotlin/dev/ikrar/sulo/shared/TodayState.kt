@@ -15,7 +15,11 @@ public data class Hero(
 )
 
 /** The glass icon at the start of a card or row. */
-public enum class TodayIcon { ATTENDANCE, MATERIAL, TASK, CLOCK, CALENDAR, SURVEY, ACTIVITY, GRADE, NOTICE, SULO }
+public enum class TodayIcon { ATTENDANCE, MATERIAL, TASK, CLOCK, CALENDAR, SURVEY, ACTIVITY, GRADE, NOTICE, SULO,
+
+    /** Sulo's own app icon. */
+    APP,
+}
 
 public enum class TodayAction { SCAN, CODE, COURSE, TASK, HAND_IN, CONNECT_NEOSIA, OPEN_NEOSIA, OPEN_SIPAKAMASE }
 
@@ -28,6 +32,10 @@ public data class TodayCard(
     val line: String,
     val main: TodayButton? = null,
     val other: TodayButton? = null,
+    /** The one wide button of a card about trouble. */
+    val notice: NoticeButton? = null,
+    /** The whole card leads there. */
+    val open: NoticeButton? = null,
 )
 
 /** [time] is a clock time, or a day when the rows span several. */
@@ -65,6 +73,7 @@ public data class TodayState(
     val updated: String = "",
     val hero: Hero = Hero(HeroKind.FREE, "", "", ""),
     val card: TodayCard? = null,
+    val notice: NoticeRow? = null,
     val krs: KrsPart? = null,
     val upcoming: Upcoming? = null,
     /** The most pressing ones that stand nowhere else on the page. */

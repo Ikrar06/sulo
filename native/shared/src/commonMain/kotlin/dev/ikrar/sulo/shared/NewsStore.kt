@@ -33,6 +33,7 @@ public class NewsStore(
     private val markOn: Boolean = false,
 ) {
     private var loaded: List<News>? = initial
+    private var sulo: List<News> = emptyList()
     private var category: NewsCategory? = null
     private var courseId: String? = null
     private var silent: Set<NewsCategory> = emptySet()
@@ -56,6 +57,13 @@ public class NewsStore(
 
     public fun load(news: List<News>) {
         loaded = news
+        look()
+    }
+
+    /** Messages from Sulo that were closed on Hari ini. */
+    internal fun fromSulo(messages: List<News>) {
+        if (messages == sulo) return
+        sulo = messages
         look()
     }
 
@@ -123,7 +131,7 @@ public class NewsStore(
 
     private fun visible(): List<News> {
         val now = clock.now()
-        return loaded.orEmpty()
+        return (loaded.orEmpty() + sulo)
             .filter { (it.course.isEmpty() || courseOf(it) != null) && (it.until == null || now < it.until) }
             .sortedByDescending { it.at }
             .take(MOST)

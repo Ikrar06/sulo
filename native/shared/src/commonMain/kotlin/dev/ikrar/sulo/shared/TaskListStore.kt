@@ -62,6 +62,8 @@ public class TaskListStore(
     private val mutable = MutableStateFlow(build())
     public val state: StateFlow<TaskListState> = mutable.asStateFlow()
 
+    internal fun readAt(): Long? = readAt
+
     /** For Swift, which needs something to draw before the first [observe] call comes back. */
     public fun current(): TaskListState = state.value
 

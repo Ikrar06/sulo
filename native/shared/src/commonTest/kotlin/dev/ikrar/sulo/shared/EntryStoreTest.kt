@@ -20,6 +20,7 @@ class EntryStoreTest {
     private val zone = TimeZone.of("Asia/Makassar")
     private var now = LocalDateTime.parse("2026-11-16T13:48").toInstant(zone).epochSeconds
     private val clock = SuloClock { now }
+    private var boot = 500L
 
     private inner class World(scope: TestScope, flow: EntryFlow = EntryFlow(EntryStep.ACCOUNTS), signedIn: Boolean = false) {
         private val run = scope.backgroundScope
@@ -211,17 +212,17 @@ class EntryStoreTest {
     @Test
     fun theLockComesOnlyAfterAMoment() = runTest {
         val w = World(this, EntryFlow(EntryStep.FINISHED), signedIn = true)
-        val lock = LockStore(w.you, clock, backgroundScope)
+        val lock = LockStore(w.you, { boot }, backgroundScope)
         lock.away()
         assertEquals(LockShows.OPEN, lock.current().shows, "it is switched off")
         w.you.lock(true)
         lock.away()
         assertEquals(LockShows.COVERED, lock.current().shows)
-        now += 10
+        boot += 10
         lock.back()
         assertEquals(LockShows.OPEN, lock.current().shows)
         lock.away()
-        now += LockStore.GRACE_S
+        boot += LockStore.GRACE_S
         lock.back()
         assertEquals(LockShows.LOCKED to 1, lock.current().run { shows to asks })
         lock.away()
@@ -236,14 +237,15 @@ class EntryStoreTest {
     }
 
     @Test
-    fun aClockSetBackDoesNotOpenIt() = runTest {
+    fun settingTheDateBackDoesNotOpenIt() = runTest {
         val w = World(this, EntryFlow(EntryStep.FINISHED), signedIn = true)
         w.you.lock(true)
-        val lock = LockStore(w.you, clock, backgroundScope)
+        val lock = LockStore(w.you, { boot }, backgroundScope)
         assertEquals(LockShows.LOCKED, lock.current().shows, "a start is always asked")
         lock.answered(right = true, hasLock = true)
         lock.away()
-        now -= 5
+        boot += 4 * 3_600
+        now += 5 // The date was set back to just after it was left.
         lock.back()
         assertEquals(LockShows.LOCKED, lock.current().shows)
         w.you.signOut()

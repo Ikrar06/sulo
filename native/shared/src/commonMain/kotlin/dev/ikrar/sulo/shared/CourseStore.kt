@@ -173,6 +173,9 @@ public class CourseStore(
     internal fun lookOf(course: Course): Pair<CourseColor, String> =
         colorsOf(courses).getValue(course.id) to (if (course.followed) lineOf(course, clock.now()) else otherLine(course).ifEmpty { course.code })
 
+    /** Something in it came that was not looked at yet. */
+    internal fun hasNew(id: String): Boolean = id !in seen
+
     internal fun followed(): List<Course> = courses.filter { it.followed }
 
     internal fun isLoading(): Boolean = loaded == null
