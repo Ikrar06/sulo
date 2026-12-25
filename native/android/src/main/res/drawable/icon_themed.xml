@@ -1,0 +1,4 @@
+<!-- One colour, for phones that paint every icon in their own. The eyes are holes. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#000000" android:fillType="evenOdd" android:pathData="M27.281,54.844a26.719,20.531 0 1,0 53.438,0a26.719,20.531 0 1,0 -53.438,0ZM39.797,50.906a4.922,4.922 0 0,1 9.844,0v7.875a4.922,4.922 0 0,1 -9.844,0ZM58.359,50.906a4.922,4.922 0 0,1 9.844,0v7.875a4.922,4.922 0 0,1 -9.844,0Z" />
+</vector>

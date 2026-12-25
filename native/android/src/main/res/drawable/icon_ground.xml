@@ -1,0 +1,29 @@
+<!-- Fire as light: yellow from the upper right, crimson at the lower left. The phone cuts its own shape out of it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="74.25" android:startY="16.594" android:endX="33.469" android:endY="91.125">
+                <item android:offset="0" android:color="#FFB414" />
+                <item android:offset="0.5" android:color="#FF6A12" />
+                <item android:offset="1" android:color="#EE1F3A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="75.656" android:centerY="23.625" android:gradientRadius="46.406">
+                <item android:offset="0" android:color="#F2FFE95A" />
+                <item android:offset="1" android:color="#00FFE95A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="22.219" android:centerY="88.312" android:gradientRadius="42.188">
+                <item android:offset="0" android:color="#D9C8064A" />
+                <item android:offset="1" android:color="#00C8064A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

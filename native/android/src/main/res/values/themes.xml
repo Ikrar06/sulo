@@ -7,7 +7,6 @@
     <color name="opening_noon">#9BCBFC</color>
     <color name="opening_afternoon">#E4C6D8</color>
     <color name="opening_night">#1A2A67</color>
-    <color name="icon_ground">#EAF3FF</color>
     <style name="Theme.SuloCoba" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowBackground">@drawable/opening</item>
