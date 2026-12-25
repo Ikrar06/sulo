@@ -63,7 +63,7 @@ public object ScanFlight {
     }
 
     /** [free] goes to 0 as it stops looking about. */
-    private fun waiting(ms: Double, free: Double): MascotMoment {
+    internal fun waiting(ms: Double, free: Double): MascotMoment {
         val fall = share(ms, DROP_MS, ON_CARD_MS - DROP_MS)
         val t = (ms - ON_CARD_MS) / 1_000
         val s = ms / 1_000

@@ -135,6 +135,9 @@ public class NewsStore(
     /** The newest ones not read yet, for Hari ini. */
     internal fun latest(): List<NewsRow> = visible().filter { !it.seen }.take(ON_TODAY).map(::rowOf)
 
+    /** For whoever comes back after a long pause. */
+    internal fun unseenSince(at: Long): List<News> = visible().filter { !it.seen && it.at >= at && it.kind != NewsKind.SULO }
+
     internal fun hasUnread(): Boolean = visible().any { !it.seen }
 
     private fun mark(ids: Set<String>) {
