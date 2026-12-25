@@ -1,0 +1,133 @@
+package dev.ikrar.sulo.core.net
+
+import dev.ikrar.sulo.core.model.ClientRefusal
+import dev.ikrar.sulo.core.platform.HttpClient
+import dev.ikrar.sulo.core.platform.HttpReply
+import dev.ikrar.sulo.core.platform.HttpReplyKind
+import dev.ikrar.sulo.core.platform.HttpRequest
+import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.request.Limits
+import dev.ikrar.sulo.core.request.isBackingOff
+import dev.ikrar.sulo.core.request.parseRetryAfter
+import dev.ikrar.sulo.core.request.readBackoff
+import dev.ikrar.sulo.core.request.recordFailure
+import dev.ikrar.sulo.core.request.recordNetworkFailure
+import dev.ikrar.sulo.core.request.recordSuccess
+import dev.ikrar.sulo.core.time.Clock
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.Serializable
+
+/** What a caller asks for. The domain's fixed rules are added here and cannot be changed by the caller. */
+internal data class Outgoing(
+    val url: String,
+    val method: String,
+    val contentType: String? = null,
+    val body: String? = null,
+    val freshConnection: Boolean = false,
+    val trigger: String,
+    val calls: Int = 0,
+    /** Takes the request from the daily budget just before it is sent; false refuses it. */
+    val reserve: (suspend () -> Boolean)? = null,
+)
+
+/** Exactly one of the two is set. A 429 or 5xx comes back as a reply too; [HttpReply.status] tells. */
+internal data class NetResult(val refusal: ClientRefusal?, val reply: HttpReply?)
+
+/** One sent request, for development builds only. Never a query (it carries the sesskey) and never a body. */
+@Serializable
+public data class RequestLogEntry(
+    val at: Long,
+    val domain: String,
+    val path: String,
+    val trigger: String,
+    val calls: Int,
+    val bytes: Int?,
+    val outcome: String,
+)
+
+/**
+ * The only place that uses the network. For every request, in order: the domain takes requests, the address is on
+ * it, it is not backing off, the budget allows it. Then one request, and its result feeds that domain's backoff.
+ * There must be one scheduler per app: two would mean two queues, and so two requests at the same time.
+ */
+public class Scheduler(
+    private val http: HttpClient,
+    private val store: KeyValueStore,
+    private val clock: Clock,
+    /** Spreads the backoff, [0, 1]; 1 means the full wait. */
+    private val random: () -> Double,
+    private val onRequest: (suspend (RequestLogEntry) -> Unit)? = null,
+    dispatcher: CoroutineDispatcher = Dispatchers.Default,
+) {
+    private val queues = Domain.entries.associateWith { SerialQueue(dispatcher) }
+
+    internal suspend fun request(domain: Domain, outgoing: Outgoing): NetResult =
+        queues.getValue(domain).run { send(domain, outgoing) }
+
+    private suspend fun send(domain: Domain, outgoing: Outgoing): NetResult {
+        if (!domain.allowsRequests) return refused(ClientRefusal.DOMAIN_DENIED)
+        val address = Address.parse(outgoing.url)
+        if (address == null || !isAllowedOn(domain, address, outgoing)) return refused(ClientRefusal.NOT_ALLOWLISTED)
+        val now = clock.nowSeconds()
+        if (isBackingOff(readBackoff(store, domain.backoffKey), now)) return refused(ClientRefusal.BACKING_OFF)
+        if (outgoing.reserve?.invoke() == false) return refused(ClientRefusal.BUDGET_EXHAUSTED)
+
+        val reply = attempt(domain, outgoing)
+        when {
+            reply.kind == HttpReplyKind.TIMEOUT -> recordFailure(store, clock, null, random, domain.backoffKey)
+            reply.kind == HttpReplyKind.NETWORK_ERROR -> recordNetworkFailure(store, clock, random, domain.backoffKey)
+            isServerFailure(reply) -> {
+                val wait = parseRetryAfter(reply.header("retry-after"), now)
+                recordFailure(store, clock, wait, random, domain.backoffKey)
+            }
+            else -> recordSuccess(store, domain.backoffKey)
+        }
+        onRequest?.invoke(logEntry(domain, address, outgoing, reply, now))
+        return NetResult(null, reply)
+    }
+
+    private fun isAllowedOn(domain: Domain, address: Address, outgoing: Outgoing): Boolean {
+        if (address.origin !in domain.origins) return false
+        val paths = domain.readOnlyPaths ?: return true
+        return isAllowedReadOnly(address, outgoing.method, outgoing.body != null, paths)
+    }
+
+    /** Anything the platform throws counts as no answer; it must never leave the backoff unrecorded. */
+    private suspend fun attempt(domain: Domain, outgoing: Outgoing): HttpReply = try {
+        http.send(
+            HttpRequest(
+                url = outgoing.url,
+                method = outgoing.method,
+                contentType = outgoing.contentType,
+                body = outgoing.body,
+                sendsCookies = domain.sendsCookies,
+                followsRedirects = domain.followsRedirects,
+                cache = domain.cache,
+                timeoutMs = Limits.REQUEST_TIMEOUT_MS,
+                freshConnection = outgoing.freshConnection,
+            ),
+        )
+    } catch (_: Exception) {
+        HttpReply(HttpReplyKind.NETWORK_ERROR)
+    }
+
+    private fun logEntry(domain: Domain, address: Address, outgoing: Outgoing, reply: HttpReply, now: Long): RequestLogEntry {
+        val answered = reply.kind == HttpReplyKind.ANSWER
+        return RequestLogEntry(
+            at = now,
+            domain = domain.id,
+            path = address.path,
+            trigger = outgoing.trigger,
+            calls = outgoing.calls,
+            bytes = if (answered) reply.body.length else null,
+            outcome = if (answered) "http ${reply.status}" else reply.kind.name.lowercase(),
+        )
+    }
+
+    private fun refused(reason: ClientRefusal) = NetResult(reason, null)
+}
+
+/** The answers that mean "leave SIKOLA alone for a while". */
+internal fun isServerFailure(reply: HttpReply): Boolean =
+    reply.kind == HttpReplyKind.ANSWER && (reply.status == 429 || reply.status >= 500)

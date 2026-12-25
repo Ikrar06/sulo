@@ -92,3 +92,17 @@ internal fun decodeForm(text: String): String {
     }
     return out.decodeToString(0, size)
 }
+
+/** encodeURIComponent: everything but letters, digits and -_.!~*'() as UTF-8 percent bytes. */
+internal fun encodeComponent(text: String): String = encodeBytes(text, "-_.!~*'()")
+
+internal fun encodeBytes(text: String, kept: String): String = buildString {
+    for (byte in text.encodeToByteArray()) {
+        val char = (byte.toInt() and 0xff).toChar()
+        if (char in 'a'..'z' || char in 'A'..'Z' || char in '0'..'9' || char in kept) {
+            append(char)
+        } else {
+            append('%').append("0123456789ABCDEF"[char.code shr 4]).append("0123456789ABCDEF"[char.code and 15])
+        }
+    }
+}

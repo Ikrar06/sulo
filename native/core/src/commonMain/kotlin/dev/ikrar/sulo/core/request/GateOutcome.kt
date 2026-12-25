@@ -1,0 +1,54 @@
+package dev.ikrar.sulo.core.request
+
+import dev.ikrar.sulo.core.model.ClientRefusal
+import kotlinx.serialization.json.JsonElement
+
+public enum class OutcomeKind(public val key: String) {
+    OK("ok"),
+
+    /** Nothing was sent; [GateOutcome.refusal] says why. */
+    REFUSED("refused"),
+
+    /** The session is over. */
+    LOGIN_REQUIRED("login_required"),
+
+    /** SIKOLA asked to sign in once, but not when asked again: a passing failure, the session stays. */
+    SESSION_UNCONFIRMED("session_unconfirmed"),
+    INVALID_SESSKEY("invalid_sesskey"),
+    NETWORK_ERROR("network_error"),
+    TIMEOUT("timeout"),
+    HTTP_ERROR("http_error"),
+    BAD_RESPONSE("bad_response"),
+}
+
+/** The answer to one call of a batch: its data, or Moodle's error code. */
+public class CallResult internal constructor(internal val data: JsonElement?, public val errorcode: String?) {
+    public val isOk: Boolean get() = errorcode == null
+}
+
+/** How a request ended. Only the fields that belong to [kind] are set. */
+public class GateOutcome internal constructor(
+    public val kind: OutcomeKind,
+    /** OK for a batch: one result per call, in order. */
+    public val results: List<CallResult> = emptyList(),
+    /** OK for a page. */
+    public val html: String? = null,
+    public val refusal: ClientRefusal? = null,
+    /** HTTP_ERROR. */
+    public val status: Int? = null,
+    /** Which answers led here, in codes only; never anything SIKOLA said about the user. */
+    public val detail: String? = null,
+) {
+    /** One line for the technical log. */
+    internal val logLine: String
+        get() = when {
+            refusal != null -> "${kind.key}:$refusal"
+            status != null && status in 100..599 -> "${kind.key} $status"
+            else -> kind.key
+        }
+}
+
+internal fun refused(reason: ClientRefusal) = GateOutcome(OutcomeKind.REFUSED, refusal = reason)
+internal fun loginRequired(why: String) = GateOutcome(OutcomeKind.LOGIN_REQUIRED, detail = why)
+internal fun badResponse(detail: String) = GateOutcome(OutcomeKind.BAD_RESPONSE, detail = detail)
+internal fun httpError(status: Int) = GateOutcome(OutcomeKind.HTTP_ERROR, status = status)

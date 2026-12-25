@@ -1,0 +1,83 @@
+package dev.ikrar.sulo.core.request
+
+import dev.ikrar.sulo.core.model.BackoffState
+import dev.ikrar.sulo.core.net.roundHalfUp
+import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.platform.readJson
+import dev.ikrar.sulo.core.platform.writeJson
+import dev.ikrar.sulo.core.time.Clock
+import kotlinx.datetime.LocalDate
+
+public const val BACKOFF_KEY: String = "global:backoff"
+private const val HOUR = 3600L
+private val calm = BackoffState(failures = 0, nextAllowedAt = 0)
+
+/** The full wait after this many failures in a row. */
+internal fun backoffDelaySeconds(failures: Int): Long = when {
+    failures <= 0 -> 0
+    else -> (Limits.BACKOFF_STEPS_H.getOrNull(failures - 1) ?: Limits.BACKOFF_MAX_H) * HOUR
+}
+
+/**
+ * Somewhere between half and the whole wait. Not from zero: trying again minutes after SIKOLA struggled would be the
+ * very thing the wait is there to prevent.
+ */
+private fun jittered(seconds: Long, random: () -> Double): Long =
+    roundHalfUp(seconds * (0.5 + 0.5 * random().coerceIn(0.0, 1.0)))
+
+/** Retry-After can only make the wait longer, up to a day. */
+internal fun afterFailure(previous: BackoffState, now: Long, retryAfterSeconds: Long?, random: () -> Double): BackoffState {
+    val failures = previous.failures + 1
+    val wait = maxOf(jittered(backoffDelaySeconds(failures), random), retryAfterSeconds ?: 0)
+    return BackoffState(failures, now + minOf(wait, Limits.BACKOFF_MAX_H * HOUR))
+}
+
+/** No answer at all: minutes for the first two in a row, unless SIKOLA itself had already failed. */
+internal fun afterNetworkFailure(previous: BackoffState, now: Long, random: () -> Double): BackoffState {
+    val streak = previous.network ?: 0
+    val minutes = if (previous.failures == 0) Limits.NETWORK_BACKOFF_STEPS_MIN.getOrNull(streak) else null
+    if (minutes == null) return afterFailure(previous, now, null, random).copy(network = streak + 1)
+    return BackoffState(failures = 0, nextAllowedAt = now + jittered(minutes * 60L, random), network = streak + 1)
+}
+
+public fun isBackingOff(state: BackoffState, now: Long): Boolean =
+    (state.failures > 0 || (state.network ?: 0) > 0) && now < state.nextAllowedAt
+
+public suspend fun readBackoff(store: KeyValueStore, key: String = BACKOFF_KEY): BackoffState =
+    store.readJson<BackoffState>(key) ?: calm
+
+internal suspend fun recordFailure(store: KeyValueStore, clock: Clock, retryAfterSeconds: Long?, random: () -> Double, key: String) {
+    store.writeJson(key, afterFailure(readBackoff(store, key), clock.nowSeconds(), retryAfterSeconds, random))
+}
+
+internal suspend fun recordNetworkFailure(store: KeyValueStore, clock: Clock, random: () -> Double, key: String) {
+    store.writeJson(key, afterNetworkFailure(readBackoff(store, key), clock.nowSeconds(), random))
+}
+
+internal suspend fun recordSuccess(store: KeyValueStore, key: String) {
+    val current = readBackoff(store, key)
+    if (current.failures != 0 || current.nextAllowedAt != 0L || (current.network ?: 0) != 0) store.writeJson(key, calm)
+}
+
+/** Seconds, or the one date form HTTP servers send ("Fri, 13 Nov 2026 02:10:00 GMT"). Anything else is null. */
+internal fun parseRetryAfter(header: String?, now: Long): Long? {
+    val text = header?.trim().orEmpty()
+    if (text.isEmpty()) return null
+    if (text.all { it in '0'..'9' }) return text.toLongOrNull() ?: Long.MAX_VALUE
+    return httpDate(text)?.let { maxOf(0, it - now) }
+}
+
+private val months = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+private fun httpDate(text: String): Long? {
+    val parts = text.split(' ')
+    if (parts.size != 6 || parts[5] != "GMT") return null
+    val month = months.indexOf(parts[2]) + 1
+    val day = parts[1].toIntOrNull()
+    val year = parts[3].toIntOrNull()
+    val clock = parts[4].split(':').map { it.toIntOrNull() ?: return null }
+    if (month == 0 || day == null || year == null || clock.size != 3) return null
+    if (clock[0] !in 0..23 || clock[1] !in 0..59 || clock[2] !in 0..59) return null
+    val date = LocalDate.orNull(year, month, day) ?: return null
+    return date.toEpochDays() * 86_400L + clock[0] * HOUR + clock[1] * 60 + clock[2]
+}
