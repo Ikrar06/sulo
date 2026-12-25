@@ -4,14 +4,18 @@ import dev.ikrar.sulo.core.calendar.AcademicCalendar
 import dev.ikrar.sulo.core.calendar.parseCalendar
 import dev.ikrar.sulo.core.net.Scheduler
 import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.platform.writeJson
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.time.Clock
 
 public const val CALENDAR_KEY: String = "global:calendar"
 internal const val CALENDAR_FILE_KEY: String = "global:remoteFile:calendar"
 
-/** An app that is opened reads again after this many hours, instead of once a day. */
+internal const val CONFIG_FILE_KEY: String = "global:remoteFile:config"
+
+// An app that is opened reads again after this many hours, instead of once a day.
 private const val CALENDAR_OPENED_GAP_H = 6
+private const val CONFIG_OPENED_GAP_H = 1
 
 public enum class CalendarRefresh {
     NOT_DUE,
@@ -52,6 +56,24 @@ public class PublicData(
             PublicRead.FAILED -> CalendarRefresh.FAILED
             PublicRead.CHANGED -> keep(answer.text.orEmpty())
         }
+    }
+
+    /**
+     * The config in force afterwards. A failed read or a file that is not valid leaves the last good one;
+     * [RemoteConfig.fetchedAt] is the last try and [RemoteConfig.okAt] the last good read.
+     */
+    public suspend fun refreshConfig(isOpened: Boolean): RemoteConfig {
+        val current = readRemoteConfig(store)
+        // Never read, or what is stored cannot be read: read now, and as if new. The digest would answer "unchanged".
+        if (current.fetchedAt == 0L) store.remove(listOf(CONFIG_FILE_KEY))
+        val gap = if (isOpened) CONFIG_OPENED_GAP_H else DAILY_GAP_H
+        val answer = files.read(Limits.REMOTE_CONFIG_URL, CONFIG_FILE_KEY, "remote-config", gap)
+        if (answer.kind == PublicRead.NOT_DUE) return current
+        val now = clock.nowSeconds()
+        val okAt = if (answer.kind == PublicRead.UNCHANGED) now else current.okAt
+        val next = answer.text?.let { parseRemoteConfig(it, readAt = now) } ?: current.copy(fetchedAt = now, okAt = okAt)
+        store.writeJson(REMOTE_CONFIG_KEY, next)
+        return next
     }
 
     private suspend fun keep(text: String): CalendarRefresh {

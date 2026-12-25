@@ -57,10 +57,10 @@ internal class PublicFiles(
     private val random: () -> Double,
 ) {
     /** One file, when it is due. The attempt is noted also when it fails, so a failure is not tried again sooner. */
-    suspend fun read(url: String, stateKey: String, trigger: String, minGapHours: Int, lastAttemptAt: Long? = null): PublicOutcome {
+    suspend fun read(url: String, stateKey: String, trigger: String, minGapHours: Int): PublicOutcome {
         val previous = store.readJson<PublicFileState>(stateKey)
         val now = clock.nowSeconds()
-        if (!isPublicReadDue(lastAttemptAt ?: previous?.fetchedAt, now, clock.localHour(), fetchSlotHour(store, random), minGapHours)) {
+        if (!isPublicReadDue(previous?.fetchedAt, now, clock.localHour(), fetchSlotHour(store, random), minGapHours)) {
             return PublicOutcome(PublicRead.NOT_DUE)
         }
         val reply = scheduler.request(Domain.SULO_DATA, Outgoing(url, "GET", trigger = trigger)).reply
