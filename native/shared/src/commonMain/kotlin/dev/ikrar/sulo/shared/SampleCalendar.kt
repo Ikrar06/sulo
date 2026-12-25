@@ -6,8 +6,10 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
 /** Made-up campus dates, as drawn: today is in week 12 and the exams begin in two weeks. */
-internal fun sampleAcademic(today: LocalDate): AcademicCalendar {
-    val monday = today.minus(today.dayOfWeek.ordinal, DateTimeUnit.DAY)
+internal fun sampleAcademic(today: LocalDate, start: SampleStart = SampleStart.FULL): AcademicCalendar {
+    // In the weeks of KRS the same semester lies seven weeks back.
+    val back = today.dayOfWeek.ordinal + if (start == SampleStart.KRS) 49 else 0
+    val monday = today.minus(back, DateTimeUnit.DAY)
     fun day(n: Int) = monday.plus(n, DateTimeUnit.DAY)
     return AcademicCalendar(
         events = listOf(
@@ -20,7 +22,8 @@ internal fun sampleAcademic(today: LocalDate): AcademicCalendar {
             AcademicEvent("krs", "Pengisian KRS semester akhir", AcademicKind.ADMIN, day(48), day(88)),
             AcademicEvent("kkn", "Kuliah Kerja Nyata", AcademicKind.OTHER, day(23), day(105), estimate = true),
         ),
-        holidays = listOf(Holiday("h1", "Hari libur contoh", day(9)), Holiday("h2", "Cuti bersama contoh", day(10), jointLeave = true)),
+        holidays = listOf(Holiday("h1", "Hari libur contoh", day(9)), Holiday("h2", "Cuti bersama contoh", day(10), jointLeave = true)) +
+            if (start == SampleStart.HOLIDAY) listOf(Holiday("h0", "Hari Kemerdekaan", today)) else emptyList(),
         semesters = listOf(TeachingWeeks(List(14) { day(7 * (it - 11)) }), TeachingWeeks(List(16) { day(91 + 7 * it) })),
         lastDay = day(230),
         checkedOn = day(-20),

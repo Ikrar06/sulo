@@ -34,11 +34,18 @@ class SubmitStoreTest {
         var sends = 0
         override suspend fun prepare(taskId: String): FormAnswer { forms++; return form() }
         var sent = emptyList<String>()
-        override suspend fun send(taskId: String, files: List<PickedFile>, onUploaded: (Int) -> Unit): SendResult {
+        var order: SendOrder? = null
+        var finishes = 0
+        var finishAnswer: suspend () -> SendAnswer = { SendAnswer.SUBMITTED }
+        var status: suspend () -> SubmissionStatus? = { SubmissionStatus("new", emptyList()) }
+        override suspend fun check(taskId: String, files: List<PickedFile>): SendAnswer = verdictOf(status(), files)
+        override suspend fun send(taskId: String, order: SendOrder, onStep: (Int, Boolean) -> Unit): SendResult {
             sends++
-            sent = files.map { it.name }
+            this.order = order
+            sent = order.files.map { it.name }
             return answer().let { SendResult(it, 0.takeIf { _ -> it == SendAnswer.EXISTS }) }
         }
+        override suspend fun finish(taskId: String, agreed: Boolean): SendAnswer { finishes++; return finishAnswer() }
     }
 
     private fun TestScope.list(vararg tasks: SuloTask, on: Boolean = true) =
@@ -71,7 +78,7 @@ class SubmitStoreTest {
         val sheet = assertNotNull(s.sheet)
         assertEquals(SubmitStage.CONFIRM, sheet.stage)
         assertEquals(TaskFile("laporan.pdf", "PDF", "3,1 MB"), sheet.files.single().file)
-        assertEquals("Tepat waktu, tenggatnya masih 3 jam lagi", sheet.points[1].before)
+        assertEquals("Tepat waktu, masih 3 jam lagi", sheet.points[1].before)
         advanceTimeBy(3_600_000)
         assertEquals(0, gate.sends)
         assertFalse(list.detail("today")!!.done)
@@ -188,7 +195,7 @@ class SubmitStoreTest {
         val list = list(report)
         val s = submit(list, gate)
         s.pick("today", listOf(pdf, doc)); runCurrent(); s.ask(SubmitAsk.SEND); runCurrent()
-        gate.form = { FormAnswer.Ready(FormRules(fileCount = 3, maxFiles = 3)) }
+        gate.status = { SubmissionStatus("submitted", listOf(pdf, doc)) }
         s.ask(SubmitAsk.CHECK_AGAIN); runCurrent()
         assertNotNull(s.state.value.receipt)
         assertTrue(list.detail("today")!!.done)
@@ -204,7 +211,7 @@ class SubmitStoreTest {
         val s = submit(list, Gate(form = { FormAnswer.Ready(rules.copy(fileCount = 1)) }))
         s.pick("today", listOf(pdf)); runCurrent()
         assertEquals("Masih bisa 1 lagi", s.sheet!!.room)
-        assertTrue(s.sheet!!.points.any { it.kind == PointKind.LIMITS && "sampai 3 file" in it.before })
+        assertTrue(s.sheet!!.points.any { it.kind == PointKind.LIMITS })
         assertEquals("satu file jenis apa saja, paling besar 50 MB lewat Sulo", SubmitTexts.limits(FormRules(maxFiles = 1, maxBytes = 100 * MB)))
         assertEquals("file jenis apa saja, paling besar 50 MB per file lewat Sulo", SubmitTexts.limits(FormRules()))
     }
@@ -249,13 +256,13 @@ class SubmitStoreTest {
     @Test
     fun theConfirmationWarnsWhereItMatters() {
         val kinds = { task: SuloTask, rules: FormRules -> pointsOf(task, rules, now).map { it.kind } }
-        assertEquals(listOf(PointKind.TASK, PointKind.ON_TIME, PointKind.LIMITS, PointKind.NOTE), kinds(report, FormRules()))
+        assertEquals(listOf(PointKind.TASK, PointKind.ON_TIME, PointKind.LIMITS), kinds(report, FormRules()))
         assertEquals(
-            listOf(PointKind.TASK, PointKind.LATE, PointKind.LIMITS, PointKind.BESIDE, PointKind.GRADED, PointKind.NOTE),
-            kinds(report.copy(dueAt = now - 60, grade = "80 / 100"), FormRules(fileCount = 1)),
+            listOf(PointKind.TASK, PointKind.LATE, PointKind.LIMITS, PointKind.BESIDE, PointKind.GRADED, PointKind.LOCKS),
+            kinds(report.copy(dueAt = now - 60, grade = "80 / 100"), FormRules(fileCount = 1, drafts = true)),
         )
         // A deadline of one's own says nothing about being late on SIKOLA.
-        assertEquals(listOf(PointKind.TASK, PointKind.LIMITS, PointKind.NOTE), kinds(report.copy(dueAt = null, personalDueAt = now - 60), FormRules()))
+        assertEquals(listOf(PointKind.TASK, PointKind.LIMITS), kinds(report.copy(dueAt = null, personalDueAt = now - 60), FormRules()))
         val late = receiptOf(report.copy(dueAt = now - 2 * 86_400), listOf(pdf), now, emptyList(), zone)
         assertEquals("14 November, lewat 2 hari", late.due)
         assertNull(late.next)
@@ -276,9 +283,10 @@ class SubmitStoreTest {
             val s = SubmitStore(list(report), SampleGate(play), { now }, zone, backgroundScope)
             s.pick("today", play.files)
             advanceTimeBy(1_000)
+            if (s.sheet?.statement?.isNotEmpty() == true) s.ask(SubmitAsk.AGREE)
             if (s.sheet?.stage == SubmitStage.CONFIRM) s.ask(SubmitAsk.SEND)
             advanceTimeBy(20_000)
-            if (play in listOf(SampleSend.SMOOTH, SampleSend.TWO, SampleSend.FOUR, SampleSend.SIX, SampleSend.SEVEN, SampleSend.EIGHT, SampleSend.TWELVE, SampleSend.MANY, SampleSend.FIVE)) assertNotNull(s.state.value.receipt) else assertEquals(SubmitStage.PROBLEM, s.sheet?.stage, play.name)
+            if (play in listOf(SampleSend.SMOOTH, SampleSend.TWO, SampleSend.FOUR, SampleSend.SIX, SampleSend.SEVEN, SampleSend.EIGHT, SampleSend.TWELVE, SampleSend.MANY, SampleSend.FIVE, SampleSend.DRAFTS, SampleSend.STATEMENT, SampleSend.LONG_NAME)) assertNotNull(s.state.value.receipt) else assertEquals(SubmitStage.PROBLEM, s.sheet?.stage, play.name)
         }
     }
 
@@ -383,8 +391,207 @@ class SubmitStoreTest {
         assertEquals(listOf(FileMark.SENT, FileMark.SENDING, FileMark.NONE), s.sheet!!.files.map { it.mark })
         advanceTimeBy(2_200)
         assertEquals("Menyimpan di SIKOLA", s.sheet!!.busy)
+        advanceTimeBy(700)
+        assertEquals("Memastikan sudah terkumpul", s.sheet!!.busy)
         advanceTimeBy(1_000)
         assertEquals("laporan-aliran-pipa.pdf dan\u00a02\u00a0lagi", s.state.value.receipt!!.fileLine)
         assertEquals("a dan\u00a04\u00a0lagi", SubmitTexts.names(listOf("a", "b", "c", "d", "e")))
+        assertEquals("a dan b", SubmitTexts.names(listOf("a", "b")))
+        val long = "laporan-praktikum-aliran-pipa-kelompok-tiga.pdf"
+        assertEquals("$long dan\u00a01\u00a0lagi", SubmitTexts.names(listOf(long, long)))
+    }
+
+    private val twoSteps = FormAnswer.Ready(FormRules(maxFiles = 3, drafts = true))
+
+    @Test
+    fun oneTapHandsInWhereTheLecturerAsksForTwoSteps() = runTest {
+        val gate = Gate(form = { twoSteps })
+        val list = list(report)
+        val s = submit(list, gate)
+        s.pick("today", listOf(pdf)); runCurrent()
+        assertEquals(listOf(SubmitAsk.SEND, SubmitAsk.SAVE_DRAFT, SubmitAsk.CLOSE), s.asks())
+        // It cannot be undone, so that is said before the tap and not after it.
+        assertTrue(s.sheet!!.points.any { it.kind == PointKind.LOCKS })
+        s.ask(SubmitAsk.SEND); runCurrent()
+        assertTrue(gate.order!!.handIn)
+        assertNotNull(s.state.value.receipt)
+        assertTrue(list.detail("today")!!.done)
+    }
+
+    @Test
+    fun aDraftIsNeverCalledHandedIn() = runTest {
+        val gate = Gate(form = { twoSteps }, answer = { SendAnswer.DRAFT })
+        val list = list(report)
+        val s = submit(list, gate)
+        s.pick("today", listOf(pdf)); runCurrent(); s.ask(SubmitAsk.SEND); runCurrent()
+        assertNull(s.state.value.receipt)
+        assertEquals("Masih draf, belum terkirim", s.sheet!!.title)
+        assertEquals(SubmitStage.PROBLEM, s.sheet!!.stage)
+        assertFalse(list.detail("today")!!.done)
+        advanceTimeBy(3_600_000)
+        assertEquals(0, gate.finishes)
+        // Confirmed once already, so this tap sends it; the file itself does not go a second time.
+        s.ask(SubmitAsk.FINISH); runCurrent()
+        assertEquals(1 to 1, gate.sends to gate.finishes)
+        assertNotNull(s.state.value.receipt)
+        assertEquals(listOf("laporan.pdf"), list.detail("today")!!.handedInFiles.map { it.name })
+    }
+
+    @Test
+    fun aDraftOfOnesOwnChoiceWaitsUntilItIsSent() = runTest {
+        val gate = Gate(form = { twoSteps }, answer = { SendAnswer.DRAFT })
+        val list = list(report)
+        val s = submit(list, gate)
+        s.pick("today", listOf(pdf)); runCurrent(); s.ask(SubmitAsk.SAVE_DRAFT); runCurrent()
+        assertFalse(gate.order!!.handIn)
+        assertEquals("Tersimpan sebagai draf", s.sheet!!.title)
+        assertEquals(SubmitStage.DRAFT, s.sheet!!.stage)
+        s.ask(SubmitAsk.CLOSE)
+        val waiting = list.detail("today")!!
+        assertEquals(MainAction.FINISH, waiting.main)
+        assertEquals("Masih draf", waiting.figures.last().value)
+        assertEquals(Texts.DRAFT_FILES, waiting.filesTitle)
+        assertNotNull(waiting.reminder)
+
+        gate.form = { FormAnswer.Ready(FormRules(fileCount = 1, maxFiles = 1, drafts = true)) }
+        s.finish("today"); runCurrent()
+        // A full assignment does not stand in the way of what is there already.
+        assertEquals("Kirim draf ini?", s.sheet!!.title)
+        assertEquals(listOf(SubmitAsk.SEND, SubmitAsk.CLOSE), s.asks())
+        assertFalse(s.sheet!!.canAdd || s.sheet!!.canChange || s.sheet!!.files.any { it.canRename || it.canRemove })
+        assertEquals(0, gate.finishes)
+        s.ask(SubmitAsk.SEND); runCurrent()
+        assertEquals(1 to 1, gate.sends to gate.finishes)
+        assertTrue(list.detail("today")!!.done)
+        assertEquals("Selesai", list.detail("today")!!.figures.last().value)
+    }
+
+    @Test
+    fun aDraftMadeOnSikolaCanBeFinishedAndAddedTo() = runTest {
+        val gate = Gate(form = { FormAnswer.Ready(FormRules(fileCount = 1, maxFiles = 3, drafts = true)) })
+        val list = list(report.copy(draft = listOf(pdf)))
+        assertEquals("laporan.pdf", list.detail("today")!!.handedInFiles.single().name)
+        val s = submit(list, gate)
+        s.pick("today", listOf(doc)); runCurrent()
+        assertTrue(s.sheet!!.points.any { it.kind == PointKind.BESIDE })
+        s.ask(SubmitAsk.SEND); runCurrent()
+        assertEquals(listOf("laporan.pdf", "data.docx"), list.detail("today")!!.handedInFiles.map { it.name })
+    }
+
+    @Test
+    fun aLostEndIsReadFromWhatSikolaSaysAfterwards() = runTest {
+        fun lost(after: SubmissionStatus?, form: FormAnswer = twoSteps): Pair<SubmitStore, TaskListStore> {
+            val gate = Gate(form = { twoSteps }, answer = { SendAnswer.CUT_OFF })
+            val list = list(report)
+            val s = submit(list, gate)
+            s.pick("today", listOf(pdf)); runCurrent(); s.ask(SubmitAsk.SEND); runCurrent()
+            gate.status = { after }
+            gate.form = { form }
+            s.ask(SubmitAsk.CHECK_AGAIN); runCurrent()
+            assertEquals(1, gate.sends)
+            return s to list
+        }
+        assertNotNull(lost(SubmissionStatus("submitted", listOf(pdf))).first.state.value.receipt)
+        // More files than before, or no form any more, is not enough without the status and the file itself.
+        val more = FormAnswer.Ready(FormRules(fileCount = 2, maxFiles = 3))
+        assertNull(lost(SubmissionStatus("submitted", listOf(doc)), more).first.state.value.receipt)
+        assertNull(lost(SubmissionStatus("submitted", listOf(doc)), FormAnswer.HandedIn).first.state.value.receipt)
+        assertEquals("Belum pasti terkirim", lost(null).first.sheet!!.title)
+        val (kept, list) = lost(SubmissionStatus("draft", listOf(pdf)))
+        assertEquals("Masih draf, belum terkirim", kept.sheet!!.title)
+        assertEquals("Masih draf", list.detail("today")!!.figures.last().value)
+        assertEquals(SubmitStage.CONFIRM, lost(SubmissionStatus("new", emptyList())).first.sheet!!.stage)
+    }
+
+    @Test
+    fun finishingThatFailsKeepsTheDraft() = runTest {
+        val gate = Gate(form = { FormAnswer.Ready(FormRules(fileCount = 1, drafts = true)) })
+        val list = list(report.copy(draft = listOf(pdf)))
+        val s = submit(list, gate)
+        gate.finishAnswer = { SendAnswer.FAILED }
+        s.finish("today"); runCurrent(); s.ask(SubmitAsk.SEND); runCurrent()
+        assertTrue("aman sebagai draf" in s.sheet!!.hint)
+        gate.finishAnswer = { SendAnswer.CUT_OFF }
+        gate.status = { SubmissionStatus("draft", listOf(pdf)) }
+        s.ask(SubmitAsk.CHECK_AGAIN); runCurrent(); s.ask(SubmitAsk.SEND); runCurrent()
+        s.ask(SubmitAsk.CHECK_AGAIN); runCurrent()
+        assertEquals("Masih draf, belum terkirim", s.sheet!!.title)
+        assertEquals(MainAction.FINISH, list.detail("today")!!.main)
+        gate.form = { FormAnswer.Ready(FormRules(drafts = true)) }
+        s.close(); s.finish("today"); runCurrent()
+        assertEquals("SIKOLA belum menyimpannya", s.sheet!!.title)
+    }
+
+    @Test
+    fun theStatementIsOnlyEverTickedByTheStudent() = runTest {
+        val gate = Gate(form = { FormAnswer.Ready(FormRules(drafts = true, statement = "Hasil kerjaku sendiri.")) })
+        val s = submit(list(report), gate)
+        s.pick("today", listOf(pdf)); runCurrent()
+        assertFalse(s.sheet!!.agreed || s.sheet!!.buttons.first().enabled)
+        s.ask(SubmitAsk.SEND); runCurrent()
+        assertEquals(0, gate.sends)
+        s.ask(SubmitAsk.AGREE)
+        assertTrue(s.sheet!!.agreed && s.sheet!!.buttons.first().enabled)
+        s.ask(SubmitAsk.SEND); runCurrent()
+        assertTrue(gate.order!!.agreed)
+        // The next one is asked again.
+        s.leaveReceipt(); s.pick("today", listOf(doc)); runCurrent()
+        assertFalse(s.sheet!!.agreed)
+    }
+
+    @Test
+    fun whatIsHandedInForGoodIsSaidPlainly() = runTest {
+        val s = submit(list(report), Gate(form = { FormAnswer.HandedIn }))
+        s.pick("today", listOf(pdf)); runCurrent()
+        assertEquals("Tugas ini sudah terkumpul", s.sheet!!.title)
+        assertTrue(s.sheet!!.files.isEmpty())
+        assertEquals(listOf(SubmitAsk.OPEN_SIKOLA, SubmitAsk.CLOSE), s.asks())
+    }
+
+    @Test
+    fun aFileGoesUnderTheNameTheStudentGivesIt() = runTest {
+        val gate = Gate()
+        val s = submit(list(report), gate)
+        s.pick("today", listOf(pdf.copy(name = "scan 001.PDF"), doc)); runCurrent()
+        s.startRename(0)
+        assertEquals(SubmitStage.NAMING, s.sheet!!.stage)
+        assertEquals(NameField("scan 001", ".PDF"), s.sheet!!.naming)
+        listOf("" to false, "a/b" to false, "data" to true, " Laporan akhir " to true).forEach { (text, ready) -> assertEquals(ready, s.nameReady(text), text) }
+        assertEquals("Tanda seperti / : * ? tidak bisa dipakai.", s.nameHint("a?"))
+        s.rename("a/b")
+        assertEquals(SubmitStage.NAMING, s.sheet!!.stage)
+        // The ending is kept, and not doubled when it is typed as well.
+        s.rename("Laporan akhir.pdf")
+        assertEquals("Laporan akhir.PDF", s.sheet!!.files.first().file.name)
+        s.startRename(1)
+        assertEquals("Nama file aslinya tetap sama.", s.nameHint("Laporan akhir"))
+        s.ask(SubmitAsk.BACK)
+        assertEquals(SubmitStage.CONFIRM, s.sheet!!.stage)
+        s.ask(SubmitAsk.SEND); runCurrent()
+        assertEquals(1, gate.forms)
+        assertEquals(listOf("Laporan akhir.PDF", "data.docx"), gate.sent)
+    }
+
+    @Test
+    fun troubleWithANameIsSolvedRightThere() = runTest {
+        val gate = Gate()
+        val s = submit(list(report), gate)
+        s.pick("today", listOf(doc, pdf.copy(name = "laporan: revisi?.pdf")))
+        assertEquals(listOf(SubmitAsk.RENAME, SubmitAsk.DROP, SubmitAsk.CLOSE), s.asks())
+        s.ask(SubmitAsk.RENAME)
+        assertEquals(NameField("laporan: revisi?", ".pdf"), s.sheet!!.naming)
+        s.rename("laporan revisi"); runCurrent()
+        assertEquals(SubmitStage.CONFIRM, s.sheet!!.stage)
+        gate.answer = { SendAnswer.EXISTS }
+        s.ask(SubmitAsk.SEND); runCurrent()
+        s.ask(SubmitAsk.RENAME)
+        s.rename("data")
+        assertEquals("data.docx", s.sheet!!.files.first().file.name)
+        s.startRename(1); assertFalse(s.nameReady("laporan revisi").not())
+        // The same name twice is refused while it is typed.
+        s.rename("x"); s.startRename(1)
+        assertEquals("Nama ini sudah dipakai file lain.", submit(list(report), gate).let { other ->
+            other.pick("today", listOf(pdf, photo)); runCurrent(); other.startRename(1); other.nameHint("laporan")
+        })
     }
 }

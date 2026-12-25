@@ -49,6 +49,9 @@ public class CourseStore(
         }
     private var asking: Pair<String, String>? = null
     private var saveJob: Job? = null
+    private var refreshJob: Job? = null
+    /** Attendance and lecturers are not told while someone may be looking along. */
+    private var privacy = false
     private var noticeJob: Job? = null
 
     init {
@@ -77,7 +80,7 @@ public class CourseStore(
         if (refreshing) return
         refreshing = true
         publish()
-        scope.launch {
+        refreshJob = scope.launch {
             val worked = worked { fetch(); true }
             refreshing = false
             say(if (worked) "" else CourseTexts.NOT_REFRESHED)
@@ -86,12 +89,12 @@ public class CourseStore(
 
     public fun detail(id: String): CourseDetail? = find(id)?.let { course ->
         val now = clock.now()
-        val attendance = attendanceOf(course.meetings.orEmpty(), course.attendancePercent, now, zone)
+        val attendance = attendanceOf(course.meetings.orEmpty(), course.attendancePercent.takeIf { !privacy }, now, zone)
         CourseDetail(
             id = course.id,
             name = course.shownName,
             line = lineOf(course, now),
-            lecturer = course.lecturer,
+            lecturer = if (privacy) "" else course.lecturer,
             link = course.link,
             materialsShow = if (materialsOn) partOf(course.materials?.any { it.materials.isNotEmpty() }) else PartShows.OFF,
             weeks = if (materialsOn) weeksOf(course.materials.orEmpty(), saving, zone, id) else emptyList(),
@@ -171,6 +174,38 @@ public class CourseStore(
     /** A class from NEOSIA turned out to be this course's. */
     internal fun attach(id: String, slots: List<ClassSlot>, lecturer: String): Unit =
         edit(id) { it.copy(slots = (it.slots + slots).distinct(), lecturer = it.lecturer.ifEmpty { lecturer }) }
+
+    /** SIKOLA's list for one course, read again after a scan. */
+    internal fun meetingsRead(id: String, meetings: List<Meeting>, at: Long): Unit = edit(id) { it.copy(meetings = meetings, meetingsReadAt = at) }
+
+    /** NEOSIA's part of a course: when it meets, its credits and its semester. */
+    internal fun forgetSchedule(): Unit = change { list -> list.map { it.copy(slots = emptyList(), credits = null, semester = null) } }
+
+    /** The student left. */
+    internal fun forget() {
+        saveJob?.cancel()
+        refreshJob?.cancel()
+        refreshing = false
+        saving = null
+        asking = null
+        othersOpen = null
+        say("")
+        load(emptyList())
+    }
+
+    internal fun follow(settings: Settings) {
+        if (privacy == settings.privacy) return
+        privacy = settings.privacy
+        revision++
+        publish()
+    }
+
+    internal fun saved(): List<Material> = courses.flatMap { it.materials.orEmpty() }.flatMap { it.materials }.filter { it.saved }
+
+    /** The files leave the phone; on SIKOLA nothing changes. */
+    internal fun forgetSaved(): Unit = change { list ->
+        list.map { course -> course.copy(materials = course.materials?.map { week -> week.copy(materials = week.materials.map { it.copy(saved = false) }) }) }
+    }
 
     private fun savable(courseId: String, fileId: String): Material? {
         if (saving != null || !materialsOn) return null
@@ -253,7 +288,7 @@ public class CourseStore(
                 CourseRow(
                     it.id, it.shownName, initialsOf(it.shownName), colors.getValue(it.id), lineOf(it, now),
                     fresh = materialsOn && it.id !in seen && it.materials.orEmpty().any { week -> week.fresh },
-                    percent = it.attendancePercent,
+                    percent = it.attendancePercent.takeIf { !privacy },
                 )
             },
             othersLabel = if (others.isEmpty()) "" else "${others.size} mata kuliah lain tidak dipantau",
@@ -304,11 +339,13 @@ public class CourseStore(
         /** The trial's store: made-up courses, no request and no file anywhere. */
         public fun sample(tasks: TaskListStore, clock: SuloClock, start: SampleStart): CourseStore {
             val zone = TimeZone.currentSystemDefault()
-            val all = sampleCourses(clock.now(), zone, running = start == SampleStart.IN_CLASS)
+            val all = sampleCourses(clock.now(), zone, running = start == SampleStart.IN_CLASS, meetsToday = start != SampleStart.FREE)
             val courses = when (start) {
                 SampleStart.LOADING, SampleStart.ARRIVING -> null
                 SampleStart.NONE_YET -> all.map { it.copy(followed = false) }
-                SampleStart.FULL, SampleStart.IN_CLASS, SampleStart.ALL_CLEAR -> all
+                SampleStart.UNCONNECTED, SampleStart.KRS -> all.map { it.copy(slots = emptyList()) }
+                SampleStart.LONG -> all.map { it.farTooLong() }
+                else -> all
             }
             val gate = MaterialGate { _, _ -> delay(SAMPLE_SAVE_MS); true }
             val scope = MainScope()

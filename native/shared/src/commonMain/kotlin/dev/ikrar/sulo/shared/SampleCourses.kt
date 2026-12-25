@@ -9,9 +9,9 @@ private const val DAY = 86_400L
 private const val ONE = 13 * 60
 
 /** Made-up courses, as drawn. The first one meets on today's weekday, so today's unrecorded meeting is always there to see. */
-internal fun sampleCourses(now: Long, zone: TimeZone, running: Boolean = false): List<Course> {
+internal fun sampleCourses(now: Long, zone: TimeZone, running: Boolean = false, meetsToday: Boolean = true): List<Course> {
     val t = Instant.fromEpochSeconds(now).toLocalDateTime(zone)
-    val startOfToday = now - (t.hour * 60 + t.minute) * 60L
+    val startOfToday = now - t.time.toSecondOfDay()
     fun day(back: Int, minute: Int = ONE) = startOfToday - back * DAY + minute * 60L
 
     /** As many weeks as it takes for the bar to say the same as the ring in the list. */
@@ -71,6 +71,7 @@ internal fun sampleCourses(now: Long, zone: TimeZone, running: Boolean = false):
             ),
         ),
         meetings = drawn,
+        meetingsReadAt = now,
         grades = GradeBook(
             listOf(
                 GradeItem("Ujian tengah semester", "88", day(10)),
@@ -82,10 +83,11 @@ internal fun sampleCourses(now: Long, zone: TimeZone, running: Boolean = false):
             readAt = now - 300,
         ),
     )
-    return listOf(
+    val all = listOf(
         fluid,
         course("2", "Etika Profesi", CourseColor.GREEN, ClassSlot(0, 7 * 60 + 30, 9 * 60, "Ruang 203"), 100),
-        course("3", "Perencanaan Wilayah", CourseColor.PURPLE, ClassSlot(1, 10 * 60 + 20, 12 * 60, "Ruang 105"), 94),
+        course("3", "Perencanaan Wilayah", CourseColor.PURPLE, ClassSlot(1, 10 * 60 + 20, 12 * 60, "Ruang 105"), 94)
+            .copy(grades = GradeBook(listOf(GradeItem("Kuis pekan 4", "86", now - 3_600), GradeItem("Kuis pekan 5", null, handedIn = false)), now - 300)),
         course("4", "Hidrologi Terapan", CourseColor.BLUE, ClassSlot(4, 7 * 60 + 50, 10 * 60, "Ruang Sidang"), 92),
         course("5", "Praktikum Lapangan", CourseColor.YELLOW, ClassSlot(3, ONE, 16 * 60, "Lab Hidrolika"), 100),
         course("6", "Statistika", CourseColor.RED, ClassSlot(2, 8 * 60, 10 * 60, "Ruang 201"), 85),
@@ -94,4 +96,6 @@ internal fun sampleCourses(now: Long, zone: TimeZone, running: Boolean = false):
         other("9", "Orientasi Kampus", null),
         other("10", "Bahasa Inggris", 2),
     )
+    val weekday = t.date.dayOfWeek.ordinal
+    return if (meetsToday) all else all.map { c -> c.copy(slots = c.slots.map { if (it.day == weekday) it.copy(day = (weekday + 2) % 5) else it }) }
 }

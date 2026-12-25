@@ -31,10 +31,12 @@ internal data class CalendarFacts(
     /** The timetable is of this semester. Without the campus's weeks nobody knows when that ends, so it goes on. */
     private fun taught(day: LocalDate): Boolean = academic == null || day > academic.lastDay || academic.weekOf(day) is WeekInfo.Numbered
 
+    /** By the timetable, holiday or not: a lecturer may still hold one. */
+    fun meets(day: LocalDate): List<WeeklyClass> = if (taught(day)) classes.filter { it.slot.day == day.dayOfWeek.ordinal } else emptyList()
+
     fun timed(day: LocalDate): List<TimedRow> {
         val free = holiday(day) != null
-        val meets = if (taught(day)) classes.filter { it.slot.day == day.dayOfWeek.ordinal } else emptyList()
-        val rows = meets.map { it.slot.start to classRow(it, day, free) } +
+        val rows = meets(day).map { it.slot.start to classRow(it, day, free) } +
             deadlines(day).map { Deadlines.minuteOf(it.due!!, zone) to deadlineRow(it) }
         return rows.sortedWith(compareBy({ it.first }, { it.second.kind }, { it.second.title })).map { it.second }
     }
@@ -104,7 +106,7 @@ internal data class CalendarFacts(
 }
 
 /** "13.00" */
-internal fun clockLabel(minute: Int): String = "${(minute / 60).toString().padStart(2, '0')}.${(minute % 60).toString().padStart(2, '0')}"
+public fun clockLabel(minute: Int): String = "${(minute / 60).toString().padStart(2, '0')}.${(minute % 60).toString().padStart(2, '0')}"
 
 /** "30 November sampai 5 Desember", "9 sampai 14 November", "Perkiraan Desember sampai Februari 2027" */
 internal fun rangeLabel(event: AcademicEvent, today: LocalDate): String {

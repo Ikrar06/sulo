@@ -5,6 +5,9 @@ import kotlinx.coroutines.delay
 /** The sample task most screens are drawn with. */
 internal const val SAMPLE_TASK = "c"
 
+/** The sample task that was left as a draft on SIKOLA. */
+internal const val SAMPLE_DRAFT = "f"
+
 private val REPORT = PickedFile("laporan-aliran-pipa.pdf", 3_250_586)
 
 private val PHOTOS = PickedFile("foto-alat-praktikum.jpg", 4_404_019)
@@ -36,6 +39,18 @@ public enum class SampleSend(internal val word: String, internal val files: List
     TOO_MANY("lebih", listOf(REPORT, PHOTOS, SHEET)),
     CUT_OFF("putus", listOf(REPORT)),
 
+    /** The assignment has drafts: saving alone does not hand it in. */
+    DRAFTS("draf", listOf(REPORT, SHEET)),
+
+    /** Everything was sent, and SIKOLA still calls it a draft. */
+    STAYS_DRAFT("masihdraf", listOf(REPORT)),
+
+    /** SIKOLA wants its statement ticked first. */
+    STATEMENT("pernyataan", listOf(REPORT)),
+
+    /** Handed in on SIKOLA in the meantime. */
+    HANDED_IN("terkunci", listOf(REPORT)),
+
     /** As if Sulo had been closed in the middle of the last send. */
     KILLED("mati", emptyList()),
     TOO_BIG("besar", listOf(REPORT.copy(bytes = 24 * MB))),
@@ -43,6 +58,7 @@ public enum class SampleSend(internal val word: String, internal val files: List
     WRONG_TYPE("jenis", listOf(VIDEO)),
     EMPTY("kosong", listOf(REPORT.copy(bytes = 0))),
     UNREADABLE("rusak", listOf(REPORT.copy(bytes = null))),
+    LONG_NAME("panjang", listOf(REPORT.copy(name = REPORT.name.farTooLong()), PHOTOS.copy(name = PHOTOS.name.farTooLong()))),
     BAD_NAME("nama", listOf(PickedFile("laporan: revisi?.pdf", 2 * MB))),
     EXISTS("sama", listOf(REPORT)),
     FULL("penuh", listOf(REPORT)),
@@ -61,9 +77,16 @@ public enum class SampleSend(internal val word: String, internal val files: List
 internal class SampleGate(private val play: SampleSend) : SubmissionGate {
     private var sent = 0
 
+    /** How many files the made-up draft holds. */
+    private var kept = 0
+
     override suspend fun prepare(taskId: String): FormAnswer {
         delay(FORM_MS)
+        if (taskId == SAMPLE_DRAFT) return FormAnswer.Ready(RULES.copy(fileCount = 1, drafts = true))
         return when (play) {
+            SampleSend.DRAFTS, SampleSend.STAYS_DRAFT -> FormAnswer.Ready(RULES.copy(fileCount = kept, drafts = true))
+            SampleSend.STATEMENT -> FormAnswer.Ready(RULES.copy(fileCount = kept, drafts = true, statement = STATEMENT))
+            SampleSend.HANDED_IN -> FormAnswer.HandedIn
             SampleSend.CLOSED -> FormAnswer.Closed
             SampleSend.UNSUPPORTED -> FormAnswer.Unsupported
             SampleSend.FAILED -> FormAnswer.Failed
@@ -74,25 +97,43 @@ internal class SampleGate(private val play: SampleSend) : SubmissionGate {
     }
 
     /** Only the first send is cut off, so "Kirim lagi" can be seen to work. */
-    override suspend fun send(taskId: String, files: List<PickedFile>, onUploaded: (Int) -> Unit): SendResult {
-        files.indices.forEach {
+    override suspend fun send(taskId: String, order: SendOrder, onStep: (uploaded: Int, saved: Boolean) -> Unit): SendResult {
+        val count = order.files.size
+        repeat(count) {
             delay(UPLOAD_MS)
-            onUploaded(it + 1)
+            onStep(it + 1, false)
         }
         delay(SAVE_MS)
+        onStep(count, true)
+        delay(STATUS_MS)
         sent++
-        return when (play) {
-            SampleSend.CUT_OFF -> if (sent == 1) SendResult(SendAnswer.CUT_OFF) else SendResult(SendAnswer.SUBMITTED)
-            SampleSend.EXISTS -> SendResult(SendAnswer.EXISTS, 0)
-            SampleSend.NOT_SAVED -> SendResult(SendAnswer.NOT_SAVED)
-            else -> SendResult(SendAnswer.SUBMITTED)
-        }
+        if (play == SampleSend.EXISTS) return SendResult(SendAnswer.EXISTS, 0)
+        val draft = !order.handIn || play == SampleSend.STAYS_DRAFT
+        if (draft) kept += count
+        val status = SubmissionStatus(
+            if (draft) SubmissionStatus.DRAFT else SubmissionStatus.SUBMITTED,
+            if (play == SampleSend.NOT_SAVED) emptyList() else order.files,
+        )
+        return SendResult(verdictOf(status.takeUnless { play == SampleSend.CUT_OFF && sent == 1 }, order.files))
+    }
+
+    override suspend fun finish(taskId: String, agreed: Boolean): SendAnswer {
+        delay(SAVE_MS + STATUS_MS)
+        return verdictOf(SubmissionStatus(SubmissionStatus.SUBMITTED, emptyList()), emptyList())
+    }
+
+    /** The one that was cut off did not arrive. */
+    override suspend fun check(taskId: String, files: List<PickedFile>): SendAnswer {
+        delay(STATUS_MS)
+        return verdictOf(SubmissionStatus("new", emptyList()), files)
     }
 
     internal companion object {
         private const val FORM_MS = 900L
         private const val UPLOAD_MS = 1_100L
         private const val SAVE_MS = 700L
+        private const val STATUS_MS = 900L
+        private const val STATEMENT = "Tugas ini hasil kerjaku sendiri, kecuali bagian yang sumbernya kutulis."
         val RULES = FormRules(maxFiles = 5, maxBytes = 10 * MB, accepted = listOf(".pdf", ".doc", ".docx", ".jpg", ".jpeg", ".png"))
     }
 }

@@ -29,6 +29,9 @@ public class SubmitStore(
     private sealed interface Step {
         data object Checking : Step
         data object Confirm : Step
+
+        /** A new name is being typed; [back] is where it was asked for. */
+        data class Naming(val place: Int, val back: Step) : Step
         data object Sending : Step
         data class Stopped(val problem: SubmitProblem, val which: Set<Int> = emptySet()) : Step
     }
@@ -39,11 +42,19 @@ public class SubmitStore(
 
     /** Null until the form has been read for this task. */
     private var rules: FormRules? = null
+
+    /** The files are on SIKOLA already, as a draft: only handing them in is left. */
+    private var saved = false
+
+    /** Whether the student ticked SIKOLA's statement. */
+    private var agreed = false
+
+    /** Only a draft was asked for. */
+    private var keeping = false
     private var uploaded = 0
+    private var stored = false
     private var sentAt = 0L
 
-    /** How many files the form counted before a send whose end nobody saw. */
-    private var before: Int? = null
     private var receipt: Receipt? = null
     private var job: Job? = null
 
@@ -62,17 +73,30 @@ public class SubmitStore(
     /** Files were chosen for this task, in place of any before. Only looks at them and at the form; nothing is sent. */
     public fun pick(taskId: String, files: List<PickedFile>) {
         if (files.isEmpty() || step == Step.Sending || !tasks.canSubmit(taskId)) return
+        start(taskId, files, saved = false)
+    }
+
+    /** "Kirim draf ini": what SIKOLA has kept as a draft, by whichever way it came there. Asks before anything is sent. */
+    public fun finish(taskId: String) {
+        val draft = tasks.find(taskId)?.draft.orEmpty()
+        if (draft.isEmpty() || step == Step.Sending || !tasks.canSubmit(taskId)) return
+        start(taskId, draft, saved = true)
+    }
+
+    private fun start(taskId: String, files: List<PickedFile>, saved: Boolean) {
         this.taskId = taskId
         this.files = files
+        this.saved = saved
         rules = null
-        before = null
+        agreed = false
+        keeping = false
         if (unsure == taskId) unsure = null
         review()
     }
 
     /** "Tambah file": beside those already in the list. */
     public fun add(files: List<PickedFile>) {
-        if (files.isEmpty() || step != Step.Confirm) return
+        if (files.isEmpty() || saved || step != Step.Confirm) return
         this.files += files
         review()
     }
@@ -84,17 +108,53 @@ public class SubmitStore(
         review()
     }
 
+    /** Tapped on a file's name: another one can be typed for it. On the phone itself it keeps its own. */
+    public fun startRename(place: Int) {
+        val back = step ?: return
+        if (lines(back).none { it.place == place && it.canRename }) return
+        go(Step.Naming(place, back))
+    }
+
+    /** What the line under the field says while [text] is in it. */
+    public fun nameHint(text: String): String = SubmitTexts.nameHint(nameProblem(text))
+
+    public fun nameReady(text: String): Boolean = text.isNotBlank() && nameProblem(text) == null
+
+    /** Takes over the typed name. A list that changes after the form was read costs no request. */
+    public fun rename(text: String) {
+        val place = (step as? Step.Naming)?.place ?: return
+        if (!nameReady(text)) return
+        files = files.mapIndexed { i, file -> if (i == place) file.renamed(text) else file }
+        review()
+    }
+
+    private fun nameProblem(text: String): SubmitProblem? {
+        val place = (step as? Step.Naming)?.place ?: return null
+        if (text.isBlank()) return null
+        val next = files[place].renamed(text)
+        return when {
+            problemOf(next) == SubmitProblem.BAD_NAME -> SubmitProblem.BAD_NAME
+            files.withIndex().any { (i, file) -> i != place && file.name == next.name } -> SubmitProblem.SAME_NAME
+            else -> null
+        }
+    }
+
     /** The trial's own files, taken instead of opening the phone's picker; empty when that should open. */
     public fun sample(more: Boolean): List<PickedFile> =
         if (more && samples.isNotEmpty()) listOf(PickedFile("lampiran-${files.size}.pdf", MB)) else samples
 
     /** What a button of the sheet asked. Choosing files and opening SIKOLA happen outside. */
     public fun ask(what: SubmitAsk): Unit = when (what) {
-        SubmitAsk.SEND -> send()
+        SubmitAsk.SEND -> send(handIn = true)
+        SubmitAsk.SAVE_DRAFT -> send(handIn = false)
+        SubmitAsk.FINISH -> finishDraft()
+        SubmitAsk.AGREE -> agree()
+        SubmitAsk.RENAME -> (step as? Step.Stopped)?.which?.firstOrNull()?.let(::startRename) ?: Unit
+        SubmitAsk.BACK -> (step as? Step.Naming)?.back?.let(::go) ?: Unit
         SubmitAsk.CHECK_AGAIN -> checkAgain()
         SubmitAsk.DROP -> drop()
         SubmitAsk.CLOSE -> close()
-        SubmitAsk.PICK, SubmitAsk.OPEN_SIKOLA -> Unit
+        SubmitAsk.NAME, SubmitAsk.PICK, SubmitAsk.OPEN_SIKOLA -> Unit
     }
 
     /** Leaves everything as it was. Not while a file is being saved. */
@@ -107,11 +167,20 @@ public class SubmitStore(
         publish()
     }
 
+    /**
+     * Files came from another app. A question that is still open makes room for them. A send that is under way, or one whose end
+     * nobody saw, does not: they wait for it.
+     */
+    internal fun giveWay() {
+        if (!stoppedBy(SubmitProblem.CUT_OFF)) close()
+    }
+
     /** The task was opened: says so once when its last send was cut off. */
     public fun resume(taskId: String) {
         if (step != null || unsure != taskId || !tasks.canSubmit(taskId)) return
         this.taskId = taskId
         files = emptyList()
+        saved = false
         stop(SubmitProblem.CUT_OFF)
     }
 
@@ -122,14 +191,31 @@ public class SubmitStore(
 
     private fun stoppedBy(problem: SubmitProblem) = (step as? Step.Stopped)?.problem == problem
 
-    /** Reads the form afresh. After a send that was cut off it also tells whether the files did arrive. */
+    /** Reads the form afresh. After a send that was cut off, what became of it is asked first. */
     private fun checkAgain() {
-        val lost = stoppedBy(SubmitProblem.CUT_OFF)
-        if (files.isEmpty() || !lost && !stoppedBy(SubmitProblem.FAILED)) return
-        if (lost) before = rules?.fileCount
-        unsure = null
+        if (files.isEmpty()) return
+        if (stoppedBy(SubmitProblem.CUT_OFF)) return askWhatBecame()
+        if (!stoppedBy(SubmitProblem.FAILED)) return
         rules = null
         review()
+    }
+
+    /** Held to the same rule as a send that was seen to its end: counting files, or a form that is gone, proves nothing. */
+    private fun askWhatBecame() {
+        go(Step.Checking)
+        job = scope.launch {
+            val answer = asked(SendAnswer.CUT_OFF) { gate.check(taskId, files) }
+            if (answer != SendAnswer.CUT_OFF) unsure = null
+            when (answer) {
+                SendAnswer.SUBMITTED -> arrived()
+                SendAnswer.DRAFT -> if (saved) stop(SubmitProblem.DRAFT) else drafted()
+                SendAnswer.NOT_SAVED -> {
+                    rules = null
+                    review()
+                }
+                else -> stop(SubmitProblem.CUT_OFF)
+            }
+        }
     }
 
     private fun drop() {
@@ -143,7 +229,7 @@ public class SubmitStore(
     /** Whether they may go. The form is read once for a task; a list that changes after that costs no request. */
     private fun review() {
         job?.cancel()
-        obstacleOf(files, rules)?.let { return stop(it.problem, it.which) }
+        if (!saved) obstacleOf(files, rules)?.let { return stop(it.problem, it.which) }
         if (rules == null) readForm() else go(Step.Confirm)
     }
 
@@ -152,11 +238,11 @@ public class SubmitStore(
         job = scope.launch {
             when (val answer = asked(FormAnswer.Failed) { gate.prepare(taskId) }) {
                 is FormAnswer.Ready -> {
-                    val had = before
                     rules = answer.rules
-                    before = null
-                    if (had != null && answer.rules.fileCount >= had + files.size) arrived() else review()
+                    // Removed on SIKOLA in the meantime.
+                    if (saved && answer.rules.fileCount == 0) stop(SubmitProblem.NOT_SAVED) else review()
                 }
+                FormAnswer.HandedIn -> stop(SubmitProblem.HANDED_IN)
                 FormAnswer.Closed -> stop(SubmitProblem.CLOSED)
                 FormAnswer.Unsupported -> stop(SubmitProblem.UNSUPPORTED)
                 FormAnswer.Failed -> stop(SubmitProblem.FAILED)
@@ -164,21 +250,41 @@ public class SubmitStore(
         }
     }
 
-    private fun send() {
-        if (files.isEmpty() || step != Step.Confirm) return
+    private fun agree() {
+        if (step != Step.Confirm) return
+        agreed = !agreed
+        publish()
+    }
+
+    private fun mayHandIn() = agreed || rules?.statement.isNullOrEmpty()
+
+    /** A draft that was wanted is asked about once more, since handing in locks it. One that was not has been confirmed already. */
+    private fun finishDraft() {
+        if (!stoppedBy(SubmitProblem.DRAFT)) return
+        go(Step.Confirm)
+        if (!keeping) send(handIn = true)
+    }
+
+    private fun send(handIn: Boolean) {
+        if (files.isEmpty() || step != Step.Confirm || handIn && !mayHandIn()) return
         uploaded = 0
+        stored = false
+        keeping = !handIn
         sentAt = clock.now()
         go(Step.Sending)
         unsure = taskId
         job = scope.launch {
             // An error nobody foresaw may have come after the files did, so it counts as cut off, not as failed.
-            val result = asked(SendResult(SendAnswer.CUT_OFF)) { gate.send(taskId, files, ::seenUploaded) }
+            val result = asked(SendResult(SendAnswer.CUT_OFF)) {
+                if (saved) SendResult(gate.finish(taskId, agreed)) else gate.send(taskId, SendOrder(files, handIn, agreed), ::seen)
+            }
             if (result.answer != SendAnswer.CUT_OFF) unsure = null
             when (result.answer) {
                 SendAnswer.SUBMITTED -> {
                     sentAt = clock.now()
                     arrived()
                 }
+                SendAnswer.DRAFT -> if (saved) stop(SubmitProblem.DRAFT) else drafted()
                 SendAnswer.EXISTS -> stop(SubmitProblem.EXISTS, setOfNotNull(result.file))
                 SendAnswer.NOT_SAVED -> stop(SubmitProblem.NOT_SAVED)
                 SendAnswer.CLOSED -> stop(SubmitProblem.CLOSED)
@@ -189,8 +295,9 @@ public class SubmitStore(
         }
     }
 
-    private fun seenUploaded(count: Int) {
+    private fun seen(count: Int, inForm: Boolean) {
         uploaded = count
+        stored = inForm
         publish()
     }
 
@@ -205,11 +312,22 @@ public class SubmitStore(
     private fun arrived() {
         val at = sentAt
         val task = tasks.find(taskId)
-        tasks.handedIn(taskId, files.map { it.asTaskFile() }, at)
+        // What was a draft before went along with the new ones.
+        val all = if (saved) files else task?.draft.orEmpty() + files
+        tasks.handedIn(taskId, all.map { it.asTaskFile() }, at)
         receipt = task?.let { receiptOf(it, files, at, tasks.others(taskId), zone) }
         step = null
         files = emptyList()
         publish()
+    }
+
+    /** SIKOLA keeps them, but they are not handed in: never shown as "Terkumpul". */
+    private fun drafted() {
+        val all = tasks.find(taskId)?.draft.orEmpty() + files
+        tasks.drafted(taskId, all)
+        files = all
+        saved = true
+        stop(SubmitProblem.DRAFT)
     }
 
     /** Without [which] it is about all of them. */
@@ -228,27 +346,38 @@ public class SubmitStore(
     private fun sheet(): SubmitSheet? {
         val step = step ?: return null
         val task = tasks.find(taskId) ?: return null
-        val sending = listOf(SubmitButton(SubmitTexts.SEND, SubmitAsk.SEND, ButtonLook.EMBER))
         val cancel = listOf(SubmitButton(Texts.CANCEL, SubmitAsk.CLOSE, ButtonLook.PLAIN))
         val rules = rules ?: FormRules()
         val confirm = step == Step.Confirm
+        val open = confirm && !saved
+        val sending = listOfNotNull(
+            SubmitButton(SubmitTexts.SEND, SubmitAsk.SEND, ButtonLook.EMBER, enabled = mayHandIn()),
+            SubmitButton(SubmitTexts.SAVE_DRAFT, SubmitAsk.SAVE_DRAFT, ButtonLook.SOFT).takeIf { rules.drafts && !saved },
+        )
         val base = SubmitSheet(
-            taskId, SubmitStage.CHECKING, SubmitTexts.confirm(files.size), lines(step),
-            canChange = confirm && files.size == 1, canAdd = confirm && files.size < roomIn(rules), room = SubmitTexts.room(rules, files.size),
+            taskId, SubmitStage.CHECKING, SubmitTexts.confirm(files.size, saved), lines(step),
+            canChange = open && files.size == 1, canAdd = open && files.size < roomIn(rules), room = SubmitTexts.room(rules, files.size),
             boxed = true, points = emptyList(), hint = "", busy = "", buttons = emptyList(), link = task.link,
         )
         return when (step) {
             Step.Checking -> base.copy(busy = SubmitTexts.CHECKING, buttons = cancel)
-            Step.Confirm -> base.copy(stage = SubmitStage.CONFIRM, points = pointsOf(task, rules, clock.now()), buttons = sending + cancel)
+            Step.Confirm -> base.copy(stage = SubmitStage.CONFIRM, points = pointsOf(task, rules, clock.now(), saved), buttons = sending + cancel, statement = rules.statement, agreed = agreed)
+            is Step.Naming -> base.copy(
+                stage = SubmitStage.NAMING, title = SubmitTexts.RENAME, files = emptyList(), naming = nameField(files[step.place]),
+                buttons = listOf(
+                    SubmitButton(SubmitTexts.USE_NAME, SubmitAsk.NAME, ButtonLook.EMBER),
+                    SubmitButton(Texts.CANCEL, SubmitAsk.BACK, ButtonLook.PLAIN),
+                ),
+            )
             Step.Sending -> base.copy(
-                stage = SubmitStage.SENDING, title = SubmitTexts.SENDING, hint = SubmitTexts.STAY,
-                busy = SubmitTexts.progress(uploaded, files.size),
+                stage = SubmitStage.SENDING, title = if (keeping) SubmitTexts.KEEPING else SubmitTexts.SENDING, hint = SubmitTexts.STAY,
+                busy = if (saved) SubmitTexts.SENDING else SubmitTexts.progress(uploaded, files.size, stored, keeping),
             )
             is Step.Stopped -> base.copy(
-                stage = SubmitStage.PROBLEM,
-                title = SubmitTexts.title(step.problem, step.which.size),
-                boxed = step.problem == SubmitProblem.CUT_OFF || files.size > 1,
-                hint = SubmitTexts.hint(step.problem, rules, files.size),
+                stage = if (step.problem == SubmitProblem.DRAFT && keeping) SubmitStage.DRAFT else SubmitStage.PROBLEM,
+                title = SubmitTexts.title(step.problem, step.which.size, keeping),
+                boxed = step.problem == SubmitProblem.CUT_OFF || step.problem == SubmitProblem.DRAFT || files.size > 1,
+                hint = SubmitTexts.hint(step.problem, rules, files.size, saved),
                 buttons = buttonsOf(step.problem, step.which.size, others = step.which.size < files.size),
             )
         }
@@ -256,21 +385,27 @@ public class SubmitStore(
 
     private fun lines(step: Step): List<SheetFile> {
         // As drawn: a closed task has no file to talk about.
-        if (stoppedBy(SubmitProblem.CLOSED) || stoppedBy(SubmitProblem.UNSUPPORTED)) return emptyList()
-        val removable = files.size > 1 && (step == Step.Confirm || stoppedBy(SubmitProblem.TOO_MANY))
+        if (step is Step.Stopped && step.problem in NO_FILE) return emptyList()
+        val removable = files.size > 1 && !saved && (step == Step.Confirm || stoppedBy(SubmitProblem.TOO_MANY))
+        val renamable = !saved && (step == Step.Confirm || step is Step.Stopped && step.problem in ABOUT_NAMES)
         val shown = (step as? Step.Stopped)?.which ?: files.indices.toSet()
         return files.withIndex().filter { it.index in shown }.map { (i, file) ->
             val mark = when {
-                step != Step.Sending || files.size == 1 -> FileMark.NONE
+                step != Step.Sending || files.size == 1 || saved -> FileMark.NONE
                 i < uploaded -> FileMark.SENT
                 i == uploaded -> FileMark.SENDING
                 else -> FileMark.NONE
             }
-            SheetFile(file.asTaskFile(), mark, removable)
+            SheetFile(file.asTaskFile(), mark, removable, renamable, i)
         }
     }
 
+    private fun nameField(file: PickedFile) = endingOf(file.name).let { NameField(file.name.dropLast(it.length), it) }
+
     public companion object {
+        private val NO_FILE = setOf(SubmitProblem.CLOSED, SubmitProblem.UNSUPPORTED, SubmitProblem.HANDED_IN)
+        private val ABOUT_NAMES = setOf(SubmitProblem.BAD_NAME, SubmitProblem.EXISTS, SubmitProblem.SAME_NAME)
+
         /** The trial's store: a made-up form and a made-up answer, no request anywhere. */
         public fun sample(tasks: TaskListStore, clock: SuloClock, play: SampleSend): SubmitStore =
             SubmitStore(

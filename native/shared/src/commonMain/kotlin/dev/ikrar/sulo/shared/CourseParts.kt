@@ -20,7 +20,7 @@ internal fun weeksOf(weeks: List<MaterialWeek>, saving: String?, zone: TimeZone,
 internal fun fileKey(courseId: String, materialId: String) = "$courseId/$materialId"
 
 /** The paper beside it already says what kind it is. An ending Sulo does not know may be part of the name, so it stays. */
-private fun shownName(file: Material): String {
+internal fun shownName(file: Material): String {
     val known = file.kind !in setOf(FileKind.OTHER, FileKind.LINK, FileKind.QUIZ)
     return if (known) file.name.dropLast(extensionOf(file.name).length).ifEmpty { file.name } else file.name
 }

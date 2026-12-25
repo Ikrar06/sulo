@@ -6,6 +6,15 @@ public object SubmitTexts {
     public const val ADD: String = "Tambah file"
     public const val SENT: String = "Sudah diunggah"
     public const val SEND: String = "Kirim ke SIKOLA"
+    internal const val SEND_NOW = "Kirim sekarang"
+    internal const val LATER = "Nanti saja"
+    internal const val SAVE_DRAFT = "Simpan draf dulu"
+    internal const val KEEPING = "Menyimpan draf"
+    private const val TWO_NAMES = 56
+    internal const val MAKING_SURE = "Memastikan sudah terkumpul"
+    public const val RENAME: String = "Ganti nama"
+    internal const val USE_NAME = "Pakai nama ini"
+    internal const val NAME_HINT = "Nama file aslinya tetap sama."
     public const val CHECKING: String = "Memeriksa tugas"
     public const val SENDING: String = "Mengirim ke SIKOLA"
     internal const val SAVING = "Menyimpan di SIKOLA"
@@ -23,35 +32,51 @@ public object SubmitTexts {
     public const val HOME: String = "Kembali ke Tugas"
     public const val NO_PICKER: String = "Pemilih file"
 
-    internal const val NOTE =
-        "Biasanya langsung terkumpul. Kalau di SIKOLA ada “Kirim untuk dinilai”, tekan sendiri di sana."
-    internal const val LATE = "Tenggatnya sudah lewat, bisa tercatat terlambat"
+    internal const val LATE = "Lewat tenggat, bisa tercatat terlambat"
+    internal const val FITS = "Sesuai batas dari dosen"
     internal const val GRADED =
-        "Tugas ini sudah dinilai. Kalau dikirim lagi, statusnya menunggu dinilai ulang."
+        "Sudah dinilai, nanti menunggu dinilai ulang"
 
     internal fun received(clock: String) = "SIKOLA menerimanya pukul $clock"
 
     public fun remove(file: TaskFile): String = "Hapus ${file.name} dari daftar"
 
-    internal fun confirm(count: Int) = if (count > 1) "Kumpulkan $count file ini?" else "Kumpulkan file ini?"
+    public fun rename(file: TaskFile): String = "Ganti nama ${file.name}"
+
+    /** Under the field while a name is being typed: what is wrong with it, or what it changes. */
+    internal fun nameHint(problem: SubmitProblem?): String = when (problem) {
+        SubmitProblem.BAD_NAME -> "Tanda seperti / : * ? tidak bisa dipakai."
+        SubmitProblem.SAME_NAME -> "Nama ini sudah dipakai file lain."
+        else -> NAME_HINT
+    }
+
+    internal fun confirm(count: Int, saved: Boolean = false) = when {
+        saved -> "Kirim draf ini?"
+        count > 1 -> "Kumpulkan $count file ini?"
+        else -> "Kumpulkan file ini?"
+    }
 
     internal fun without(count: Int) = if (count > 1) "Lanjut tanpa $count file ini" else "Lanjut tanpa file ini"
 
-    /** Which one is on its way now; once all have been uploaded the form is saved. */
-    internal fun progress(uploaded: Int, count: Int) = when {
-        count == 1 -> SENDING
+    /** Which one is on its way now; once all have been uploaded the form is saved, and then SIKOLA is asked how it stands. */
+    internal fun progress(uploaded: Int, count: Int, saved: Boolean, keeping: Boolean) = when {
+        saved -> if (keeping) KEEPING else MAKING_SURE
+        count == 1 -> if (keeping) KEEPING else SENDING
         uploaded < count -> "Mengirim file ${uploaded + 1} dari $count"
         else -> SAVING
     }
 
     /** "a.pdf dan b.pdf", "a.pdf dan 4 lagi": short enough that the number is never cut off, and it stays on one line. */
     internal fun names(names: List<String>): String = when {
-        names.size <= 2 -> names.joinToString(" dan ")
+        // Two long ones would be cut into what reads as a single name.
+        names.size < 2 || names.size == 2 && names.sumOf { it.length } <= TWO_NAMES -> names.joinToString(" dan ")
         else -> "${names[0]} dan\u00a0${names.size - 1}\u00a0lagi"
     }
 
-    /** [count]: how many files it is about. */
-    internal fun title(problem: SubmitProblem, count: Int): String = when (problem) {
+    /** [count]: how many files it is about; [wanted]: a draft is what the student asked for. */
+    internal fun title(problem: SubmitProblem, count: Int, wanted: Boolean = false): String = when (problem) {
+        SubmitProblem.DRAFT -> if (wanted) "Tersimpan sebagai draf" else "Masih draf, belum terkirim"
+        SubmitProblem.HANDED_IN -> "Tugas ini sudah terkumpul"
         SubmitProblem.UNREADABLE -> "${these(count)} belum bisa dibuka"
         SubmitProblem.EMPTY -> "${these(count)} kosong"
         SubmitProblem.BAD_NAME -> if (count > 1) "Nama $count file perlu diganti" else "Nama filenya perlu diganti"
@@ -71,10 +96,12 @@ public object SubmitTexts {
     private fun these(count: Int) = if (count > 1) "$count file ini" else "File ini"
 
     /** [count]: how many files were chosen; none when an earlier send is told about. */
-    internal fun hint(problem: SubmitProblem, rules: FormRules, count: Int): String = when (problem) {
+    internal fun hint(problem: SubmitProblem, rules: FormRules, count: Int, saved: Boolean = false): String = when (problem) {
+        SubmitProblem.DRAFT -> "Belum terkumpul sampai kamu mengirimnya."
+        SubmitProblem.HANDED_IN -> "Yang sudah dikirim tidak bisa diubah lagi."
         SubmitProblem.UNREADABLE -> "Kalau filenya ada di Drive, unduh dulu, lalu pilih lagi."
         SubmitProblem.EMPTY -> "Coba buka dulu filenya, atau pilih file lain."
-        SubmitProblem.BAD_NAME -> "Pendekkan, atau hapus tanda seperti / : * ? dari namanya."
+        SubmitProblem.BAD_NAME -> "Terlalu panjang, atau ada tanda seperti / : * ?"
         SubmitProblem.SAME_NAME -> "Ganti namanya dulu, atau lanjut tanpa yang kembar."
         SubmitProblem.OVER_SULO -> "Di atas ${sizeLabel(SULO_MAX_BYTES)}, kumpulkan lewat SIKOLA, ya."
         SubmitProblem.TOO_BIG ->
@@ -84,13 +111,14 @@ public object SubmitTexts {
         SubmitProblem.TOO_MANY ->
             if (rules.maxFiles - rules.fileCount > SULO_MAX_FILES) "Sekali kirim paling banyak $SULO_MAX_FILES file. Sisanya bisa menyusul."
             else "Tugas ini masih bisa menerima ${roomIn(rules)} file."
-        SubmitProblem.EXISTS -> "Ganti nama filenya dulu, lalu pilih lagi."
-        SubmitProblem.NOT_SAVED -> "Buka SIKOLA untuk memastikan filenya sudah ada."
+        SubmitProblem.EXISTS -> "Ganti dulu namanya, lalu kirim lagi."
+        SubmitProblem.NOT_SAVED -> "Pastikan dulu filenya di SIKOLA, ya."
         SubmitProblem.CLOSED ->
             "Filemu belum terkirim. Coba hubungi dosenmu."
         SubmitProblem.UNSUPPORTED -> "Ada isian yang belum bisa diisi dari Sulo."
         SubmitProblem.FAILED ->
-            if (count > 1) "Koneksinya terputus. Belum ada file yang terkumpul, jadi aman dicoba lagi."
+            if (saved) "Koneksinya bermasalah. Filemu masih aman sebagai draf."
+            else if (count > 1) "Koneksinya terputus. Belum ada file yang terkumpul, jadi aman dicoba lagi."
             else "Koneksinya bermasalah sebelum file dikirim."
         SubmitProblem.CUT_OFF ->
             if (count > 0) {

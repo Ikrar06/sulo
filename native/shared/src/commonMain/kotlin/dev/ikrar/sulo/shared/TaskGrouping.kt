@@ -58,10 +58,11 @@ public fun clockLabel(at: Long, zone: TimeZone): String {
     return "${t.hour.toString().padStart(2, '0')}.${t.minute.toString().padStart(2, '0')}"
 }
 
-/** The short words at the end of a row: "2 hari" (late), "17.00", "Besok", "Rabu", "27 Nov". */
-public fun dueLabel(dueAt: Long?, now: Long, zone: TimeZone): String {
+/** The short words at the end of a row: "2 hari" (late), "17.00", "Besok", "Rabu", "27 Nov". [countdown]: "3 jam lagi" for all that is still to come. */
+public fun dueLabel(dueAt: Long?, now: Long, zone: TimeZone, countdown: Boolean = false): String {
     if (dueAt == null) return ""
     if (dueAt < now) return spanLabel(now - dueAt)
+    if (countdown) return "${spanLabel(dueAt - now)} lagi"
     val today = localDate(now, zone)
     val due = localDate(dueAt, zone)
     return when (today.daysUntil(due)) {

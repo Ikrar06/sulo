@@ -31,6 +31,8 @@ public data class Course(
     /** The newest week first. Null, here and below: not read yet. */
     val materials: List<MaterialWeek>? = null,
     val meetings: List<Meeting>? = null,
+    /** When [meetings] was read. Only a reading from during the class can say that today's is missing. */
+    val meetingsReadAt: Long? = null,
     /** As SIKOLA counts it. Only the lecturer's settings know what a late meeting is worth, so Sulo never works it out. */
     val attendancePercent: Int? = null,
     val grades: GradeBook? = null,

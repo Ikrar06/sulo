@@ -37,6 +37,8 @@ public data class TaskListState(
     val searching: Boolean = false,
     val query: String = "",
     val refreshing: Boolean = false,
+    /** "Diperbarui 12 menit lalu"; empty before the first read. */
+    val updated: String = "",
     /** True for as long as "Urungkan" can bring back the task just ticked. */
     val canUndo: Boolean = false,
     /** The words of the short message above the tab bar; empty when there is none. */

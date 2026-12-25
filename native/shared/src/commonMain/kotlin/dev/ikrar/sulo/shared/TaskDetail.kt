@@ -3,7 +3,7 @@ package dev.ikrar.sulo.shared
 import kotlinx.datetime.TimeZone
 
 /** The one large button. */
-public enum class MainAction { SUBMIT, HAND_IN_ON_SIKOLA, OPEN_ON_SIKOLA, ONLY_TICK }
+public enum class MainAction { SUBMIT, FINISH, HAND_IN_ON_SIKOLA, OPEN_ON_SIKOLA, ONLY_TICK }
 
 /** The rows of "Pilihan lainnya". */
 public enum class TaskAction { OPEN_SIKOLA, EDIT, CALENDAR, SNOOZE }
@@ -37,6 +37,8 @@ public data class TaskDetail(
     /** Right above the button: what may be handed in, or why there is no file to choose. Empty when neither needs words. */
     val explanation: String,
     val handedInFiles: List<TaskFile>,
+    /** Over those files: handed in, or still a draft. */
+    val filesTitle: String,
     val grade: String?,
     val main: MainAction,
     val menu: List<TaskAction>,
@@ -49,11 +51,12 @@ public data class TaskDetail(
     public val showsNote: Boolean get() = !done || note.isNotEmpty()
 }
 
-internal fun detailOf(task: SuloTask, now: Long, zone: TimeZone, submitOn: Boolean): TaskDetail {
+internal fun detailOf(task: SuloTask, now: Long, zone: TimeZone, submitOn: Boolean, by: ReminderSettings = ReminderSettings()): TaskDetail {
     val due = task.due
     val waiting = !task.done && due != null && due > now
     val snoozed = waiting && task.snoozedUntil != null && task.snoozedUntil > now && task.snoozedUntil < due
-    val canSnooze = waiting && (snoozed || snoozeOptions(due, now, zone).isNotEmpty())
+    val isDraft = task.draft.isNotEmpty()
+    val canSnooze = waiting && by.on && (snoozed || snoozeOptions(due, now, zone, by).isNotEmpty())
     return TaskDetail(
         id = task.id,
         name = task.name,
@@ -63,7 +66,11 @@ internal fun detailOf(task: SuloTask, now: Long, zone: TimeZone, submitOn: Boole
         done = task.done,
         instructions = task.instructions,
         file = task.file,
-        reminder = if (waiting) reminderCard(nextReminder(due, task.snoozedUntil, now, zone), canSnooze, now, zone) else null,
+        reminder = when {
+            !waiting -> null
+            !by.on -> TaskCard(Texts.REMINDERS_OFF, Texts.REMINDERS_OFF_HINT, "")
+            else -> reminderCard(nextReminder(due, task.snoozedUntil, now, zone, by), canSnooze, now, zone)
+        },
         personalDue = if (task.own || task.done || task.dueAt != null) null else personalCard(task.personalDueAt, zone),
         dueAt = due,
         steps = task.steps,
@@ -71,15 +78,18 @@ internal fun detailOf(task: SuloTask, now: Long, zone: TimeZone, submitOn: Boole
         canAddStep = !task.done && task.steps.size < Limits.STEPS,
         note = task.note,
         explanation = when {
+            isDraft && submitOn -> ""
             task.done || task.own -> ""
             task.handIn == HandIn.ON_SIKOLA -> Texts.ON_SIKOLA
             !submitOn -> Texts.SUBMIT_OFF
             else -> task.limits?.let { "Tugas ini menerima ${SubmitTexts.limits(it)}." }.orEmpty()
         },
-        handedInFiles = task.handedInFiles,
+        handedInFiles = if (isDraft) task.draft.map { it.asTaskFile() } else task.handedInFiles,
+        filesTitle = if (isDraft) Texts.DRAFT_FILES else Texts.HANDED_IN,
         grade = task.grade,
         main = when {
             task.own -> MainAction.ONLY_TICK
+            isDraft -> if (submitOn) MainAction.FINISH else MainAction.HAND_IN_ON_SIKOLA
             task.done -> MainAction.OPEN_ON_SIKOLA
             task.handIn == HandIn.ON_SIKOLA || !submitOn -> MainAction.HAND_IN_ON_SIKOLA
             else -> MainAction.SUBMIT

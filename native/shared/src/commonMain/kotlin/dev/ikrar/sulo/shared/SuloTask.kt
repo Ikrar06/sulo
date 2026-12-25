@@ -40,6 +40,8 @@ public data class SuloTask(
     val grade: String? = null,
     /** What the lecturer lets in, as the list of assignments tells it. Null: not known until the form is read. */
     val limits: FormRules? = null,
+    /** Saved on SIKOLA but not handed in yet, whether through Sulo or on SIKOLA itself. */
+    val draft: List<PickedFile> = emptyList(),
 ) {
     public val own: Boolean get() = handIn == HandIn.NOWHERE
 

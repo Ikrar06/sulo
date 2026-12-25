@@ -26,10 +26,11 @@ public class CalendarStore(
     private val academic: AcademicCalendar?,
     loose: List<LooseClass> = emptyList(),
     /** When NEOSIA's timetable was last read; null for everyone who has not connected it. */
-    private val scheduleReadAt: Long? = null,
+    scheduleReadAt: Long? = null,
     private val scope: CoroutineScope,
 ) {
     private var looseClasses = loose
+    private var scheduleReadAt = scheduleReadAt
     private var view = CalendarView.MONTH
     private var filter = CalendarFilter.ALL
 
@@ -124,6 +125,14 @@ public class CalendarStore(
         publish()
     }
 
+    /** NEOSIA's timetable goes; the courses forget theirs by themselves. */
+    internal fun forgetSchedule() {
+        looseClasses = emptyList()
+        scheduleReadAt = null
+        revision++
+        publish()
+    }
+
     private fun turn(months: Int) {
         if (months == 0) return
         val first = (shownMonth ?: firstOfMonth(today())).plus(months, DateTimeUnit.MONTH)
@@ -137,7 +146,7 @@ public class CalendarStore(
 
     private fun today() = localDate(clock.now(), zone)
 
-    private fun facts() = CalendarFacts(tasks.open(), classes(), academic, clock.now(), zone)
+    internal fun facts() = CalendarFacts(tasks.open(), classes(), academic, clock.now(), zone)
 
     private fun classes(): List<WeeklyClass> =
         courses.followed().flatMap { course ->
@@ -252,12 +261,13 @@ public class CalendarStore(
 
     public companion object {
         /** The trial's calendar around the real day: made-up dates, no request anywhere. */
-        public fun sample(tasks: TaskListStore, courses: CourseStore, clock: SuloClock): CalendarStore {
+        public fun sample(tasks: TaskListStore, courses: CourseStore, clock: SuloClock, start: SampleStart = SampleStart.FULL): CalendarStore {
             val zone = TimeZone.currentSystemDefault()
             val now = clock.now()
             return CalendarStore(
-                tasks, courses, clock, zone, sampleAcademic(localDate(now, zone)), sampleLoose(),
-                scheduleReadAt = now - 2 * 86_400, scope = MainScope(),
+                tasks, courses, clock, zone, sampleAcademic(localDate(now, zone), start),
+                if (start == SampleStart.UNCONNECTED || start == SampleStart.KRS) emptyList() else sampleLoose(),
+                scheduleReadAt = (now - 2 * 86_400).takeIf { start != SampleStart.UNCONNECTED }, scope = MainScope(),
             )
         }
     }

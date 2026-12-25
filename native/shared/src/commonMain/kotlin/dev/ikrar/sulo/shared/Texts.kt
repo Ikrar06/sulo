@@ -54,6 +54,8 @@ public object Texts {
 
     internal fun status(task: SuloTask): String = when {
         task.grade != null -> "Sudah dinilai"
+        // Also when it was ticked by hand: on SIKOLA it has not been handed in.
+        task.draft.isNotEmpty() -> "Masih draf"
         task.done -> "Selesai"
         // Unticked by hand after it was handed in: SIKOLA still has the file.
         task.handedInAt != null -> "Sudah terkumpul"
@@ -84,6 +86,7 @@ public object Texts {
 
     public fun main(action: MainAction): String = when (action) {
         MainAction.SUBMIT -> "Pilih file dan kumpulkan"
+        MainAction.FINISH -> "Kirim draf ini"
         MainAction.HAND_IN_ON_SIKOLA -> "Kumpulkan di SIKOLA"
         MainAction.OPEN_ON_SIKOLA -> OPEN_SIKOLA
         MainAction.ONLY_TICK -> ""
@@ -121,7 +124,10 @@ public object Texts {
     public const val ON_SIKOLA: String =
         "Tugas ini diisi langsung di SIKOLA."
     public const val SUBMIT_OFF: String = "Sementara ini, kumpulkan lewat SIKOLA, ya."
+    public const val REMINDERS_OFF: String = "Pengingat sedang mati"
+    public const val REMINDERS_OFF_HINT: String = "Nyalakan lagi di halaman Kamu"
     public const val HANDED_IN: String = "File yang kamu kumpulkan"
+    public const val DRAFT_FILES: String = "Masih draf di SIKOLA"
     public const val COMMENT: String = "Komentar dosen"
     public const val COMMENT_HINT: String = "Dibaca di halaman SIKOLA"
     public const val GRADE: String = "Nilaimu"

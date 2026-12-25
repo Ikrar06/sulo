@@ -2,26 +2,32 @@ package dev.ikrar.sulo.shared
 
 import kotlinx.datetime.TimeZone
 
-public enum class SubmitStage { CHECKING, CONFIRM, SENDING, PROBLEM }
+public enum class SubmitStage { CHECKING, CONFIRM, NAMING, SENDING, DRAFT, PROBLEM }
 
 /** What a line of the confirmation is about, which decides its icon and colour. */
-public enum class PointKind { TASK, ON_TIME, LATE, LIMITS, BESIDE, GRADED, NOTE }
+public enum class PointKind { TASK, ON_TIME, LATE, LIMITS, BESIDE, GRADED, LOCKS }
 
 /** One line of the confirmation; [strong] stands out between the other two. */
 public data class SubmitPoint(val kind: PointKind, val before: String, val strong: String = "", val after: String = "")
 
-/** What a button of the sheet does. Choosing a file and opening SIKOLA are the phone's own work, the rest the store's. */
-public enum class SubmitAsk { SEND, CHECK_AGAIN, DROP, PICK, OPEN_SIKOLA, CLOSE }
+/**
+ * What a button of the sheet does. Choosing a file, opening SIKOLA and taking over the typed name ([NAME]) are the
+ * phone's own work, the rest the store's.
+ */
+public enum class SubmitAsk { SEND, SAVE_DRAFT, FINISH, AGREE, CHECK_AGAIN, DROP, RENAME, NAME, BACK, PICK, OPEN_SIKOLA, CLOSE }
 
 public enum class ButtonLook { EMBER, SOFT, PLAIN }
 
-public data class SubmitButton(val label: String, val ask: SubmitAsk, val look: ButtonLook)
+public data class SubmitButton(val label: String, val ask: SubmitAsk, val look: ButtonLook, val enabled: Boolean = true)
 
 /** Where a file is while they are being sent one after another. */
 public enum class FileMark { NONE, SENDING, SENT }
 
-/** A file's line in the sheet. */
-public data class SheetFile(val file: TaskFile, val mark: FileMark, val canRemove: Boolean)
+/** A file's line in the sheet; [place] is its own among all that were chosen. */
+public data class SheetFile(val file: TaskFile, val mark: FileMark, val canRemove: Boolean, val canRename: Boolean, val place: Int)
+
+/** "Ganti nama": [text] is what the field starts with, [ending] stands behind it and stays. */
+public data class NameField(val text: String, val ending: String)
 
 /** The sheet over a task while files are on their way. */
 public data class SubmitSheet(
@@ -44,6 +50,11 @@ public data class SubmitSheet(
     val busy: String,
     val buttons: List<SubmitButton>,
     val link: String,
+    /** SIKOLA's own words with a box to tick; empty when it asks for nothing. */
+    val statement: String = "",
+    val agreed: Boolean = false,
+    /** Only in [SubmitStage.NAMING]. */
+    val naming: NameField? = null,
 ) {
     /** While a file is being saved the sheet stays: leaving would only hide what happens to it. */
     public val locked: Boolean get() = stage == SubmitStage.SENDING
@@ -72,19 +83,20 @@ public data class SubmitState(val sheet: SubmitSheet? = null, val receipt: Recei
 
 /** Grey lines where the confirmation's lines will come, about as long as those. */
 public object SubmitSkeleton {
-    public val points: List<List<Int>> = listOf(listOf(286, 118), listOf(268), listOf(290, 214), listOf(292, 280, 300, 96))
+    public val points: List<List<Int>> = listOf(listOf(286, 118), listOf(214), listOf(178))
 }
 
-internal fun pointsOf(task: SuloTask, rules: FormRules, now: Long): List<SubmitPoint> = listOfNotNull(
+/** [saved]: the files are on SIKOLA already, so its limits are behind them. */
+internal fun pointsOf(task: SuloTask, rules: FormRules, now: Long, saved: Boolean = false): List<SubmitPoint> = listOfNotNull(
     SubmitPoint(PointKind.TASK, "Masuk ke ", task.name, ", ${task.course}"),
     task.dueAt?.let {
         if (it < now) SubmitPoint(PointKind.LATE, SubmitTexts.LATE)
-        else SubmitPoint(PointKind.ON_TIME, "Tepat waktu, tenggatnya masih ${spanLabel(it - now)} lagi")
+        else SubmitPoint(PointKind.ON_TIME, "Tepat waktu, masih ${spanLabel(it - now)} lagi")
     },
-    SubmitPoint(PointKind.LIMITS, "Sesuai batas tugas ini, yaitu ${SubmitTexts.limits(rules)}"),
-    if (rules.fileCount > 0) SubmitPoint(PointKind.BESIDE, "Ditambahkan di samping ${rules.fileCount} file yang sudah ada") else null,
+    if (saved) null else SubmitPoint(PointKind.LIMITS, SubmitTexts.FITS),
+    if (rules.fileCount > 0 && !saved) SubmitPoint(PointKind.BESIDE, "Ditambahkan ke ${rules.fileCount} file yang sudah ada") else null,
     if (task.grade != null) SubmitPoint(PointKind.GRADED, SubmitTexts.GRADED) else null,
-    SubmitPoint(PointKind.NOTE, SubmitTexts.NOTE),
+    if (rules.drafts) SubmitPoint(PointKind.LOCKS, "Setelah dikirim, ", "tidak bisa diubah lagi") else null,
 )
 
 /** [bad]: how many files it is about; [others]: whether there are any it is not about. */
@@ -96,12 +108,16 @@ internal fun buttonsOf(problem: SubmitProblem, bad: Int, others: Boolean): List<
     // What is fine need not be chosen all over again.
     val otherFile = if (others) ember(SubmitTexts.without(bad), SubmitAsk.DROP) else ember(SubmitTexts.OTHER_FILE, SubmitAsk.PICK)
     return when (problem) {
-        SubmitProblem.UNREADABLE, SubmitProblem.EMPTY, SubmitProblem.BAD_NAME, SubmitProblem.TOO_BIG,
-        SubmitProblem.WRONG_TYPE, SubmitProblem.EXISTS, SubmitProblem.SAME_NAME -> listOf(otherFile, cancel)
+        SubmitProblem.UNREADABLE, SubmitProblem.EMPTY, SubmitProblem.TOO_BIG, SubmitProblem.WRONG_TYPE -> listOf(otherFile, cancel)
+        SubmitProblem.BAD_NAME, SubmitProblem.EXISTS, SubmitProblem.SAME_NAME ->
+            // With several, each is renamed from its own line.
+            if (bad == 1) listOf(ember(SubmitTexts.RENAME, SubmitAsk.RENAME), otherFile.copy(look = ButtonLook.SOFT), cancel)
+            else listOf(otherFile, cancel)
         SubmitProblem.OVER_SULO -> listOf(otherFile, toSikola, cancel)
         SubmitProblem.TOO_MANY -> listOf(cancel)
-        SubmitProblem.FULL, SubmitProblem.CLOSED, SubmitProblem.UNSUPPORTED -> listOf(toSikola, close)
+        SubmitProblem.FULL, SubmitProblem.CLOSED, SubmitProblem.HANDED_IN, SubmitProblem.UNSUPPORTED -> listOf(toSikola, close)
         SubmitProblem.NOT_SAVED -> listOf(ember(SubmitTexts.CHECK, SubmitAsk.OPEN_SIKOLA), close)
+        SubmitProblem.DRAFT -> listOf(ember(SubmitTexts.SEND_NOW, SubmitAsk.FINISH), cancel.copy(label = SubmitTexts.LATER))
         SubmitProblem.FAILED -> listOf(ember(SubmitTexts.TRY_AGAIN, SubmitAsk.CHECK_AGAIN), cancel)
         SubmitProblem.CUT_OFF -> listOf(
             ember(SubmitTexts.CHECK, SubmitAsk.OPEN_SIKOLA),
@@ -112,6 +128,15 @@ internal fun buttonsOf(problem: SubmitProblem, bad: Int, others: Boolean): List<
     }
 }
 
+/** The file's name, or how many there are and, when all of them are known, how large together. */
+internal fun filesTitle(files: List<PickedFile>): String = files.singleOrNull()?.name
+    ?: ("${files.size} file" + if (files.all { it.bytes != null }) ", ${sizeLabel(files.sumOf { it.bytes ?: 0 })}" else "")
+
+/** Its kind and size, or the names. */
+internal fun filesLine(files: List<PickedFile>): String =
+    files.singleOrNull()?.asTaskFile()?.let { file -> listOf(file.kind, file.size).filter { it.isNotEmpty() }.joinToString(", ") }
+        ?: SubmitTexts.names(files.map { it.name })
+
 internal fun receiptOf(task: SuloTask, files: List<PickedFile>, at: Long, others: List<SuloTask>, zone: TimeZone): Receipt {
     val due = task.dueAt
     val onTime = due != null && due >= at
@@ -119,8 +144,8 @@ internal fun receiptOf(task: SuloTask, files: List<PickedFile>, at: Long, others
     return Receipt(
         taskId = task.id,
         files = shown,
-        fileTitle = shown.singleOrNull()?.name ?: "${files.size} file, ${sizeLabel(files.sumOf { it.bytes ?: 0 })}",
-        fileLine = shown.singleOrNull()?.let(Texts::size) ?: SubmitTexts.names(files.map { it.name }),
+        fileTitle = filesTitle(files),
+        fileLine = filesLine(files),
         received = SubmitTexts.received(clockLabel(at, zone)),
         name = task.name,
         course = task.course,

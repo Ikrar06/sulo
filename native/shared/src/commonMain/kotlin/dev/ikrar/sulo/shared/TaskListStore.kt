@@ -30,6 +30,8 @@ public class TaskListStore(
     private val fetch: suspend () -> Unit = { delay(SAMPLE_FETCH_MS) },
     /** `write.submit.enabled` from Sulo's public data. Off unless it says otherwise. */
     private val submitOn: Boolean = false,
+    /** When SIKOLA was last read, for every page. */
+    private var readAt: Long? = null,
 ) {
     private var loaded: List<SuloTask>? = initial
     private val tasks: List<SuloTask> get() = loaded.orEmpty()
@@ -48,10 +50,14 @@ public class TaskListStore(
     private var notice = ""
     private var revision = 0
     private var made = 0
+    private var reminders = ReminderSettings()
+    internal var countdown = false
+        private set
 
     /** Just ticked: kept in its place for a moment, so the tick is seen before the row leaves. */
     private var lingering: Set<String> = emptySet()
     private var undoJob: Job? = null
+    private var refreshJob: Job? = null
 
     private val mutable = MutableStateFlow(build())
     public val state: StateFlow<TaskListState> = mutable.asStateFlow()
@@ -67,6 +73,37 @@ public class TaskListStore(
 
     public fun load(tasks: List<SuloTask>) {
         loaded = tasks
+        readAt = clock.now()
+        publish()
+    }
+
+    /** The clock has moved on. */
+    public fun look(): Unit = publish()
+
+    internal fun follow(settings: Settings) {
+        if (settings.reminders == reminders && settings.countdown == countdown) return
+        reminders = settings.reminders
+        countdown = settings.countdown
+        revision++
+        publish()
+    }
+
+    /** The student left: nothing of theirs stays, their own tasks and notes neither. */
+    internal fun forget() {
+        undoJob?.cancel()
+        refreshJob?.cancel()
+        refreshing = false
+        loaded = emptyList()
+        courseNames = emptyMap()
+        hiddenCourses = emptySet()
+        filter = TaskFilter.ALL
+        searching = false
+        query = ""
+        undoId = null
+        notice = ""
+        readAt = null
+        lingering = emptySet()
+        revision++
         publish()
     }
 
@@ -83,6 +120,8 @@ public class TaskListStore(
 
     /** What the calendar may put on a day. */
     internal fun open(): List<SuloTask> = visible.filter { !it.done }
+
+    internal fun all(): List<SuloTask> = visible
 
     internal fun isLoading(): Boolean = loaded == null
 
@@ -134,9 +173,10 @@ public class TaskListStore(
         if (refreshing) return
         refreshing = true
         publish()
-        scope.launch {
+        refreshJob = scope.launch {
             try {
                 fetch()
+                readAt = clock.now()
             } finally {
                 refreshing = false
                 publish()
@@ -144,7 +184,7 @@ public class TaskListStore(
         }
     }
 
-    public fun detail(id: String): TaskDetail? = task(id)?.let { detailOf(named(it), clock.now(), zone, submitOn) }
+    public fun detail(id: String): TaskDetail? = task(id)?.let { detailOf(named(it), clock.now(), zone, submitOn, reminders) }
 
     public fun toggleStep(id: String, stepId: String): Unit = edit(id) { it.withStepToggled(stepId) }
 
@@ -162,7 +202,7 @@ public class TaskListStore(
         edit(id) { it.copy(personalDueAt = at, snoozedUntil = null) }
 
     public fun snoozeOptions(id: String): List<SnoozeOption> =
-        task(id)?.due?.let { snoozeOptions(it, clock.now(), zone) }.orEmpty()
+        task(id)?.due?.let { snoozeOptions(it, clock.now(), zone, reminders) }.orEmpty()
 
     /** "Tenggatnya hari ini, 20.40. Kapan Sulo perlu mengingatkanmu lagi?" */
     public fun snoozeQuestion(id: String): String =
@@ -203,6 +243,8 @@ public class TaskListStore(
         say(Texts.REMOVED, undo = null)
     }
 
+    internal val takesFiles: Boolean get() = submitOn
+
     internal fun canSubmit(id: String): Boolean = submitOn && task(id)?.handIn == HandIn.UPLOAD
 
     internal fun find(id: String): SuloTask? = task(id)?.let(::named)
@@ -212,8 +254,11 @@ public class TaskListStore(
     /** SIKOLA has the files, so the task is finished and its reminders stop. */
     internal fun handedIn(id: String, files: List<TaskFile>, at: Long) {
         if (undoId == id) undoId = null
-        edit(id) { it.copy(done = true, handedInAt = at, handedInFiles = files, snoozedUntil = null) }
+        edit(id) { it.copy(done = true, handedInAt = at, handedInFiles = files, draft = emptyList(), snoozedUntil = null) }
     }
+
+    /** The files are there but not handed in, so the task stays open and its reminders go on. */
+    internal fun drafted(id: String, files: List<PickedFile>): Unit = edit(id) { it.copy(draft = files) }
 
     private fun task(id: String) = tasks.firstOrNull { it.id == id }
 
@@ -262,6 +307,7 @@ public class TaskListStore(
             searching = searching,
             query = query,
             refreshing = refreshing,
+            updated = updatedLabel(readAt, now),
             canUndo = undoId != null,
             notice = notice,
             revision = revision,
@@ -316,7 +362,7 @@ public class TaskListStore(
         id = task.id,
         name = task.name,
         course = task.course,
-        due = if (task.done) doneLabel(task.due, now, zone) else dueLabel(task.due, now, zone),
+        due = if (task.done) doneLabel(task.due, now, zone) else dueLabel(task.due, now, zone, countdown),
         urgency = urgencyOf(group),
         done = task.done,
     )
@@ -331,13 +377,14 @@ public class TaskListStore(
             val zone = TimeZone.currentSystemDefault()
             val all = sampleTasks(clock.now(), zone)
             val tasks = when (start) {
-                SampleStart.FULL, SampleStart.IN_CLASS -> all
                 SampleStart.LOADING, SampleStart.ARRIVING -> null
                 SampleStart.NONE_YET -> emptyList()
                 SampleStart.ALL_CLEAR -> all.map { it.copy(done = true) }
+                SampleStart.LONG -> all.map { it.farTooLong() }
+                else -> all
             }
             val scope = MainScope()
-            val store = TaskListStore(clock, zone, tasks, scope, submitOn = true)
+            val store = TaskListStore(clock, zone, tasks, scope, submitOn = true, readAt = (clock.now() - 5 * 60).takeIf { tasks != null })
             if (start == SampleStart.ARRIVING) {
                 scope.launch {
                     delay(SAMPLE_ARRIVES_MS)

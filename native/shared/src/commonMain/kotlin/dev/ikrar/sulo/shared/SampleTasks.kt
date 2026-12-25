@@ -27,6 +27,22 @@ public enum class SampleStart(internal val word: String) {
 
     /** Everything, with today's class running right now. */
     IN_CLASS("kelas"),
+
+    /** For Hari ini: a day without a class, a holiday, NEOSIA not connected, and the weeks of KRS. */
+    FREE("bebas"),
+    HOLIDAY("libur"),
+    UNCONNECTED("tanpa-neosia"),
+    KRS("krs"),
+
+    /** Every name far too long, to see where each one is cut. */
+    LONG("panjang"),
+
+    /** For Studi: someone near the end of their studies. */
+    TEN("sepuluh"),
+
+    /** For Kamu: SIPAKAMASE asks to sign in again; and a phone that lets no notice and no check through. */
+    ENDED("habis"),
+    HELD("ditahan"),
     ;
 
     public companion object {
@@ -34,6 +50,30 @@ public enum class SampleStart(internal val word: String) {
         public fun of(word: String?): SampleStart = entries.firstOrNull { it.word == word } ?: FULL
     }
 }
+
+private const val MUCH = " untuk kelas gabungan Teknik Sipil dan Perencanaan semester genap bagian kedua"
+
+/** The same name, far too long; a file keeps its ending. */
+internal fun String.farTooLong(): String {
+    val ending = endingOf(this)
+    return if (ending.isEmpty()) this + MUCH else dropLast(ending.length) + MUCH.replace(' ', '-') + ending
+}
+
+internal fun SuloTask.farTooLong(): SuloTask = copy(
+    name = name.farTooLong(),
+    course = if (course == Texts.OWN_COURSE) course else course.farTooLong(),
+    file = file?.let { it.copy(name = it.name.farTooLong()) },
+    handedInFiles = handedInFiles.map { it.copy(name = it.name.farTooLong()) },
+    draft = draft.map { it.copy(name = it.name.farTooLong()) },
+)
+
+internal fun Course.farTooLong(): Course = copy(
+    name = name.farTooLong(),
+    lecturer = if (lecturer.isEmpty()) "" else "$lecturer, bersama Dr. Contoh Tiga dan Dr. Contoh Empat",
+    slots = slots.map { it.copy(room = "${it.room} Gedung Kuliah Bersama Contoh lantai tiga") },
+    materials = materials?.map { week -> week.copy(materials = week.materials.map { it.copy(name = it.name.farTooLong()) }) },
+    grades = grades?.let { book -> book.copy(items = book.items.map { it.copy(name = it.name.farTooLong()) }) },
+)
 
 internal const val SAMPLE_ARRIVES_MS = 1_600L
 
@@ -52,7 +92,9 @@ internal fun sampleTasks(now: Long, zone: TimeZone): List<SuloTask> {
             steps = listOf(TaskStep("1", "Olah data debit", done = true), TaskStep("2", "Buat grafik"), TaskStep("3", "Tulis analisis galat"))),
         SuloTask("d", "Kuis pekan 5", "Perencanaan Wilayah", day(1, 23, 59), instructions = INSTRUCTIONS),
         SuloTask("e", "Peta tata guna lahan", "Perencanaan Wilayah", day(2, 17), instructions = INSTRUCTIONS),
-        SuloTask("f", "Laporan survei topografi", "Praktikum Lapangan", day(4, 16), instructions = INSTRUCTIONS),
+        SuloTask("f", "Laporan survei topografi", "Praktikum Lapangan", day(4, 16), instructions = INSTRUCTIONS,
+            // Made on SIKOLA itself, not through Sulo.
+            draft = listOf(PickedFile("survei-topografi.pdf", 1_992_294))),
         SuloTask("g", "Presentasi kelompok", Texts.OWN_COURSE, day(6, 9), handIn = HandIn.NOWHERE),
         SuloTask("h", "Ringkasan jurnal", "Hidrologi Terapan", null, instructions = INSTRUCTIONS, handIn = HandIn.ON_SIKOLA),
         SuloTask("i", "Logbook pekan 2", "Praktikum Lapangan", now - 7 * 86_400, done = true, handedInAt = now - 8 * 86_400,

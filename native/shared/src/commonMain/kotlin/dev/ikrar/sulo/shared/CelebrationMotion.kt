@@ -97,7 +97,7 @@ public object CelebrationMotion {
     public fun home(ms: Double): Double = easeOut(part(ms, TICKET_MS, 240.0))
 
     /** Down and back through its place, smaller each time; about 1 at the first turn. */
-    private fun give(ms: Double): Double {
+    internal fun give(ms: Double): Double {
         val t = ms / 1_000
         return if (t <= 0) 0.0 else 1.75 * exp(-7 * t) * sin(2 * PI * 3 * t)
     }
