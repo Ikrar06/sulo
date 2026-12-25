@@ -61,7 +61,7 @@ class YouCalls(val model: TrialModel, val wide: Boolean, val ask: (YouSheet) -> 
     /** The card's button of an account: SIKOLA is read right here, the others need their own page. */
     fun press(row: AccountRow) = when {
         row.status == AccountStatus.CONNECTED && row.account == Account.SIKOLA -> store.refresh()
-        else -> missing("Halaman masuk ${row.account.title}")
+        else -> model.entry.openSignIn(row.account)
     }
 }
 

@@ -1,0 +1,22 @@
+<resources>
+    <!-- Sulo stands where the opening goes on with it. -->
+    <style name="Theme.SuloCoba" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@drawable/opening</item>
+        <item name="android:windowSplashScreenBackground">@color/opening</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/opening_icon</item>
+    </style>
+    <style name="Theme.SuloCoba.Morning">
+        <item name="android:windowSplashScreenBackground">@color/opening_morning</item>
+    </style>
+    <style name="Theme.SuloCoba.Noon">
+        <item name="android:windowSplashScreenBackground">@color/opening_noon</item>
+    </style>
+    <style name="Theme.SuloCoba.Afternoon">
+        <item name="android:windowSplashScreenBackground">@color/opening_afternoon</item>
+    </style>
+    <style name="Theme.SuloCoba.Night">
+        <item name="android:windowSplashScreenBackground">@color/opening_night</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

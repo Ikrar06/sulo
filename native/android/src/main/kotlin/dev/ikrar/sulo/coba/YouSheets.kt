@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -66,7 +67,7 @@ fun YouSheetOf(sheet: YouSheet, calls: YouCalls, onClose: () -> Unit) {
         YouSheet.PROFILE -> ProfileSheet(state, store, wide, onClose)
         YouSheet.TEXT_SIZE -> TextSizeSheet(state, store, wide, onClose)
         YouSheet.WATCH -> SuloSheet(YouTexts.WATCH, wide, onClose) { leave ->
-            Points(YouTexts.watchPoints(dev.ikrar.sulo.shared.PhoneKind.ANDROID))
+            Points(YouTexts.watchPoints(thisPhone()))
             EmberButton(YouTexts.GOT_IT, Modifier.padding(top = 20.dp, bottom = 14.dp).fillMaxWidth()) { leave {} }
         }
         YouSheet.KINDS -> NewsNoticesSheet(calls.model.news.state.collectAsState().value, calls.model.news, wide, onClose)
@@ -152,7 +153,7 @@ private fun ProfileSheet(state: YouState, store: YouStore, wide: Boolean, onClos
 }
 
 @Composable
-private fun LineField(text: String, label: String, example: String, keyboard: KeyboardOptions, onChange: (String) -> Unit) {
+fun LineField(text: String, label: String, example: String, keyboard: KeyboardOptions, onChange: (String) -> Unit) {
     BasicTextField(
         text,
         onChange,
@@ -170,17 +171,23 @@ private fun LineField(text: String, label: String, example: String, keyboard: Ke
     )
 }
 
+/** A sample, and the four sizes under it. */
+@Composable
+fun TextSizeChoice(state: YouState, store: YouStore, ground: Color) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(ground).padding(16.dp)) {
+        Text(YouTexts.SAMPLE_TITLE, style = Type.row, color = colors.text)
+        Text(YouTexts.SAMPLE_LINE, style = Type.caption, color = colors.muted)
+    }
+    Column(Modifier.padding(top = 10.dp).selectableGroup()) {
+        TextSize.entries.forEach { size -> RadioLine(size.label, YouTexts.sizeHint(size), size == state.settings.textSize) { store.textSize(size) } }
+    }
+}
+
 /** Every tap counts at once: the words above, this sheet and the page behind it show what it does. */
 @Composable
 private fun TextSizeSheet(state: YouState, store: YouStore, wide: Boolean, onClose: () -> Unit) {
     SuloSheet(YouTexts.TEXT_SIZE, wide, onClose) { leave ->
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(colors.sheetCard).padding(16.dp)) {
-            Text(YouTexts.SAMPLE_TITLE, style = Type.row, color = colors.text)
-            Text(YouTexts.SAMPLE_LINE, style = Type.caption, color = colors.muted)
-        }
-        Column(Modifier.padding(top = 10.dp).selectableGroup()) {
-            TextSize.entries.forEach { size -> RadioLine(size.label, YouTexts.sizeHint(size), size == state.settings.textSize) { store.textSize(size) } }
-        }
+        TextSizeChoice(state, store, colors.sheetCard)
         SoftButton(YouTexts.DONE, Modifier.padding(top = 12.dp).fillMaxWidth(), ground = colors.sheetCard) { leave {} }
     }
 }

@@ -18,7 +18,6 @@ import dev.ikrar.sulo.shared.AccountStatus
 import dev.ikrar.sulo.shared.CampusGroup
 import dev.ikrar.sulo.shared.MotionChoice
 import dev.ikrar.sulo.shared.LockWay
-import dev.ikrar.sulo.shared.PhoneKind
 import dev.ikrar.sulo.shared.YouState
 import dev.ikrar.sulo.shared.YouTexts
 
@@ -60,7 +59,7 @@ fun YouPageOf(page: YouPage, calls: YouCalls) {
 fun HeldCard(onClose: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     StatusCard(
-        YouTexts.heldTitle(PhoneKind.ANDROID), YouTexts.HELD_LINE, YouTexts.heldButton(PhoneKind.ANDROID), ember = false, modifier,
+        YouTexts.heldTitle(thisPhone()), YouTexts.HELD_LINE, YouTexts.heldButton(thisPhone()), ember = false, modifier,
         colors.lateGround, colors.lateInk, colors.lateInk, onClose, context::openAppSettings,
     )
 }
@@ -98,7 +97,7 @@ private fun Reminders(state: YouState, calls: YouCalls) {
 @Composable
 private fun Lock(state: YouState, calls: YouCalls) {
     val store = calls.store
-    SwitchLine(YouTexts.APP_LOCK, YouTexts.lockLine(LockWay.ANDROID), state.settings.lock) { calls.missing(YouTexts.APP_LOCK) }
+    SwitchLine(YouTexts.APP_LOCK, YouTexts.lockLine(LockWay.ANDROID), state.settings.lock, onChange = rememberLockSwitch(store))
     SwitchLine(YouTexts.SHOW_GRADES, YouTexts.SHOW_GRADES_LINE, state.settings.showsGrades, onChange = store::showGrades)
     SwitchLine(YouTexts.PRIVACY_MODE, YouTexts.PRIVACY_MODE_LINE, state.settings.privacy, onChange = store::privacy)
     YouSection(YouTexts.DATA_HERE)
@@ -187,7 +186,7 @@ private fun About(calls: YouCalls) {
 }
 
 @Composable
-private fun Privacy() {
+fun Privacy() {
     Points(YouTexts.privacyPoints, Modifier.padding(top = 4.dp))
     YouTexts.privacyParts.forEach { (title, text) ->
         YouSection(title)

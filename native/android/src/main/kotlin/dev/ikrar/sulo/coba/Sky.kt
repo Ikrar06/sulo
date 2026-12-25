@@ -56,6 +56,9 @@ class SkyCovers {
     }
 }
 
+/** What lies over the pages says how the phone's own clock stands on it: true in light letters. Null: the pages decide. */
+val LocalInk = staticCompositionLocalOf<() -> Boolean?> { { null } }
+
 val LocalCovers = staticCompositionLocalOf { SkyCovers() }
 
 private const val MINUTE = 60_000L
@@ -88,7 +91,7 @@ fun UnderOneSky(clock: SuloClock, content: @Composable () -> Unit) {
 @Composable
 fun StatusBarInk(onSky: Boolean, onCamera: Boolean = false) {
     val window = LocalActivity.current?.window ?: return
-    val light = onCamera || isDark() || (onSky && LocalMood.current.dark)
+    val light = LocalInk.current() ?: (onCamera || isDark() || (onSky && LocalMood.current.dark))
     SideEffect { WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = !light }
 }
 

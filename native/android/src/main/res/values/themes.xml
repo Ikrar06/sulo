@@ -1,7 +1,15 @@
 <resources>
     <color name="page">#FFFFFF</color>
+    <!-- What Sulo opens on, so that the phone's own start and the first frame are one. -->
+    <color name="opening">#BCDCFB</color>
+    <!-- The same for each sky, see OpeningHour. -->
+    <color name="opening_morning">#C0DDFC</color>
+    <color name="opening_noon">#9BCBFC</color>
+    <color name="opening_afternoon">#E4C6D8</color>
+    <color name="opening_night">#1A2A67</color>
     <color name="icon_ground">#EAF3FF</color>
     <style name="Theme.SuloCoba" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/page</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@drawable/opening</item>
     </style>
 </resources>

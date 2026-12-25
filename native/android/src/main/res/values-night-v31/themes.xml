@@ -1,0 +1,8 @@
+<resources>
+    <!-- Sulo stands where the opening goes on with it. -->
+    <style name="Theme.SuloCoba" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/opening</item>
+        <item name="android:windowSplashScreenBackground">@color/opening</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/opening_icon</item>
+    </style>
+</resources>

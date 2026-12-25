@@ -38,7 +38,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.ikrar.sulo.shared.HelpEntry
 import dev.ikrar.sulo.shared.HelpTexts
-import dev.ikrar.sulo.shared.PhoneKind
 import dev.ikrar.sulo.shared.YouTexts
 
 /** Questions with short answers, one open at a time. */
@@ -47,7 +46,8 @@ fun HelpPage(calls: YouCalls) {
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
     var open by rememberSaveable { mutableStateOf("") }
-    val groups = remember(query) { HelpTexts.find(query, PhoneKind.ANDROID) }
+    val phone = thisPhone()
+    val groups = remember(query, phone) { HelpTexts.find(query, phone) }
     HelpSearch(query) { query = it }
     if (groups.isEmpty()) {
         YouSection(HelpTexts.NO_MATCH)

@@ -202,7 +202,7 @@ data class Way(val sky: Int, val deck: Int, val start: Int)
 
 class WayPictures(val way: Way, val sky: ImageBitmap, val deck: ImageBitmap, val start: ImageBitmap)
 
-private fun load(resources: Resources, way: Way): WayPictures {
+fun load(resources: Resources, way: Way): WayPictures {
     fun picture(id: Int) = ImageBitmap.imageResource(resources, id)
     return WayPictures(way, picture(way.sky), picture(way.deck), picture(way.start))
 }
@@ -256,7 +256,7 @@ fun SkyClimb(way: Way, now: () -> Double, shown: () -> Double, glints: Boolean) 
 }
 
 /** The highest picture fills the screen with its middle once it has come down; the others hang on under its foot. */
-private fun DrawScope.climb(sky: ImageBitmap, under: List<ImageBitmap>, tops: List<Double>) {
+fun DrawScope.climb(sky: ImageBitmap, under: List<ImageBitmap>, tops: List<Double>) {
     val fit = maxOf(size.width / sky.width, size.height / sky.height)
     val wide = sky.width * fit
     val tall = sky.height * fit

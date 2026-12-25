@@ -12,12 +12,14 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.compose.ui.unit.Density
 import androidx.lifecycle.Lifecycle
 import dev.ikrar.sulo.shared.MotionChoice
+import dev.ikrar.sulo.shared.PhoneKind
 import dev.ikrar.sulo.shared.Settings
 import dev.ikrar.sulo.shared.ThemeChoice
 import kotlin.math.roundToInt
@@ -26,6 +28,12 @@ import kotlin.math.roundToInt
 val LocalSettings = compositionLocalOf { Settings() }
 
 private val LocalDark = compositionLocalOf<Boolean?> { null }
+
+/** What the texts call this device. An open foldable is as wide as a tablet, so both go by the same word. */
+@Composable
+fun thisPhone(): PhoneKind = if (LocalConfiguration.current.smallestScreenWidthDp >= WIDE_DP) PhoneKind.ANDROID_WIDE else PhoneKind.ANDROID
+
+private const val WIDE_DP = 600
 
 /** By Sulo's own setting first, then by the phone's. */
 @Composable

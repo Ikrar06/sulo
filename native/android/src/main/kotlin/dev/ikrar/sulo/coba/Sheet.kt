@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.Dialog
@@ -136,5 +137,5 @@ fun PlainButton(label: String, modifier: Modifier = Modifier, color: Color = col
     Box(
         modifier.fillMaxWidth().clip(CircleShape).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, style = Type.button, color = color) }
+    ) { Text(label, style = Type.button, color = color, textAlign = TextAlign.Center) }
 }

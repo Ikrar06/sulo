@@ -1,8 +1,10 @@
 package dev.ikrar.sulo.coba
 
 import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -13,6 +15,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -29,13 +32,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -44,10 +51,14 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import dev.ikrar.sulo.shared.CourseTab
 import dev.ikrar.sulo.shared.CoursesShow
+import dev.ikrar.sulo.shared.EntryStep
 import dev.ikrar.sulo.shared.ListShows
+import dev.ikrar.sulo.shared.LockShows
 import dev.ikrar.sulo.shared.NewsRow
 import dev.ikrar.sulo.shared.NewsShow
 import dev.ikrar.sulo.shared.Receipt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** From this width on, list and detail sit side by side (tablets, open foldables). */
 private val TwoPanels = 840.dp
@@ -57,8 +68,59 @@ private const val LEAVE_MS = 220
 @Composable
 fun TrialApp(model: TrialModel) {
     val flight = remember { Flight() }
-    CompositionLocalProvider(LocalFlight provides flight) { UnderOneSky(model.clock) { Everything(model) } }
+    CompositionLocalProvider(LocalFlight provides flight) { UnderOneSky(model.clock) { Layers(model) } }
 }
+
+/** From back to front: the way in or Sulo itself, an official page, the lock, and the opening over all of it. */
+@Composable
+private fun Layers(model: TrialModel) {
+    val entry by model.entry.state.collectAsState()
+    val lock by model.lock.state.collectAsState()
+    val settings = LocalSettings.current
+    val film = model.opening
+    val dark = isDark()
+    val phoneDark = isSystemInDarkTheme()
+    val mood = LocalMood.current
+    val locked = lock.shows != LockShows.OPEN
+    val official = entry.signIn != null
+    WatchesLock(model.lock, settings.lock)
+    val ink = remember(film, locked, official, dark, mood, phoneDark) {
+        { if (film.covers) phoneDark || film.beganDark else if (locked) dark || mood.dark else if (official) dark else null }
+    }
+    val window = LocalActivity.current?.window
+    LaunchedEffect(film.over) { if (film.over) window?.setBackgroundDrawableResource(R.color.page) }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= TwoPanels
+        val ready = rememberSkyAhead(wide, needed = !entry.open)
+        // Nothing under the lock may be read out either.
+        Box(if (locked || official) Modifier.clearAndSetSemantics {} else Modifier) {
+            CompositionLocalProvider(LocalInk provides ink) {
+                Crossfade(entry.open, animationSpec = tween(OPEN_MS), label = "open") { open -> if (open) Everything(model) else EntryScreen(model, wide, ready) }
+            }
+        }
+        Box(if (locked) Modifier.clearAndSetSemantics {} else Modifier) { SignIn(model, entry, wide) }
+        val turnOn = rememberLockSwitch(model.you)
+        if (model.offersLock && entry.open && !locked && film.over) LockOffer(wide, { turnOn(true) }) { model.offersLock = false }
+        LockScreen(model.lock, wide, asks = film.over, onLeave = model::leaveSulo)
+        Opening(film, wide, ready = ready || film.film.brief) { if (entry.step == EntryStep.OPENING) model.entry.next() }
+    }
+}
+
+/** The three large pictures of the way up are read before Sulo hops, not while it is in the air. */
+@Composable
+private fun rememberSkyAhead(wide: Boolean, needed: Boolean): Boolean {
+    val flight = LocalFlight.current
+    val resources = LocalResources.current
+    val mood = LocalMood.current
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(needed) {
+        if (needed) flight.pictures = withContext(Dispatchers.Default) { load(resources, wayOf(mood, wide)) }
+        ready = needed
+    }
+    return ready
+}
+
+private const val OPEN_MS = 320
 
 @Composable
 private fun Everything(model: TrialModel) {

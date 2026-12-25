@@ -31,9 +31,9 @@ class StageSound(context: Context, files: Map<String, Int>) {
     /** The student may want none of them. */
     var on = true
 
-    fun play(file: String) {
+    fun play(file: String, volume: Float = 1f) {
         if (!on || audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-        val stream = pool.play(sounds.getValue(file), 1f, 1f, 1, 0, 1f)
+        val stream = pool.play(sounds.getValue(file), volume, volume, 1, 0, 1f)
         if (stream != 0) playing += stream
     }
 
@@ -53,6 +53,8 @@ fun rememberSound(files: Map<String, Int>): StageSound {
     DisposableEffect(sound) { onDispose(sound::release) }
     return sound
 }
+
+val ReadySounds = mapOf(CelebrationCue.LAND.file to R.raw.sent_land)
 
 val SentSounds = CelebrationCue.entries.associate {
     it.file to when (it) {

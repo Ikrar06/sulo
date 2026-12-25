@@ -1,6 +1,10 @@
 <resources>
+    <color name="opening">#26396F</color>
+    <color name="opening_morning">#495D89</color>
+    <color name="opening_noon">#2C62A4</color>
+    <color name="opening_afternoon">#734672</color>
     <color name="page">#101B33</color>
     <style name="Theme.SuloCoba" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/page</item>
+        <item name="android:windowBackground">@drawable/opening</item>
     </style>
 </resources>

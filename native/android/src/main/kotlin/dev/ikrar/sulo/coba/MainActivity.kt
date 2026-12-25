@@ -3,11 +3,13 @@ package dev.ikrar.sulo.coba
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -16,16 +18,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import dev.ikrar.sulo.shared.OpeningFilm
 import dev.ikrar.sulo.shared.PhoneKind
 import dev.ikrar.sulo.shared.SuloStores
 import dev.ikrar.sulo.shared.TextSize
 import dev.ikrar.sulo.shared.YouStore
 import androidx.compose.runtime.collectAsState
+import dev.ikrar.sulo.shared.Account
 import dev.ikrar.sulo.shared.CalendarStore
 import dev.ikrar.sulo.shared.CalendarView
 import dev.ikrar.sulo.shared.CourseStore
 import dev.ikrar.sulo.shared.CourseTab
+import dev.ikrar.sulo.shared.EntryStep
+import dev.ikrar.sulo.shared.EntryStore
 import dev.ikrar.sulo.shared.GradeCover
+import dev.ikrar.sulo.shared.LockStore
 import dev.ikrar.sulo.shared.NewsStore
 import dev.ikrar.sulo.shared.SampleClock
 import dev.ikrar.sulo.shared.SampleScan
@@ -66,7 +73,7 @@ data object YouPlace
 data class YouPagePlace(val page: YouPage)
 
 /** Outlives a rotation or a fold, so the place and the list stay as they were. */
-class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: String?, look: SampleScan) : ViewModel() {
+class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: String?, look: SampleScan, entryAt: EntryStep?, started: OpeningHour?) : ViewModel() {
     val clock = SampleClock.of(moment) { System.currentTimeMillis() / 1_000 }
     val store = TaskListStore.sample(clock, start)
     val submit = SubmitStore.sample(store, clock, play)
@@ -77,7 +84,16 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     private val cover = GradeCover()
     val today = TodayStore.sample(store, courses, calendar, news, clock, start, cover)
     val study = StudyStore.sample(clock, start, cover)
-    val you = YouStore.sample(SuloStores(store, courses, calendar, news, today, study, cover, submit, share), PhoneKind.ANDROID, clock, start)
+    private val stores = SuloStores(store, courses, calendar, news, today, study, cover, submit, share)
+    val you = YouStore.sample(stores, PhoneKind.ANDROID, clock, start)
+    val entry = EntryStore.sample(stores, you, clock, start, entryAt)
+    val lock = LockStore(you, clock)
+
+    /** The whole film only at the very first start; after that the short one. */
+    val opening = OpeningClock(OpeningFilm(brief = entry.state.value.step != EntryStep.OPENING), started)
+
+    /** "Mau kunci Sulo juga?" waits for the pages. */
+    var offersLock by mutableStateOf(false)
     val scan = ScanStore.sample(courses, calendar, clock, look, slowness = 1)
     var tab by mutableStateOf(firstTab)
     val places = mutableStateListOf<Any>(ListPlace)
@@ -123,6 +139,11 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
         you.signOut()
         switchTo(Tab.TODAY)
         chosenNews = null
+    }
+
+    fun signedIn(account: Account, sameStudent: Boolean) {
+        entry.signedIn(EntryStore.SAMPLE_NAME, sameStudent)
+        if (account == Account.NEOSIA && !you.state.value.settings.lock) offersLock = true
     }
 
     fun closeNews() {
@@ -227,7 +248,7 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
 }
 
 class MainActivity : ComponentActivity() {
-    /** `adb shell am start -n dev.ikrar.sulo.coba/.MainActivity --es keadaan kosong` opens an empty list, `--es kiriman putus` loses a file on its way, `--es tempat tugas`, `kalender`, `kuliah`, `studi`, `simulasi` or `kabar` starts there, `--es teks kecil` starts with small letters, `--es jam 2026-11-16T13:48` starts at that moment, `--es pindai tercatat` lets the camera find a made-up code, and so on. */
+    /** `adb shell am start -n dev.ikrar.sulo.coba/.MainActivity --es keadaan kosong` opens an empty list, `--es kiriman putus` loses a file on its way, `--es tempat tugas`, `kalender`, `kuliah`, `studi`, `simulasi` or `kabar` starts there, `--es teks kecil` starts with small letters, `--es jam 2026-11-16T13:48` starts at that moment, `--es pindai tercatat` lets the camera find a made-up code, `--es keadaan baru` starts as on a new phone, `--es tempat masuk-courses` at that step, `--es kunci nyala` with the lock on, and so on. */
     private val model: TrialModel by viewModels {
         viewModelFactory {
             initializer {
@@ -237,8 +258,12 @@ class MainActivity : ComponentActivity() {
                     "tugas" -> Tab.TASKS
                     else -> Tab.TODAY
                 }
-                TrialModel(SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai"))).apply {
+                TrialModel(SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai")), EntryStep.entries.firstOrNull { "masuk-${it.name.lowercase()}" == intent.getStringExtra("tempat") }, OpeningHour.started(applicationContext)).apply {
                     TextSize.entries.firstOrNull { it.label.lowercase().replace(' ', '-') == intent.getStringExtra("teks") }?.let(you::textSize)
+                    if (intent.getStringExtra("kunci") == "nyala") {
+                        you.lock(true)
+                        lock.ask()
+                    }
                     when (intent.getStringExtra("tempat")) {
                         "kabar" -> openNews()
                         "kamu" -> openYou()
@@ -267,11 +292,21 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // The opening begins with the very picture the phone shows. Android would fade its own out first, and Sulo with it.
+        if (Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { it.remove() }
+        val phoneLock = PhoneLock(this)
+        // The dark of the start belongs to the opening alone.
+        if (model.opening.over) window.setBackgroundDrawableResource(R.color.page)
         // A page that is drawn again, after a rotation or a rest, has had them already.
         if (savedInstanceState == null && intent.isShare) model.receive(applicationContext, intent)
         setContent(window.decorView.ownMotion(lifecycle) { model.you.state.value.settings.motion }) {
-            Look(model.you.state.collectAsState().value.settings) { TrialApp(model) }
+            Look(model.you.state.collectAsState().value.settings) { CompositionLocalProvider(LocalPhoneLock provides phoneLock) { TrialApp(model) } }
         }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        OpeningHour.left(this, model.clock.now())
     }
 
     /** Shared while Sulo was open already. */
