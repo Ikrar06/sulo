@@ -20,7 +20,9 @@ final class NewsModel {
     }
 
     func open(_ id: String) { store.open(id: id) }
+    func markRead(_ id: String) { store.markRead(id: id) }
     func markAll() { store.markAll() }
+    func undo() { store.undo() }
     func filter(_ category: NewsCategory?, _ course: String?) { store.filter(category: category, courseId: course) }
     func notify(_ category: NewsCategory, _ on: Bool) { store.notify(category: category, on: on) }
 

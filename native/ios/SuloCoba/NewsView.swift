@@ -117,15 +117,22 @@ private struct NewsSpace: View {
     }
 
     private var list: some View {
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(model.state.sections.enumerated()), id: \.element.title) { i, section in
-                    NewsHeading(title: section.title, edge: edge, first: i == 0, onMarkAll: i == 0 && model.state.unread ? { model.markAll() } : nil)
-                    ForEach(section.rows, id: \.id) { row in NewsLine(row: row, edge: edge, chosen: row.id == chosen) { onOpen(row) } }
+        List {
+            ForEach(Array(model.state.sections.enumerated()), id: \.element.title) { i, section in
+                NewsHeading(title: section.title, edge: edge, first: i == 0, onMarkAll: i == 0 && model.state.unread ? { model.markAll() } : nil)
+                    .plainRow()
+                ForEach(section.rows, id: \.id) { row in
+                    NewsLine(row: row, edge: edge, chosen: row.id == chosen) { onOpen(row) }
+                        .plainRow()
+                        .swipeToRead(row.unread) { model.markRead(row.id) }
                 }
             }
-            .padding(.bottom, 24)
         }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .contentMargins(.bottom, 24, for: .scrollContent)
+        .environment(\.defaultMinListRowHeight, 1)
         .refreshable { await model.refresh() }
+        .overlay(alignment: .bottom) { NewsNotice(model: model).padding(.horizontal, edge).padding(.bottom, 14) }
     }
 }

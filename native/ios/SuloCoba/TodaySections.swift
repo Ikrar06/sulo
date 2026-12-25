@@ -75,9 +75,25 @@ struct TodaySections: View {
     private var news: some View {
         VStack(alignment: .leading, spacing: 0) {
             LineWithLink(title: TodayTexts.shared.NEWS, link: TodayTexts.shared.ALL, edge: edge) { calls.toNews(nil) }
-            ForEach(state.news, id: \.id) { row in
-                IconRow(icon: row.icon, title: row.title, line: row.line) { calls.toNews(row) }.padding(.horizontal, edge)
-            }
+            // Only a `List` has the system's swipe, and it does not know its own height: the same rows, unseen, give it.
+            VStack(spacing: 0) { newsRows }
+                .hidden()
+                .overlay {
+                    List { newsRows }
+                        .listStyle(.plain)
+                        .scrollContentBackground(.hidden)
+                        .environment(\.defaultMinListRowHeight, 1)
+                        .scrollDisabled(true)
+                }
+        }
+    }
+
+    private var newsRows: some View {
+        ForEach(state.news, id: \.id) { row in
+            IconRow(icon: row.icon, title: row.title, line: row.line) { calls.toNews(row) }
+                .padding(.horizontal, edge)
+                .plainRow()
+                .swipeToRead(row.unread) { calls.model.news.markRead(row.id) }
         }
     }
 }

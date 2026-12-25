@@ -112,7 +112,13 @@ struct TodayScreen: View {
                 .allowsHitTesting(covered)
                 .accessibilityHidden(!covered)
         }
-        .overlay(alignment: .bottom) { NoticeBar(words: calls.model.you.state.notice, onUndo: nil).padding(.horizontal, 22).padding(.bottom, 14) }
+        .overlay(alignment: .bottom) { 
+            Group {
+                let said = calls.model.you.state.notice
+                if said.isEmpty { NewsNotice(model: calls.model.news) } else { NoticeBar(words: said, onUndo: nil) }
+            }
+            .padding(.horizontal, 22).padding(.bottom, 14)
+        }
         .coveringSky(covered)
     }
 
@@ -252,6 +258,7 @@ struct TodayBeside: View {
                 }
                 .refreshable { await calls.model.today.refresh() }
                 .background(Palette.page)
+                .overlay(alignment: .bottom) { NewsNotice(model: calls.model.news).padding(20) }
                 .clipShape(.rect(cornerRadius: 32, style: .continuous))
             }
         }

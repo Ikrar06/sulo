@@ -220,7 +220,7 @@ struct NoticeBar: View {
     }
 }
 
-private extension View {
+extension View {
     func plainRow() -> some View {
         listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)

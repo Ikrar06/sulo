@@ -44,6 +44,41 @@ final class NewsTests: XCTestCase {
         keep("kabar-dibaca")
     }
 
+    func testSwipeToReadAndBack() {
+        start()
+        XCTAssertTrue(words("3 baru").waitForExistence(timeout: 20))
+        button("Nilai kuis pekan 4").swipeLeft(velocity: .slow)
+        tap("Dibaca")
+        XCTAssertTrue(words("2 baru").waitForExistence(timeout: 5))
+        keep("kabar-geser")
+        app.buttons["Urungkan"].tap()
+        XCTAssertTrue(words("3 baru").waitForExistence(timeout: 5))
+    }
+
+    /// The row leaves Hari ini, the next one takes its place, and "Urungkan" brings it back.
+    func testSwipeOnToday() {
+        start(place: "")
+        let row = button("Nilai kuis pekan 4")
+        XCTAssertTrue(app.staticTexts.firstMatch.waitForExistence(timeout: 20))
+        // On an iPad the sheet at the right scrolls by itself. The news stands last on the page.
+        let across = UIDevice.current.userInterfaceIdiom == .pad ? 0.75 : 0.5
+        for _ in 0 ..< 6 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: across, dy: 0.75)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: across, dy: 0.25)))
+        }
+        keep("kabar-hari-ini")
+        // By its place: on the iPad XCTest takes a row of a list inside a scrolling page for off the screen.
+        let place = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: row.frame.midX, dy: row.frame.midY))
+        place.press(forDuration: 0.05, thenDragTo: place.withOffset(CGVector(dx: -130, dy: 0)), withVelocity: .slow, thenHoldForDuration: 0.1)
+        keep("kabar-hari-ini-geser")
+        let read = button("Dibaca")
+        XCTAssertTrue(read.waitForExistence(timeout: 5))
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: read.frame.midX, dy: read.frame.midY)).tap()
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        keep("kabar-hari-ini-dibaca")
+        app.buttons["Urungkan"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+    }
+
     func testFilters() {
         start()
         XCTAssertTrue(words("3 baru").waitForExistence(timeout: 20))

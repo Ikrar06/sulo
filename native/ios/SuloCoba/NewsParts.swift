@@ -109,6 +109,22 @@ struct NewsLine: View {
     }
 }
 
+extension View {
+    /// For a row of a `List`: swiped left, an unread one is read. The system offers the same to VoiceOver.
+    func swipeToRead(_ unread: Bool, action: @escaping () -> Void) -> some View {
+        swipeActions(edge: .trailing, allowsFullSwipe: true) {
+            if unread { Button(NewsTexts.shared.READ, action: action).tint(Palette.done) }
+        }
+    }
+}
+
+/// "Ditandai dibaca", with the way back.
+struct NewsNotice: View {
+    let model: NewsModel
+
+    var body: some View { NoticeBar(words: model.state.notice, onUndo: model.state.canUndo ? { model.undo() } : nil) }
+}
+
 /// The page's own shape while nothing has been read yet.
 struct NewsBones: View {
     let edge: CGFloat
