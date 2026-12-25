@@ -44,7 +44,7 @@
 .kit-button[data-size="medium"] { height: 46px; }
 .kit-button[data-round] { width: 48px; padding: 0; }
 .kit-button[data-round][data-size="small"] { width: 38px; }
-:root:not([data-input="mouse"]) :is(.kit-button, .kit-segment, .kit-check):focus-visible {
+:root:not([data-input="mouse"]) :is(.kit-button, .kit-segment, .kit-check, .kit-switch):focus-visible {
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);
 }
 
@@ -195,6 +195,33 @@
 .task-check:hover .task-check-circle { border-color: var(--blue); background: var(--blue-tint); }
 .task-check[aria-checked="true"] .task-check-circle { border-color: transparent; background: #158152; }
 :root:not([data-input="mouse"]) .task-check:focus-visible .task-check-circle { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
+
+/* ---------- On or off ---------- */
+
+.kit-switch {
+  position: relative;
+  width: 52px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  background: light-dark(#8094b3, #3a4c73);
+  outline: none;
+  transition: background-color 150ms;
+}
+.kit-switch::before {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 2px 5px rgb(10 30 70 / 0.3);
+  content: "";
+  transition: transform 150ms;
+}
+.kit-switch[aria-checked="true"] { background: light-dark(#2467d8, #2f74ec); }
+.kit-switch[aria-checked="true"]::before { transform: translateX(20px); }
 
 /* ---------- What a skeleton stood for ---------- */
 

@@ -50,6 +50,7 @@ describe('menu', () => {
     expect(siblingPages('kalender', NEOSIA_PAGES)).toEqual([]);
     expect(siblingPages('kalender')).toEqual(['kalender', 'jadwal']);
     expect(siblingPages('tugas')).toEqual([]);
+    expect(siblingPages('presensi')).toEqual([]);
   });
 });
 

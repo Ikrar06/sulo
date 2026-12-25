@@ -20,12 +20,13 @@ import { refreshFeedback } from '@sulo/core/view/refresh-feedback';
 import { MismatchCard } from './MismatchCard';
 import type { PageProps } from './types';
 
-// Each page is its own chunk, loaded when first opened.
+// Each page is its own chunk, loaded when first opened. Courses and attendance are one page, under both hashes.
+const Kuliah = lazy(() => import('./pages/Kuliah').then((m) => ({ default: m.KuliahPage })));
 const PAGES: Record<Page, ComponentType<PageProps>> = {
   ringkasan: lazy(() => import('./pages/Ringkasan').then((m) => ({ default: m.RingkasanPage }))),
   tugas: lazy(() => import('./pages/Tugas').then((m) => ({ default: m.TugasPage }))),
-  'mata-kuliah': lazy(() => import('./pages/MataKuliah').then((m) => ({ default: m.MataKuliahPage }))),
-  presensi: lazy(() => import('./pages/Presensi').then((m) => ({ default: m.PresensiPage }))),
+  'mata-kuliah': Kuliah,
+  presensi: Kuliah,
   kabar: lazy(() => import('./pages/Kabar').then((m) => ({ default: m.KabarPage }))),
   kalender: lazy(() => import('./pages/Kalender').then((m) => ({ default: m.KalenderPage }))),
   jadwal: lazy(() => import('./pages/Jadwal').then((m) => ({ default: m.JadwalPage }))),
@@ -72,13 +73,14 @@ function Router() {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
   const [devSession, setDevSession] = useState(() => DevSession !== null && location.hash === DEV_SESSION_HASH);
   const [syncing, setSyncing] = useState(false);
+  const refreshMore = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
     let page = parseRoute(location.hash).page;
     const onHash = () => {
       const next = parseRoute(location.hash);
-      // Picking another task changes only the panel beside the list; the list stays where it is.
-      const stays = next.page === 'tugas' && page === 'tugas';
+      // Picking another task or course changes only the panel beside the list; the list stays where it is.
+      const stays = menuEntryOf(next.page) === menuEntryOf(page) && (next.page === 'tugas' || menuEntryOf(next.page) === 'kuliah');
       page = next.page;
       setRoute(next);
       setDevSession(DevSession !== null && location.hash === DEV_SESSION_HASH);
@@ -107,11 +109,12 @@ function Router() {
   const connected = data.user !== null && data.view.onboarded;
   const blocked = !connected && !WITHOUT_ACCOUNT.has(page);
 
-  // Mata kuliah reloads the course list itself; the others sync tasks and updates.
-  const reloadsCourses = page === 'mata-kuliah';
+  // Kuliah reloads the course list itself, then its attendance; the others sync tasks and updates.
+  const reloadsCourses = menuEntryOf(page) === 'kuliah';
   const refresh = async (): Promise<boolean> => {
     setSyncing(true);
     const outcome = await actions.sync(reloadsCourses);
+    if (reloadsCourses) await refreshMore.current?.();
     setSyncing(false);
     return refreshFeedback(outcome, data.view.lastSyncAt, Math.floor(Date.now() / 1000)) === 'up-to-date';
   };
@@ -130,13 +133,12 @@ function Router() {
         syncing={syncing || data.view.syncing}
         // Another SIKOLA account is signed in: no refresh and no "Diperbarui" in the header (the M4 message card explains).
         onRefresh={connected && !data.pending && (REFRESH_PAGES.has(page) || reloadsCourses) ? refresh : null}
-        refreshLabel={reloadsCourses ? d.mataKuliah.refreshList : undefined}
         showUpdated={!reloadsCourses}
         hiddenPages={neosiaOn ? undefined : NEOSIA_PAGES}
         theme={data.prefs.theme}
         timeZone={timeZone}
         you={youOf({ nickname: data.prefs.nickname, privacyMode: data.prefs.privacyMode, semester: neosiaOn ? (profile(data.neosia.snapshots)?.semester ?? null) : null, angkatan: data.prefs.angkatan }, ext2Words(locale))}
-        privacy={SENSITIVE_PAGES.has(page) ? { on: data.prefs.privacyMode, toggle: () => void actions.setPrefs({ privacyMode: !data.prefs.privacyMode }) } : null}
+        privacy={SENSITIVE_PAGES.has(page) || reloadsCourses ? { on: data.prefs.privacyMode, toggle: () => void actions.setPrefs({ privacyMode: !data.prefs.privacyMode }) } : null}
       >
         {DevSession && devSession ? (
           <Suspense fallback={null}>
@@ -166,8 +168,8 @@ function Router() {
               />
             )}
             <Suspense fallback={<p className="text-[14px] text-muted-foreground">{d.common.loading}</p>}>
-              <div key={page}>
-                <Page d={d} data={data} actions={actions} route={page === route.page ? route : { page, detail: null }} />
+              <div key={reloadsCourses ? 'kuliah' : page}>
+                <Page d={d} data={data} actions={actions} route={page === route.page ? route : { page, detail: null }} refreshMore={refreshMore} />
               </div>
             </Suspense>
           </>
