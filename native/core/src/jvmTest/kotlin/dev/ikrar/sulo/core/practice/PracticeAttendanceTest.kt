@@ -26,6 +26,9 @@ import kotlin.test.assertTrue
 
 /** A class with a real attendance activity: the lecturer opens a session, the student scans, SIKOLA records. */
 class PracticeAttendanceTest {
+    /** The server's day. The phone's clock runs ahead here and may already be past midnight. */
+    private fun realNow(): Long = System.currentTimeMillis() / 1000
+
     private suspend fun Phone.ready() {
         clock.ahead += 900
         assertEquals(SyncResult.OK, reads.sync(SyncRequest(SyncTrigger.MANUAL)).status)
@@ -35,7 +38,7 @@ class PracticeAttendanceTest {
     private suspend fun Phone.today(): List<SessionRow> {
         val user = assertNotNull(currentUser(store))
         val rows = assertNotNull(readUser(store, user, UserKeys.attendance).recap).rows
-        val today = localDateKey(clock.nowSeconds(), clock.timeZone())
+        val today = localDateKey(realNow(), clock.timeZone())
         clock.ahead += 900
         return rows.flatMap { row ->
             val outcome = reads.refreshAttendance(row.courseId, isForced = true)
@@ -53,7 +56,7 @@ class PracticeAttendanceTest {
             val code = opened["kode"].textOrNull ?: admin.changingCode(opened["sesi"].long)
             val link = assertNotNull(scanLink("${Limits.SIKOLA_ORIGIN}/mod/attendance/attendance.php?qrpass=$code&sessid=${opened["sesi"].long}"), kind)
             phone.session.visit(link)
-            val seen = recordedToday(phone.today(), phone.clock.nowSeconds(), phone.clock.timeZone())
+            val seen = recordedToday(phone.today(), realNow(), phone.clock.timeZone())
             assertEquals(AttendanceStatus.PRESENT, seen?.status, kind)
         }
         assertTrue(phone.store.data.values.none { "qrpass" in it }, "no code is kept")
