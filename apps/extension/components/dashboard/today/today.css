@@ -1,0 +1,454 @@
+/* Hari ini, 2.0.0 (Figma 19:1597, 49:2473, 140:7392, 143:7978, 83:4573 and their dark twins).
+   Measures at 1440 wide; colors come from assets/theme.css. */
+
+/* ---------- On the sky ---------- */
+
+.today-lead {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px 40px;
+  padding-top: 26px;
+}
+/* The title is sized from this box, so a long name gets smaller before it is cut. */
+.today-now {
+  container-type: inline-size;
+  flex: 1 1 380px;
+  min-width: 0;
+  max-width: 730px;
+}
+.today-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 13px;
+  border-radius: 9999px;
+  color: var(--sky-text);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.today-live {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: #12935a;
+  box-shadow: 0 0 0 4px rgb(18 147 90 / 0.22);
+}
+.today-title {
+  margin-top: 14px;
+  padding-bottom: 4px;
+  font-size: clamp(34px, calc(100cqi / (var(--letters) * 0.5)), 62px);
+  font-weight: 600;
+  line-height: 62px;
+  letter-spacing: -0.055em;
+}
+/* Room for the tails of letters, which cutting a long name would cut too. */
+.today-title .truncate,
+.today-title .shrink-0 {
+  margin-bottom: -10px;
+  padding-bottom: 10px;
+}
+.today-line {
+  margin-top: 4px;
+  font-size: 18px;
+  line-height: 22px;
+}
+.today-span {
+  max-width: 560px;
+  margin-top: 16px;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.today-bar {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.5);
+}
+/* The words' own color: white on a bright sky could hardly be seen. */
+.today-bar > div {
+  height: 100%;
+  min-width: 8px;
+  border-radius: 4px;
+  background: var(--sky-text);
+}
+.today-card {
+  width: 384px;
+  max-width: 100%;
+  margin-top: 22px;
+  padding: 18px;
+  border-radius: 28px;
+  background: var(--glass-card);
+}
+.today-card-line {
+  color: var(--sky-muted);
+  font-size: 14.5px;
+  line-height: 18px;
+}
+.today-card-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 46px;
+  margin-top: 14px;
+  padding: 0 18px;
+  border-radius: 9999px;
+  background: var(--glass-inset);
+  font-size: 16.5px;
+  font-weight: 600;
+  outline: none;
+  transition: transform 150ms, filter 150ms, background-color 150ms;
+}
+.today-card-button:hover {
+  background: color-mix(in oklab, var(--glass-inset), var(--sky-text) 8%);
+}
+.today-card-button[data-main] {
+  background: var(--primary-fill);
+  box-shadow: var(--primary-shadow);
+  color: #ffffff;
+}
+.today-card-button[data-main]:hover {
+  filter: brightness(1.05);
+}
+.today-card-button:active {
+  transform: scale(0.98);
+}
+
+/* ---------- The sheet ---------- */
+
+.today-columns {
+  display: grid;
+  gap: 32px 48px;
+}
+.today-column {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 28px;
+}
+.today-column[data-side] {
+  gap: 24px;
+}
+@media (min-width: 1160px) {
+  .today-columns {
+    grid-template-columns: minmax(0, 636fr) minmax(0, 432fr);
+  }
+}
+
+/* Fourteen days; a wider gap between the two weeks. */
+.today-days {
+  display: flex;
+  gap: 5px;
+  margin-top: 14px;
+}
+.today-days > li {
+  min-width: 0;
+  flex: 1;
+}
+.today-days > li:nth-child(8) {
+  margin-left: 11px;
+}
+.today-day {
+  display: flex;
+  height: 76px;
+  flex-direction: column;
+  align-items: center;
+  padding-top: 11px;
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--text);
+  outline: none;
+  transition: background-color 120ms;
+}
+.today-day:hover {
+  background: var(--surface-raised);
+}
+.today-day-name {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 16px;
+}
+.today-day-date {
+  margin-top: 3px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 22px;
+  letter-spacing: -0.4px;
+}
+.today-day-load {
+  display: flex;
+  height: 12px;
+  align-items: center;
+  gap: 3px;
+  margin-top: 3px;
+  color: var(--urgency-soon);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 12px;
+}
+.today-day-load > i {
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--dot);
+}
+.today-day[data-full] {
+  background: var(--orange-tint);
+}
+.today-day[data-full] .today-day-name {
+  color: var(--text);
+}
+.today-day[aria-current] {
+  background: var(--nav-on);
+  color: var(--nav-on-text);
+}
+.today-day[aria-current] .today-day-name {
+  color: inherit;
+  opacity: 0.8;
+}
+.today-day[aria-current] .today-day-load {
+  color: inherit;
+}
+
+/* Rows: a circle, the name over its course, the time at the right. */
+.today-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 64px;
+}
+.today-row-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
+  align-self: stretch;
+  outline: none;
+}
+.today-row + .today-row .today-row-main,
+.today-date + .today-date .today-row-main {
+  box-shadow: 0 -1px 0 var(--row-line);
+}
+a.today-row-main:hover {
+  color: var(--blue);
+}
+:root:not([data-input="mouse"]) a.today-row-main:focus-visible {
+  border-radius: 10px;
+  box-shadow: 0 0 0 2px var(--focus);
+}
+.today-row-time {
+  flex-shrink: 0;
+  color: var(--text);
+  font-size: 15.5px;
+  font-weight: 600;
+  line-height: 19px;
+  letter-spacing: -0.2px;
+  font-variant-numeric: tabular-nums;
+}
+.today-row-time[data-tone="late"] { color: var(--urgency-overdue); }
+.today-row-time[data-tone="soon"] { color: var(--urgency-soon); }
+.today-row-time[data-tone="none"] { color: var(--muted); font-weight: 500; }
+
+/* Kit TaskCheck: a circle of 24 in a target of 40. */
+.task-check {
+  display: flex;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin: 0 -8px;
+  border-radius: 9999px;
+  outline: none;
+}
+.task-check-circle,
+.today-state {
+  display: flex;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 1.75px solid var(--control-border);
+  border-radius: 9999px;
+  color: #ffffff;
+  transition: background-color 150ms, border-color 150ms;
+}
+.task-check:hover .task-check-circle {
+  border-color: var(--blue);
+  background: var(--blue-tint);
+}
+.task-check[aria-checked="true"] .task-check-circle,
+.today-state[data-state="done"] {
+  border-color: transparent;
+  background: #158152;
+}
+.today-state[data-state="todo"] { border-color: var(--dot); }
+.today-state[data-state="open"] { border-color: transparent; background: var(--surface); }
+:root:not([data-input="mouse"]) .task-check:focus-visible .task-check-circle {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus);
+}
+
+/* Dates: the day on a small leaf. */
+.today-date {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+}
+.today-date-day {
+  display: flex;
+  width: 46px;
+  height: 50px;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 13px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 15px;
+}
+.today-date-day > b {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 21px;
+}
+
+/* ---------- Study cards ---------- */
+
+.today-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.today-tile {
+  display: flex;
+  min-height: 118px;
+  flex-direction: column;
+  padding: 14px 16px 13px;
+  border-radius: 22px;
+  background: var(--surface);
+}
+.today-tile-value {
+  display: flex;
+  height: 37px;
+  align-items: baseline;
+  gap: 5px;
+  margin: 1px 0 4px;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 37px;
+  letter-spacing: -1.2px;
+  font-variant-numeric: tabular-nums;
+}
+.today-tile-small {
+  font-size: 21px;
+  letter-spacing: -0.5px;
+}
+.today-tile-unit {
+  font-size: 16px;
+  letter-spacing: -0.2px;
+}
+.today-tile-bar {
+  height: 6px;
+  margin-top: auto;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--track);
+}
+.today-tile-bar > div {
+  height: 100%;
+  border-radius: 3px;
+  background: var(--blue);
+}
+.today-tile-note {
+  margin-bottom: 9px;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 16px;
+}
+.today-hidden {
+  display: inline-flex;
+  align-self: center;
+  gap: 6px;
+}
+.today-hidden > i {
+  width: 9px;
+  height: 9px;
+  border-radius: 9999px;
+  background: var(--text);
+}
+.today-eye,
+.today-later {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  margin: -7px -7px -7px 0;
+  border-radius: 9999px;
+  color: var(--text);
+  outline: none;
+}
+.today-later {
+  margin: 0;
+  color: var(--muted);
+}
+.today-eye:hover,
+.today-later:hover {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+:root:not([data-input="mouse"]) :is(.today-eye, .today-later, .today-card-button, .today-day):focus-visible {
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+/* ---------- Rows with a picture ---------- */
+
+.today-picture {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.today-picture-main {
+  display: flex;
+  min-width: 0;
+  min-height: 54px;
+  flex: 1;
+  align-items: center;
+  gap: 14px;
+  outline: none;
+}
+.today-picture-main:hover {
+  color: var(--blue);
+}
+:root:not([data-input="mouse"]) .today-picture-main:focus-visible {
+  border-radius: 14px;
+  box-shadow: 0 0 0 2px var(--focus);
+}
+
+/* ---------- Loading ---------- */
+
+.today-bone {
+  display: block;
+  border-radius: 7px;
+  background: var(--track);
+  animation: today-bone 1.4s ease-in-out infinite alternate;
+}
+.today-lead .today-bone {
+  background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.16));
+}
+@keyframes today-bone {
+  to { opacity: 0.55; }
+}

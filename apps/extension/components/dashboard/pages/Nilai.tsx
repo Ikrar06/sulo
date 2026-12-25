@@ -14,6 +14,7 @@ import { NEOSIA_KHS } from '@sulo/core/links';
 import { sourceDone } from '@sulo/core/neosia/sources';
 import { formatDateKey } from '@sulo/core/calendar/countdown';
 import { isOlderThan } from '@sulo/core/neosia/sources';
+import { MkpkPart } from '../MkpkPart';
 import { NeosiaChecklist } from '../NeosiaChecklist';
 import { neosiaStatus, profile } from '@sulo/core/neosia/view';
 import { GpaChart } from '../GpaChart';
@@ -35,7 +36,7 @@ const HIDDEN = '••••';
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
 const LOW = new Set(['D', 'E']);
 
-export function NilaiPage({ data, actions }: PageProps) {
+export function NilaiPage({ data, actions, route }: PageProps) {
   const { m, locale } = useI18n();
   const w = neosiaWords(locale);
   const n = w.nilai;
@@ -59,6 +60,7 @@ export function NilaiPage({ data, actions }: PageProps) {
           <RefreshButton label={w.refresh.grades} actions={actions} />
         </div>
         <NeosiaChecklist snapshots={snapshots} now={data.now} highlight="khs" />
+        <MkpkPart data={data} actions={actions} route={route} />
       </div>
     );
   }
@@ -116,6 +118,8 @@ export function NilaiPage({ data, actions }: PageProps) {
           GPA check (dev build only): Sulo {fmt(computed)} / NEOSIA {fmt(official)}
         </p>
       )}
+
+      <MkpkPart data={data} actions={actions} route={route} />
 
       <Card title={n.chartTitle}>
         {points.length === 0 ? (
