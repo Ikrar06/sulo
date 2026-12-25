@@ -19,6 +19,26 @@ public enum class OutcomeKind(public val key: String) {
     TIMEOUT("timeout"),
     HTTP_ERROR("http_error"),
     BAD_RESPONSE("bad_response"),
+
+    // Writes only.
+
+    /** Another account is signed in to SIKOLA, or one waits for the user's answer: nothing was written. */
+    ACCOUNT_MISMATCH("account_mismatch"),
+
+    /** SIKOLA refused the write with [GateOutcome.errorcode]; nothing changed. */
+    WRITE_ERROR("write_error"),
+
+    /** The submission form's page. */
+    PAGE("page"),
+
+    /** The answer to an upload. */
+    JSON("json"),
+
+    /** SIKOLA moved on after the save. Whether the file is there is seen by reading the form again. */
+    REDIRECTED("redirected"),
+
+    /** SIKOLA showed the form again: it was not saved. */
+    FORM_AGAIN("form_again"),
 }
 
 /** The answer to one call of a batch: its data, or Moodle's error code. */
@@ -31,17 +51,21 @@ public class GateOutcome internal constructor(
     public val kind: OutcomeKind,
     /** OK for a batch: one result per call, in order. */
     public val results: List<CallResult> = emptyList(),
-    /** OK for a page. */
+    /** OK for a page, and PAGE. */
     public val html: String? = null,
     public val refusal: ClientRefusal? = null,
     /** HTTP_ERROR. */
     public val status: Int? = null,
     /** Which answers led here, in codes only; never anything SIKOLA said about the user. */
     public val detail: String? = null,
+    /** OK for a write, and JSON. */
+    internal val data: JsonElement? = null,
+    public val errorcode: String? = null,
 ) {
     /** One line for the technical log. */
     internal val logLine: String
         get() = when {
+            errorcode != null -> "${kind.key} $errorcode"
             refusal != null -> "${kind.key}:$refusal"
             status != null && status in 100..599 -> "${kind.key} $status"
             else -> kind.key

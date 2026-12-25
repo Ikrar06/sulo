@@ -13,10 +13,21 @@ public data class HttpRequest(
     /** False: a redirect comes back as the answer. For SIKOLA it means the session is gone. */
     val followsRedirects: Boolean,
     val cache: CachePolicy,
+    /** How long nothing at all may happen; an upload that still moves is not late. */
     val timeoutMs: Int,
     /** Over a new connection that is closed afterwards. */
     val freshConnection: Boolean,
+    /** Sent as multipart/form-data instead of [body]. */
+    val upload: FileUpload? = null,
 )
+
+/** A file the user picked. The core never holds its bytes: [reference] is what the platform opens to read them. */
+public data class PickedFile(val name: String, val type: String, val size: Long, val reference: String)
+
+public data class FormField(val name: String, val value: String)
+
+/** The file goes first, under [fileField], then the fields in order. */
+public data class FileUpload(val fileField: String, val file: PickedFile, val fields: List<FormField>)
 
 public enum class HttpReplyKind {
     ANSWER,

@@ -1,6 +1,7 @@
 package dev.ikrar.sulo.core.net
 
 import dev.ikrar.sulo.core.model.ClientRefusal
+import dev.ikrar.sulo.core.platform.FileUpload
 import dev.ikrar.sulo.core.platform.HttpClient
 import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
@@ -24,6 +25,7 @@ internal data class Outgoing(
     val method: String,
     val contentType: String? = null,
     val body: String? = null,
+    val upload: FileUpload? = null,
     val freshConnection: Boolean = false,
     val trigger: String,
     val calls: Int = 0,
@@ -90,7 +92,7 @@ public class Scheduler(
     private fun isAllowedOn(domain: Domain, address: Address, outgoing: Outgoing): Boolean {
         if (address.origin !in domain.origins) return false
         val paths = domain.readOnlyPaths ?: return true
-        return isAllowedReadOnly(address, outgoing.method, outgoing.body != null, paths)
+        return isAllowedReadOnly(address, outgoing.method, outgoing.body != null || outgoing.upload != null, paths)
     }
 
     /** Anything the platform throws counts as no answer; it must never leave the backoff unrecorded. */
@@ -106,6 +108,7 @@ public class Scheduler(
                 cache = domain.cache,
                 timeoutMs = Limits.REQUEST_TIMEOUT_MS,
                 freshConnection = outgoing.freshConnection,
+                upload = outgoing.upload,
             ),
         )
     } catch (_: Exception) {

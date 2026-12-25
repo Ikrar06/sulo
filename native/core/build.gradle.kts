@@ -31,3 +31,16 @@ kotlin {
 tasks.withType<Test>().configureEach {
     inputs.dir(layout.projectDirectory.dir("vektor"))
 }
+
+// Against a practice Moodle on the home network, never the campus. Its address and accounts come from the
+// environment. Apart from the normal tests, which pass without it.
+val practiceTests = "**/practice/**"
+val jvmTest = tasks.named<Test>("jvmTest") { exclude(practiceTests) }
+tasks.register<Test>("practiceTest") {
+    description = "Runs the core against the practice server named by SULO_UJI_SIKOLA."
+    testClassesDirs = files(jvmTest.map { it.testClassesDirs })
+    classpath = files(jvmTest.map { it.classpath })
+    include(practiceTests)
+    outputs.upToDateWhen { false }
+    testLogging.showStandardStreams = true
+}

@@ -1,5 +1,7 @@
 package dev.ikrar.sulo.core.net
 
+import dev.ikrar.sulo.core.platform.FormField
+
 /**
  * A web address, read strictly. Browsers repair odd addresses (a backslash, a tab, "..", a user name before the
  * host); this refuses them, because SIKOLA never writes them and a repaired address is not the one that was checked.
@@ -14,14 +16,10 @@ public class Address private constructor(
     public val fragment: String,
 ) {
     /** Every query parameter in order, decoded the way a form is ("+" is a space). */
-    public val parameters: List<QueryParameter> by lazy {
-        query.split('&').filter { it.isNotEmpty() }.map {
-            QueryParameter(decodeForm(it.substringBefore('=')), decodeForm(it.substringAfter('=', "")))
-        }
-    }
+    public val parameters: List<FormField> by lazy { parseForm(query) }
 
     /** The first value of a parameter, or null when it is absent. */
-    public fun parameter(name: String): String? = parameters.firstOrNull { it.name == name }?.value
+    public fun parameter(name: String): String? = parameters.valueOf(name)
 
     public companion object {
         public fun parse(text: String): Address? {
@@ -55,7 +53,19 @@ public class Address private constructor(
     }
 }
 
-public data class QueryParameter(val name: String, val value: String)
+/** The fields of a query or a form body, in order. */
+internal fun parseForm(text: String): List<FormField> = text.split('&').filter { it.isNotEmpty() }.map {
+    FormField(decodeForm(it.substringBefore('=')), decodeForm(it.substringAfter('=', "")))
+}
+
+/** The body of a form, as URLSearchParams writes it. */
+internal fun formBody(fields: List<FormField>): String =
+    fields.joinToString("&") { "${encodeFormPart(it.name)}=${encodeFormPart(it.value)}" }
+
+private fun encodeFormPart(text: String): String = encodeBytes(text, "*-._ ").replace(' ', '+')
+
+/** The first value of a field, or null when it is absent. */
+internal fun List<FormField>.valueOf(name: String): String? = firstOrNull { it.name == name }?.value
 
 /** 1 to [maxDigits] ASCII digits and nothing else. `isDigit` would also accept digits of other scripts. */
 internal fun isPlainNumber(text: String, maxDigits: Int): Boolean =
