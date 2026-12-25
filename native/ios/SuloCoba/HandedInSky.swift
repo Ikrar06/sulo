@@ -12,6 +12,8 @@ struct Way: Equatable {
 
     /// From this width on the pictures are the wide ones.
     static let wideFrom: CGFloat = 600
+    /// And from here on a picture and its words stand side by side.
+    static let halvesFrom: CGFloat = 1000
 
     private var name: String {
         switch hour {
@@ -22,17 +24,17 @@ struct Way: Equatable {
         }
     }
 
-    fileprivate var sky: String {
+    var sky: String {
         guard wide, hour == .noon else { return "Sky" + shape + name }
         return dark ? "SkyTopWideNoonDark" : "SkyWideNoon"
     }
 
     /// Under it on the way up: a deck of cloud, and the sky the files set off from.
-    fileprivate var under: [String] { ["Deck" + shape + name, "Start" + shape + name] }
+    var under: [String] { ["Deck" + shape + name, "Start" + shape + name] }
 
     private var shape: String { wide ? "Wide" : "Full" }
 
-    fileprivate func picture(_ name: String) -> UIImage {
+    func picture(_ name: String) -> UIImage {
         UIImage(named: name, in: nil, compatibleWith: UITraitCollection(userInterfaceStyle: dark ? .dark : .light)) ?? UIImage()
     }
 }
@@ -108,7 +110,7 @@ struct SkyClimb: View {
         // Once it has come down it is one still picture.
         let ms = rises ? clock.climb : motion.REST_MS
         ZStack(alignment: .topLeading) {
-            climb(pictures.pictures(way, rises: rises), motion.skies(ms: ms).map(\.doubleValue))
+            SkyStrip(pictures: pictures.pictures(way, rises: rises), tops: motion.skies(ms: ms).map(\.doubleValue), size: size)
             if rises { Wind(clock: clock, top: top) }
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
@@ -118,17 +120,26 @@ struct SkyClimb: View {
         .allowsHitTesting(false)
     }
 
-    /// The highest picture fills the screen with its middle once it has come down; the others hang on under its foot.
-    private func climb(_ pictures: [UIImage], _ tops: [Double]) -> some View {
+}
+
+/// The highest picture fills the screen with its middle once it has come down; the others hang on under its foot.
+struct SkyStrip: View {
+    let pictures: [UIImage]
+    let tops: [Double]
+    let size: CGSize
+
+    var body: some View {
         let sky = pictures[0].size
         let fit = max(size.width / max(1, sky.width), size.height / max(1, sky.height))
         let wide = sky.width * fit
         let tall = sky.height * fit
-        return ForEach(Array(pictures.enumerated()), id: \.offset) { i, picture in
-            Image(uiImage: picture).resizable()
-                // One more than it is high, or a join would show as a line now and then.
-                .frame(width: wide, height: tall + 1)
-                .offset(x: (size.width - wide) / 2, y: (size.height - tall) / 2 + tops[i] * tall)
+        ZStack(alignment: .topLeading) {
+            ForEach(Array(pictures.enumerated()), id: \.offset) { i, picture in
+                Image(uiImage: picture).resizable()
+                    // One more than it is high, or a join would show as a line now and then.
+                    .frame(width: wide, height: tall + 1)
+                    .offset(x: (size.width - wide) / 2, y: (size.height - tall) / 2 + tops[i] * tall)
+            }
         }
     }
 }

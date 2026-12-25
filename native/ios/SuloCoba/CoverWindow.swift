@@ -1,0 +1,57 @@
+import Shared
+import SwiftUI
+import UIKit
+
+/// The opening and the lock, in a window of their own above every sheet and camera: under a lock nothing else may stand out.
+@MainActor
+final class CoverWindow {
+    private let model: TaskListModel
+    private weak var main: UIWindow?
+    private let window: UIWindow
+
+    init(model: TaskListModel, over main: UIWindow, scene: UIWindowScene) {
+        self.model = model
+        self.main = main
+        window = UIWindow(windowScene: scene)
+        window.windowLevel = .statusBar - 1
+        window.backgroundColor = .clear
+        let cover = Cover(model: model, phoneDark: scene.traitCollection.userInterfaceStyle == .dark)
+        window.rootViewController = ClockHost(sky: model.sky, rootView: AnyView(cover.environment(model.sky).suloLook(model.you)))
+        window.isHidden = false
+        follow()
+    }
+
+    private func follow() {
+        withObservationTracking(show) { [weak self] in
+            Task { @MainActor in self?.follow() }
+        }
+    }
+
+    private func show() {
+        let (locked, film) = (model.lock.state.shows != .open, model.entry.opening)
+        window.overrideUserInterfaceStyle = model.you.style
+        // Every day after the first, Sulo is out of the way before anyone would touch what is under it.
+        window.isUserInteractionEnabled = locked || (!film.film.brief && !film.onHand)
+        window.isHidden = !locked && film.over
+        // A field that is still being written in would keep its keyboard over the lock.
+        if locked { main?.endEditing(true) }
+        model.sky.opensOnPlain = film.covers && !film.over
+        model.sky.locked = locked
+    }
+}
+
+private struct Cover: View {
+    let model: TaskListModel
+    let phoneDark: Bool
+
+    var body: some View {
+        let film = model.entry.opening
+        ZStack {
+            if model.lock.state.shows != .open {
+                LockScreen(lock: model.lock, asks: film.over) { model.you.signOut() }.transition(.opacity)
+            }
+            Opening(clock: film, phoneDark: phoneDark, hour: model.sky.hour)
+        }
+        .animation(.easeOut(duration: 0.22), value: model.lock.state.shows == .open)
+    }
+}

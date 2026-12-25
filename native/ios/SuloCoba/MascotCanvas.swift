@@ -10,11 +10,11 @@ extension GraphicsContext {
         at.translateBy(x: foot.x, y: foot.y)
         at.scaleBy(x: unit, y: unit)
         at.rotate(by: .degrees(moment.tilt))
-        at.fill(curves(drawn.back), with: Flame.back)
-        at.fill(curves(drawn.front), with: Flame.front)
-        at.fill(curves(drawn.face), with: Flame.face)
+        at.fill(Self.curves(drawn.back), with: Flame.back)
+        at.fill(Self.curves(drawn.front), with: Flame.front)
+        at.fill(Self.curves(drawn.face), with: Flame.face)
         for eye in [drawn.leftEye, drawn.rightEye] {
-            let shape = curves(eye)
+            let shape = Self.curves(eye)
             at.fill(shape, with: .color(.white))
             if drawn.eyeRound > 0 {
                 at.stroke(shape, with: .color(.white), style: StrokeStyle(lineWidth: CGFloat(drawn.eyeRound), lineJoin: .round))
@@ -45,7 +45,7 @@ extension GraphicsContext {
         }
     }
 
-    private func curves(_ points: KotlinFloatArray) -> Path {
+    static func curves(_ points: KotlinFloatArray) -> Path {
         func at(_ i: Int32) -> CGPoint { CGPoint(x: CGFloat(points.get(index: i)), y: CGFloat(points.get(index: i + 1))) }
         return Path {
             $0.move(to: at(0))

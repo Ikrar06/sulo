@@ -19,7 +19,16 @@ final class SkyModel {
 
     var night: Bool { hour == .night }
     /// The system's clock and battery have to be light on the night sky, also in light mode.
-    var lightClock: Bool { onCamera || (night && (onStage || covers.isEmpty)) }
+    var lightClock: Bool {
+        if opensOnPlain { return false }
+        if locked { return night }
+        return entryLight ?? (onCamera || (night && (onStage || covers.isEmpty)))
+    }
+    /// The opening still stands on its plain colour.
+    var opensOnPlain = false
+    var locked = false
+    /// On the way in, where every page has its own hour. Nil: no longer there.
+    var entryLight: Bool?
     /// The camera's screen lies over the page.
     var onCamera = false
     /// "Presensi berhasil", under a sky of its own, lies over it.

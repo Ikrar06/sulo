@@ -20,10 +20,7 @@ struct YouSheetView: View {
         case .profile: ProfileSheet(you: you)
         case .textSize: textSize
         case .watch:
-            SheetBody(title: texts.WATCH) {
-                IconPoints(points: texts.watchPoints(phone: .here))
-                EmberButton(label: texts.GOT_IT) { dismiss() }.padding(.top, 20).padding(.bottom, 10)
-            }
+            WatchSheet()
         case .kinds: NewsNoticesSheet(model: calls.model.news)
         case .morning:
             TimesSheet(title: texts.MORNING, labels: [texts.MORNING_AT], times: [Int(settings.reminders.morning)], hint: texts.MORNING_HINT) { you.morningAt($0[0]) }
@@ -69,20 +66,9 @@ struct YouSheetView: View {
     private var textSize: some View {
         let texts = YouTexts.shared
         return SheetBody(title: texts.TEXT_SIZE) {
-            VStack(alignment: .leading, spacing: 1) {
-                Text(texts.SAMPLE_TITLE).font(Face.row).tracking(-0.3).foregroundStyle(Palette.text)
-                Text(texts.SAMPLE_LINE).font(Face.caption).foregroundStyle(Palette.muted)
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.sheetCard, in: .rect(cornerRadius: 18))
-            .padding(.bottom, 10)
-            ForEach(TextSize.entries, id: \.self) { size in
-                RadioLine(title: size.label, line: texts.sizeHint(size: size), on: size == you.state.settings.textSize) { you.textSize(size) }
-            }
+            TextSizeChoice(you: you)
             SoftButton(label: texts.DONE, ground: Palette.sheetCard) { dismiss() }.padding(.top, 12)
         }
-        .sensoryFeedback(.selection, trigger: you.state.settings.textSize)
     }
 
     private var whatsNew: some View {
@@ -103,6 +89,43 @@ struct YouSheetView: View {
             }
             .padding(.top, 6)
         }
+    }
+}
+
+struct WatchSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let texts = YouTexts.shared
+        SheetBody(title: texts.WATCH) {
+            IconPoints(points: texts.watchPoints(phone: .here))
+            EmberButton(label: texts.GOT_IT) { dismiss() }.padding(.top, 20).padding(.bottom, 10)
+        }
+    }
+}
+
+/// How large the letters are, with a sample that shows it at once.
+struct TextSizeChoice: View {
+    let you: YouModel
+    var ground = Palette.sheetCard
+
+    var body: some View {
+        let texts = YouTexts.shared
+        let chosen = you.state.settings.textSize
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(texts.SAMPLE_TITLE).font(Face.row).tracking(-0.3).foregroundStyle(Palette.text)
+                Text(texts.SAMPLE_LINE).font(Face.caption).foregroundStyle(Palette.muted)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(ground, in: .rect(cornerRadius: 18))
+            .padding(.bottom, 10)
+            ForEach(TextSize.entries, id: \.self) { size in
+                RadioLine(title: size.label, line: texts.sizeHint(size: size), on: size == chosen) { you.textSize(size) }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: chosen)
     }
 }
 

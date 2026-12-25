@@ -36,7 +36,7 @@ final class ShareWindow {
         window.windowLevel = .normal + 1
         window.backgroundColor = .clear
         window.overrideUserInterfaceStyle = model.you.style
-        window.rootViewController = ShareHost(sky: model.sky, rootView: AnyView(ShareSpace(share: model.share) { [weak self] in self?.gone($0) }.suloLook(model.you)))
+        window.rootViewController = ClockHost(sky: model.sky, rootView: AnyView(ShareSpace(share: model.share) { [weak self] in self?.gone($0) }.suloLook(model.you)))
         window.makeKeyAndVisible()
         self.window = window
     }
@@ -58,7 +58,7 @@ final class ShareWindow {
 }
 
 /// Keeps the clock as light or dark as the page below has it.
-private final class ShareHost: UIHostingController<AnyView> {
+final class ClockHost: UIHostingController<AnyView> {
     private let sky: SkyModel
 
     init(sky: SkyModel, rootView: AnyView) {

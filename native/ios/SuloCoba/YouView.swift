@@ -42,7 +42,7 @@ struct YouCalls {
 
     /// The card's button of an account: SIKOLA is read right here, the others need their own page.
     func press(_ row: AccountRow) {
-        if row.status == .connected, row.account == .sikola { you.refresh() } else { missing("Halaman masuk \(row.account.title)") }
+        if row.status == .connected, row.account == .sikola { you.refresh() } else { model.entry.openSignIn(row.account) }
     }
 }
 

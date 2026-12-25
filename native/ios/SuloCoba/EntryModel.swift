@@ -1,0 +1,67 @@
+import Observation
+import Shared
+import SwiftUI
+
+/// The bridge to the way in: from the opening to "Semua siap", and signing in again later.
+@MainActor
+@Observable
+final class EntryModel {
+    private(set) var state: EntryState
+    /// Which way the pages go by. Settled before a page changes, because the one that leaves goes the way it was last drawn with.
+    private(set) var forward = true
+    let opening: OpeningClock
+    /// "Mau kunci Sulo juga?" waits for the pages.
+    var offersLock = false
+    /// Sulo's own setting and the phone's, as the pages last had it.
+    @ObservationIgnored var still = false
+    @ObservationIgnored private let store: EntryStore
+    @ObservationIgnored private let you: YouModel
+    @ObservationIgnored private var subscription: Subscription?
+
+    init(stores: SuloStores, you: YouModel, clock: SuloClock, start: SampleStart) {
+        // "-tempat masuk-courses" starts at that step, and so on.
+        let asked = UserDefaults.standard.string(forKey: "tempat")
+        let at = EntryStep.entries.first { "masuk-\($0.name.lowercased())" == asked }
+        let store = EntryStore.companion.sample(stores: stores, you: you.store, clock: clock, start: start, at: at)
+        self.store = store
+        self.you = you
+        let state = store.current()
+        self.state = state
+        // The whole film only at the very first start; after that the short one.
+        opening = OpeningClock(film: OpeningFilm(brief: state.step != .opening))
+        // The store lives on the main thread and calls back there.
+        subscription = store.observe { [weak self] _ in
+            MainActor.assumeIsolated { self?.show() }
+        }
+    }
+
+    private func show() {
+        let next = store.current()
+        guard next.step != state.step else { return state = next }
+        let on = next.step.ordinal > state.step.ordinal
+        guard on != forward else { return change() }
+        forward = on
+        Task { change() }
+    }
+
+    private func change() {
+        withAnimation(still ? nil : .easeInOut(duration: 0.34)) { state = store.current() }
+    }
+
+    func next() { store.next() }
+    func skip() { store.skip() }
+    func back() { _ = store.back() }
+    func page(_ index: Int) { store.page(index: Int32(index)) }
+    func openSignIn(_ account: Account) { store.openSignIn(account: account) }
+    func closeSignIn() { store.closeSignIn(note: .cancelled) }
+    func useOther() { store.useOther(name: EntryStore.companion.SAMPLE_NAME) }
+    func keepOld() { store.keepOld() }
+    func again() { store.again() }
+    func withoutData() { store.withoutData() }
+    func toggleCourse(_ id: String) { store.toggleCourse(id: id) }
+
+    func signedIn(_ account: Account, sameStudent: Bool) {
+        store.signedIn(name: EntryStore.companion.SAMPLE_NAME, sameStudent: sameStudent)
+        if account == .neosia, !you.state.settings.lock { offersLock = true }
+    }
+}

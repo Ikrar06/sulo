@@ -11,6 +11,7 @@ final class SuloCobaApp: UIResponder, UIApplicationDelegate {
 final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private var shared: ShareWindow?
+    private var cover: CoverWindow?
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
@@ -19,6 +20,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.makeKeyAndVisible()
         self.window = window
         shared = ShareWindow(model: SuloCobaApp.model, over: window)
+        cover = CoverWindow(model: SuloCobaApp.model, over: window, scene: scene)
         SuloCobaApp.model.receive(options.urlContexts)
         follow()
     }
@@ -34,6 +36,10 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
         SuloCobaApp.model.receive(contexts)
     }
+
+    /// Covered at once: this is the moment the system takes the picture for its list of apps.
+    func sceneWillResignActive(_ scene: UIScene) { SuloCobaApp.model.lock.away() }
+    func sceneDidBecomeActive(_ scene: UIScene) { SuloCobaApp.model.lock.back() }
 
     /// Hours may have passed since the last look.
     func sceneWillEnterForeground(_ scene: UIScene) {

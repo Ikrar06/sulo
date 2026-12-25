@@ -110,6 +110,8 @@ enum Palette {
     static let railShade = Color(color(0x0F2547))
     static let avatarShade = Color(color(0x143278))
     static let paperShade = Color(color(0x102C60))
+    /// Sulo's name under the logo.
+    static let nameInk = Color(color(0x0B0B10))
     static let paperLine = Color(color(0xC9D8EC))
     static let dot = Color(color(0xF04E1E))
     static let live = pair(0x12935A, 0x4AD991)
@@ -184,6 +186,9 @@ enum Face {
     static let pointStrong = of(15.5, .semibold, .body)
     static let emptyTitleLarge = of(27.5, .semibold, .title)
     static let emptyHintLarge = of(19.375, .medium, .title3)
+    static let entry = of(34, .semibold, .largeTitle)
+    static let accounts = of(36, .semibold, .largeTitle)
+    static let question = of(37, .semibold, .largeTitle)
     static let course = of(38, .semibold, .largeTitle)
     static let courseLine = of(17, .medium, .body)
     static let fact = of(15, .medium, .subheadline)

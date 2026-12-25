@@ -125,7 +125,8 @@ final class CalendarTests: XCTestCase {
         loose.tap()
         XCTAssertTrue(app.buttons["Tidak ada di SIKOLA"].waitForExistence(timeout: 12))
         keep("kalender-hubungkan")
-        button("Hidrologi Terapan").tap()
+        // On a wide iPad the timetable behind the sheet names the same course, after its hour.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hidrologi Terapan")).firstMatch.tap()
         XCTAssertTrue(button("belum terhubung").waitForNonExistence(timeout: 12))
     }
 

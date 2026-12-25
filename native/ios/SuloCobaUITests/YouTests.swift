@@ -90,11 +90,11 @@ final class YouTests: XCTestCase {
         start("kamu-reminders")
         see("Ingatkan aku")
         tap("Suara notifikasi", at: page)
-        see("Bawaan HP")
-        tap("Bawaan HP")
+        see("Bawaan perangkat")
+        tap("Bawaan perangkat")
         keep("lembar-bunyi")
         app.buttons["Selesai"].tap()
-        see("Bawaan HP")
+        see("Bawaan perangkat")
         tap("Jam tenang", at: page)
         keep("lembar-tenang")
         app.buttons["Batal"].tap()
@@ -144,7 +144,8 @@ final class YouTests: XCTestCase {
         app.buttons["Keluar dan hapus data"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1.2)
         keep("setelah-keluar")
-        XCTAssertTrue(app.buttons["Kamu"].firstMatch.waitForExistence(timeout: 8))
+        // Nothing is left, so the only way on is to connect again.
+        see("Hubungkan akunmu")
     }
 
     func testDroppingNeosia() {

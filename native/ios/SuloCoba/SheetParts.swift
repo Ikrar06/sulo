@@ -58,7 +58,7 @@ struct PlainButton: View {
 
     var body: some View {
         Button(action: action) {
-            Text(label).font(Face.button).foregroundStyle(color)
+            Text(label).font(Face.button).foregroundStyle(color).multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .contentShape(.rect)
         }

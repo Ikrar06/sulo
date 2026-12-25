@@ -28,6 +28,22 @@ final class StageTrial {
         try? text.write(to: .temporaryDirectory.appending(path: "ukur.txt"), atomically: true, encoding: .utf8)
     }
 
+    private static var frames = 0
+    private static var longest = 0.0
+    private static var late: [String] = []
+    private static let began = CACurrentMediaTime()
+
+    /// How many frames the clocks counted, and each that took longer than three should.
+    static func frame(_ gap: Double) {
+        guard measures else { return }
+        frames += 1
+        longest = max(longest, gap)
+        if gap > 50 { late.append(String(format: "%.2f s: %.0f ms (frame %d)", CACurrentMediaTime() - began, gap, frames)) }
+        guard gap > 50 || frames % 60 == 0 else { return }
+        let text = (late + [String(format: "%d frames, longest %.0f ms", frames, longest)]).joined(separator: "\n")
+        try? text.write(to: .temporaryDirectory.appending(path: "lambat.txt"), atomically: true, encoding: .utf8)
+    }
+
     /// The clock only goes on once the picture is saved, so not one is missing however long it takes.
     static func film(until end: Double, show: @escaping (Double) -> Void) {
         let folder = URL.temporaryDirectory.appending(path: "bingkai")

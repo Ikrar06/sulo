@@ -21,6 +21,17 @@
 			</array>
 		</dict>
 	</dict>
+	<key>UILaunchScreen</key>
+	<dict>
+		<key>UIColorName</key>
+		<string>opening</string>
+		<key>UIImageName</key>
+		<string>opening-sulo</string>
+		<key>UIImageRespectsSafeAreaInsets</key>
+		<false/>
+	</dict>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Untuk membuka Sulo yang kamu kunci.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Untuk memindai kode QR presensi dari dosenmu. Gambarnya tidak disimpan.</string>
 	<key>CFBundleURLTypes</key>

@@ -1,0 +1,149 @@
+import Shared
+import SwiftUI
+
+/// Everything about signing in that lies over the pages: what Sulo will read, the official page, another student's account,
+/// and the lock that is offered once NEOSIA is connected.
+struct SignIn: ViewModifier {
+    let entry: EntryModel
+    let lock: LockModel
+    @State private var consent: Account?
+    @State private var official: Account?
+    @State private var agreed = false
+    @State private var other = false
+    @State private var uses = false
+    @State private var offer = false
+    @State private var turnsOn = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: entry.state.signIn, initial: true) { _, account in
+                // Of the two that are optional it is said first what is read. SIKOLA's own page comes at once.
+                if account == .sikola || account == nil { official = account } else { consent = account }
+            }
+            .onChange(of: entry.state.other, initial: true) { other = entry.state.other }
+            .onChange(of: entry.offersLock && entry.state.open && official == nil && entry.opening.over, initial: true) { _, now in if now { offer = true } }
+            .sheet(item: $consent, onDismiss: {
+                if agreed { official = entry.state.signIn } else { entry.closeSignIn() }
+                agreed = false
+            }) { account in Consent(account: account) { agreed = true } }
+            .fullScreenCover(item: $official, onDismiss: { if entry.state.signIn != nil { entry.closeSignIn() } }) { OfficialPage(account: $0, entry: entry) }
+            .sheet(isPresented: $other, onDismiss: {
+                if uses { entry.useOther() } else { entry.keepOld() }
+                uses = false
+            }) { OtherAccount { uses = true } }
+            .sheet(isPresented: $offer, onDismiss: {
+                entry.offersLock = false
+                if turnsOn { lock.turn(true) }
+                turnsOn = false
+            }) { LockOffer { turnsOn = true } }
+            .alert(EntryTexts.shared.lockFirst(phone: .here), isPresented: Binding(get: { lock.lacksPasscode }, set: { lock.lacksPasscode = $0 })) { Button("Oke") {} }
+    }
+}
+
+extension Account: @retroactive Identifiable {
+    public var id: String { name }
+}
+
+private struct Consent: View {
+    let account: Account
+    let onAgree: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let texts = EntryTexts.shared
+        SheetBody(title: account.title) {
+            YouWords(text: texts.consentLine(account: account)).padding(.bottom, 16)
+            IconPoints(points: texts.consentPoints(account: account, phone: .here))
+            EmberButton(label: texts.signInAt(account: account)) {
+                onAgree()
+                dismiss()
+            }
+            .padding(.top, 20)
+            PlainButton(label: texts.LATER) { dismiss() }.padding(.top, 6)
+        }
+    }
+}
+
+/// Where the official page will stand. The trial opens none: it only shows the frame around it, and never anything to type
+/// into, so that nobody writes their password here.
+private struct OfficialPage: View {
+    let account: Account
+    let entry: EntryModel
+
+    var body: some View {
+        let texts = EntryTexts.shared
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                RoundButton(icon: "close", label: texts.CLOSE) { entry.closeSignIn() }
+                HStack(spacing: 8) {
+                    Image("lock").resizable().frame(width: 17, height: 17).foregroundStyle(Palette.onTime).accessibilityHidden(true)
+                    Text(texts.address(account: account)).font(Face.time).foregroundStyle(Palette.text).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 14)
+                .frame(minHeight: 44)
+                .background(Palette.card, in: .capsule)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            GeometryReader { space in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        AccountTile(account: account)
+                        Text(texts.officialPage(account: account)).font(Face.emptyTitle).tracking(-0.6).foregroundStyle(Palette.text).accessibilityAddTraits(.isHeader).padding(.top, 18)
+                        Text(texts.SAMPLE_PAGE).font(Face.emptyHint).foregroundStyle(Palette.muted).padding(.top, 6)
+                        VStack(spacing: 6) {
+                            EmberButton(label: texts.SAMPLE_SIGN_IN) { entry.signedIn(account, sameStudent: true) }
+                            // Only who has data here already can find another's in its place.
+                            if entry.state.open, account == .sikola { PlainButton(label: texts.SAMPLE_OTHER) { entry.signedIn(account, sameStudent: false) } }
+                        }
+                        .frame(maxWidth: 346)
+                        .padding(.top, 26)
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding(22)
+                    .frame(maxWidth: .infinity, minHeight: space.size.height)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+        }
+        .background(Palette.page)
+    }
+}
+
+private struct OtherAccount: View {
+    let onUse: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let texts = EntryTexts.shared
+        SheetBody(title: texts.OTHER) {
+            YouWords(text: texts.otherLine(phone: .here))
+            SoftButton(label: texts.USE_OTHER, ground: Palette.erase, ink: .white) {
+                onUse()
+                dismiss()
+            }
+            .padding(.top, 18)
+            PlainButton(label: texts.CANCEL) { dismiss() }.padding(.top, 6)
+        }
+    }
+}
+
+/// Once, right after NEOSIA was connected: from now on there are grades here.
+private struct LockOffer: View {
+    let onTurnOn: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let texts = EntryTexts.shared
+        SheetBody(title: texts.OFFER) {
+            YouWords(text: texts.offerLine(phone: .here))
+            EmberButton(label: texts.OFFER_ON) {
+                onTurnOn()
+                dismiss()
+            }
+            .padding(.top, 20)
+            PlainButton(label: texts.LATER) { dismiss() }.padding(.top, 6)
+        }
+    }
+}

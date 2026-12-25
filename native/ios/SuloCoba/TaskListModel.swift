@@ -22,6 +22,8 @@ final class TaskListModel {
     let scan: ScanModel
     let sky: SkyModel
     let you: YouModel
+    let entry: EntryModel
+    let lock: LockModel
     @ObservationIgnored private let store: TaskListStore
     @ObservationIgnored private var subscription: Subscription?
 
@@ -44,10 +46,15 @@ final class TaskListModel {
         self.grades = StudyModel(clock: clock, start: start, cover: cover)
         self.scan = ScanModel(courses: study.store, calendar: calendar.store, clock: clock)
         self.sky = SkyModel(clock: clock)
-        self.you = YouModel(stores: SuloStores(
+        let stores = SuloStores(
             tasks: store, courses: study.store, calendar: calendar.store, news: news.store, today: today.store, study: grades.store, cover: cover,
             submit: submit.store, share: share.store
-        ), clock: clock, start: start)
+        )
+        self.you = YouModel(stores: stores, clock: clock, start: start)
+        self.entry = EntryModel(stores: stores, you: you, clock: clock, start: start)
+        self.lock = LockModel(you: you, clock: clock)
+        // Also a file whose transfer is still going on: shared files outlive the sheet that handed them over.
+        you.eraseFiles = share.close
         // The store lives on the main thread and calls back there.
         subscription = store.observe { [weak self] next in
             MainActor.assumeIsolated { self?.state = next }

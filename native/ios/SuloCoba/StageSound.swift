@@ -20,10 +20,10 @@ final class StageSound {
     }
 
     @discardableResult
-    func play(_ file: String) -> Bool {
+    func play(_ file: String, volume: Float = 1) -> Bool {
         guard Self.on, let player = players[file] else { return false }
         // Hushed the last time, perhaps.
-        player.volume = 1
+        player.volume = volume
         player.currentTime = 0
         return player.play()
     }

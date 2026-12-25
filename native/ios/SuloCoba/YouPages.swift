@@ -1,19 +1,5 @@
-import LocalAuthentication
 import Shared
 import SwiftUI
-
-private extension LockWay {
-    /// What this iPhone or iPad unlocks with. Only asks what is there; nothing is shown to the student.
-    static var here: LockWay {
-        let context = LAContext()
-        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return .passcode }
-        return switch context.biometryType {
-        case .faceID, .opticID: .faceId
-        case .touchID: .touchId
-        default: .passcode
-        }
-    }
-}
 
 struct YouPageOf: View {
     let page: YouPage
@@ -63,7 +49,7 @@ struct YouPageOf: View {
     }
 
     @ViewBuilder private var lock: some View {
-        SwitchLine(title: texts.APP_LOCK, line: texts.lockLine(way: LockWay.here), on: state.settings.lock) { _ in calls.missing(texts.APP_LOCK) }
+        SwitchLine(title: texts.APP_LOCK, line: texts.lockLine(way: LockWay.here), on: state.settings.lock, onChange: calls.model.lock.turn)
         SwitchLine(title: texts.SHOW_GRADES, line: texts.SHOW_GRADES_LINE, on: state.settings.showsGrades, onChange: you.showGrades)
         SwitchLine(title: texts.PRIVACY_MODE, line: texts.PRIVACY_MODE_LINE, on: state.settings.privacy, onChange: you.privacy)
         section(texts.DATA_HERE)
@@ -138,9 +124,17 @@ struct YouPageOf: View {
     }
 
     @ViewBuilder private var privacy: some View {
+        PrivacyWords()
+    }
+}
+
+/// Also read on the way in, before anyone signs in.
+struct PrivacyWords: View {
+    var body: some View {
+        let texts = YouTexts.shared
         IconPoints(points: texts.privacyPoints).padding(.top, 4)
         ForEach(texts.privacyParts, id: \.first) { part in
-            section((part.first ?? "") as String)
+            SectionLine(title: (part.first ?? "") as String).padding(.top, 26)
             YouWords(text: (part.second ?? "") as String).padding(.top, 8)
         }
     }

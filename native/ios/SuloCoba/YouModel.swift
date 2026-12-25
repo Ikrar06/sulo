@@ -9,7 +9,9 @@ final class YouModel {
     private(set) var state: YouState
     /// Goes up each time someone leaves Sulo, so every page can go back to its beginning.
     private(set) var left = 0
-    @ObservationIgnored private let store: YouStore
+    /// What Kotlin cannot reach: files on this phone that are not in any store.
+    @ObservationIgnored var eraseFiles: () -> Void = {}
+    @ObservationIgnored let store: YouStore
     @ObservationIgnored private var subscription: Subscription?
 
     init(stores: SuloStores, clock: SuloClock, start: SampleStart) {
@@ -66,6 +68,7 @@ final class YouModel {
     func sound(_ sound: NoticeSound) { store.sound(sound: sound) }
     func campus(_ group: CampusGroup, _ on: Bool) { store.campus(group: group, on: on) }
 
+    func lock(_ on: Bool) { store.lock(on: on) }
     func showGrades(_ on: Bool) { store.showGrades(on: on) }
     func privacy(_ on: Bool) { store.privacy(on: on) }
     func ticksOnSikola(_ on: Bool) { store.ticksOnSikola(on: on) }
@@ -81,6 +84,7 @@ final class YouModel {
     func forgetSaved() { store.forgetSaved() }
     func signOut() {
         store.signOut()
+        eraseFiles()
         left += 1
     }
 

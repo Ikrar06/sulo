@@ -52,6 +52,18 @@ struct RootView: View {
     @State private var calendarPath: [StudyPlace] = []
 
     var body: some View {
+        let open = model.entry.state.open
+        ZStack {
+            if open { everything.transition(.opacity) } else { EntryScreen(model: model).transition(.opacity) }
+        }
+        .animation(.easeInOut(duration: 0.32), value: open)
+        .modifier(SignIn(entry: model.entry, lock: model.lock))
+        .modifier(KnowsStillness(entry: model.entry))
+        .environment(model.sky)
+        .suloLook(model.you)
+    }
+
+    private var everything: some View {
         Group {
             if width == .regular {
                 SideBySideView(model: model, tab: $tab) { missing = $0 }
@@ -60,9 +72,7 @@ struct RootView: View {
             }
         }
         .modifier(ScanSpace(scan: model.scan) { missing = $0 })
-        .environment(model.sky)
         .environment(model.scan)
-        .suloLook(model.you)
         // Everything is gone, so there is no page to come back to either.
         .onChange(of: model.you.left) {
             (todayPath, taskPath, studyPath, calendarPath) = ([], [], [], [])
@@ -104,6 +114,19 @@ struct RootView: View {
     private func show(_ place: Int) {
         if place == calendarPlace { calendarPath = [] }
         tab = place
+    }
+}
+
+/// The way in moves by itself, so it has to know when nothing should. Nothing to wait for either on any later day.
+private struct KnowsStillness: ViewModifier {
+    let entry: EntryModel
+    @Environment(\.still) private var still
+
+    func body(content: Content) -> some View {
+        content.onChange(of: still, initial: true) {
+            entry.still = still
+            if entry.state.open { entry.opening.run(still: still) }
+        }
     }
 }
 

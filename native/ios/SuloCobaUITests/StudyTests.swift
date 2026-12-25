@@ -24,7 +24,13 @@ final class StudyTests: XCTestCase {
     private func button(_ words: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
     private func tap(_ words: String) {
         XCTAssertTrue(button(words).waitForExistence(timeout: 12), words)
-        let found = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).allElementsBoundByIndex.first { $0.isHittable }
+        // A simulator that has just started can call a button in plain sight "not hittable" at first.
+        var found: XCUIElement?
+        let end = Date.now.addingTimeInterval(5)
+        repeat {
+            found = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).allElementsBoundByIndex.first { $0.isHittable }
+            if found == nil { Thread.sleep(forTimeInterval: 0.4) }
+        } while found == nil && Date.now < end
         XCTAssertNotNil(found, words)
         found?.tap()
     }
@@ -142,7 +148,8 @@ final class StudyTests: XCTestCase {
         keep("kabar-ke-kalender")
         start(place: "kabar")
         XCTAssertTrue(button("Pembatalan mata kuliah").waitForExistence(timeout: 20))
-        if !button("Nilai akhir").isHittable { if pad { scroll(at: 0.2) } else { app.swipeUp() } }
+        // An old row, near the end of the list; the iPad's own column shows fewer rows at a time.
+        for _ in 0..<5 where !button("Nilai akhir").isHittable { if pad { scroll(at: 0.2) } else { app.swipeUp() } }
         tap("Nilai akhir")
         XCTAssertTrue(button("Tampilkan nilai").waitForExistence(timeout: 8))
         keep("kabar-ke-studi")

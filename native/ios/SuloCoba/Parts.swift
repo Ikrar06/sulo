@@ -110,7 +110,7 @@ private struct ButtonLabel: View {
         HStack(spacing: 8) {
             if let icon { Image(icon).resizable().frame(width: 20, height: 20).accessibilityHidden(true) }
             // Two buttons side by side on a narrow phone: a little smaller reads better than a name broken in two.
-            Text(label).font(scale == 1 ? Face.button : Face.of(16.5 * scale, .semibold, .body)).lineLimit(size.large ? 2 : 1).minimumScaleFactor(0.75)
+            Text(label).font(scale == 1 ? Face.button : Face.of(16.5 * scale, .semibold, .body)).multilineTextAlignment(.center).lineLimit(size.large ? 2 : 1).minimumScaleFactor(0.75)
         }
         .padding(.horizontal, 16).padding(.vertical, 8)
         .frame(maxWidth: .infinity, minHeight: height * scale)
