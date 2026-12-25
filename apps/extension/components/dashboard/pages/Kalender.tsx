@@ -1,173 +1,348 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useI18n } from '@sulo/ui/i18n';
-import { AlertIcon, ChevronLeftIcon, ChevronRightIcon } from '@sulo/ui/icons';
-import { Button } from '@sulo/ui/ui/button';
-import { formatDateKey } from '@sulo/core/calendar/countdown';
-import { calendarEvents, CALENDAR_GROUPS, holidayDays, type CalendarGroup, type TaskForCalendar } from '@sulo/core/calendar/groups';
-import { monthGrid, shiftMonth } from '@sulo/core/calendar/month';
-import { calendarStatus } from '@sulo/core/calendar/status';
-import { buildTaskItems } from '@sulo/core/dashboard/tasks';
-import { localParts } from '@sulo/core/reminders/zoned';
-import { ListView } from '@sulo/ui/dashboard/calendar/ListView';
-import { MonthView } from '@sulo/ui/dashboard/calendar/MonthView';
-import { SelectedDay, Upcoming } from '@sulo/ui/dashboard/calendar/SidePanels';
-import { Subscribe } from '@sulo/ui/dashboard/calendar/Subscribe';
-import { CalendarStrip, SourceFooter } from '@sulo/ui/dashboard/CalendarParts';
-import { timeZone } from '../data';
-import type { PageProps } from '../types';
-import { linkedMeetings } from '@sulo/core/neosia/linked';
-import { holidayRanges, occurrences, semesterRange } from '@sulo/core/neosia/schedule';
-import { classMeetings } from '@sulo/core/neosia/view';
-import { addDays } from '@sulo/core/calendar/dates';
+// "Kalender" (2.0.0): the week, the month and the list of one calendar: classes from NEOSIA, deadlines
+// from SIKOLA and the campus's own dates. It answers to both old addresses, #kalender (with or without a
+// day) and #jadwal, which opens on the week. One day is chosen; the month, the week and the line under
+// the title follow it. Nothing here asks SIKOLA for anything: it lays out what the checks have stored.
 
-type View = 'month' | 'list';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useI18n } from '@sulo/ui/i18n';
+import { Popover, PopoverContent, PopoverTrigger } from '@sulo/ui/ui/popover';
+import { GlassIcon } from '@/components/kit/GlassIcon';
+import { CalendarPlusIcon, ChevronLeftIcon, ChevronRightIcon } from '@/components/kit/icons';
+import { useArrived } from '@/components/kit/motion';
+import { Segments } from '@/components/kit/Segments';
+import { formatDateKey } from '@sulo/core/calendar/countdown';
+import { addDays } from '@sulo/core/calendar/dates';
+import { routeHash } from '@sulo/core/dashboard/routes';
+import { buildTaskItems } from '@sulo/core/dashboard/tasks';
+import { localDateKey } from '@sulo/core/format/time';
+import { calendarWords } from '@sulo/core/i18n/ext2-calendar';
+import { neosiaWords } from '@sulo/core/i18n/neosia';
+import { NEOSIA_KRS } from '@sulo/core/links';
+import { linkedMeetings } from '@sulo/core/neosia/linked';
+import { mondayOf, scheduleIcs, semesterRange } from '@sulo/core/neosia/schedule';
+import { fromOtherSemester, sourceDone } from '@sulo/core/neosia/sources';
+import { classMeetings, krsSemester, neosiaStatus } from '@sulo/core/neosia/view';
+import { attendanceCmids } from '@sulo/core/presensi/service';
+import { localParts } from '@sulo/core/reminders/zoned';
+import { CALENDAR_KINDS, calendarDays, kindsShown, listDays, monthWeeks, nextRows, turned, weekLine, weekView, withKind, type CalendarKind, type DueTask, type Facts } from '@sulo/core/view/calendar-page';
+import { materialsOf } from '@sulo/core/view/course-page';
+import { CalendarSharedContext, type CalendarContext } from '../calendar/context';
+import { Install } from '../calendar/Install';
+import { ListLoading, PanelLoading } from '../calendar/Loading';
+import { Month } from '../calendar/Month';
+import { Dated, ListDay, Timed } from '../calendar/Rows';
+import { Week } from '../calendar/Week';
+import { timeZone } from '../data';
+import { HeaderNote, HeaderTools } from '../header-tools';
+import { NeosiaChecklist } from '../NeosiaChecklist';
+import type { PageProps } from '../types';
+import '@/components/kit/kit.css';
+import '../calendar/calendar.css';
+
+type View = 'week' | 'month' | 'list';
+
+/** Under this the seven columns are too narrow for a class: the week becomes a list. */
+const WIDE = '(min-width: 1240px)';
+
+function useWide(): boolean {
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && matchMedia(WIDE).matches);
+  useEffect(() => {
+    const query = matchMedia(WIDE);
+    const on = () => setWide(query.matches);
+    query.addEventListener('change', on);
+    return () => query.removeEventListener('change', on);
+  }, []);
+  return wide;
+}
+
+/** Made here and saved by the browser: nothing is sent. */
+function saveFile(text: string) {
+  const href = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = href;
+  link.download = 'jadwal-kuliah-sulo.ics';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(href), 1000);
+}
 
 export function KalenderPage({ d, data, actions, route }: PageProps) {
-  const { m } = useI18n();
-  const k = d.kalender;
-  const calendar = data.calendar;
-  const filter = data.prefs.calendarFilter;
-  const [view, setView] = useState<View>('month');
-  // #kalender/2026-11-27 (a day of Hari ini's strip) opens on that day.
-  const asked = route.detail !== null && /^\d{4}-\d{2}-\d{2}$/.test(route.detail) ? route.detail : null;
-  const [month, setMonth] = useState((asked ?? data.today).slice(0, 7));
-  const [selected, setSelected] = useState(asked ?? data.today);
-  useEffect(() => {
-    if (asked === null) return;
-    setMonth(asked.slice(0, 7));
-    setSelected(asked);
-  }, [asked]);
-  const status = calendarStatus(calendar, data.today);
-
-  // Task deadlines by local day (pending tasks of followed courses, personal due dates included).
-  const tasks = useMemo<TaskForCalendar[]>(
-    () =>
-      data.user
-        ? buildTaskItems(data.user, d.tugas.own)
-            .filter((i) => i.status === 'pending' && i.task.dueAt !== null)
-            .map((i) => ({ eventId: i.task.eventId, name: i.task.name, courseName: i.courseName, courseColor: i.courseColor, dueAt: i.task.dueAt!, dateKey: localParts(i.task.dueAt!, timeZone).dateKey }))
-        : [],
-    [data.user],
-  );
-  // Classes from NEOSIA (module on): this semester's meetings, or 20 weeks from today without teaching weeks.
+  const { m, locale } = useI18n();
+  const w = calendarWords(locale);
+  const { now, today, calendar, prefs, user } = data;
   const neosiaOn = data.neosia.module.enabled;
-  const classes = useMemo(() => {
-    if (!neosiaOn) return [];
-    const meetings = linkedMeetings(classMeetings(data.neosia.snapshots), data.user?.courses ?? [], data.neosia.courseMap);
-    if (meetings.length === 0) return [];
-    const range = semesterRange(calendar, data.today);
-    const from = range?.start ?? data.today;
-    const to = range?.end ?? addDays(data.today, 140);
-    return occurrences(meetings, from, to, holidayRanges(calendar)).map((o, i) => ({
-      id: `kuliah-${o.day}-${i}`,
-      dateKey: o.day,
-      name: o.meeting.className ? `${o.meeting.displayName} ${o.meeting.className}` : o.meeting.displayName,
-      courseColor: o.meeting.color,
-      start: o.meeting.start,
-      end: o.meeting.end,
-      room: o.meeting.room,
-      holiday: o.holiday,
-    }));
-  }, [neosiaOn, data.neosia, data.user, calendar, data.today]);
-  const events = useMemo(() => calendarEvents(calendar, tasks, filter, { classes }), [calendar, tasks, filter, classes]);
-  const listEvents = useMemo(() => calendarEvents(calendar, [], filter, { estimates: true }), [calendar, filter]);
-  const holidays = useMemo(() => holidayDays(calendar), [calendar]);
+  const wide = useWide();
 
-  const toggle = (g: CalendarGroup) => void actions.setPrefs({ calendarFilter: { ...filter, [g]: !filter[g] } });
-  const select = (day: string, keyboard: boolean) => {
-    setSelected(day);
-    // Arrow keys past the grid's edge turn the page; a click on a neighbouring month's day keeps the month.
-    if (keyboard && !monthGrid(month).flat().includes(day)) setMonth(day.slice(0, 7));
+  // ---------- Which view, which day ----------
+  // #kalender/2026-11-27 (a day of Hari ini's strip) opens on that day, #jadwal on the week.
+  const asked = route.detail !== null && /^\d{4}-\d{2}-\d{2}$/.test(route.detail) ? route.detail : null;
+  const [picked, setPicked] = useState<View>(route.page === 'jadwal' ? 'week' : 'month');
+  /** Null follows today, also past midnight. */
+  const [chosen, setChosen] = useState<string | null>(asked);
+  useEffect(() => {
+    if (route.page === 'jadwal') setPicked('week');
+    if (asked === null) return;
+    setPicked('month');
+    setChosen(asked);
+  }, [route.page, asked]);
+  const view: View = !neosiaOn && picked === 'week' ? 'month' : picked;
+  const day = chosen ?? today;
+  const month = day.slice(0, 7);
+  const choose = (next: string) => setChosen(next === today ? null : next);
+
+  // ---------- What there is to show ----------
+  const items = useMemo(() => (user ? buildTaskItems(user, d.tugas.own).filter((i) => i.status === 'pending' && i.task.dueAt !== null) : []), [user, d.tugas.own]);
+  const courses = useMemo(() => user?.courses ?? [], [user]);
+  const meetings = useMemo(() => (neosiaOn ? linkedMeetings(classMeetings(data.neosia.snapshots), courses, data.neosia.courseMap) : []), [neosiaOn, data.neosia, courses]);
+  const sessions = useMemo(() => {
+    const cmids = new Map(user ? [...attendanceCmids(user.snapshots), ...(user.presensi?.recap?.rows ?? []).map((r) => [r.courseId, r.cmid] as const)] : []);
+    return new Map([...cmids].map(([course, cmid]) => [course, user?.presensi?.details[String(cmid)]?.sessions ?? []]));
+  }, [user]);
+  const facts: Facts = useMemo(
+    () => ({
+      calendar,
+      tasks: items.map((i): DueTask => ({ eventId: i.task.eventId, name: i.task.name, courseName: i.courseName, own: i.courseName === d.tugas.own, dueAt: i.task.dueAt! })),
+      meetings,
+      sessions,
+      now,
+      timeZone,
+    }),
+    [calendar, items, meetings, sessions, now, d.tugas.own],
+  );
+  const days = useMemo(() => calendarDays(facts), [facts]);
+  const [classesOn, setClassesOn] = useState(true);
+  const kinds = useMemo(() => kindsShown(prefs.calendarFilter, neosiaOn && classesOn), [prefs.calendarFilter, neosiaOn, classesOn]);
+  const toggle = (kind: CalendarKind) => (kind === 'kuliah' ? setClassesOn(!classesOn) : void actions.setPrefs({ calendarFilter: withKind(prefs.calendarFilter, kind, !kinds.has(kind)) }));
+
+  const loading = user !== null && data.view.syncing && data.view.lastSyncAt === null;
+  const arrived = useArrived(loading);
+
+  // ---------- How it is written ----------
+  const clock = (hhmm: string) => (locale === 'id' ? hhmm.replace(':', '.') : hhmm);
+  const dateLabel = (key: string) => formatDateKey(key, m.intl, { day: 'numeric', month: 'long', ...(key.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) });
+  const shared: CalendarContext = {
+    w,
+    m,
+    now,
+    today,
+    masked: prefs.privacyMode,
+    clock,
+    minuteClock: (minute) => clock(`${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`),
+    weekdayName: (key) => formatDateKey(key, m.intl, { weekday: 'long' }),
+    dateLabel,
+    courses,
+    taskItem: (eventId) => items.find((i) => i.task.eventId === eventId),
+    contentsOf: (id) => w.tasksAndFiles(items.filter((i) => i.task.courseId === id).length, materialsOf(user?.snapshots[String(id)], now)?.length ?? 0),
+    saveSchedule: (key) => {
+      const stamp = new Date(now * 1000).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+      const text = scheduleIcs(key === undefined ? meetings : meetings.filter((x) => x.key === key), calendar, semesterRange(calendar, today), krsSemester(data.neosia.snapshots), stamp);
+      if (text !== null) saveFile(text);
+      return text !== null;
+    },
   };
 
-  const viewButton = (v: View, label: string) => (
-    <button
-      type="button"
-      aria-pressed={view === v}
-      onClick={() => setView(v)}
-      className={`h-7 rounded-md px-3 text-[14px] outline-none focus-ring:ring-2 focus-ring:ring-focus ${view === v ? 'bg-surface font-semibold' : 'text-muted-foreground hover:text-foreground'}`}
-    >
-      {label}
-    </button>
-  );
+  const line = weekLine(calendar, day);
+  const note = { week: () => (line.kind === 'week' ? w.week(line.nomor, line.total) : ''), before: () => (line.kind === 'before' ? w.starts(dateLabel(line.startsOn)) : ''), excluded: () => w.excluded, break: () => w.breakTime, after: () => w.outside, expired: () => w.expired, unavailable: () => w.unknownWeek }[line.kind]();
 
-  return (
-    <div className="space-y-4">
-      {status.kind === 'expired' ? (
-        <div role="alert" className="flex items-start gap-3 rounded-xl border border-border bg-surface p-5">
-          <AlertIcon className="mt-1 size-4 shrink-0" />
-          <div>
-            <p className="text-[16px] leading-6 font-semibold">{k.expiredTitle}</p>
-            <p className="text-[14px] text-muted-foreground">{k.expiredBody(formatDateKey(status.berlakuSampai, m.intl, { day: 'numeric', month: 'long', year: 'numeric' }))}</p>
-          </div>
-        </div>
-      ) : (
-        <CalendarStrip calendar={calendar} today={data.today} d={d} />
-      )}
+  const monday = mondayOf(day);
+  const sunday = addDays(monday, 6);
+  const heading =
+    view !== 'week' ? formatDateKey(day, m.intl, { month: 'long', year: 'numeric' }) : w.range(monday.slice(0, 7) === sunday.slice(0, 7) ? formatDateKey(monday, m.intl, { day: 'numeric' }) : dateLabel(monday), dateLabel(sunday));
+  const unit = view === 'week' ? 'week' : 'month';
+  const status = neosiaStatus(data.neosia.snapshots);
 
-      {/* Toolbar: view, month, today, then the category chips (legend and filter); chips wrap to a second line, left-aligned. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <div role="group" aria-label={k.viewLabel} className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface-raised p-0.5">{/* lint-ui-allow: 2 px inset keeps the segmented control at 32 px */}
-          {viewButton('month', k.month)}
-          {viewButton('list', k.list)}
+  // ---------- The parts ----------
+  const list = view === 'list' ? listDays(month, days, calendar, kinds) : [];
+  const panelDay = days.on(day, kinds);
+  const next = nextRows(facts, days, day, kinds);
+
+  const weekBody = () => {
+    const words = neosiaWords(locale);
+    // The timetable comes with NEOSIA's home page; until that was read, the list of what to open.
+    if (!sourceDone(data.neosia.snapshots, 'beranda')) {
+      return (
+        <div className="grid gap-4">
+          {status.changedShape.includes('belanja_krs') && <p className="cal-quiet">{words.changedShape}</p>}
+          <NeosiaChecklist snapshots={data.neosia.snapshots} now={now} highlight="beranda" />
         </div>
-        {view === 'month' && (
-          <div className="flex items-center gap-1">
-            <Button size="icon" variant="ghost" aria-label={k.prevMonth} onClick={() => setMonth(shiftMonth(month, -1))}>
-              <ChevronLeftIcon className="size-4" />
-            </Button>
-            <span className="min-w-36 text-center text-[16px] font-semibold" aria-live="polite">
-              {formatDateKey(`${month}-01`, m.intl, { month: 'long', year: 'numeric' })}
-            </span>
-            <Button size="icon" variant="ghost" aria-label={k.nextMonth} onClick={() => setMonth(shiftMonth(month, 1))}>
-              <ChevronRightIcon className="size-4" />
-            </Button>
-            <Button
-              variant="outline"
-              className="ml-2"
-              onClick={() => {
-                setMonth(data.today.slice(0, 7));
-                setSelected(data.today);
-              }}
-            >
-              {k.today}
-            </Button>
+      );
+    }
+    const openKrs = (
+      <a href={NEOSIA_KRS} target="_blank" rel="noopener noreferrer" className="kit-button" data-kind="card" data-size="small">
+        {w.openKrs}
+      </a>
+    );
+    const range = semesterRange(calendar, today);
+    const other = fromOtherSemester(krsSemester(data.neosia.snapshots), range ? { tahunAjaran: calendar.tahun_ajaran, semester: range.semester } : null) === true;
+    const about = meetings.length === 0 ? words.krs.status.empty : other ? words.refresh.otherSemester : null;
+    const noClass = meetings.length > 0 && !days.taught(monday);
+    const columns = weekView(day, days, meetings);
+    return (
+      <>
+        {about && (
+          <div className="kit-card mb-4">
+            <p className="min-w-0 flex-1 text-[15px] leading-5">{about}</p>
+            {openKrs}
           </div>
         )}
-        <div role="group" aria-label={k.filterLabel} className="flex flex-wrap gap-2">
-          {CALENDAR_GROUPS.filter((g) => g !== 'kuliah' || neosiaOn).map((g) => (
-            <button
-              key={g}
-              type="button"
-              aria-pressed={filter[g]}
-              onClick={() => toggle(g)}
-              className={`db-cat-${g} inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[12px] outline-none focus-ring:ring-2 focus-ring:ring-focus ${
-                filter[g] ? 'border-border bg-surface font-semibold text-foreground' : 'border-dashed border-border text-muted-foreground'
-              }`}
-            >
-              <span aria-hidden="true" className={`size-2 rounded-full ${filter[g] ? 'db-cat-dot' : 'border border-muted-foreground'}`} />
-              {k.groups[g]}
+        {noClass && <p className="cal-quiet mb-3">{w.noClassWeek}.</p>}
+        {wide ? (
+          <Week view={columns} minute={localParts(now, timeZone).minuteOfDay} />
+        ) : (
+          columns.columns.filter((c) => c.timed.length > 0 || c.dated.length > 0).map((c) => <ListDay key={c.day} facts={{ day: c.day, timed: c.timed, dated: c.dated }} />)
+        )}
+      </>
+    );
+  };
+
+  return (
+    <CalendarSharedContext.Provider value={shared}>
+      <HeaderTools>
+        <div className="cal-views">
+          <Segments label={w.view} options={[...(neosiaOn ? ([['week', w.views.week]] as const) : []), ['month', w.views.month], ['list', w.views.list]]} value={view} onChange={setPicked} />
+        </div>
+        <Popover>
+          <PopoverTrigger asChild>
+            <button type="button" aria-label={w.add} title={w.add} className="shell-button shell-glass cal-add focus-ring:ring-2 focus-ring:ring-focus">
+              <CalendarPlusIcon width={18} height={18} />
+              <span>{w.add}</span>
             </button>
-          ))}
-        </div>
-      </div>
+          </PopoverTrigger>
+          <PopoverContent align="end" collisionPadding={16} className="cal-card cal-card-install" aria-label={w.add}>
+            <Install calendar={calendar} classes={meetings.length > 0} />
+          </PopoverContent>
+        </Popover>
+      </HeaderTools>
+      <HeaderNote>{note}</HeaderNote>
 
-      {view === 'month' ? (
-        <div className="grid gap-6 min-[1100px]:grid-cols-[minmax(0,1fr)_320px]">
-          <MonthView month={month} today={data.today} events={events} holidays={holidays} selected={selected} onSelect={select} d={d} />
-          <div className="space-y-4">
-            <SelectedDay day={selected} events={events} angkatan={data.prefs.angkatan} d={d} countdown={data.prefs.dueFormat === 'countdown'} now={data.now} />
-            <Upcoming events={events} today={data.today} d={d} onSelect={(day) => select(day, true)} />
+      <div className="cal" data-view={view} aria-busy={loading || undefined}>
+        <div className="cal-main">
+          <div className="cal-bar">
+            <button type="button" className="kit-button" data-round="" data-size="medium" aria-label={w.previous[unit]} title={w.previous[unit]} onClick={() => choose(turned(day, -1, unit, today))}>
+              <ChevronLeftIcon width={18} height={18} />
+            </button>
+            <button type="button" className="kit-button" data-round="" data-size="medium" aria-label={w.next[unit]} title={w.next[unit]} onClick={() => choose(turned(day, 1, unit, today))}>
+              <ChevronRightIcon width={18} height={18} />
+            </button>
+            <button type="button" className="kit-button" data-size="medium" aria-label={w.todayAria} onClick={() => setChosen(null)}>
+              {w.today}
+            </button>
+            <h2 aria-live="polite">{heading}</h2>
+            {view === 'week' ? (
+              status.lastSeenAt !== null && <p className="cal-quiet cal-bar-end">{w.source(dateLabel(localDateKey(status.lastSeenAt, timeZone)))}</p>
+            ) : (
+              <div role="group" aria-label={w.kindsLabel} className="cal-kinds cal-bar-end">
+                {CALENDAR_KINDS.filter((k) => k !== 'kuliah' || neosiaOn).map((k) => (
+                  <button key={k} type="button" aria-pressed={kinds.has(k)} data-kind={k} onClick={() => toggle(k)}>
+                    <span aria-hidden="true" />
+                    {w.kinds[k]}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
-      ) : (
-        <ListView events={listEvents} today={data.today} d={d} />
-      )}
 
-      <div className="pt-4">
-        <Subscribe d={d} />
+          {view === 'week' && weekBody()}
+          {view === 'month' && <Month weeks={monthWeeks(month, days, kinds)} chosen={day} onChoose={choose} />}
+          {view === 'list' &&
+            (loading ? (
+              <ListLoading />
+            ) : list.length === 0 ? (
+              <div className="cal-none">
+                <GlassIcon name="calendar" size={104} />
+                <h3>{w.listEmpty}</h3>
+                <p className="cal-quiet">{w.listEmptyHint}</p>
+              </div>
+            ) : (
+              <div className={arrived}>
+                {list.map((f, i) => {
+                  const title = f.day.slice(0, 7);
+                  return (
+                    <div key={f.day}>
+                      {title !== (list[i - 1]?.day ?? day).slice(0, 7) && <h3 className="cal-list-month">{formatDateKey(f.day, m.intl, { month: 'long', year: 'numeric' })}</h3>}
+                      <ListDay facts={f} />
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+        </div>
+
+        {view === 'list' && (
+          <aside className="cal-side">
+            <Install calendar={calendar} classes={meetings.length > 0} />
+          </aside>
+        )}
+        {view === 'month' && (
+          <aside className={`cal-side ${arrived ?? ''}`} aria-label={`${shared.weekdayName(day)}, ${dateLabel(day)}`}>
+            {loading ? (
+              <PanelLoading />
+            ) : (
+              <>
+                <h2 aria-live="polite">
+                  {shared.weekdayName(day)}, {dateLabel(day)}
+                </h2>
+                {panelDay.timed.length === 0 && panelDay.dated.length === 0 ? (
+                  <div className="cal-nothing">
+                    <p>{w.nothing}</p>
+                    <p className="cal-quiet">{meetings.length > 0 ? w.noClassNoDue : w.noDue}</p>
+                  </div>
+                ) : (
+                  <>
+                    <ul className="cal-day-line">
+                      {panelDay.timed.map((row) => (
+                        <Timed key={row.id} row={row} day={day} />
+                      ))}
+                    </ul>
+                    <ul>
+                      {panelDay.dated.map((row) => (
+                        <Dated key={row.id} row={row} />
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {next.length > 0 && (
+                  <>
+                    <h2 className="mt-7">{w.upNext}</h2>
+                    <ul className="mt-1">
+                      {next.map((row) => (
+                        <li key={row.kind === 'task' ? row.task.eventId : row.event.id}>
+                          <NextLink row={row} onChoose={choose}>
+                            <span aria-hidden="true" className="cal-date">
+                              <b>{formatDateKey(row.day, m.intl, { day: 'numeric' })}</b>
+                              <span>{formatDateKey(row.day, m.intl, row.day.slice(0, 7) === month ? { weekday: 'short' } : { month: 'short' })}</span>
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="cal-name truncate">{row.kind === 'task' ? row.task.name : row.event.judul}</span>
+                              <span className="cal-line">
+                                {row.kind === 'task'
+                                  ? w.dueAt(shared.minuteClock(localParts(row.task.dueAt, timeZone).minuteOfDay))
+                                  : [row.event.selesai !== null && row.event.selesai !== row.event.mulai && w.until(dateLabel(row.event.selesai)), w.daysLeft(row.daysLeft)].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())}
+                              </span>
+                            </span>
+                          </NextLink>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </>
+            )}
+          </aside>
+        )}
       </div>
-      <SourceFooter calendar={calendar} d={d} />
-    </div>
+    </CalendarSharedContext.Provider>
+  );
+}
+
+/** A deadline opens its task, a campus date its day. */
+function NextLink({ row, onChoose, children }: { row: ReturnType<typeof nextRows>[number]; onChoose: (day: string) => void; children: ReactNode }) {
+  return row.kind === 'task' ? (
+    <a href={routeHash('tugas', row.task.eventId)} className="cal-next">
+      {children}
+    </a>
+  ) : (
+    <button type="button" className="cal-next" onClick={() => onChoose(row.day)}>
+      {children}
+    </button>
   );
 }

@@ -20,16 +20,18 @@ import { refreshFeedback } from '@sulo/core/view/refresh-feedback';
 import { MismatchCard } from './MismatchCard';
 import type { PageProps } from './types';
 
-// Each page is its own chunk, loaded when first opened. Courses and attendance are one page, under both hashes.
+// Each page is its own chunk, loaded when first opened. Courses and attendance are one page under both
+// hashes; so are the calendar and the timetable.
 const Kuliah = lazy(() => import('./pages/Kuliah').then((m) => ({ default: m.KuliahPage })));
+const Kalender = lazy(() => import('./pages/Kalender').then((m) => ({ default: m.KalenderPage })));
 const PAGES: Record<Page, ComponentType<PageProps>> = {
   ringkasan: lazy(() => import('./pages/Ringkasan').then((m) => ({ default: m.RingkasanPage }))),
   tugas: lazy(() => import('./pages/Tugas').then((m) => ({ default: m.TugasPage }))),
   'mata-kuliah': Kuliah,
   presensi: Kuliah,
   kabar: lazy(() => import('./pages/Kabar').then((m) => ({ default: m.KabarPage }))),
-  kalender: lazy(() => import('./pages/Kalender').then((m) => ({ default: m.KalenderPage }))),
-  jadwal: lazy(() => import('./pages/Jadwal').then((m) => ({ default: m.JadwalPage }))),
+  kalender: Kalender,
+  jadwal: Kalender,
   nilai: lazy(() => import('./pages/Nilai').then((m) => ({ default: m.NilaiPage }))),
   pengaturan: lazy(() => import('./pages/Pengaturan').then((m) => ({ default: m.PengaturanPage }))),
   bantuan: lazy(() => import('./pages/Bantuan').then((m) => ({ default: m.BantuanPage }))),
@@ -44,10 +46,10 @@ const DevSession = import.meta.env.MODE === 'production' ? null : lazy(() => imp
 const DEV_SESSION_HASH = '#dev-sesi';
 
 /** Pages whose data changes with a check: only these show "Diperbarui ... / Perbarui". */
-const REFRESH_PAGES: ReadonlySet<Page> = new Set(['ringkasan', 'tugas', 'kabar', 'kalender']);
+const REFRESH_PAGES: ReadonlySet<Page> = new Set(['ringkasan', 'tugas', 'kabar', 'kalender', 'jadwal']);
 
 /** Data pages: they show the status notice (expired session, data that could not be updated). */
-const DATA_PAGES: ReadonlySet<Page> = new Set(['ringkasan', 'tugas', 'kabar', 'kalender', 'mata-kuliah', 'presensi']);
+const DATA_PAGES: ReadonlySet<Page> = new Set(['ringkasan', 'tugas', 'kabar', 'kalender', 'jadwal', 'mata-kuliah', 'presensi']);
 
 /** Pages that work without a connected account. */
 const WITHOUT_ACCOUNT: ReadonlySet<Page> = new Set(['kalender', 'jadwal', 'nilai', 'pengaturan', 'bantuan', 'tentang']);
@@ -102,9 +104,9 @@ function Router() {
   }, [locale, route.page]);
 
   if (!data) return null;
-  // Jadwal exists only while the NEOSIA module is on; its old links land on the overview.
+  // Without the NEOSIA module the timetable's old links land on the calendar, and those of Nilai on the overview.
   const neosiaOn = data.neosia.module.enabled;
-  const page = !neosiaOn && NEOSIA_PAGES.has(route.page) ? 'ringkasan' : route.page;
+  const page = !neosiaOn && NEOSIA_PAGES.has(route.page) ? (route.page === 'jadwal' ? 'kalender' : 'ringkasan') : route.page;
   const Page = PAGES[page];
   const connected = data.user !== null && data.view.onboarded;
   const blocked = !connected && !WITHOUT_ACCOUNT.has(page);
@@ -138,7 +140,7 @@ function Router() {
         theme={data.prefs.theme}
         timeZone={timeZone}
         you={youOf({ nickname: data.prefs.nickname, privacyMode: data.prefs.privacyMode, semester: neosiaOn ? (profile(data.neosia.snapshots)?.semester ?? null) : null, angkatan: data.prefs.angkatan }, ext2Words(locale))}
-        privacy={SENSITIVE_PAGES.has(page) || reloadsCourses ? { on: data.prefs.privacyMode, toggle: () => void actions.setPrefs({ privacyMode: !data.prefs.privacyMode }) } : null}
+        privacy={SENSITIVE_PAGES.has(page) || reloadsCourses || (neosiaOn && page === 'kalender') ? { on: data.prefs.privacyMode, toggle: () => void actions.setPrefs({ privacyMode: !data.prefs.privacyMode }) } : null}
       >
         {DevSession && devSession ? (
           <Suspense fallback={null}>
@@ -168,7 +170,7 @@ function Router() {
               />
             )}
             <Suspense fallback={<p className="text-[14px] text-muted-foreground">{d.common.loading}</p>}>
-              <div key={reloadsCourses ? 'kuliah' : page}>
+              <div key={menuEntryOf(page) === 'kamu' ? page : menuEntryOf(page)}>
                 <Page d={d} data={data} actions={actions} route={page === route.page ? route : { page, detail: null }} refreshMore={refreshMore} />
               </div>
             </Suspense>

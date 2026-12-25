@@ -47,8 +47,8 @@ describe('menu', () => {
   it('leaves out what needs NEOSIA while it is off', () => {
     expect(visibleMenu(NEOSIA_PAGES)).toEqual(['hari-ini', 'tugas', 'kalender', 'kuliah', 'kabar']);
     expect(visibleMenu()).toEqual([...MENU]);
-    expect(siblingPages('kalender', NEOSIA_PAGES)).toEqual([]);
-    expect(siblingPages('kalender')).toEqual(['kalender', 'jadwal']);
+    expect(siblingPages('kalender')).toEqual([]);
+    expect(siblingPages('pengaturan')).toEqual(['pengaturan', 'bantuan', 'tentang']);
     expect(siblingPages('tugas')).toEqual([]);
     expect(siblingPages('presensi')).toEqual([]);
   });

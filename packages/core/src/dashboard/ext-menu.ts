@@ -29,8 +29,8 @@ export function firstPageOf(entry: MenuEntry): Page {
 /** The pages of one entry that can be opened now; an entry with a single page has nothing to choose from. */
 export function siblingPages(page: Page, hidden?: ReadonlySet<Page>): Page[] {
   const entry = menuEntryOf(page);
-  // Courses and attendance are one page now, under both hashes.
-  if (entry === 'kuliah') return [];
+  // Courses and attendance are one page now, under both hashes; so are the calendar and the timetable.
+  if (entry === 'kuliah' || entry === 'kalender') return [];
   const pages = PAGES_OF[entry].filter((p) => !hidden?.has(p));
   return pages.length > 1 ? pages : [];
 }
