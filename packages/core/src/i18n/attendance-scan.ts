@@ -34,7 +34,7 @@ const id = {
   visited: 'Halaman presensi SIKOLA sudah dibuka. Lihat hasilnya di Presensi.',
   loginRequired: 'Sesi SIKOLA-mu sudah berakhir. Masuk lagi ke SIKOLA, lalu pindai ulang.',
   noCamera: 'Sulo perlu izin kamera untuk memindai. Kamu bisa mengizinkannya di pengaturan HP, atau pakai "Masukkan kode".',
-  busy: 'Sulo sedang memperbarui data. Coba pindai lagi sebentar lagi.',
+  busy: 'Sulo sedang memperbarui data. Coba pindai lagi nanti.',
   again: 'Pindai lagi',
   pickCourse: 'Pilih kelasnya',
   status: { present: 'hadir', late: 'terlambat', excused: 'izin', absent: 'alpa' } as Record<Exclude<AttendanceStatus, 'unknown'>, string>,

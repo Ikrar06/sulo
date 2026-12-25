@@ -75,7 +75,7 @@ const id = {
     // The daily limit or the loop guard: calm, no numbers, no technical words.
     restDay: 'Sulo istirahat dulu sampai besok. Data terakhir tetap bisa dibuka.',
     restShort: 'Sulo istirahat sebentar. Data terakhir tetap bisa dibuka.',
-    cooldown: 'Baru saja diperbarui. Coba lagi sebentar lagi.',
+    cooldown: 'Baru saja diperbarui. Coba lagi nanti.',
     pull: 'Tarik untuk memperbarui',
     release: 'Lepas untuk memperbarui',
     taskTitle: 'Rincian tugas',
