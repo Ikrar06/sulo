@@ -3,6 +3,7 @@ package dev.ikrar.sulo.core.tasks
 import dev.ikrar.sulo.core.model.ChangeKind
 import dev.ikrar.sulo.core.model.ChangeLogEntry
 import dev.ikrar.sulo.core.net.Address
+import dev.ikrar.sulo.core.request.OutcomeKind
 import dev.ikrar.sulo.core.net.isPlainNumber
 import dev.ikrar.sulo.core.request.ASSIGN_PAGE
 import kotlinx.serialization.SerialName
@@ -49,4 +50,30 @@ internal fun gradedCmIds(changes: List<ChangeLogEntry>, answers: Map<String, Tas
 private fun assignmentId(url: String): Long? {
     val address = Address.parse(url)?.takeIf { it.path == ASSIGN_PAGE } ?: return null
     return address.parameter("id")?.takeIf { isPlainNumber(it, 10) }?.toLong()
+}
+
+/** What stands on a task's row in place of its circle once a grade was read. */
+public enum class GradeBadge { HIDDEN, MASKED, SHOWN }
+
+public fun gradeBadge(grade: AssignGrade?, isShown: Boolean, isPrivate: Boolean): GradeBadge? = when {
+    grade?.kind != GradeKind.GRADED -> null
+    isPrivate -> GradeBadge.MASKED
+    isShown -> GradeBadge.SHOWN
+    else -> GradeBadge.HIDDEN
+}
+
+/** What "Lihat nilai" answers with. UNKNOWN offers to open SIKOLA, WAIT was asked too soon again. */
+public enum class GradeLine { GRADE, NOT_GRADED, NOT_SHOWN, UNKNOWN, FAILED, SESSION_EXPIRED, WAIT }
+
+public fun gradeLine(outcome: GradeOutcome): GradeLine = when (outcome.status) {
+    GradeResult.OK -> when (outcome.grade?.kind) {
+        GradeKind.GRADED -> GradeLine.GRADE
+        GradeKind.NOT_GRADED -> GradeLine.NOT_GRADED
+        GradeKind.NOT_SHOWN -> GradeLine.NOT_SHOWN
+        GradeKind.UNKNOWN, null -> GradeLine.UNKNOWN
+    }
+    GradeResult.COOLDOWN -> GradeLine.WAIT
+    GradeResult.FAILED -> if (outcome.reason == GradeReasons.SESSION_EXPIRED || outcome.reason == OutcomeKind.LOGIN_REQUIRED.key) GradeLine.SESSION_EXPIRED else GradeLine.FAILED
+    // Another account's page: the account check takes over, and nothing of it is shown.
+    GradeResult.ACCOUNT_MISMATCH, GradeResult.USER_UNVERIFIED -> GradeLine.FAILED
 }
