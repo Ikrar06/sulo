@@ -140,19 +140,9 @@ internal class SyncRun(private val tools: SyncTools, private val request: SyncRe
 
         val isFirst = known != applied.userId
         val mayReadPages = !isFirst && !isRadarMissing(applied, plan) || firstRadar(applied, mode)
-        tools.turn.run { writeSyncTimes(applied) }
+        tools.turn.run { answers.writeTimes(applied, now) }
         if (!isLight && mode != RadarMode.SAVER && mayReadPages) tools.alone { readPages(applied, isFirst) }
-        if (applied.broken.isNotEmpty()) return brokenAt(applied.broken.joinToString(", "))
-        return SyncOutcome(SyncResult.OK, now, applied.tasks.count { it.missingSince == null }, applied.courseListFetched)
-    }
-
-    private suspend fun writeSyncTimes(applied: Applied) {
-        val before = readUser(store, applied.userId, UserKeys.sync)
-        val next = before.copy(
-            lastSyncAt = if (applied.broken.isEmpty()) now else before.lastSyncAt,
-            lastCourseListAt = if (applied.courseListFetched) now else before.lastCourseListAt,
-        )
-        writeUser(store, applied.userId, UserKeys.sync, next)
+        return applied.outcome(now)
     }
 
     private suspend fun radarPlan(userId: Long, mode: RadarMode, isLight: Boolean): RadarPlan {

@@ -15,7 +15,7 @@ private val KEPT_PARAMETERS = listOf("id", "d", "f", "p")
 private const val MAX_ID_DIGITS = 15
 
 /** By component and event type, never by the subject, which is translated. A pair that is not here is "other". */
-private fun kindOf(component: String, eventType: String): ChangeKind = when {
+internal fun kindOf(component: String, eventType: String): ChangeKind = when {
     component == "mod_assign" && eventType == "assign_notification" -> ChangeKind.GRADE_FEEDBACK
     component == "gradingform" && eventType == "gradingform_notification" -> ChangeKind.GRADE_FEEDBACK
     component == "mod_quiz" && eventType == "attempt_grading_complete" -> ChangeKind.GRADE_FEEDBACK

@@ -61,6 +61,12 @@ internal class Applied(
 ) {
     val tasks: List<Task> get() = nextTasks ?: previousTasks
     val isCourseListBroken: Boolean get() = MoodleCalls.COURSES in broken
+
+    fun outcome(now: Long): SyncOutcome = when {
+        stopped != null -> stopped
+        broken.isNotEmpty() -> brokenAt(broken.joinToString(", "))
+        else -> SyncOutcome(SyncResult.OK, now, tasks.count { it.missingSince == null }, courseListFetched)
+    }
 }
 
 /**
@@ -97,6 +103,15 @@ internal class SyncAnswers(private val store: KeyValueStore, private val clock: 
             broken += readRadar(RadarAnswers(plan.radar, results.drop(plan.radarStart), Limits.SIKOLA_ORIGIN, previousTasks, nextTasks), now)
         }
         return Applied(null, userId, previousTasks, nextTasks, courses, fresh != null, broken)
+    }
+
+    suspend fun writeTimes(applied: Applied, now: Long) {
+        val before = readUser(store, applied.userId, UserKeys.sync)
+        val next = before.copy(
+            lastSyncAt = if (applied.broken.isEmpty()) now else before.lastSyncAt,
+            lastCourseListAt = if (applied.courseListFetched) now else before.lastCourseListAt,
+        )
+        writeUser(store, applied.userId, UserKeys.sync, next)
     }
 
     private suspend fun keepCalendar(userId: Long, previous: List<Task>, result: CallResult, now: Long): List<Task>? {

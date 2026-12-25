@@ -23,7 +23,7 @@ internal fun keepUntil(task: Task, courseEnd: Long?): Long {
     return minOf(base + KEEP_MAX_DAYS * DAY, fromCourse ?: (base + SEMESTER_FALLBACK_DAYS * DAY))
 }
 
-private fun cmIdOf(url: String): Long? {
+internal fun cmIdOf(url: String): Long? {
     val address = Address.parse(url)?.takeIf { it.path.startsWith("/mod/") } ?: return null
     return address.parameter("id")?.takeIf { isPlainNumber(it, MAX_ID_DIGITS) }?.toLong()?.takeIf { it > 0 }
 }

@@ -8,7 +8,7 @@ public const val LOG_LIMIT: Int = 200
 private const val DAY = 86_400L
 
 /** A task due later than this is not new: it only entered the window the calendar is asked for. */
-private const val FAR_TASK_DAYS = 85
+internal const val FAR_TASK_DAYS = 85
 
 /** The mark on a task row lasts this long, or this many openings of the app. */
 private const val MARKER_SECONDS = DAY
@@ -30,7 +30,7 @@ internal fun entryId(change: Change): String = when (change.kind) {
     ChangeKind.SHOWN -> "cm:${change.courseId}:${change.cmId}:shown:${change.since}"
 }
 
-private val Change.isNewActivity: Boolean get() = kind == ChangeKind.ADDED || kind == ChangeKind.SHOWN
+internal val Change.isNewActivity: Boolean get() = kind == ChangeKind.ADDED || kind == ChangeKind.SHOWN
 
 /** Decided once, when it is logged. Settings and quiet hours come later. */
 private fun mayNotify(change: Change, log: List<ChangeLogEntry>, now: Long): Boolean = when (change.kind) {
@@ -90,6 +90,6 @@ public fun taskMarkers(log: List<ChangeLogEntry>, now: Long): Map<Long, TaskMark
     }.toMap()
 
 /** Activities with a deadline. Matched on the module's code; a new one is a task, never "new material". */
-private val TASK_MODULES = setOf("assign", "quiz", "workshop", "lesson", "scorm", "h5pactivity")
+internal val TASK_MODULES = setOf("assign", "quiz", "workshop", "lesson", "scorm", "h5pactivity")
 
 public fun isNewTaskActivity(change: Change): Boolean = change.isNewActivity && change.module in TASK_MODULES

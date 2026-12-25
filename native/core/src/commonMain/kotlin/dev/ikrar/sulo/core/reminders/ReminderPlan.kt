@@ -9,7 +9,7 @@ private const val DAY = 86_400L
 
 /** Older news is no longer news. */
 private const val NEWS_MAX_AGE = 7 * DAY
-private const val MAX_COURSE_NOTICES = 3
+internal const val MAX_COURSE_NOTICES = 3
 private const val SESSION_PREFIX = "s:"
 
 internal class Plan(
