@@ -1,0 +1,66 @@
+package dev.ikrar.sulo.core.support
+
+import dev.ikrar.sulo.core.platform.KeyValueStore
+import java.io.File
+import kotlin.test.assertTrue
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+private val repository = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "pnpm-workspace.yaml").exists() }
+
+/** A golden file, written by apps/extension/tests/core-vectors-*.test.ts or already shared with 1.2.0. */
+fun vectors(path: String): JsonObject = Json.parseToJsonElement(File(repository, path).readText()).jsonObject
+
+fun coreVectors(module: String): JsonObject = vectors("native/core/vektor/$module.json")
+
+/** Runs every case of a group and reports all that disagree, not only the first. */
+fun JsonObject.checkEach(group: String, check: (input: JsonElement, expected: JsonElement) -> Unit) {
+    val cases = getValue(group).jsonArray
+    assertTrue(cases.isNotEmpty(), "$group is empty")
+    val wrong = cases.mapNotNull { case ->
+        val input = case.jsonObject.getValue("in")
+        runCatching { check(input, case.jsonObject.getValue("out")) }.exceptionOrNull()?.let { "$input: $it" }
+    }
+    assertTrue(wrong.isEmpty(), "$group: ${wrong.size} of ${cases.size} disagree\n${wrong.take(8).joinToString("\n")}")
+}
+
+operator fun JsonElement.get(name: String): JsonElement = jsonObject[name] ?: JsonNull
+operator fun JsonElement.get(index: Int): JsonElement = jsonArray[index]
+val JsonElement.text: String get() = jsonPrimitive.content
+val JsonElement.textOrNull: String? get() = if (this is JsonNull) null else jsonPrimitive.contentOrNull
+val JsonElement.long: Long get() = jsonPrimitive.content.toLong()
+val JsonElement.longOrNull: Long? get() = if (this is JsonNull) null else long
+val JsonElement.int: Int get() = jsonPrimitive.content.toInt()
+val JsonElement.intOrNull: Int? get() = if (this is JsonNull) null else int
+val JsonElement.double: Double get() = jsonPrimitive.content.toDouble()
+val JsonElement.bool: Boolean get() = jsonPrimitive.content.toBooleanStrict()
+
+/** Without the keys that hold null: TypeScript writes some of them, Kotlin leaves an absent field out. */
+fun JsonElement.withoutNulls(): JsonElement = when (this) {
+    is JsonObject -> JsonObject(filterValues { it !is JsonNull }.mapValues { it.value.withoutNulls() })
+    is JsonArray -> JsonArray(map { it.withoutNulls() })
+    else -> this
+}
+
+class MemoryStore(initial: Map<String, String> = emptyMap()) : KeyValueStore {
+    var data: Map<String, String> = initial
+        private set
+
+    override suspend fun get(key: String): String? = data[key]
+    override suspend fun set(key: String, value: String) {
+        data = data + (key to value)
+    }
+    override suspend fun remove(keys: List<String>) {
+        data = data - keys.toSet()
+    }
+    override suspend fun keys(prefix: String): List<String> = data.keys.filter { it.startsWith(prefix) }
+
+    fun json(key: String): JsonElement = data[key]?.let(Json::parseToJsonElement) ?: JsonNull
+}
