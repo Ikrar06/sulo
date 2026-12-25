@@ -86,7 +86,10 @@ fun OwnTaskSheet(store: TaskListStore, id: String?, wide: Boolean, onClose: () -
 private fun AskRemove(onKeep: () -> Unit, onRemove: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeep,
-        title = { OwnTextSize { Text(Texts.REMOVE_QUESTION, style = Type.section) } },
+        title = {
+            HidesWithLock()
+            OwnTextSize { Text(Texts.REMOVE_QUESTION, style = Type.section) }
+        },
         text = { OwnTextSize { Text(Texts.REMOVE_HINT, style = Type.emptyHint) } },
         confirmButton = { OwnTextSize { TextButton(onRemove) { Text(Texts.REMOVE_TASK, style = Type.button, color = colors.late) } } },
         dismissButton = { OwnTextSize { TextButton(onKeep) { Text(Texts.CANCEL, style = Type.button, color = colors.text) } } },
@@ -162,6 +165,7 @@ private fun CourseField(course: String, courses: List<String>, modifier: Modifie
                 Icon(Icons.down, contentDescription = null, tint = colors.muted, modifier = Modifier.padding(horizontal = 16.dp).size(20.dp))
             }
             DropdownMenu(open, { open = false }, shape = FieldShape, containerColor = colors.sheet) {
+                HidesWithLock()
                 // A course that is no longer followed stays choosable for the task that has it.
                 OwnTextSize {
                     Column {
@@ -225,7 +229,10 @@ private fun PickDay(due: Long?, onClose: () -> Unit, onPick: (Long) -> Unit) {
             }) { Text("Pilih", style = Type.button) }
         },
         dismissButton = { TextButton(onClose) { Text(Texts.CANCEL, style = Type.button) } },
-    ) { DatePicker(state) }
+    ) {
+        HidesWithLock()
+        DatePicker(state)
+    }
 }
 
 @Composable
@@ -240,6 +247,9 @@ fun PickClock(minute: Int, onClose: () -> Unit, onPick: (Int) -> Unit) {
             }) { Text("Pilih", style = Type.button) }
         },
         dismissButton = { TextButton(onClose) { Text(Texts.CANCEL, style = Type.button) } },
-        text = { TimePicker(state) },
+        text = {
+            HidesWithLock()
+            TimePicker(state)
+        },
     )
 }

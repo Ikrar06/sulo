@@ -130,6 +130,7 @@ private fun ProfileSheet(state: YouState, store: YouStore, wide: Boolean, onClos
                     Icon(Icons.down, contentDescription = null, tint = colors.muted, modifier = Modifier.padding(horizontal = 16.dp).size(20.dp))
                 }
                 DropdownMenu(choosing, { choosing = false }, shape = FieldShape, containerColor = colors.sheet) {
+                    HidesWithLock()
                     OwnTextSize {
                         Column {
                             (listOf(null) + store.years()).forEach { one ->
@@ -305,20 +306,7 @@ private fun ReportSheet(store: YouStore, wide: Boolean, onClose: () -> Unit) {
 private fun WhatsNewSheet(wide: Boolean, onClose: () -> Unit) {
     val context = LocalContext.current
     SuloSheet(YouTexts.NEW_TITLE, wide, onClose) { leave ->
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            YouTexts.newThings.forEach {
-                Row(horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GlassPicture(
-                        when (it.icon) {
-                            TodayIcon.CLOCK -> R.drawable.clock_glass
-                            TodayIcon.TASK -> R.drawable.send_glass
-                            else -> R.drawable.attendance_glass
-                        },
-                    )
-                    TwoLines(it.title, it.line, Modifier.weight(1f))
-                }
-            }
-        }
+        NewThings(YouTexts.newThings)
         EmberButton(YouTexts.GOT_IT, Modifier.padding(top = 20.dp).fillMaxWidth()) { leave {} }
         PlainButton(YouTexts.ALL_NEW, Modifier.padding(top = 6.dp)) { leave { context.openInBrowser(YouTexts.LINK_NEW) } }
     }

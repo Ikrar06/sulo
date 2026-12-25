@@ -73,7 +73,7 @@ fun StatusCard(title: String, line: String, button: String, ember: Boolean, modi
             Text(title, style = Type.row, color = ink)
             if (line.isNotEmpty()) Text(line, style = Type.caption, color = hint)
         }
-        if (button.isNotEmpty()) SmallButton(button, ember, onButton)
+        if (button.isNotEmpty()) SmallButton(button, ember, onClick = onButton)
         if (onClose != null) {
             Box(Modifier.size(width = 36.dp, height = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
                 Icon(Icons.close, contentDescription = "Tutup", tint = ink, modifier = Modifier.size(15.dp))
@@ -84,8 +84,8 @@ fun StatusCard(title: String, line: String, button: String, ember: Boolean, modi
 
 /** 42 high as drawn, with the touch area of 48 around it. */
 @Composable
-fun SmallButton(label: String, ember: Boolean, onClick: () -> Unit) {
-    if (ember) EmberButton(label, height = 42.dp, onClick = onClick) else SoftButton(label, ground = colors.pill, height = 42.dp, onClick = onClick)
+fun SmallButton(label: String, ember: Boolean, ground: Color = colors.pill, onClick: () -> Unit) {
+    if (ember) EmberButton(label, height = 42.dp, onClick = onClick) else SoftButton(label, ground = ground, height = 42.dp, onClick = onClick)
 }
 
 @Composable

@@ -51,6 +51,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.ikrar.sulo.shared.NewsRow
+import dev.ikrar.sulo.shared.NoticeButton
 import dev.ikrar.sulo.shared.Texts
 import dev.ikrar.sulo.shared.TodayAction
 import dev.ikrar.sulo.shared.TodayButton
@@ -67,11 +68,14 @@ class TodayCalls(
     val scan: ScanCalls,
     val openNews: (NewsRow) -> Unit,
     val toStudy: () -> Unit,
+    val notice: (NoticeButton) -> Unit,
     val missing: (String) -> Unit,
 ) {
     val store: TodayStore get() = model.today
 
     fun press(button: TodayButton) = act(button.action, button.target)
+
+    fun press(button: NoticeButton) = notice(button)
 
     fun act(action: TodayAction, target: String = "") = when (action) {
         TodayAction.SCAN -> scan.scan("")
@@ -115,6 +119,7 @@ private fun rememberCalls(model: TrialModel, wide: Boolean, missing: (String) ->
         LocalScan.current,
         openNews = { if (wide && it.opens.beside) model.openNews(it.id).also { _ -> model.news.open(it.id) } else openRow(it) },
         toStudy = { if (wide) model.showStudy() else model.openStudy() },
+        rememberNoticePress(model, wide),
         missing,
     )
 }

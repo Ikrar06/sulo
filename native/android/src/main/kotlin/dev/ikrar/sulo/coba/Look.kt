@@ -31,7 +31,9 @@ private val LocalDark = compositionLocalOf<Boolean?> { null }
 
 /** What the texts call this device. An open foldable is as wide as a tablet, so both go by the same word. */
 @Composable
-fun thisPhone(): PhoneKind = if (LocalConfiguration.current.smallestScreenWidthDp >= WIDE_DP) PhoneKind.ANDROID_WIDE else PhoneKind.ANDROID
+fun thisPhone(): PhoneKind = LocalConfiguration.current.phone
+
+val Configuration.phone: PhoneKind get() = if (smallestScreenWidthDp >= WIDE_DP) PhoneKind.ANDROID_WIDE else PhoneKind.ANDROID
 
 private const val WIDE_DP = 600
 

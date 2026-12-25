@@ -42,6 +42,7 @@ import dev.ikrar.sulo.shared.Upcoming
 fun TodaySections(state: TodayState, calls: TodayCalls, edge: Dp, wide: Boolean, inFour: Boolean = false) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(SectionGap)) {
         if (state.held) HeldCard(calls.store::waveHeld, Modifier.padding(horizontal = edge))
+        state.notice?.let { row -> key(row.id) { NoticeRowView(row, Modifier.padding(horizontal = edge), calls::press) { calls.model.notices.closeRow(row) } } }
         state.krs?.let { Readiness(it, edge) }
         state.upcoming?.let { UpcomingPart(it, calls, edge) }
         when {

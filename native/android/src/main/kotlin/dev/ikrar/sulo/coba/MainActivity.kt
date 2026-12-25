@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -34,7 +35,9 @@ import dev.ikrar.sulo.shared.EntryStore
 import dev.ikrar.sulo.shared.GradeCover
 import dev.ikrar.sulo.shared.LockStore
 import dev.ikrar.sulo.shared.NewsStore
+import dev.ikrar.sulo.shared.NoticeStore
 import dev.ikrar.sulo.shared.SampleClock
+import dev.ikrar.sulo.shared.SampleNotice
 import dev.ikrar.sulo.shared.SampleScan
 import dev.ikrar.sulo.shared.SampleSend
 import dev.ikrar.sulo.shared.SampleStart
@@ -44,6 +47,7 @@ import dev.ikrar.sulo.shared.StudyStore
 import dev.ikrar.sulo.shared.SubmitStore
 import dev.ikrar.sulo.shared.TaskListStore
 import dev.ikrar.sulo.shared.TodayStore
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -73,7 +77,7 @@ data object YouPlace
 data class YouPagePlace(val page: YouPage)
 
 /** Outlives a rotation or a fold, so the place and the list stay as they were. */
-class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: String?, look: SampleScan, entryAt: EntryStep?, started: OpeningHour?) : ViewModel() {
+class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: String?, look: SampleScan, notice: SampleNotice, entryAt: EntryStep?, started: OpeningHour?, phone: PhoneKind) : ViewModel() {
     val clock = SampleClock.of(moment) { System.currentTimeMillis() / 1_000 }
     val store = TaskListStore.sample(clock, start)
     val submit = SubmitStore.sample(store, clock, play)
@@ -81,13 +85,14 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     val courses = CourseStore.sample(store, clock, start)
     val calendar = CalendarStore.sample(store, courses, clock, start)
     val news = NewsStore.sample(store, courses, clock, start)
+    val notices = NoticeStore.sample(store, news, phone, clock, notice)
     private val cover = GradeCover()
-    val today = TodayStore.sample(store, courses, calendar, news, clock, start, cover)
+    val today = TodayStore.sample(store, courses, calendar, news, clock, start, cover, notices)
     val study = StudyStore.sample(clock, start, cover)
-    private val stores = SuloStores(store, courses, calendar, news, today, study, cover, submit, share)
-    val you = YouStore.sample(stores, PhoneKind.ANDROID, clock, start)
+    private val stores = SuloStores(store, courses, calendar, news, today, study, cover, submit, share, notices)
+    val you = YouStore.sample(stores, phone, clock, start)
     val entry = EntryStore.sample(stores, you, clock, start, entryAt)
-    val lock = LockStore(you, clock)
+    val lock = LockStore(you) { SystemClock.elapsedRealtime() / 1_000 }
 
     /** The whole film only at the very first start; after that the short one. */
     val opening = OpeningClock(OpeningFilm(brief = entry.state.value.step != EntryStep.OPENING), started)
@@ -248,7 +253,7 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
 }
 
 class MainActivity : ComponentActivity() {
-    /** `adb shell am start -n dev.ikrar.sulo.coba/.MainActivity --es keadaan kosong` opens an empty list, `--es kiriman putus` loses a file on its way, `--es tempat tugas`, `kalender`, `kuliah`, `studi`, `simulasi` or `kabar` starts there, `--es teks kecil` starts with small letters, `--es jam 2026-11-16T13:48` starts at that moment, `--es pindai tercatat` lets the camera find a made-up code, `--es keadaan baru` starts as on a new phone, `--es tempat masuk-courses` at that step, `--es kunci nyala` with the lock on, and so on. */
+    /** `adb shell am start -n dev.ikrar.sulo.coba/.MainActivity --es keadaan kosong` opens an empty list, `--es kiriman putus` loses a file on its way, `--es tempat tugas`, `kalender`, `kuliah`, `studi`, `simulasi` or `kabar` starts there, `--es teks kecil` starts with small letters, `--es jam 2026-11-16T13:48` starts at that moment, `--es pindai tercatat` lets the camera find a made-up code, `--es keadaan baru` starts as on a new phone, `--es tempat masuk-courses` at that step, `--es kunci nyala` with the lock on, `--es sulo gangguan` with a message from Sulo, `--es tema merdeka` under the sky in that folder of the app's own files, and so on. */
     private val model: TrialModel by viewModels {
         viewModelFactory {
             initializer {
@@ -258,7 +263,7 @@ class MainActivity : ComponentActivity() {
                     "tugas" -> Tab.TASKS
                     else -> Tab.TODAY
                 }
-                TrialModel(SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai")), EntryStep.entries.firstOrNull { "masuk-${it.name.lowercase()}" == intent.getStringExtra("tempat") }, OpeningHour.started(applicationContext)).apply {
+                TrialModel(SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai")), SampleNotice.of(intent.getStringExtra("sulo")), EntryStep.entries.firstOrNull { "masuk-${it.name.lowercase()}" == intent.getStringExtra("tempat") }, OpeningHour.started(applicationContext), resources.configuration.phone).apply {
                     TextSize.entries.firstOrNull { it.label.lowercase().replace(' ', '-') == intent.getStringExtra("teks") }?.let(you::textSize)
                     if (intent.getStringExtra("kunci") == "nyala") {
                         you.lock(true)
@@ -299,8 +304,10 @@ class MainActivity : ComponentActivity() {
         if (model.opening.over) window.setBackgroundDrawableResource(R.color.page)
         // A page that is drawn again, after a rotation or a rest, has had them already.
         if (savedInstanceState == null && intent.isShare) model.receive(applicationContext, intent)
+        // A name and never a path: any app may start this one with words of its own.
+        val sky = SkyPictures(intent.getStringExtra("tema")?.takeIf { it.matches(Regex("[a-z0-9-]+")) }?.let { File(getExternalFilesDir("tema"), it) })
         setContent(window.decorView.ownMotion(lifecycle) { model.you.state.value.settings.motion }) {
-            Look(model.you.state.collectAsState().value.settings) { CompositionLocalProvider(LocalPhoneLock provides phoneLock) { TrialApp(model) } }
+            Look(model.you.state.collectAsState().value.settings) { CompositionLocalProvider(LocalPhoneLock provides phoneLock, LocalSkyPictures provides sky) { TrialApp(model) } }
         }
     }
 

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +29,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -48,6 +51,7 @@ fun artOf(icon: TodayIcon): Int = when (icon) {
     TodayIcon.GRADE -> R.drawable.grade_glass
     TodayIcon.NOTICE -> R.drawable.notice_glass
     TodayIcon.SULO -> R.drawable.mascot
+    TodayIcon.APP -> R.drawable.app_tile
 }
 
 @Composable
@@ -98,14 +102,18 @@ private val CardShape = RoundedCornerShape(28.dp)
 
 @Composable
 fun HeroCard(card: TodayCard, calls: TodayCalls, modifier: Modifier) {
-    Column(modifier.fillMaxWidth().clip(CardShape).background(colors.cardGlass).border(1.dp, colors.momentLine, CardShape).padding(14.dp)) {
+    val open = card.open
+    val whole = if (open == null) Modifier else Modifier.clickable(role = Role.Button) { calls.press(open) }
+    Column(modifier.fillMaxWidth().clip(CardShape).background(colors.cardGlass).then(whole).border(1.dp, colors.momentLine, CardShape).padding(14.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(13.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(artOf(card.icon)), contentDescription = null, modifier = Modifier.size(46.dp))
             Column(Modifier.weight(1f)) {
                 NameText(card.title, style = Type.cardTitle, color = colors.text, maxLines = 2)
                 if (card.line.isNotEmpty()) NameText(card.line, style = Type.timeDone, color = colors.cardHint, maxLines = 2)
             }
+            if (open != null) Icon(Icons.next, contentDescription = null, tint = colors.text, modifier = Modifier.padding(end = 4.dp).size(18.dp))
         }
+        card.notice?.let { button -> NoticeButtonView(button, Modifier.padding(top = 13.dp).fillMaxWidth(), height = 50.dp) { calls.press(button) } }
         val main = card.main ?: return@Column
         val lead = @Composable { wide: Modifier -> EmberButton(main.label, wide, if (main.action == TodayAction.SCAN) Icons.scan else null, height = 50.dp) { calls.press(main) } }
         val second = @Composable { wide: Modifier -> card.other?.let { SoftButton(it.label, wide, ground = colors.softGlass, height = 50.dp) { calls.press(it) } } }

@@ -1,6 +1,8 @@
 package dev.ikrar.sulo.coba
 
 import android.os.Build
+import android.view.View
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -14,11 +16,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import dev.ikrar.sulo.shared.EntryMotion
 import dev.ikrar.sulo.shared.EntryTexts
@@ -36,8 +41,31 @@ fun WatchesLock(lock: LockStore, on: Boolean) {
     }
     val activity = LocalActivity.current
     DisposableEffect(on) {
-        // Older phones take the picture of what stands there as it leaves: the cover, if it came in time.
         if (Build.VERSION.SDK_INT >= 33) activity?.setRecentsScreenshotEnabled(!on)
+        onDispose {}
+    }
+    // Before Android 13 only a secure window is left out of that list, and a secure one allows no screenshot either: so only while leaving.
+    if (Build.VERSION.SDK_INT < 33 && on) {
+        LifecycleResumeEffect(activity) {
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            onPauseOrDispose { activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+        }
+    }
+}
+
+/** True for as long as the lock covers Sulo. */
+val LocalLocked = compositionLocalOf { false }
+
+/**
+ * Belongs in every sheet, dialog and menu. Each of them is a window of its own, in front of the one the lock is drawn in.
+ * Hidden and not closed, so what was typed there is still there afterwards.
+ */
+@Composable
+fun HidesWithLock() {
+    val view = LocalView.current
+    val locked = LocalLocked.current
+    DisposableEffect(view, locked) {
+        view.rootView.visibility = if (locked) View.INVISIBLE else View.VISIBLE
         onDispose {}
     }
 }
@@ -54,7 +82,7 @@ fun LockScreen(lock: LockStore, wide: Boolean, asks: Boolean, onLeave: () -> Uni
     }
     BackHandler { activity?.moveTaskToBack(true) }
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }.background(colorResource(R.color.opening))) {
-        Sky(if (wide) SkyShape.WIDE else SkyShape.TALL, Modifier.fillMaxSize())
+        Sky(if (wide) SkyShape.WIDE else SkyShape.FULL, Modifier.fillMaxSize())
         // Only passing by: nothing to read, nothing to press.
         if (state.shows == LockShows.COVERED) return@Box
         val now = rememberPageClock(running = asks, lives = false)

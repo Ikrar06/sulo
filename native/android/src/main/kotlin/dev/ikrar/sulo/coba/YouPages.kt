@@ -174,7 +174,10 @@ private fun AccountPage(account: Account, state: YouState, calls: YouCalls) {
 @Composable
 private fun About(calls: YouCalls) {
     val context = LocalContext.current
-    StatusCard(YouTexts.VERSION_LINE, YouTexts.NEWEST, "", ember = false) {}
+    val notices by calls.model.notices.state.collectAsState()
+    val press = rememberNoticePress(calls.model, calls.wide)
+    val newer = notices.newer
+    StatusCard(newer?.title ?: YouTexts.VERSION_LINE, newer?.line ?: YouTexts.NEWEST, newer?.button?.label.orEmpty(), ember = true) { newer?.button?.let(press) }
     YouSection(YouTexts.WHAT_IS, top = 22.dp)
     YouWords(YouTexts.WHAT_IS_TEXT, Modifier.padding(top = 8.dp))
     YouSection(YouTexts.MORE_ABOUT)

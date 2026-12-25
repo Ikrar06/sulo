@@ -25,6 +25,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.draw.clipToBounds
@@ -36,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.ikrar.sulo.shared.SkyMood
+import dev.ikrar.sulo.shared.SkySurface
 import dev.ikrar.sulo.shared.SuloClock
 import kotlinx.coroutines.delay
 
@@ -143,29 +149,59 @@ enum class SkyShape {
     /** Behind a page whose sheet lies over it. */
     TALL,
 
+    /** A phone's whole screen. */
+    FULL,
+
     /** Behind both sheets of a tablet. */
     WIDE,
 }
 
+private val SkyShape.tall get() = this == SkyShape.TALL || this == SkyShape.FULL
+
+private val SkyShape.surface get() = when (this) {
+    SkyShape.HEAD, SkyShape.TALL -> SkySurface.PAGE
+    SkyShape.FULL -> SkySurface.FULL
+    SkyShape.WIDE -> SkySurface.TABLET
+}
+
 private const val MOON_CLEAR = 1.17f
+
+/** From the middle down, along the curve the ordinary pictures were made with (`langit3d/cfg2.mjs`). */
+private val HeadFade = (0..12).map { it / 12f }.map { t -> (0.5f + t / 2) to Color.Black.copy(alpha = t * t * (3 - 2 * t)) }.toTypedArray()
+
+private fun Modifier.fadesOut() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
+    val fade = Brush.verticalGradient(*HeadFade, startY = 0f, endY = size.height)
+    onDrawWithContent {
+        drawContent()
+        drawRect(fade, blendMode = BlendMode.DstOut)
+    }
+}
 
 @Composable
 fun Sky(shape: SkyShape, modifier: Modifier = Modifier) {
     val darkPage = isDark()
+    val others = LocalSkyPictures.current
     Crossfade(LocalMood.current, modifier, tween(HOUR_FADE_MS), label = "hour") { mood ->
+        val other = remember(others, shape, mood) { others.of(shape.surface, mood) }
+        if (other != null) {
+            // Its upper part, as wide as the page. A head fades out as the ordinary one does, except where the page lies over it as a sheet.
+            val fades = shape == SkyShape.HEAD && (mood != SkyMood.NIGHT || darkPage)
+            Image(other, contentDescription = null, Modifier.fillMaxSize().then(if (fades) Modifier.fadesOut() else Modifier), if (shape == SkyShape.HEAD) Alignment.TopCenter else Alignment.Center, ContentScale.Crop)
+            return@Crossfade
+        }
         val picture = when (shape) {
             SkyShape.HEAD -> head(mood, darkPage)
-            SkyShape.TALL -> tall(mood)
+            SkyShape.TALL, SkyShape.FULL -> tall(mood)
             SkyShape.WIDE -> wide(mood)
         }
         // The fade at a head's lower edge must never be cut off, and the night's moon stays above it, clear of the buttons.
         val alignment = when {
             shape == SkyShape.HEAD -> Alignment.BottomCenter
-            shape == SkyShape.TALL && mood == SkyMood.NIGHT -> Alignment.TopCenter
+            shape.tall && mood == SkyMood.NIGHT -> Alignment.TopCenter
             else -> Alignment.Center
         }
         // The moon would hide half behind the round button in the corner; drawn a little larger it stands clear below it.
-        val moon = if (shape == SkyShape.TALL && mood == SkyMood.NIGHT) {
+        val moon = if (shape.tall && mood == SkyMood.NIGHT) {
             Modifier.clipToBounds().graphicsLayer {
                 // An upright tablet draws the picture larger already.
                 val closer = if (size.width < 600.dp.toPx()) MOON_CLEAR else 1f

@@ -130,7 +130,10 @@ fun LargeFileQuestion(store: CourseStore) {
     val question = store.state.collectAsState().value.question ?: return
     AlertDialog(
         onDismissRequest = store::dismissQuestion,
-        title = { OwnTextSize { Text(question.title, style = Type.section) } },
+        title = {
+            HidesWithLock()
+            OwnTextSize { Text(question.title, style = Type.section) }
+        },
         text = { OwnTextSize { Text(question.hint, style = Type.emptyHint) } },
         confirmButton = { OwnTextSize { TextButton(store::confirmSave) { Text(CourseTexts.SAVE_ANYWAY, style = Type.button, color = colors.text) } } },
         dismissButton = { OwnTextSize { TextButton(store::dismissQuestion) { Text(Texts.CANCEL, style = Type.button, color = colors.text) } } },

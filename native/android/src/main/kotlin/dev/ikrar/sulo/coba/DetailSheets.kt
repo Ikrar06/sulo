@@ -61,6 +61,7 @@ fun WideMenu(open: Boolean, calls: DetailCalls, onSheet: (DetailSheet?) -> Unit)
         containerColor = colors.sheet,
         shadowElevation = 14.dp,
     ) {
+        HidesWithLock()
         OwnTextSize {
             Column(Modifier.width(388.dp).padding(horizontal = 24.dp, vertical = 10.dp)) {
                 MenuRows(calls, wide = true) { action ->

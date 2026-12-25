@@ -85,6 +85,7 @@ private fun SheetBelow(title: String, onClose: () -> Unit, locked: Boolean, cont
         scrimColor = Fixed.scrim,
         dragHandle = { Spacer(Modifier.padding(top = 12.dp).size(40.dp, 5.dp).clip(CircleShape).background(colors.grab)) },
     ) {
+        HidesWithLock()
         val told = Modifier.onGloballyPositioned {
             val from = it.positionOnScreen()
             // 17 above the words stands the handle: that is where the sheet itself begins.
@@ -102,6 +103,7 @@ private fun SheetBelow(title: String, onClose: () -> Unit, locked: Boolean, cont
 @Composable
 private fun SheetWindow(title: String, onClose: () -> Unit, locked: Boolean, content: @Composable (Leave) -> Unit) {
     Dialog(onClose, DialogProperties(dismissOnBackPress = !locked, dismissOnClickOutside = !locked, usePlatformDefaultWidth = false)) {
+        HidesWithLock()
         val flight = LocalFlight.current
         val ground = colors.sheet
         OwnTextSize(WINDOW_SCALE) {

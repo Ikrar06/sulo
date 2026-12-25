@@ -83,24 +83,35 @@ private fun Layers(model: TrialModel) {
     val mood = LocalMood.current
     val locked = lock.shows != LockShows.OPEN
     val official = entry.signIn != null
+    val gated = model.notices.state.collectAsState().value.gate != null
     WatchesLock(model.lock, settings.lock)
-    val ink = remember(film, locked, official, dark, mood, phoneDark) {
-        { if (film.covers) phoneDark || film.beganDark else if (locked) dark || mood.dark else if (official) dark else null }
+    val ink = remember(film, locked, gated, official, dark, mood, phoneDark) {
+        { if (film.covers) phoneDark || film.beganDark else if (locked || gated) dark || mood.dark else if (official) dark else null }
     }
     val window = LocalActivity.current?.window
     LaunchedEffect(film.over) { if (film.over) window?.setBackgroundDrawableResource(R.color.page) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= TwoPanels
         val ready = rememberSkyAhead(wide, needed = !entry.open)
-        // Nothing under the lock may be read out either.
-        Box(if (locked || official) Modifier.clearAndSetSemantics {} else Modifier) {
-            CompositionLocalProvider(LocalInk provides ink) {
-                Crossfade(entry.open, animationSpec = tween(OPEN_MS), label = "open") { open -> if (open) Everything(model) else EntryScreen(model, wide, ready) }
+        val notices by model.notices.state.collectAsState()
+        val gate = notices.gate
+        // The gate covers what the lock covers, and also every sheet that was open under it.
+        CompositionLocalProvider(LocalLocked provides (locked || gate != null)) {
+            // Nothing under the lock may be read out either.
+            Box(if (locked || official || gate != null) Modifier.clearAndSetSemantics {} else Modifier) {
+                CompositionLocalProvider(LocalInk provides ink) {
+                    Crossfade(entry.open, animationSpec = tween(OPEN_MS), label = "open") { open -> if (open) Everything(model) else EntryScreen(model, wide, ready) }
+                }
             }
+            Box(if (locked || gate != null) Modifier.clearAndSetSemantics {} else Modifier) { SignIn(model, entry, wide) }
+            val turnOn = rememberLockSwitch(model.you)
+            if (model.offersLock && entry.open && !locked && gate == null && film.over) LockOffer(wide, { turnOn(true) }) { model.offersLock = false }
         }
-        Box(if (locked) Modifier.clearAndSetSemantics {} else Modifier) { SignIn(model, entry, wide) }
-        val turnOn = rememberLockSwitch(model.you)
-        if (model.offersLock && entry.open && !locked && film.over) LockOffer(wide, { turnOn(true) }) { model.offersLock = false }
+        CompositionLocalProvider(LocalLocked provides locked) {
+            val press = rememberNoticePress(model, wide)
+            if (gate != null) Box(if (locked) Modifier.clearAndSetSemantics {} else Modifier) { UpdateGateScreen(gate, wide, press) }
+            if (film.over && (entry.open || gate != null)) NoticeSheets(model.notices, wide, press)
+        }
         LockScreen(model.lock, wide, asks = film.over, onLeave = model::leaveSulo)
         Opening(film, wide, ready = ready || film.film.brief) { if (entry.step == EntryStep.OPENING) model.entry.next() }
     }
