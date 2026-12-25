@@ -136,7 +136,7 @@ export function attendanceNow(details: PresensiData['details'] | undefined, cmid
 }
 
 export type TodayCard =
-  | { kind: 'attendance'; cmid: number; state: 'missing' | 'unknown' }
+  | { kind: 'attendance'; cmid: number; state: AttendanceNow }
   | { kind: 'krs'; step: KrsStep }
   | { kind: 'survey' }
   | { kind: 'task'; task: Task };
@@ -149,6 +149,12 @@ export interface CardInput {
   neosia: { paid: boolean | null; surveyFilled: boolean | null; status: KrsStatus | null } | null;
 }
 
+/** The task named by the title or the card: the list below leaves it out. */
+export function namedTask(lead: TodayLead, card: TodayCard | null): number | null {
+  if (lead.kind === 'due' || lead.kind === 'nearest') return lead.task.eventId;
+  return card?.kind === 'task' ? card.task.eventId : null;
+}
+
 export function todayCard(lead: TodayLead<ClassMeeting & { course: { id: CourseId } | null }>, { now, timeZone, tasks, presensi, neosia }: CardInput): TodayCard | null {
   if (lead.kind === 'class' && lead.meeting.course) {
     const courseId = lead.meeting.course.id;
@@ -156,7 +162,7 @@ export function todayCard(lead: TodayLead<ClassMeeting & { course: { id: CourseI
     if (cmid !== undefined) {
       const startsAt = now - (localParts(now, timeZone).minuteOfDay - minutes(lead.meeting.start)) * 60;
       const state = attendanceNow(presensi?.details, cmid, startsAt, timeZone);
-      if (state !== 'recorded') return { kind: 'attendance', cmid, state };
+      return { kind: 'attendance', cmid, state };
     }
   }
   if (lead.kind === 'krs' && neosia) return { kind: 'krs', step: krsStep(neosia) };

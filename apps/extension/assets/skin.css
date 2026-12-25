@@ -54,6 +54,10 @@
   border: 0;
   box-shadow: 0 18px 44px -14px light-dark(rgb(20 40 90 / 0.42), rgb(0 0 0 / 0.6)), 0 0 0 1px light-dark(rgb(20 40 90 / 0.06), rgb(205 224 255 / 0.08));
 }
+.sulo-toast {
+  background-color: var(--toast);
+  box-shadow: 0 18px 44px -14px light-dark(rgb(20 40 90 / 0.42), rgb(0 0 0 / 0.6)), 0 0 0 1px var(--toast-edge);
+}
 [data-slot="alert-dialog-content"] {
   border-radius: 28px;
 }

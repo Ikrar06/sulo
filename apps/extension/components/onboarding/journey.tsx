@@ -25,7 +25,7 @@ import { useI18n } from '@sulo/ui/i18n';
 import { ChevronLeftIcon } from '@sulo/ui/icons';
 import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
 import { Button } from '@sulo/ui/ui/button';
-import { BrandMark } from '../BrandMark';
+import { Logo } from '../kit/Logo';
 
 /** Story motion × this; the phone's approved default. */
 export const SCENE_TEMPO = 1.4;
@@ -173,10 +173,7 @@ export function Journey({ stepKey, progress, onSkip, scene, sceneInteractive = f
     <MascotContext.Provider value={setSpec}>
       <div className="obj" style={{ ['--obj-mascot' as string]: `${size}px` }}>
         <header className="obj-top">
-          <span className="flex items-center gap-2">
-            <BrandMark size={20} />
-            <span className="font-heading text-[16px]">Sulo</span>
-          </span>
+          <Logo height={38} />
           {onSkip ? (
             <Button variant="ghost" onClick={onSkip}>
               {w.skip}

@@ -8,7 +8,7 @@ import type { ClassMeeting } from '@sulo/core/neosia/view';
 import type { SessionRow } from '@sulo/core/presensi/types';
 import type { Change, Task } from '@sulo/core/types';
 import { changePicture } from '@sulo/core/view/change-kind';
-import { attendanceNow, krsStep, semesterBreak, todayCard, todayLead, type LeadInput } from '@sulo/core/view/today-lead';
+import { attendanceNow, krsStep, namedTask, semesterBreak, todayCard, todayLead, type LeadInput } from '@sulo/core/view/today-lead';
 import { dueLabel, dueWithClock, fullestDay, importantDates, needsList, nextExam, studyTiles, type NeedsInput, type TilesInput } from '@sulo/core/view/today-parts';
 
 const TZ = 'Asia/Makassar';
@@ -79,8 +79,15 @@ describe('the glass card', () => {
   });
   it('is the attendance of the running class, else the nearest task', () => {
     expect(todayCard(running, base)).toEqual({ kind: 'attendance', cmid: 70, state: 'unknown' });
-    expect(todayCard(running, { ...base, presensi: { recap, details: { 70: { fetchedAt: at(13, 20), sessions: [session()] } } } })).toMatchObject({ kind: 'task', task: { eventId: 1 } });
+    expect(todayCard(running, { ...base, presensi: { recap, details: { 70: { fetchedAt: at(13, 20), sessions: [session()] } } } })).toMatchObject({ kind: 'attendance', state: 'recorded' });
     expect(todayCard(running, { ...base, presensi: null })).toMatchObject({ kind: 'task' });
+  });
+  it('names one task at most, so the list below can leave it out', () => {
+    const due = lead({ tasks: base.tasks });
+    expect(namedTask(due, todayCard(due, base))).toBe(1);
+    expect(namedTask(lead(), todayCard(lead(), base))).toBe(1);
+    expect(namedTask(running, todayCard(running, base))).toBeNull();
+    expect(namedTask(lead(), null)).toBeNull();
   });
   it('does not repeat the title', () => {
     expect(todayCard(lead({ tasks: base.tasks }), base)).toMatchObject({ kind: 'task', task: { eventId: 2 } });

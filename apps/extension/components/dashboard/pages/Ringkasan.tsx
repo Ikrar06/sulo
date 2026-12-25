@@ -19,7 +19,7 @@ import { localParts } from '@sulo/core/reminders/zoned';
 import { attendanceScanAllowed } from '@sulo/core/remote/attendance-scan';
 import { dismissSipakamaseInvite, mkpkCardShown, showSipakamaseInvite } from '@sulo/core/sipakamase/invite';
 import type { Task } from '@sulo/core/types';
-import { krsOpen, semesterBreak, todayCard, todayLead } from '@sulo/core/view/today-lead';
+import { krsOpen, namedTask, semesterBreak, todayCard, todayLead } from '@sulo/core/view/today-lead';
 import { importantDates, needsList, studyTiles, type Need } from '@sulo/core/view/today-parts';
 import { useDoneUndo } from '@sulo/ui/dashboard/done-undo';
 import { FeedbackAskDialog } from '../../FeedbackAskDialog';
@@ -53,7 +53,6 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
   const items = useMemo(() => buildTaskItems(user, d.tugas.own), [user, d.tugas.own]);
   const rows = useMemo<Row[]>(() => items.filter((i) => i.status === 'pending' || done.lingering.has(i.task.eventId)).map((i) => ({ ...i, dueAt: i.task.dueAt })), [items, done.lingering]);
   const open = useMemo(() => rows.filter((r) => r.status === 'pending').map((r) => r.task), [rows]);
-  const groups = useMemo(() => withNext(groupOverview(rows, now, timeZone), rows, now, timeZone, ROWS_MAX), [rows, now]);
   const days = useMemo(() => loadMap(open, calendar.kegiatan, now, timeZone), [open, calendar, now]);
   const courseOf = useMemo(() => new Map(items.map((i) => [i.task.eventId, i.courseName])), [items]);
 
@@ -66,7 +65,13 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
   const pause = semesterBreak(calendar.kegiatan, today);
   const season = krsOpen(krs, today) ? 'krs' : pause ? 'break' : 'teaching';
   const lead = todayLead({ now, timeZone, meetings, holidays: holidayRanges(calendar), events: calendar.kegiatan, krs, tasks: open });
-  const card = todayCard(lead, { now, timeZone, tasks: open, presensi: user.presensi, neosia: facts });
+  const card = todayCard(lead, { now, timeZone, tasks: open, presensi: prefs.privacyMode ? null : user.presensi, neosia: facts });
+  // What the title or the card names is not repeated in the list.
+  const named = namedTask(lead, card);
+  const groups = useMemo(() => {
+    const below = rows.filter((r) => r.task.eventId !== named);
+    return withNext(groupOverview(below, now, timeZone), below, now, timeZone, ROWS_MAX);
+  }, [rows, named, now]);
 
   const mkpk = mkpkProgress(snapshots, data.neosia.mkpk);
   const tiles = studyTiles({
@@ -129,7 +134,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
       <div className="today-columns">
         <div className="today-column">
           {season === 'krs' && <Krs snapshots={snapshots} dataDate={neosiaDate} />}
-          {withTasks && <Tasks d={d} now={now} timeZone={timeZone} today={today} groups={groups} open={open.length} days={days} done={done} countdown={prefs.dueFormat === 'countdown'} onOpen={actions.openTab} />}
+          {withTasks && <Tasks d={d} now={now} timeZone={timeZone} today={today} groups={groups} open={open.length} named={named !== null} days={days} done={done} countdown={prefs.dueFormat === 'countdown'} onOpen={actions.openTab} />}
           {(season !== 'teaching' || open.length <= FEW_TASKS) && <Dates dates={importantDates(calendar, today)} year={calendar.tahun_ajaran} />}
         </div>
         <div className="today-column" data-side="">

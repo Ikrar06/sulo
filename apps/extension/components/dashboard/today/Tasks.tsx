@@ -33,26 +33,28 @@ export interface TasksProps {
   groups: readonly OverviewGroup<Row>[];
   /** Tasks still to do, undated ones included. */
   open: number;
+  /** One of them is already named above, so it is not in `groups`. */
+  named: boolean;
   days: readonly LoadDay[];
   done: ReturnType<typeof useDoneUndo>;
   countdown: boolean;
   onOpen: (url: string) => void;
 }
 
-export function Tasks({ d, now, timeZone, today, groups, open, days, done, countdown, onOpen }: TasksProps) {
+export function Tasks({ d, now, timeZone, today, groups, open, named, days, done, countdown, onOpen }: TasksProps) {
   const { m, w, weekday } = useToday();
   const list = useRef<HTMLUListElement>(null);
   useFlip(list);
   const shown = limitGroups(groups, ROWS_MAX);
   const rows = shown.groups.flatMap((g) => g.rows);
-  const more = open - rows.filter((r) => r.status === 'pending').length;
+  const more = open - (named ? 1 : 0) - rows.filter((r) => r.status === 'pending').length;
   const full = fullestDay(days);
   const note = open === 0 ? w.tasks.none : full ? w.tasks.openFull(open, `${weekday(full.dateKey)} ${formatDateKey(full.dateKey, m.intl, { day: 'numeric' })}`) : w.tasks.open(open);
 
   return (
     <Section title={w.tasks.title} aside={note}>
       <Days days={days} today={today} d={d} />
-      {rows.length === 0 ? (
+      {rows.length === 0 && named ? null : rows.length === 0 ? (
         <div className="flex flex-col items-center px-4 pt-7 pb-3 text-center">
           <SuloMascot mood={done.justCleared ? 'celebrate' : 'happy'} size={96} followCursor effects />
           <p className="mt-3 text-[16.5px] leading-5 font-semibold">{w.tasks.emptyTitle}</p>
@@ -74,7 +76,7 @@ export function Tasks({ d, now, timeZone, today, groups, open, days, done, count
   );
 }
 
-/** Two weeks, a column a day. A day opens the calendar. */
+/** Two weeks, a column a day. A day opens that day in the calendar. */
 function Days({ days, today, d }: { days: readonly LoadDay[]; today: string; d: DashMessages }) {
   const { m, w, dayAndDate } = useToday();
   return (
@@ -85,7 +87,7 @@ function Days({ days, today, d }: { days: readonly LoadDay[]; today: string; d: 
         const label = w.tasks.day(dayAndDate(day.dateKey), n, events);
         return (
           <li key={day.dateKey}>
-            <a href={routeHash('kalender')} aria-label={label} title={label} aria-current={day.dateKey === today ? 'date' : undefined} data-full={n >= FULL_DAY || undefined} className="today-day">
+            <a href={routeHash('kalender', day.dateKey)} aria-label={label} title={label} aria-current={day.dateKey === today ? 'date' : undefined} data-full={n >= FULL_DAY || undefined} className="today-day">
               <span className="today-day-name">{formatDateKey(day.dateKey, m.intl, { weekday: 'short' })}</span>
               <span className="today-day-date">{formatDateKey(day.dateKey, m.intl, { day: 'numeric' })}</span>
               <span className="today-day-load">{n > DOTS_MAX ? n : Array.from({ length: n }, (_, i) => <i key={i} />)}</span>

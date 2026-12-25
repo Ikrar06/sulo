@@ -7,7 +7,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { UpdateSettingsChecks, UpdatesPanel } from '@sulo/ui/updates/UpdatesPanel';
 import { markAllSeen } from '@sulo/core/radar/log';
 import { categoryOf, UPDATE_CATEGORIES, type UpdateCategory } from '@sulo/core/radar/settings';
+import { formatAgo } from '@sulo/core/format/time';
+import { ext2Words } from '@sulo/core/i18n';
 import { timeZone } from '../data';
+import { HeaderNote } from '../header-tools';
 import type { PageProps } from '../types';
 
 /**
@@ -16,7 +19,7 @@ import type { PageProps } from '../types';
  * writing the same prefs.updates as Pengaturan.
  */
 export function KabarPage({ d, data, actions, route }: PageProps) {
-  const { m } = useI18n();
+  const { m, locale } = useI18n();
   const t = d.kabar;
   // #kabar/<courseId> (from a notification) opens filtered to that course.
   const [course, setCourse] = useState<string>(route.detail ?? 'all');
@@ -32,6 +35,7 @@ export function KabarPage({ d, data, actions, route }: PageProps) {
 
   return (
     <div className="space-y-4">
+      <HeaderNote>{ext2Words(locale).note.news(data.view.updatesUnseen, data.view.lastSyncAt ? formatAgo(data.view.lastSyncAt, data.now, m) : null)}</HeaderNote>
       <div className="flex flex-wrap items-center gap-2">
         <Select value={course} onValueChange={setCourse}>
           <SelectTrigger className="w-auto min-w-[200px]" aria-label={t.course}>

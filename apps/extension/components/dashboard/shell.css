@@ -123,11 +123,9 @@
 .shell-brand {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   margin-right: auto;
   padding: 0 8px;
   border-radius: 14px;
-  color: var(--wordmark);
 }
 /* Narrow windows: the entries scroll sideways under the brand. */
 .shell-nav {

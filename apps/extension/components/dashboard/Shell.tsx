@@ -1,6 +1,5 @@
 import { useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { useI18n } from '@sulo/ui/i18n';
-import { BrandMark } from '@/components/BrandMark';
 import { useQuietRefresh } from '@/components/quiet-refresh';
 import {
   BellIcon,
@@ -21,7 +20,7 @@ import {
   TodaySolidIcon,
   type IconProps,
 } from '@/components/kit/icons';
-import { Wordmark } from '@/components/kit/Wordmark';
+import { Logo } from '@/components/kit/Logo';
 import { HeaderSlotsContext, type HeaderSlots } from './header-tools';
 import { Sky, useDark } from './Sky';
 import { firstPageOf, menuEntryOf, siblingPages, visibleMenu, type MenuEntry } from '@sulo/core/dashboard/ext-menu';
@@ -106,8 +105,7 @@ export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRe
 
       <aside className="shell-side shell-glass" data-theme={skyTheme}>
         <a href={routeHash('ringkasan')} className={`shell-brand outline-none ${ring}`}>
-          <BrandMark size={38} />
-          <Wordmark className="h-[22.8px]" />
+          <Logo height={38} />
         </a>
         <nav aria-label={d.nav.label} className="shell-nav">
           {visibleMenu(hiddenPages).map((e) => {

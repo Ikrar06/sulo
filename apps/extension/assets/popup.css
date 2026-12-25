@@ -7,6 +7,7 @@
    here when the popup starts rendering a component from somewhere new. */
 @source "../entrypoints/popup";
 @source "../components/popup";
+@source "../components/kit/Logo.tsx";
 /* Shared with the overview: the ask for feedback. */
 @source "../components/FeedbackAskDialog.tsx";
 @source "../../../packages/ui/src/ui";

@@ -12,7 +12,7 @@ import { addDays, localParts, zonedToUnix } from '@sulo/core/reminders/zoned';
 import type { Locale } from '@sulo/core/i18n';
 import type { DueFormat } from '@sulo/core/prefs';
 import { useQuietRefresh } from '@/components/quiet-refresh';
-import { BrandMark } from '@/components/BrandMark';
+import { Logo } from '@/components/kit/Logo';
 import { COLLAPSE_MS, UNDO_MS } from '@sulo/core/tasks/done-undo';
 import { GROUP_ORDER } from '@sulo/core/tasks/group';
 import type { RequestLogEntry } from '@sulo/core/net/scheduler';
@@ -285,12 +285,11 @@ export function PopupView(props: PopupViewProps) {
           </Suspense>
         ) : (
           <>
-        <header className="flex items-center gap-2.5 px-3 pt-3 pb-2">
-          {!props.sample && <BrandMark size={28} />}
-          <div className="min-w-0 flex-1">
-            <h1 className="font-heading text-[17px] leading-5">{t.title}</h1>
-            <p className="truncate text-[12px] leading-4 text-muted-foreground">{updated}</p>
-          </div>
+        <header className="flex items-center gap-2.5 py-3 pr-3 pl-4">
+          <h1 className="min-w-0 flex-1">
+            {/* Nothing was read yet while Sulo is not set up, and another account's time says nothing: the logo alone. */}
+            <Logo height={34} line={view.onboarded && !mismatch ? <span className="truncate text-[13px] leading-4 font-medium tracking-normal">{updated}</span> : null} />
+          </h1>
           {(view.onboarded || mismatch) && (
             <div className="flex items-center">
               <IconButton label={t.refresh} onClick={quiet.click} disabled={view.syncing}>

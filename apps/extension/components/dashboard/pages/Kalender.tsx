@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '@sulo/ui/i18n';
 import { AlertIcon, ChevronLeftIcon, ChevronRightIcon } from '@sulo/ui/icons';
 import { Button } from '@sulo/ui/ui/button';
@@ -22,14 +22,21 @@ import { addDays } from '@sulo/core/calendar/dates';
 
 type View = 'month' | 'list';
 
-export function KalenderPage({ d, data, actions }: PageProps) {
+export function KalenderPage({ d, data, actions, route }: PageProps) {
   const { m } = useI18n();
   const k = d.kalender;
   const calendar = data.calendar;
   const filter = data.prefs.calendarFilter;
   const [view, setView] = useState<View>('month');
-  const [month, setMonth] = useState(data.today.slice(0, 7));
-  const [selected, setSelected] = useState(data.today);
+  // #kalender/2026-11-27 (a day of Hari ini's strip) opens on that day.
+  const asked = route.detail !== null && /^\d{4}-\d{2}-\d{2}$/.test(route.detail) ? route.detail : null;
+  const [month, setMonth] = useState((asked ?? data.today).slice(0, 7));
+  const [selected, setSelected] = useState(asked ?? data.today);
+  useEffect(() => {
+    if (asked === null) return;
+    setMonth(asked.slice(0, 7));
+    setSelected(asked);
+  }, [asked]);
   const status = calendarStatus(calendar, data.today);
 
   // Task deadlines by local day (pending tasks of followed courses, personal due dates included).

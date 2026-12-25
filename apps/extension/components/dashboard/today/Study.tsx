@@ -1,5 +1,6 @@
 // "Studimu" on Hari ini: up to four cards. Which ones is decided in core (view/today-parts.ts).
-// The GPA is hidden until asked for, for screen readers too; privacy mode hides every number here.
+// The GPA and the MKPK are hidden until asked for, for screen readers too, by one eye; privacy mode
+// hides every number here.
 
 import type { ReactNode } from 'react';
 import { EyeIcon, EyeOffIcon } from '@/components/kit/icons';
@@ -28,9 +29,9 @@ function TileOf({ tile, gradesShown, onGradesShown }: { tile: StudyTile; gradesS
   const { w, locale, date, number } = useToday();
   const masked = usePrivacy();
   const s = w.study;
+  const shown = gradesShown && !masked;
   switch (tile.kind) {
     case 'gpa': {
-      const shown = gradesShown && !masked;
       return (
         <Tile
           label={s.gpa}
@@ -48,7 +49,15 @@ function TileOf({ tile, gradesShown, onGradesShown }: { tile: StudyTile; gradesS
       );
     }
     case 'mkpk':
-      return <Tile label={s.mkpk} value={<Private>{sksText(tile.passed, locale)}</Private>} unit={s.unit} note={tile.scale ? s.mkpkOf(tile.scale) : s.mkpkNoScale} bar={tile.scale === null ? null : masked ? 0 : tile.passed / tile.scale} />;
+      return (
+        <Tile
+          label={s.mkpk}
+          value={shown ? sksText(tile.passed, locale) : <Hidden label={s.hidden} />}
+          unit={shown ? s.unit : undefined}
+          note={tile.scale ? s.mkpkOf(tile.scale) : s.mkpkNoScale}
+          bar={tile.scale === null ? null : shown ? tile.passed / tile.scale : 0}
+        />
+      );
     case 'attendance':
       return (
         <Tile

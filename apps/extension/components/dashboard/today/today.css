@@ -67,7 +67,7 @@
   height: 8px;
   overflow: hidden;
   border-radius: 4px;
-  background: rgb(255 255 255 / 0.5);
+  background: var(--sky-track);
 }
 /* The words' own color: white on a bright sky could hardly be seen. */
 .today-bar > div {
@@ -436,19 +436,4 @@ a.today-row-main:hover {
 :root:not([data-input="mouse"]) .today-picture-main:focus-visible {
   border-radius: 14px;
   box-shadow: 0 0 0 2px var(--focus);
-}
-
-/* ---------- Loading ---------- */
-
-.today-bone {
-  display: block;
-  border-radius: 7px;
-  background: var(--track);
-  animation: today-bone 1.4s ease-in-out infinite alternate;
-}
-.today-lead .today-bone {
-  background: light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.16));
-}
-@keyframes today-bone {
-  to { opacity: 0.55; }
 }

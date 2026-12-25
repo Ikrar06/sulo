@@ -37,6 +37,7 @@ export interface Ext2TodayWords {
   card: {
     attendanceMissing: string;
     attendanceCheck: string;
+    attendanceDone: string;
     attendanceHow: string;
     attendanceOpen: string;
     nextStep: string;
@@ -44,7 +45,6 @@ export interface Ext2TodayWords {
     survey: string;
     surveyWhy: string;
     openNeosia: string;
-    due: (when: string) => string;
     openTask: string;
   };
   tasks: {
@@ -128,7 +128,7 @@ export interface Ext2TodayWords {
     connectSipakamaseWhy: string;
     later: string;
   };
-  news: { title: string; empty: string };
+  news: { title: string };
 }
 
 const ID_NUMBERS = ['Nol', 'Satu', 'Dua', 'Tiga', 'Empat', 'Lima', 'Enam', 'Tujuh', 'Delapan', 'Sembilan', 'Sepuluh'];
@@ -177,6 +177,7 @@ const id: Ext2TodayWords = {
   card: {
     attendanceMissing: 'Presensi belum tercatat',
     attendanceCheck: 'Cek presensi',
+    attendanceDone: 'Presensi tercatat',
     attendanceHow: 'Pindai kode QR lewat Sulo di HP',
     attendanceOpen: 'Buka presensi di SIKOLA',
     nextStep: 'Langkah berikutnya',
@@ -184,7 +185,6 @@ const id: Ext2TodayWords = {
     survey: 'Survei dosen belum diisi',
     surveyWhy: 'KHS terkunci sampai survei diisi',
     openNeosia: 'Buka NEOSIA',
-    due: (when) => `Tenggat ${when}`,
     openTask: 'Lihat tugas',
   },
   tasks: {
@@ -204,8 +204,8 @@ const id: Ext2TodayWords = {
     title: 'Studimu',
     gpa: 'IPK',
     credits: (n, of) => `${n} dari ${of} SKS lulus`,
-    show: 'Tampilkan nilai',
-    hide: 'Sembunyikan nilai',
+    show: 'Tampilkan IPK dan MKPK',
+    hide: 'Sembunyikan IPK dan MKPK',
     hidden: 'Disembunyikan',
     unit: 'SKS',
     mkpk: 'MKPK',
@@ -246,7 +246,7 @@ const id: Ext2TodayWords = {
     check: 'Cek di NEOSIA',
     ok: 'Beres',
     todo: 'Perlu tindakan',
-    note: 'KRS tetap kamu isi di NEOSIA. Pastikan lagi ke dosen PA atau prodimu.',
+    note: 'KRS tetap kamu isi di NEOSIA. Pastikan lagi ke dosen PA atau KPS.',
   },
   dates: { title: 'Tanggal penting', source: (year) => `Kalender akademik ${year}`, opens: (day) => `Mulai ${day}`, closes: (day) => `Berakhir ${day}`, tomorrow: 'Besok', today: 'Hari ini' },
   needs: {
@@ -268,7 +268,7 @@ const id: Ext2TodayWords = {
     connectSipakamaseWhy: 'Kegiatan dan nilai MKPK ikut terpantau',
     later: 'Nanti saja',
   },
-  news: { title: 'Kabar baru', empty: 'Belum ada kabar baru.' },
+  news: { title: 'Kabar baru' },
 };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -305,6 +305,7 @@ const en: Ext2TodayWords = {
   card: {
     attendanceMissing: 'Attendance not recorded',
     attendanceCheck: 'Check attendance',
+    attendanceDone: 'Attendance recorded',
     attendanceHow: 'Scan the QR code with Sulo on your phone',
     attendanceOpen: 'Open attendance in SIKOLA',
     nextStep: 'Next step',
@@ -312,7 +313,6 @@ const en: Ext2TodayWords = {
     survey: 'Survey not filled in',
     surveyWhy: 'KHS stays locked until then',
     openNeosia: 'Open NEOSIA',
-    due: (when) => `Due ${when}`,
     openTask: 'View task',
   },
   tasks: {
@@ -332,8 +332,8 @@ const en: Ext2TodayWords = {
     title: 'Your studies',
     gpa: 'GPA',
     credits: (n, of) => `${n} of ${of} credits passed`,
-    show: 'Show grades',
-    hide: 'Hide grades',
+    show: 'Show GPA and MKPK',
+    hide: 'Hide GPA and MKPK',
     hidden: 'Hidden',
     unit: 'credits',
     mkpk: 'MKPK',
@@ -374,7 +374,7 @@ const en: Ext2TodayWords = {
     check: 'Check in NEOSIA',
     ok: 'Done',
     todo: 'Needs action',
-    note: 'You still fill in your KRS in NEOSIA. Confirm it with your advisor or study program.',
+    note: 'You still fill in your KRS in NEOSIA. Confirm it with your advisor or head of program.',
   },
   dates: { title: 'Important dates', source: (year) => `Academic calendar ${year}`, opens: (day) => `Starts ${day}`, closes: (day) => `Ends ${day}`, tomorrow: 'Tomorrow', today: 'Today' },
   needs: {
@@ -396,7 +396,7 @@ const en: Ext2TodayWords = {
     connectSipakamaseWhy: 'Follow your activities and MKPK grades',
     later: 'Not now',
   },
-  news: { title: 'What’s new', empty: 'No news yet.' },
+  news: { title: 'What’s new' },
 };
 
 const WORDS: Record<Locale, Ext2TodayWords> = { id, en };

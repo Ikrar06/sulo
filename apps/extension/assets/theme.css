@@ -53,9 +53,11 @@
   --muted: light-dark(#54698c, #a9b8d6);
   --focus: light-dark(#2f74ec, #6fa5ff);
 
-  /* What floats over the page: menus, dialogs. */
+  /* What floats over the page: menus, dialogs, short messages. */
   --sheet: light-dark(#ffffff, #1a2744);
   --sheet-inset: light-dark(#edf2f9, #26365a);
+  --toast: light-dark(#ffffff, #1b2948);
+  --toast-edge: light-dark(rgb(20 40 90 / 0.06), #3a4c73);
   --scrim: rgb(10 24 54 / 0.5);
 
   /* A gray button on the page; on a card or a sheet it changes (skin.css). */
@@ -74,6 +76,12 @@
   --orange-tint: light-dark(#ffe6db, #4a2418);
   --dot: light-dark(#e8551c, #ff7a3d);
   --track: light-dark(#d5e0ef, #33446a);
+
+  /* Loading: the shape of what is coming, and the light that passes over it. */
+  --bone: light-dark(#e6edf6, #23314f);
+  --bone-shine: light-dark(#f5f8fc, #33446a);
+  --sky-bone: light-dark(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.14));
+  --sky-bone-shine: light-dark(rgb(255 255 255 / 0.8), rgb(255 255 255 / 0.28));
 
   --urgency-overdue: light-dark(#c4232c, #ff9a9a);
   --urgency-soon: light-dark(#b93a08, #ffb27d);
@@ -105,7 +113,9 @@
   --primary-shadow: 0 12px 20px -10px rgb(212 60 8 / 0.8), inset 0 1.5px 0 rgb(255 255 255 / 0.5);
 
   /* On the sky. */
-  --sky-text: light-dark(#0f2547, #f4f8ff);
+  --sky-text: light-dark(#0f2547, #f1f5fe);
+  /* Under the class that is going on; its filled part is --sky-text, as the words around it. */
+  --sky-track: light-dark(rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.26));
   --sky-muted: light-dark(#3f5b86, #eaf2fe);
   --glass: light-dark(rgb(255 255 255 / 0.46), rgb(14 32 68 / 0.62));
   --glass-card: light-dark(rgb(255 255 255 / 0.62), rgb(14 32 68 / 0.62));
@@ -348,3 +358,24 @@ body {
   .db-collapse { animation: none; }
 }
 
+/* Loading shapes (components/kit/Bone.tsx): a light passes every 1.6 s; still with reduced motion. */
+.bone {
+  display: block;
+  max-width: 100%;
+  border-radius: 7px;
+  background: linear-gradient(100deg, var(--bone) 40%, var(--bone-shine) 50%, var(--bone) 60%) 100% 0 / 300% 100%; /* lint-ui-allow */
+  animation: bone 1.6s linear infinite;
+}
+.bone[data-sky] {
+  --bone: var(--sky-bone);
+  --bone-shine: var(--sky-bone-shine);
+}
+@keyframes bone {
+  to { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bone {
+    animation: none;
+    background: var(--bone);
+  }
+}

@@ -124,18 +124,18 @@ export function Lead({ lead, card, today, now, timeZone, nameOf, scanner }: Lead
           </div>
         )}
       </div>
-      {card && <Card card={card} now={now} timeZone={timeZone} scanner={scanner} />}
+      {card && <Card card={card} now={now} timeZone={timeZone} nameOf={nameOf} scanner={scanner} />}
     </div>
   );
 }
 
-function Card({ card, now, timeZone, scanner }: { card: TodayCard; now: UnixSeconds; timeZone: string; scanner: boolean }) {
+function Card({ card, now, timeZone, nameOf, scanner }: { card: TodayCard } & Pick<LeadProps, 'now' | 'timeZone' | 'nameOf' | 'scanner'>) {
   const t = useToday();
   const c = t.w.card;
   switch (card.kind) {
     case 'attendance':
       return (
-        <GlassCard icon="attendance" title={card.state === 'missing' ? c.attendanceMissing : c.attendanceCheck} line={scanner ? c.attendanceHow : null}>
+        <GlassCard icon="attendance" title={{ missing: c.attendanceMissing, unknown: c.attendanceCheck, recorded: c.attendanceDone }[card.state]} line={scanner && card.state !== 'recorded' ? c.attendanceHow : null}>
           <CardLink href={`${SIKOLA_ORIGIN}${ATTENDANCE_PATH}?id=${card.cmid}`}>{c.attendanceOpen}</CardLink>
         </GlassCard>
       );
@@ -157,7 +157,7 @@ function Card({ card, now, timeZone, scanner }: { card: TodayCard; now: UnixSeco
       );
     case 'task':
       return (
-        <GlassCard icon="task" title={card.task.name} line={c.due(dueInSentence(card.task.dueAt!, now, timeZone, t.m))}>
+        <GlassCard icon="task" title={card.task.name} line={t.w.comma(nameOf(card.task), dueInSentence(card.task.dueAt!, now, timeZone, t.m))}>
           <a href={routeHash('tugas', card.task.eventId)} className="today-card-button">
             {c.openTask}
           </a>
@@ -175,7 +175,11 @@ function GlassCard({ icon, title, line, children }: { icon: GlassName; title: st
           <div className="text-[17px] leading-[21px] font-semibold tracking-[-0.3px]">
             <MiddleText>{title}</MiddleText>
           </div>
-          {line && <p className="today-card-line">{line}</p>}
+          {line && (
+            <div className="today-card-line">
+              <MiddleText>{line}</MiddleText>
+            </div>
+          )}
         </div>
       </div>
       {children}

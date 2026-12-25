@@ -73,28 +73,26 @@ export function Needs({ needs, neosiaDate, sipakamaseDate, onConnectNeosia, onLa
 }
 
 const PICTURE: Record<ChangePicture, GlassName> = { grade: 'grade', task: 'task', material: 'material', announcement: 'announcement', other: 'reminder' };
-/** The newest two; the rest is on Kabar. */
+/** The newest two not read yet; everything is on Kabar. */
 const NEWS_MAX = 2;
 
 export function News({ updates, courseNames, timeZone }: { updates: readonly ChangeLogEntry[]; courseNames: Readonly<Record<string, string>>; timeZone: string }) {
   const { w, m } = useToday();
+  const unread = updates.filter((u) => !u.seen).slice(0, NEWS_MAX);
+  if (unread.length === 0) return null;
   return (
     <Section title={w.news.title} aside={<SectionLink href={routeHash('kabar')}>{w.tasks.all}</SectionLink>}>
-      {updates.length === 0 ? (
-        <p className="mt-3 text-[14.5px] leading-[18px] text-muted-foreground">{w.news.empty}</p>
-      ) : (
-        <ul className="mt-2">
-          {updates.slice(0, NEWS_MAX).map(({ id, change }) => (
-            <PictureRow
-              key={id}
-              icon={PICTURE[changePicture(change)]}
-              title={describeChange(change, timeZone, m)}
-              line={(change.courseId !== null && courseNames[String(change.courseId)]) || (change.kind === 'neosia_grade' ? 'NEOSIA' : 'SIKOLA')}
-              to={{ href: routeHash('kabar') }}
-            />
-          ))}
-        </ul>
-      )}
+      <ul className="mt-2">
+        {unread.map(({ id, change }) => (
+          <PictureRow
+            key={id}
+            icon={PICTURE[changePicture(change)]}
+            title={describeChange(change, timeZone, m)}
+            line={(change.courseId !== null && courseNames[String(change.courseId)]) || (change.kind === 'neosia_grade' ? 'NEOSIA' : 'SIKOLA')}
+            to={{ href: routeHash('kabar') }}
+          />
+        ))}
+      </ul>
     </Section>
   );
 }

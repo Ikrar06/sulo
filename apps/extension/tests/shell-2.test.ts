@@ -80,3 +80,11 @@ describe('a long name', () => {
     }
   });
 });
+
+describe('the line under a title', () => {
+  it('says how many and how old, and starts with a capital alone', () => {
+    expect(ext2Words('id').note.tasks(12, '5 menit lalu')).toBe('12 belum selesai, diperbarui 5 menit lalu');
+    expect(ext2Words('id').note.news(0, '5 menit lalu')).toBe('Diperbarui 5 menit lalu');
+    expect(ext2Words('en').note.news(3, null)).toBe('3 new, not updated yet');
+  });
+});
