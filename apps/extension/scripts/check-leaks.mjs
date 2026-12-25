@@ -19,8 +19,10 @@ const ROOT = process.cwd();
 // docs/ (private, git-ignored) holds example patterns on purpose. fixtures/raw/ is git-ignored local data.
 const SKIP_DIRS = new Set(['node_modules', '.git', '.output', '.wxt', 'dist', 'docs']);
 // Matched anywhere in the path (the workspace nests them under apps/ and packages/).
-const SKIP_PATHS = ['fixtures/raw', 'scripts/check-leaks.mjs', 'sanitize/leak-rules.mjs', 'pnpm-lock.yaml'];
-const TEXT_EXT = /\.(json|html?|ts|tsx|mts|js|jsx|mjs|cjs|md|txt|css|ya?ml|csv|svg|ics)$/i;
+const SKIP_PATHS = ['fixtures/raw', 'scripts/check-leaks.mjs', 'sanitize/leak-rules.mjs', 'pnpm-lock.yaml', 'android/app/build', 'native/build', 'native/shared/build', 'native/android/build'];
+const TEXT_EXT = /\.(json|html?|ts|tsx|mts|js|jsx|mjs|cjs|md|txt|css|ya?ml|csv|svg|ics|kt|kts|java|swift|xml|plist|pbxproj|xcscheme|properties|gradle|toml|sh|py)$/i;
+// Invented values in the Kotlin and Swift tests. Listed one by one, so any other value is still reported.
+const MADE_UP = new Set(['x@sikola-v2.unhas.ac.id', 'sesskey=Sk00000001', 'sesskey=AbC123xyZ0', '"sesskey":"AbC123xyZ0"', 'sesskey=Q1w2E3r4T5', 'MoodleSession=abcdef123456']);
 const MAX_BYTES = 2 * 1024 * 1024;
 
 // Patterns live in packages/core/src/sanitize/leak-rules.mjs, shared with the in-extension scan.
@@ -101,7 +103,7 @@ function scan(label, rel, text, checkLocal) {
       if (!ruleApplies(rule, rel)) continue;
       rule.re.lastIndex = 0;
       for (const match of line.matchAll(rule.re)) {
-        if (rule.allow && rule.allow(match[0])) continue;
+        if (MADE_UP.has(match[0]) || (rule.allow && rule.allow(match[0]))) continue;
         findings++;
         // Print the location and rule only, never the matched value.
         console.error(`${label}:${i + 1}  ${rule.name}`);
