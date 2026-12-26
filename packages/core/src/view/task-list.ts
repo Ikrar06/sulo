@@ -4,6 +4,7 @@
 import { filterTasks, type TaskItem } from '../dashboard/tasks';
 import { calendarDaysBetween } from '../format/time';
 import type { CourseId, UnixSeconds } from '../types';
+import { recordOf } from './hand-in-record';
 
 export type ListFilter = 'open' | 'finished' | 'all';
 
@@ -17,13 +18,15 @@ export type ListGroupKey =
   /** Finished, by how Sulo knows it. */
   | 'graded'
   | 'marked'
+  /** SIKOLA itself said so. */
+  | 'handedIn'
   | 'submitted'
   | 'past'
   /** A course the student does not follow. */
   | 'unfollowed';
 
-const ORDER: readonly ListGroupKey[] = ['overdue', 'today', 'week', 'nextWeek', 'later', 'undated', 'graded', 'marked', 'submitted', 'past', 'unfollowed'];
-const FINISHED: ReadonlySet<ListGroupKey> = new Set(['graded', 'marked', 'submitted', 'past']);
+const ORDER: readonly ListGroupKey[] = ['overdue', 'today', 'week', 'nextWeek', 'later', 'undated', 'graded', 'handedIn', 'marked', 'submitted', 'past', 'unfollowed'];
+const FINISHED: ReadonlySet<ListGroupKey> = new Set(['graded', 'handedIn', 'marked', 'submitted', 'past']);
 
 export interface ListGroup {
   key: ListGroupKey;
@@ -64,6 +67,7 @@ export function dueGroup(dueAt: UnixSeconds | null, now: UnixSeconds, timeZone: 
 export function groupOf(item: TaskItem, lingering: ReadonlySet<number>, now: UnixSeconds, timeZone: string): ListGroupKey {
   if (item.status === 'pending' || (item.status === 'done' && lingering.has(item.task.eventId))) return dueGroup(item.task.dueAt, now, timeZone);
   if (item.graded) return 'graded';
+  if (item.status === 'submitted' && recordOf(item)) return 'handedIn';
   return item.status === 'done' ? 'marked' : item.status === 'inactive' ? 'unfollowed' : item.status;
 }
 

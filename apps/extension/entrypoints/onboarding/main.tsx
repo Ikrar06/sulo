@@ -126,7 +126,6 @@ function App({ start, onLocale }: { start: Prefs; onLocale: (locale: Locale) => 
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [manageNote, setManageNote] = useState<string | null>(null);
-  const [doneNote, setDoneNote] = useState<string | null>(null);
   // The account this tab works for, once its courses are loaded. Every write
   // checks it is still the active account (compare-and-set); otherwise the
   // tab stops and asks to reload instead of writing into another account.

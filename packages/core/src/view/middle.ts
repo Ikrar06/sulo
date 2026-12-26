@@ -6,13 +6,24 @@
 export const TAIL = 9;
 /** So many more may join them where that keeps a word whole. */
 const WHOLE = 6;
+/** Or so few stay, where that does. */
+const SHORT = 5;
 
 /** Short names stay in one piece. Never cuts an emoji in half; a space at the cut stays with the beginning. */
 export function splitForMiddle(text: string, tail = TAIL): { head: string; tail: string } {
   const chars = Array.from(text);
   if (chars.length <= tail * 2) return { head: text, tail: '' };
-  let cut = chars.length - tail;
-  for (let i = cut; i > cut - WHOLE; i--) if (/\s/.test(chars[i - 1]!)) {
+  const start = chars.length - tail;
+  const wordAt = (i: number) => /\s/.test(chars[i - 1]!);
+  let cut = start;
+  // An end longer than the beginning would leave a narrow row with "M… Aliran Terbuka".
+  const furthest = Math.max(start - WHOLE + 1, Math.ceil(chars.length * 0.55));
+  for (let i = start; i >= furthest; i--) if (wordAt(i)) {
+    cut = i;
+    break;
+  }
+  // No word begins there: the next one, unless it is too short to tell anything.
+  if (!wordAt(cut)) for (let i = start + 1; i <= chars.length - SHORT; i++) if (wordAt(i)) {
     cut = i;
     break;
   }

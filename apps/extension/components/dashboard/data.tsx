@@ -7,8 +7,9 @@ import type { Message } from '@/lib/messages';
 import { writePrefs, type Prefs } from '@sulo/core/prefs';
 import { ownTaskChanges } from '@sulo/core/write/own-calendar';
 import { currentUser, readUser, writeUserIfCurrent, type UserData } from '@sulo/core/storage';
-import type { SyncOutcome } from '@sulo/core/types';
-import { loadDashboardData, type DashboardData } from '@sulo/core/view/dashboard-data';
+import type { CourseId, SyncOutcome } from '@sulo/core/types';
+import { markCourseSeen, readCoursesSeen, type CoursesSeen } from '@sulo/core/view/course-seen';
+import { loadDashboardData, type DashboardData as StoredData } from '@sulo/core/view/dashboard-data';
 import { localParts } from '@sulo/core/reminders/zoned';
 import { applyLook } from '@/lib/ui/theme';
 import { noteReturn } from '@sulo/core/view/welcome-back';
@@ -23,7 +24,10 @@ import { bumpUsage } from '@sulo/core/stats/usage';
 export const local = createBrowserStore(browser.storage.local);
 export const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
-export type { DashboardData };
+export interface DashboardData extends StoredData {
+  /** When each course was last looked at. */
+  coursesSeen: CoursesSeen;
+}
 
 export interface DashboardActions {
   /** Applies `change` to one user key, only while that account is still current. */
@@ -34,6 +38,8 @@ export interface DashboardActions {
   openTab: (url: string) => void;
   /** A done mark settled (packages/ui done-undo.ts): SIKOLA's completion may follow (write/completion.ts). */
   doneSettled: (eventId: number, done: boolean) => void;
+  /** What is new in it has been looked at. */
+  courseSeen: (id: CourseId) => Promise<void>;
 }
 
 interface Ctx {
@@ -43,7 +49,10 @@ interface Ctx {
 
 const DashboardContext = createContext<Ctx | null>(null);
 
-const load = () => loadDashboardData(local, systemClock, timeZone, navigator.onLine);
+async function load(): Promise<DashboardData> {
+  const [data, userId] = await Promise.all([loadDashboardData(local, systemClock, timeZone, navigator.onLine), currentUser(local)]);
+  return { ...data, coursesSeen: userId === null ? {} : await readCoursesSeen(local, userId) };
+}
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
   const [stored, setData] = useState<DashboardData | null>(null);
@@ -110,6 +119,10 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         } catch {
           return null;
         }
+      },
+      courseSeen: async (id) => {
+        const userId = await currentUser(local);
+        if (userId !== null && !(await readPending(local))) await markCourseSeen(local, userId, id, systemClock.now());
       },
       openTab: (url) => void browser.tabs.create({ url }),
       doneSettled: (eventId, done) => void browser.runtime.sendMessage({ type: 'task/doneSettled', eventId, done } satisfies Message).catch(() => undefined),

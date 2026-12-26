@@ -53,6 +53,8 @@ export interface Ext2TodayWords {
     surveyWhy: string;
     openNeosia: string;
     openTask: string;
+    material: string;
+    openMaterial: string;
   };
   tasks: {
     title: string;
@@ -204,6 +206,8 @@ const id: Ext2TodayWords = {
     surveyWhy: 'KHS terkunci sampai survei diisi',
     openNeosia: 'Buka NEOSIA',
     openTask: 'Lihat tugas',
+    material: 'Materi baru',
+    openMaterial: 'Lihat materi',
   },
   tasks: {
     title: 'Tugasmu',
@@ -342,6 +346,8 @@ const en: Ext2TodayWords = {
     surveyWhy: 'Your KHS stays locked until then',
     openNeosia: 'Open NEOSIA',
     openTask: 'View task',
+    material: 'New material',
+    openMaterial: 'View material',
   },
   tasks: {
     title: 'Your tasks',

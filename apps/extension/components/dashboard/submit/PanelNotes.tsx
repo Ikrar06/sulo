@@ -21,7 +21,7 @@ export function Limits({ cmid, gate }: { cmid: number; gate: HandInGate }) {
 }
 
 export function CutOff({ cmid, url, gate }: { cmid: number; url: string; gate: HandInGate }) {
-  const { m, locale } = useI18n();
+  const { locale } = useI18n();
   const w = submitWords(locale);
   const [told, setTold] = useState(false);
   useEffect(() => {

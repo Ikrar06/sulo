@@ -3,6 +3,8 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CalendarPlusIcon, CheckIcon, ChevronLeftIcon, CloseIcon, EditIcon, ExternalIcon, MoreIcon, PlusIcon, UploadIcon } from '@/components/kit/icons';
+import { FileIcon } from '@/components/kit/FileIcon';
+import { MiddleText } from '@/components/kit/MiddleText';
 import { routeHash } from '@sulo/core/dashboard/routes';
 import { isFinishedItem, type TaskItem } from '@sulo/core/dashboard/tasks';
 import { countdownOrLate, formatAgo } from '@sulo/core/format/time';
@@ -14,6 +16,8 @@ import { formatGrade, gradeLine } from '@sulo/core/tasks/grade-view';
 import { NOTE_MAX, STEP_MAX, STEPS_MAX } from '@sulo/core/tasks/local-state';
 import { isOwnTask } from '@sulo/core/tasks/own';
 import type { UnixSeconds } from '@sulo/core/types';
+import { endingOf, kindOf, sizeLabel } from '@sulo/core/view/hand-in';
+import { recordOf, type KeptFile } from '@sulo/core/view/hand-in-record';
 import { nextReminder } from '@sulo/core/view/task-reminder';
 import { momentLabel, spanLabel, taskFigures } from '@sulo/core/view/task-words';
 import { useTaskGrade } from '@sulo/ui/dashboard/task-grade';
@@ -39,6 +43,8 @@ export interface PanelActions {
   onGrade: ((cmid: number, again: boolean) => Promise<TaskGradeOutcome>) | null;
   /** Opens the file picker; null where Sulo cannot hand it in. */
   onHandIn: (() => void) | null;
+  /** Hands in the draft SIKOLA keeps; null where there is none, or only SIKOLA can. */
+  onFinishDraft: (() => void) | null;
   handIn: HandInGate;
 }
 
@@ -67,6 +73,7 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
   // A finished task shows what was written, but no longer asks for more. Once here, the field stays while the panel does.
   const noted = useRef(false);
   noted.current ||= !isFinishedItem(item) || item.state.note !== '';
+  const kept = recordOf(item);
   const left = hasGrade || undated || waiting;
 
   return (
@@ -93,7 +100,18 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
             <EditIcon width={18} height={18} />
             {w.editTask}
           </button>
-        ) : actions.onHandIn ? (
+        ) : actions.onFinishDraft && actions.onHandIn ? (
+          <>
+            <button type="button" className="kit-button" data-kind="main" onClick={actions.onFinishDraft}>
+              <UploadIcon width={18} height={18} />
+              {submitWords(locale).finishDraft}
+            </button>
+            <button type="button" className="kit-button" onClick={actions.onHandIn}>
+              <PlusIcon width={18} height={18} />
+              {submitWords(locale).add}
+            </button>
+          </>
+        ) : actions.onHandIn && !kept?.elsewhere ? (
           <button type="button" className="kit-button" data-kind="main" onClick={actions.onHandIn}>
             <UploadIcon width={18} height={18} />
             {submitWords(locale).pick}
@@ -116,7 +134,8 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
             }
           />
         )}
-        {actions.onHandIn && (
+        {/* Beside a draft's two buttons there is no room left: the menu has it too. */}
+        {actions.onHandIn && !actions.onFinishDraft && (
           <a className="kit-button" data-round="" href={task.url} target="_blank" rel="noopener noreferrer" aria-label={w.openOnSikola} title={w.openOnSikola}>
             <ExternalIcon />
           </a>
@@ -143,6 +162,12 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
           <Limits cmid={cmid} gate={actions.handIn} />
           <CutOff cmid={cmid} url={task.url} gate={actions.handIn} />
         </>
+      )}
+
+      {kept && kept.files.length > 0 && (
+        <div className="mt-7">
+          <Files title={kept.draft ? w.filesDraft : w.filesHandedIn} files={kept.files} />
+        </div>
       )}
 
       <div className="tasks-columns" data-two={(left && steps) || undefined}>
@@ -178,12 +203,15 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
         </div>
       </div>
 
-      <div className="tasks-foot">
-        <span>{status === 'done' ? w.doneAlready : own ? w.doneQuestionOwn : w.doneQuestion}</span>
-        <button type="button" className="kit-button -mr-4" data-kind="plain" data-size="small" onClick={() => actions.onDone(status !== 'done')}>
-          {status === 'done' ? w.markUndone : w.markDone}
-        </button>
-      </div>
+      {/* SIKOLA has it: there is nothing left to say about being finished. */}
+      {!(kept && !kept.draft) && (
+        <div className="tasks-foot">
+          <span>{status === 'done' ? w.doneAlready : own ? w.doneQuestionOwn : w.doneQuestion}</span>
+          <button type="button" className="kit-button -mr-4" data-kind="plain" data-size="small" onClick={() => actions.onDone(status !== 'done')}>
+            {status === 'done' ? w.markUndone : w.markDone}
+          </button>
+        </div>
+      )}
     </article>
   );
 }
@@ -197,6 +225,28 @@ function Part({ title, aside, children }: { title: string; aside?: ReactNode; ch
       </div>
       {children}
     </section>
+  );
+}
+
+/** What SIKOLA has from here, as it was sent. */
+function Files({ title, files }: { title: string; files: readonly KeptFile[] }) {
+  const { m } = useTaskWords();
+  return (
+    <Part title={title}>
+      <ul className="hand-files">
+        {files.map((f) => (
+          <li key={f.name} className="hand-file">
+            <FileIcon name={f.name} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15.5px] leading-[19px] font-semibold tracking-[-0.2px]">
+                <MiddleText>{f.name}</MiddleText>
+              </span>
+              <span className="mt-0.5 block text-[14px] leading-[17px] text-muted-foreground">{[kindOf(endingOf(f.name)), sizeLabel(f.size, m.intl)].filter(Boolean).join(', ')}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Part>
   );
 }
 
@@ -371,15 +421,17 @@ function NewStep({ onAdd }: { onAdd: (text: string) => void }) {
 
 function Note({ saved, onNote }: { saved: string; onNote: (note: string) => void }) {
   const { w } = useTaskWords();
-  const [note, setNote] = useState(saved);
+  // Null until something is typed: another tab may write here too, and what stands there is not this one's to put back.
+  const [typed, setTyped] = useState<string | null>(null);
+  const note = typed ?? saved;
   // Saved while writing: there is no button to forget. A moment's rest, so that not every letter is written down.
   const save = useRef(onNote);
   save.current = onNote;
   useEffect(() => {
-    if (note === saved) return;
-    const timer = setTimeout(() => save.current(note), 500);
+    if (typed === null) return;
+    const timer = setTimeout(() => save.current(typed), 500);
     return () => clearTimeout(timer);
-  }, [note, saved]);
+  }, [typed]);
   return (
     <Part title={w.note}>
       <textarea
@@ -389,9 +441,10 @@ function Note({ saved, onNote }: { saved: string; onNote: (note: string) => void
         maxLength={NOTE_MAX}
         placeholder={w.noteExample}
         value={note}
-        onChange={(e) => setNote(e.target.value)}
+        onChange={(e) => setTyped(e.target.value)}
         onBlur={() => {
-          if (note !== saved) onNote(note);
+          if (typed !== null && typed !== saved) onNote(typed);
+          setTyped(null);
         }}
       />
     </Part>

@@ -95,7 +95,7 @@ export function AccountWindow({ account, w, data, actions, dateOf, onClose }: Ac
 
 export function WatchRow({ w, id }: { w: Ext2YouWords; id?: string }) {
   const watch = useWatch();
-  return <SwitchRow id={id} title={w.remind.watch} hint={watch?.stopped ? w.remind.watchStopped : w.remind.watchLine} on={watch?.chosen ?? false} disabled={watch === null || watch.stopped} onChange={(on) => watch?.set(on)} />;
+  return <SwitchRow id={id} title={w.remind.watch} hint={watch?.stopped ? w.remind.watchStopped : w.remind.watchLine} on={watch?.chosen ?? false} disabled={watch?.stopped ?? false} onChange={(on) => watch?.set(on)} />;
 }
 
 function NeosiaFields({ w, data, actions }: { w: Ext2YouWords; data: DashboardData; actions: DashboardActions }) {

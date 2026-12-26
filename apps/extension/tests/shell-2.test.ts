@@ -68,6 +68,9 @@ describe('a long name', () => {
   it('keeps its end', () => {
     expect(splitForMiddle('Laporan praktikum kelompok 3.pdf')).toEqual({ head: 'Laporan praktikum ', tail: 'kelompok 3.pdf' });
     expect(splitForMiddle('Perencanaan-infrastruktur-berkelanjutan')).toEqual({ head: 'Perencanaan-infrastruktur-berk', tail: 'elanjutan' });
+    // Never more end than beginning: a narrow row would show "M… Aliran Terbuka".
+    expect(splitForMiddle('Modul 6 Aliran Terbuka')).toEqual({ head: 'Modul 6 Aliran ', tail: 'Terbuka' });
+    expect(splitForMiddle('Bab 1 Pendahuluan')).toEqual({ head: 'Bab 1 Pendahuluan', tail: '' });
     expect(splitForMiddle('Kuis pekan 5')).toEqual({ head: 'Kuis pekan 5', tail: '' });
   });
   it('puts both parts together again, emoji and spaces included', () => {

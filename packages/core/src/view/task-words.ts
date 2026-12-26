@@ -5,6 +5,7 @@ import { calendarDaysBetween, formatClock, formatShortDate } from '../format/tim
 import type { Messages } from '../i18n';
 import type { Ext2TaskWords } from '../i18n/ext2-tasks';
 import type { UnixSeconds } from '../types';
+import { recordOf } from './hand-in-record';
 import { dueGroup } from './task-list';
 
 const MINUTE = 60;
@@ -60,20 +61,32 @@ export function momentLabel(at: UnixSeconds, now: UnixSeconds, timeZone: string,
 export const fullDue = (at: UnixSeconds, timeZone: string, m: Messages, w: Ext2TaskWords): string =>
   w.fullDue(date(at, timeZone, m, { weekday: 'long', day: 'numeric', month: 'long' }), formatClock(at, timeZone, m));
 
-export function statusWord(item: Pick<TaskItem, 'status' | 'graded' | 'task'>, w: Ext2TaskWords): string {
+export function statusWord(item: Pick<TaskItem, 'status' | 'graded' | 'task' | 'state'>, w: Ext2TaskWords): string {
+  const record = recordOf(item);
+  // Also when it was ticked by hand: on SIKOLA it has not been handed in.
+  if (record?.draft && !item.graded) return w.status.draft;
   if (item.status === 'pending') return item.task.module === 'assign' ? w.status.notHandedIn : w.status.open;
   if (item.graded) return w.status.graded;
+  if (item.status === 'submitted' && record) return w.status.handedIn;
   return item.status === 'done' ? w.status.marked : item.status === 'inactive' ? w.status.unfollowed : w.status[item.status];
 }
 
-export type Figure = ['left' | 'late' | 'due' | 'status', string];
+export type Figure = ['left' | 'late' | 'due' | 'handedIn' | 'status', string];
 
 /** The figures under a task's name, and the whole date where they only have room for a part of it. */
 export function taskFigures(item: TaskItem, now: UnixSeconds, timeZone: string, m: Messages, w: Ext2TaskWords): { rows: Figure[]; line: string | null } {
   const due = item.task.dueAt;
   const status: Figure = ['status', statusWord(item, w)];
+  const record = recordOf(item);
+  const day = (at: UnixSeconds) => date(at, timeZone, m, { day: 'numeric', month: 'long' });
+  if (item.status === 'submitted' && record) {
+    const rows: Figure[] = [['handedIn', day(record.at)]];
+    if (due !== null) rows.push(['due', day(due)]);
+    if (item.graded) rows.push(status);
+    return { rows, line: null };
+  }
   // How late a finished task would have been is nobody's business any more.
-  if (item.status !== 'pending') return { rows: due === null ? [status] : [['due', date(due, timeZone, m, { day: 'numeric', month: 'long' })], status], line: null };
+  if (item.status !== 'pending') return { rows: due === null ? [status] : [['due', day(due)], status], line: null };
   if (due === null) return { rows: [['due', w.noDue], status], line: null };
   return {
     rows: [due < now ? ['late', spanLabel(now - due, m)] : ['left', spanLabel(due - now, m)], ['due', momentLabel(due, now, timeZone, m, w)], status],

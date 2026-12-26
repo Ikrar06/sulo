@@ -75,6 +75,8 @@ export interface Material {
   url: string;
   /** Put there in the last seven days, seen by a check after the first one. */
   fresh: boolean;
+  /** When Sulo first saw it. */
+  since: UnixSeconds;
 }
 
 /** Only SIKOLA's own page of the activity, whatever the stored address says. */
@@ -92,7 +94,7 @@ export function materialsOf(snapshot: CourseSnapshot | undefined, now: UnixSecon
     .map((i) => {
       const kind = i.module === 'resource' ? fileKindOf(i.name) : MATERIALS[i.module]!;
       const name = i.module === 'resource' && kind !== 'other' ? i.name.replace(/\.[^.]+$/, '') || i.name : i.name;
-      return { cmId: i.cmId, file: i.module === 'resource' ? i.name : '', name, kind, url: materialUrl(i), fresh: i.firstSeenAt > first && now - i.firstSeenAt < FRESH_DAYS * DAY_S };
+      return { cmId: i.cmId, file: i.module === 'resource' ? i.name : '', name, kind, url: materialUrl(i), fresh: i.firstSeenAt > first && now - i.firstSeenAt < FRESH_DAYS * DAY_S, since: i.firstSeenAt };
     });
 }
 
@@ -111,6 +113,13 @@ export function courseTasks(items: readonly TaskItem[], courseId: CourseId): Cou
     open: mine.filter((i) => i.status === 'pending').sort((a, b) => due(a) - due(b)),
     done: mine.filter((i) => i.status !== 'pending' && i.status !== 'inactive').sort((a, b) => (b.task.dueAt ?? 0) - (a.task.dueAt ?? 0)),
   };
+}
+
+/** Of one course, the ones SIKOLA gave a grade for, the latest deadline first. */
+export function courseGrades(items: readonly TaskItem[], courseId: CourseId): (TaskItem & { gradeRead: NonNullable<TaskItem['gradeRead']> })[] {
+  return items
+    .filter((i): i is TaskItem & { gradeRead: NonNullable<TaskItem['gradeRead']> } => i.task.courseId === courseId && i.gradeRead !== null)
+    .sort((a, b) => (b.task.dueAt ?? 0) - (a.task.dueAt ?? 0) || a.task.name.localeCompare(b.task.name));
 }
 
 // ---------- Attendance ----------

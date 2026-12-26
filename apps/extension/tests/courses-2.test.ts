@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { TaskItem } from '@sulo/core/dashboard/tasks';
 import type { LinkedMeeting } from '@sulo/core/neosia/linked';
 import type { SessionRow } from '@sulo/core/presensi/types';
-import type { CourseRecord, CourseSnapshot, SnapshotItem } from '@sulo/core/types';
-import { attendancePieces, courseLists, courseTasks, creditsOf, initialsOf, materialsOf, nextMeeting, pickedCourse } from '@sulo/core/view/course-page';
+import type { CourseRecord, CourseSnapshot, KeyValueStore, SnapshotItem } from '@sulo/core/types';
+import { markCourseSeen, readCoursesSeen, unseenMaterial } from '@sulo/core/view/course-seen';
+import { attendancePieces, courseLists, courseTasks, courseGrades, creditsOf, initialsOf, materialsOf, nextMeeting, pickedCourse } from '@sulo/core/view/course-page';
 
 const TZ = 'Asia/Makassar';
 // Monday 16 November 2026.
@@ -67,6 +68,19 @@ describe('materials', () => {
     expect(fresh(item(1, 'resource', 1), item(2, 'resource', 1))).toEqual([]);
     expect(fresh(item(1, 'resource', 30), item(2, 'resource', 8), item(3, 'resource', 2))).toEqual([3]);
   });
+  it('calls a course new only until it was looked at', async () => {
+    const it2 = snapshot(item(1, 'resource', 30), item(2, 'resource', 3), item(3, 'resource', 1));
+    expect(unseenMaterial(it2, undefined, now)?.cmId).toBe(3);
+    expect(unseenMaterial(it2, now - 2 * 86_400, now)?.cmId).toBe(3);
+    expect(unseenMaterial(it2, now, now)).toBeNull();
+    expect(unseenMaterial(undefined, undefined, now)).toBeNull();
+    const kept = new Map<string, unknown>();
+    const store = { get: async (k: string) => kept.get(k), set: async (k: string, v: unknown) => void kept.set(k, v) } as unknown as KeyValueStore;
+    await markCourseSeen(store, 1, 401, now);
+    await markCourseSeen(store, 1, 402, now + 5);
+    expect(await readCoursesSeen(store, 1)).toEqual({ 401: now, 402: now + 5 });
+    expect(await readCoursesSeen(store, 2)).toEqual({});
+  });
   it('leaves out only an ending it knows, and never the whole name', () => {
     const named = (name: string, module = 'resource') => materialsOf(snapshot(item(1, module, 9, { name })), now)![0]!;
     expect(named('Modul 6.pdf')).toMatchObject({ name: 'Modul 6', kind: 'pdf', file: 'Modul 6.pdf' });
@@ -84,6 +98,11 @@ it('sorts the tasks of one course: open by deadline, finished with the latest fi
   const { open, done } = courseTasks([task(1, 1, 'pending', null), task(2, 1, 'pending', 50), task(3, 2, 'pending', 10), task(4, 1, 'done', 10), task(5, 1, 'submitted', 20), task(6, 1, 'inactive', 20)], 1);
   expect(open.map((i) => i.task.eventId)).toEqual([2, 1]);
   expect(done.map((i) => i.task.eventId)).toEqual([5, 4]);
+});
+
+it('lists the grades of one course, the latest deadline first', () => {
+  const graded = (id: number, courseId: number, dueAt: number | null, got: number | null) => ({ task: { eventId: id, courseId, dueAt, name: `T${id}` }, gradeRead: got === null ? null : { kind: 'graded', got } }) as unknown as TaskItem;
+  expect(courseGrades([graded(1, 1, 10, 80), graded(2, 1, 20, 90), graded(3, 1, 30, null), graded(4, 2, 40, 70), graded(5, 1, null, 60)], 1).map((i) => i.task.eventId)).toEqual([2, 1, 5]);
 });
 
 it('counts attendance from the oldest meeting, and lists the newest first', () => {

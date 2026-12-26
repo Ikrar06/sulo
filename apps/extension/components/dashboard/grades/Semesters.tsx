@@ -106,9 +106,9 @@ export function Semesters({ semesters, picked, covered, w, cover, onPick }: { se
 }
 
 /** What stands for a hidden number. `label` for screen readers, where nothing around it says so already. */
-export function Dots({ n, label }: { n: 2 | 3; label?: string }) {
+export function Dots({ n, label, small = n === 2 }: { n: 2 | 3; label?: string; small?: boolean }) {
   return (
-    <span {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} className="grades-dots" data-large={n === 3 || undefined}>
+    <span {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })} className="grades-dots" data-large={!small || undefined}>
       <i />
       <i />
       {n === 3 && <i />}

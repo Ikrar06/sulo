@@ -148,6 +148,7 @@ export type TodayCard =
   | { kind: 'attendance'; cmid: number; state: AttendanceNow; /** Set while recorded. */ status: Recorded | null }
   | { kind: 'krs'; step: KrsStep }
   | { kind: 'survey' }
+  | { kind: 'material'; courseId: CourseId; name: string }
   | { kind: 'task'; task: Task };
 
 export interface CardInput {
@@ -156,6 +157,8 @@ export interface CardInput {
   tasks: readonly Task[];
   presensi: Pick<PresensiData, 'recap' | 'details'> | null | undefined;
   neosia: { paid: boolean | null; surveyFilled: boolean | null; status: KrsStatus | null } | null;
+  /** Its name, when a course has a material that was not looked at yet. */
+  newMaterial?: (courseId: CourseId) => string | null;
 }
 
 /** The task named by the title or the card: the list below leaves it out. */
@@ -164,7 +167,14 @@ export function namedTask(lead: TodayLead, card: TodayCard | null): number | nul
   return card?.kind === 'task' ? card.task.eventId : null;
 }
 
-export function todayCard(lead: TodayLead<ClassMeeting & { course: { id: CourseId } | null }>, { now, timeZone, tasks, presensi, neosia }: CardInput): TodayCard | null {
+export function todayCard(lead: TodayLead<ClassMeeting & { course: { id: CourseId } | null }>, { now, timeZone, tasks, presensi, neosia, newMaterial }: CardInput): TodayCard | null {
+  // Pressing deadlines first, then what the lecturer just put there for this class.
+  const atClass = (courseId: CourseId | undefined): TodayCard | null => {
+    const pressing = ahead(tasks, now).find((t) => t.dueAt! - now <= PRESSING_S);
+    if (pressing) return { kind: 'task', task: pressing };
+    const name = courseId === undefined ? null : (newMaterial?.(courseId) ?? null);
+    return name === null ? null : { kind: 'material', courseId: courseId!, name };
+  };
   if (lead.kind === 'class' && lead.meeting.course) {
     const courseId = lead.meeting.course.id;
     const cmid = presensi?.recap?.rows.find((r) => r.courseId === courseId)?.cmid;
@@ -173,9 +183,12 @@ export function todayCard(lead: TodayLead<ClassMeeting & { course: { id: CourseI
       const found = attendanceNow(presensi?.details, cmid, startsAt, timeZone);
       // Once that is settled, a deadline within hours is what to act on.
       const there = found.status === 'present' || found.status === 'late';
-      const pressing = there ? ahead(tasks, now).find((t) => t.dueAt! - now <= PRESSING_S) : undefined;
-      return pressing ? { kind: 'task', task: pressing } : { kind: 'attendance', cmid, ...found };
+      return (there ? atClass(courseId) : null) ?? { kind: 'attendance', cmid, ...found };
     }
+  }
+  if (lead.kind === 'soon') {
+    const card = atClass(lead.meeting.course?.id);
+    if (card) return card;
   }
   if (lead.kind === 'krs' && neosia) return { kind: 'krs', step: krsStep(neosia) };
   if (lead.kind === 'break' && neosia?.surveyFilled === false) return { kind: 'survey' };

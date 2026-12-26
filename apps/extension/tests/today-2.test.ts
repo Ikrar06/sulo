@@ -96,6 +96,17 @@ describe('the glass card', () => {
     expect(after('present', at(16, 49))).toMatchObject({ kind: 'attendance', status: 'present' });
     expect(after('absent', at(16))).toMatchObject({ kind: 'attendance', status: 'absent' });
   });
+  it('names what the lecturer just put there, for the class about to start or already attended', () => {
+    const newMaterial = (id: number) => (id === 7 ? 'Modul 6' : null);
+    const soon = lead({ now: at(12, 15), meetings: [meeting()] });
+    const here = { ...base, now: at(12, 15), newMaterial };
+    expect(todayCard(soon, { ...here, tasks: [task(1, at(9, 0, 17))] })).toEqual({ kind: 'material', courseId: 7, name: 'Modul 6' });
+    expect(todayCard(soon, { ...here, tasks: [task(1, at(15))] })).toMatchObject({ kind: 'task' });
+    expect(todayCard(soon, { ...here, newMaterial: () => null, tasks: [task(1, at(9, 0, 17))] })).toMatchObject({ kind: 'task' });
+    const attended = (status: SessionRow['status']) => todayCard(running, { ...base, tasks: [], newMaterial, presensi: { recap, details: { 70: { fetchedAt: at(13, 20), sessions: [session({ status })] } } } });
+    expect(attended('present')).toMatchObject({ kind: 'material' });
+    expect(attended('absent')).toMatchObject({ kind: 'attendance' });
+  });
   it('names one task at most, so the list below can leave it out', () => {
     const due = lead({ tasks: base.tasks });
     expect(namedTask(due, todayCard(due, base))).toBe(1);

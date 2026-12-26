@@ -154,6 +154,7 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
   const panelActions = (item: TaskItem): PanelActions => {
     const { task } = item;
     const id = task.eventId;
+    const finish = handIn.finishOf(item);
     return {
       onDone: (on) => mark(item, on),
       onSnooze: (until) => snooze(item, until),
@@ -169,6 +170,12 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
         ? () => {
             stay(item);
             handIn.pick(item);
+          }
+        : null,
+      onFinishDraft: finish
+        ? () => {
+            stay(item);
+            finish();
           }
         : null,
       handIn: handIn.gate,

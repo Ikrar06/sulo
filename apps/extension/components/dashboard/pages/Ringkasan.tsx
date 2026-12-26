@@ -21,6 +21,7 @@ import { localParts } from '@sulo/core/reminders/zoned';
 import { attendanceScanAllowed } from '@sulo/core/remote/attendance-scan';
 import { dismissSipakamaseInvite, mkpkCardShown, showSipakamaseInvite } from '@sulo/core/sipakamase/invite';
 import type { Task } from '@sulo/core/types';
+import { unseenMaterial } from '@sulo/core/view/course-seen';
 import { nextTask } from '@sulo/core/view/task-list';
 import { krsOpen, namedTask, semesterBreak, todayCard, todayLead } from '@sulo/core/view/today-lead';
 import { goodMomentToAsk } from '@sulo/core/view/you-page';
@@ -83,7 +84,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
   const pause = semesterBreak(calendar.kegiatan, today);
   const season = krsOpen(krs, today) ? 'krs' : pause ? 'break' : 'teaching';
   const lead = todayLead({ now, timeZone, meetings, holidays: holidayRanges(calendar), events: calendar.kegiatan, krs, tasks: open });
-  const card = todayCard(lead, { now, timeZone, tasks: open, presensi: prefs.privacyMode ? null : user.presensi, neosia: facts });
+  const card = todayCard(lead, { now, timeZone, tasks: open, presensi: prefs.privacyMode ? null : user.presensi, neosia: facts, newMaterial: (id) => unseenMaterial(user.snapshots[String(id)], data.coursesSeen[String(id)], now)?.name ?? null });
   // What the title or the card names is not repeated in the list.
   const named = namedTask(lead, card);
   const groups = useMemo(() => {

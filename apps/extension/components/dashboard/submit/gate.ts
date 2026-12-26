@@ -4,6 +4,7 @@
 import { systemClock } from '@sulo/core/clock';
 import type { SubmitOutcome } from '@sulo/core/moodle/client';
 import type { UnixSeconds } from '@sulo/core/types';
+import type { KeptFile } from '@sulo/core/view/hand-in-record';
 import { rulesOf, type Carrier, type HandInProblem, type HandInRules } from '@sulo/core/view/hand-in';
 import { HAND_IN_MAX_FILES, type HandInAnswer, type HandInStep, type PreparedForm, type StoredFile } from '@sulo/core/write/hand-in';
 import {
@@ -18,9 +19,8 @@ import {
 } from '@sulo/core/write/submit-current';
 import { local, type DashboardActions } from '../data';
 
-export interface NamedFile {
-  /** As SIKOLA will know it. */
-  name: string;
+/** Under the name SIKOLA will know it by. */
+export interface NamedFile extends KeptFile {
   file: File;
 }
 

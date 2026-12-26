@@ -8,8 +8,11 @@ import { skyMood, type SkyMood } from '@sulo/core/dashboard/sky-mood';
 import type { TaskItem } from '@sulo/core/dashboard/tasks';
 import { writeAllowed } from '@sulo/core/moodle/write-calls';
 import { readRemoteConfig } from '@sulo/core/remote/remote-config';
+import { forgetRecord, keepRecord, recordOf, type KeptFile } from '@sulo/core/view/hand-in-record';
 import { isOwnTask } from '@sulo/core/tasks/own';
+import type { TaskStateMap } from '@sulo/core/tasks/local-state';
 import { isSubmittableModule } from '@sulo/core/write/submit-current';
+import { systemClock } from '@sulo/core/clock';
 import { local, timeZone, type DashboardActions, type DashboardData } from '../data';
 import { useDark } from '@/lib/ui/use-dark';
 import { sikolaGate, type HandInGate, type NamedFile } from './gate';
@@ -26,12 +29,14 @@ export interface HandIn {
   pick: (item: TaskItem) => void;
   /** Files dropped on it. */
   take: (item: TaskItem, files: readonly File[]) => void;
+  /** Hands in the draft SIKOLA keeps; null where there is none, or only SIKOLA can. */
+  finishOf: (item: TaskItem) => (() => void) | null;
   gate: HandInGate;
   /** The window and what follows it, wherever the page puts it. */
   node: ReactNode;
 }
 
-const named = (files: readonly File[]): NamedFile[] => files.map((file) => ({ name: file.name, file }));
+const named = (files: readonly File[]): NamedFile[] => files.map((file) => ({ name: file.name, size: file.size, file }));
 
 /** `next`: the task to name on the receipt, once `sent` is handed in. */
 export function useHandIn(data: DashboardData, actions: DashboardActions, next: (sent: TaskItem) => TaskItem | null): HandIn {
@@ -48,7 +53,7 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
   }, []);
   const gate = demo ?? real;
 
-  const [open, setOpen] = useState<{ item: TaskItem; files: NamedFile[] } | null>(null);
+  const [open, setOpen] = useState<{ item: TaskItem; files: NamedFile[]; draft: readonly KeptFile[] | null } | null>(null);
   const [receipt, setReceipt] = useState<{ item: TaskItem; sent: Sent; mood: SkyMood; next: TaskItem | null } | null>(null);
   const mood = skyMood(now, timeZone, useDark(data.prefs.theme));
 
@@ -70,10 +75,13 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
     if (!want || files.length === 0) return;
     const added = named(files);
     setOpen((was) => {
-      if (was?.item.task.eventId !== want.item.task.eventId) return { item: want.item, files: added };
+      if (was?.item.task.eventId !== want.item.task.eventId) return { item: want.item, files: added, draft: null };
       return { ...was, files: want.place === null ? [...was.files, ...added] : was.files.map((f, i) => (i === want.place ? added[0]! : f)) };
     });
   };
+
+  const record = (change: (map: TaskStateMap) => TaskStateMap) => void updateUser('taskState', (map) => change(map) as typeof map);
+  const takes = ({ task, status }: TaskItem) => (on || demo !== null) && status === 'pending' && !isOwnTask(task) && task.cmId !== null && isSubmittableModule(task.module);
 
   const node = (
     <>
@@ -84,16 +92,20 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
           now={now}
           gate={gate}
           files={open.files}
+          draft={open.draft}
           onFiles={(files) => setOpen({ ...open, files })}
           onPick={(place) => ask(open.item, place)}
           onSending={() => {
             // Ready before SIKOLA answers, so "Terkumpul" starts without a gap.
             void Promise.all([loadShow(), import('./climb')]).then(([, climb]) => climb.loadClimb(mood));
           }}
+          onDraft={(files, elsewhere) => record((map) => keepRecord(map, open.item.task.eventId, { at: systemClock.now(), draft: true, elsewhere, files: [...files] }))}
+          onGone={() => record((map) => forgetRecord(map, open.item.task.eventId))}
           onSent={(sent) => {
             setReceipt({ item: open.item, sent, mood, next: next(open.item) });
             setOpen(null);
             // The page behind it follows at once, the way a sync would find it.
+            record((map) => keepRecord(map, open.item.task.eventId, { at: sent.at, draft: false, elsewhere: false, files: [...sent.files] }));
             void updateUser('tasks', (tasks) => tasks.map((t) => (t.eventId === open.item.task.eventId ? { ...t, missingSince: sent.at } : t)));
           }}
           onClose={() => setOpen(null)}
@@ -107,10 +119,14 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
     </>
   );
   return {
-    takes: ({ task, status }) => (on || demo !== null) && status === 'pending' && !isOwnTask(task) && task.cmId !== null && isSubmittableModule(task.module),
+    takes,
+    finishOf: (item) => {
+      const kept = recordOf(item);
+      return takes(item) && kept?.draft && !kept.elsewhere ? () => setOpen({ item, files: [], draft: kept.files }) : null;
+    },
     pick: (item) => ask(item, null),
     take: (item, files) => {
-      if (files.length > 0 && !open && !receipt) setOpen({ item, files: named(files) });
+      if (files.length > 0 && !open && !receipt) setOpen({ item, files: named(files), draft: null });
     },
     gate,
     node,

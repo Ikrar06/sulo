@@ -14,6 +14,9 @@ export interface Ext2SubmitWords {
   dropHere: string;
   dragToTask: string;
   confirm: (count: number) => string;
+  /** On SIKOLA already, as a draft: only handing it in is left. */
+  confirmDraft: string;
+  finishDraft: string;
   checking: string;
   sending: string;
   sendingOf: (at: number, count: number) => string;
@@ -95,6 +98,8 @@ const id: Ext2SubmitWords = {
   dropHere: 'Lepas di sini',
   dragToTask: 'Seret ke tugasnya',
   confirm: (count) => (count > 1 ? `Kumpulkan ${count} file ini?` : 'Kumpulkan file ini?'),
+  confirmDraft: 'Kirim draf ini?',
+  finishDraft: 'Kirim draf ini',
   checking: 'Memeriksa tugas',
   sending: 'Mengirim ke SIKOLA',
   sendingOf: (at, count) => `Mengirim file ${at} dari ${count}`,
@@ -201,6 +206,8 @@ const en: Ext2SubmitWords = {
   dropHere: 'Drop here',
   dragToTask: 'Drag it to its task',
   confirm: (count) => (count > 1 ? `Hand in these ${count} files?` : 'Hand in this file?'),
+  confirmDraft: 'Hand in this draft?',
+  finishDraft: 'Hand in this draft',
   checking: 'Checking the task',
   sending: 'Sending to SIKOLA',
   sendingOf: (at, count) => `Sending file ${at} of ${count}`,

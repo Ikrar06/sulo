@@ -22,6 +22,7 @@ import { routeHash } from '@sulo/core/dashboard/routes';
 import { buildTaskItems } from '@sulo/core/dashboard/tasks';
 import { formatAgo, localDateKey } from '@sulo/core/format/time';
 import { courseWords } from '@sulo/core/i18n/ext2-courses';
+import { gradeWords } from '@sulo/core/i18n/ext2-grades';
 import { taskWords } from '@sulo/core/i18n/ext2-tasks';
 import { SIKOLA_ORIGIN } from '@sulo/core/moodle/limits';
 import { linkedMeetings, type LinkedMeeting } from '@sulo/core/neosia/linked';
@@ -30,11 +31,12 @@ import { attendanceCmids, type PresensiOutcome } from '@sulo/core/presensi/servi
 import { EMPTY_PRESENSI } from '@sulo/core/presensi/types';
 import { ATTENDANCE_PATH } from '@sulo/core/presensi/urls';
 import type { CourseId, CourseRecord } from '@sulo/core/types';
-import { courseLists, courseTasks, creditsOf, materialsOf, nextMeeting, pickedCourse } from '@sulo/core/view/course-page';
+import { unseenMaterial } from '@sulo/core/view/course-seen';
+import { courseGrades, courseLists, courseTasks, creditsOf, materialsOf, nextMeeting, pickedCourse } from '@sulo/core/view/course-page';
 import { CourseList, OtherCourses, type CourseRowData } from '../courses/CourseList';
 import { ListLoading, PanelLoading } from '../courses/Loading';
 import { NeosiaLinks } from '../courses/NeosiaLinks';
-import { AttendancePart, Materials, Tasks } from '../courses/Parts';
+import { AttendancePart, Grades, Materials, Tasks } from '../courses/Parts';
 import { Settings } from '../courses/Settings';
 import { local, timeZone } from '../data';
 import { HeaderNote } from '../header-tools';
@@ -75,7 +77,7 @@ export function KuliahPage({ d, data, actions, route, refreshMore }: PageProps) 
       course,
       color: colors.get(course.id) ?? null,
       line: next ? w.meeting(weekdayOf(next), clock(next.start, locale), null, next.room) : (course.parsed.code ?? ''),
-      fresh: materialsOf(user.snapshots[String(course.id)], now)?.some((x) => x.fresh) ?? false,
+      fresh: unseenMaterial(user.snapshots[String(course.id)], data.coursesSeen[String(course.id)], now) !== null,
       percent: masked ? null : (recap.get(course.id)?.percent ?? null),
     };
   });
@@ -148,6 +150,13 @@ export function KuliahPage({ d, data, actions, route, refreshMore }: PageProps) 
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pickedId, pickedFollowed]);
+  // Looked at just as long: what is new in it is no longer news. Beside the list only what shows counts.
+  const hasNews = pickedId !== null && rows.some((r) => r.course.id === pickedId && r.fresh);
+  useEffect(() => {
+    if (!hasNews || pickedId === null || (!linked && !matchMedia('(min-width: 1100px)').matches)) return;
+    const timer = setTimeout(() => void actions.courseSeen(pickedId), LOOK_MS);
+    return () => clearTimeout(timer);
+  }, [hasNews, pickedId, linked, actions]);
   if (refreshMore)
     refreshMore.current = async () => {
       await ask('recap', null, true);
@@ -239,6 +248,7 @@ export function KuliahPage({ d, data, actions, route, refreshMore }: PageProps) 
                 checkLabel={(task, finished) => `${finished ? t.markUndone : t.markDone}: ${task}`}
                 onDone={(item, on) => (on ? done.mark(item.task.eventId, openTasks === 1) : done.unmark(item.task.eventId))}
               />
+              <Grades items={courseGrades(items, course.id)} shown={prefs.gradesShown && !masked} onShow={masked ? null : (gradesShown) => void actions.setPrefs({ gradesShown })} m={m} w={w} g={gradeWords(locale)} />
             </div>
           )}
           <div>

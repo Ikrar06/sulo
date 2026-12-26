@@ -79,7 +79,7 @@ export default function HandedIn({ sent, mood, url, next, now, onClose }: Handed
     setLanded(true);
   };
 
-  const bytes = files.reduce((sum, f) => sum + f.file.size, 0);
+  const bytes = files.reduce((sum, f) => sum + f.size, 0);
   const size = sizeLabel(bytes, m.intl);
   const one = files.length === 1;
   const body = bodyPaths(sulo(REST_MS).pose);

@@ -104,7 +104,7 @@ export function Lead({ lead, card, today, now, timeZone, nameOf, scanner, handIn
   const t = useToday();
   const text = leadText(lead, t, today, now, timeZone, nameOf);
   return (
-    <div className="today-lead">
+    <div className={`today-lead ${arrived ?? ''}`}>
       <div className="today-now">
         {text.pill && (
           <p className="today-pill shell-glass">
@@ -163,6 +163,14 @@ function Card({ card, now, timeZone, nameOf, scanner, handInOf }: { card: TodayC
           <CardLink main href={NEOSIA_HOME}>
             {c.openNeosia}
           </CardLink>
+        </GlassCard>
+      );
+    case 'material':
+      return (
+        <GlassCard icon="material" title={c.material} line={card.name}>
+          <a href={routeHash('mata-kuliah', card.courseId)} className="today-card-button">
+            {c.openMaterial}
+          </a>
         </GlassCard>
       );
     case 'task': {

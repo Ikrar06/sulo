@@ -11,13 +11,17 @@ import { routeHash } from '@sulo/core/dashboard/routes';
 import { calendarDaysBetween, formatClock, localDateKey } from '@sulo/core/format/time';
 import type { Messages } from '@sulo/core/i18n';
 import type { Ext2CourseWords } from '@sulo/core/i18n/ext2-courses';
+import type { Ext2GradeWords } from '@sulo/core/i18n/ext2-grades';
 import type { Ext2TaskWords } from '@sulo/core/i18n/ext2-tasks';
 import { remarkText, sessionTimeText } from '@sulo/core/presensi/display';
 import type { SessionRow } from '@sulo/core/presensi/types';
 import type { UnixSeconds } from '@sulo/core/types';
-import { attendancePieces, type CourseTasks, type Material } from '@sulo/core/view/course-page';
+import { formatGrade } from '@sulo/core/tasks/grade-view';
+import { attendancePieces, type courseGrades, type CourseTasks, type Material } from '@sulo/core/view/course-page';
 import { rowDue, statusWord } from '@sulo/core/view/task-words';
 import { timeZone } from '../data';
+import { Dots } from '../grades/Semesters';
+import '../grades/grades.css';
 import { NothingYet } from './CourseList';
 import { useFillOnce } from './fill';
 
@@ -135,6 +139,50 @@ function dueWords(due: UnixSeconds | null, now: UnixSeconds, m: Messages, w: Ext
   return [day, formatClock(due, timeZone, m), days === 0 ? 'soon' : undefined];
 }
 
+// ---------- Grades ----------
+
+export interface GradesProps {
+  items: ReturnType<typeof courseGrades>;
+  shown: boolean;
+  /** Null in privacy mode: they stay covered. */
+  onShow: ((shown: boolean) => void) | null;
+  m: Messages;
+  w: Ext2CourseWords;
+  g: Pick<Ext2GradeWords, 'show' | 'hide' | 'hidden'>;
+}
+
+/** Nothing at all until there is a first one. Under the one cover of every grade in Sulo. */
+export function Grades({ items, shown, onShow, m, w, g }: GradesProps) {
+  const [all, setAll] = useState(false);
+  if (items.length === 0) return null;
+  return (
+    <Part title={w.grades} aside={w.gradesCount(items.length)}>
+      <ul>
+        {(all ? items : items.slice(0, FIRST)).map((item) => (
+          <li key={item.task.eventId}>
+            <a href={routeHash('tugas', item.task.eventId)} className="course-task-main">
+              <MiddleText className="course-item-name min-w-0 flex-1">{item.task.name}</MiddleText>
+              <span className="course-task-end">{shown ? formatGrade(item.gradeRead, m.intl) : <Dots n={3} small label={g.hidden} />}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div className="flex flex-wrap gap-x-5">
+        {onShow && (
+          <button type="button" className="course-more" onClick={() => onShow(!shown)}>
+            {shown ? g.hide : g.show}
+          </button>
+        )}
+        {items.length > FIRST && (
+          <button type="button" aria-expanded={all} className="course-more" onClick={() => setAll(!all)}>
+            {all ? w.showLess : w.showMore(items.length - FIRST)}
+          </button>
+        )}
+      </div>
+    </Part>
+  );
+}
+
 // ---------- Attendance ----------
 
 export interface AttendancePartProps {
@@ -157,7 +205,7 @@ export interface AttendancePartProps {
   w: Ext2CourseWords;
 }
 
-export function AttendancePart({ sessions, taken, percent, url, today, loading, masked, ago, note, now, m, locale, w }: AttendancePartProps) {
+export function AttendancePart({ sessions, taken, percent, url, today, loading, masked, ago, note, now, locale, w }: AttendancePartProps) {
   const [all, setAll] = useState(false);
   const { pieces, legend, meetings } = attendancePieces(sessions ?? []);
   const fills = useFillOnce('bar', pieces.length > 0);

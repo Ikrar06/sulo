@@ -19,15 +19,18 @@ export interface Ext2TaskWords {
   nothingInCourse: string;
   clearSearch: string;
   back: string;
-  figures: { left: string; late: string; due: string; status: string };
+  figures: { left: string; late: string; due: string; handedIn: string; status: string };
   noDue: string;
   /** "Hari ini, 20.40". */
   moment: (day: string, clock: string) => string;
   today: string;
   /** "Rabu, 18 November pukul 16.00". */
   fullDue: (date: string, clock: string) => string;
-  status: Record<'graded' | 'marked' | 'submitted' | 'past' | 'unfollowed' | 'notHandedIn' | 'open', string>;
+  status: Record<'draft' | 'handedIn' | 'graded' | 'marked' | 'submitted' | 'past' | 'unfollowed' | 'notHandedIn' | 'open', string>;
   handInOnSikola: string;
+  /** The files, by where they stand. */
+  filesDraft: string;
+  filesHandedIn: string;
   openOnSikola: string;
   addToCalendar: string;
   google: string;
@@ -110,6 +113,7 @@ const id: Ext2TaskWords = {
     later: 'Nanti',
     undated: 'Tanpa tenggat',
     graded: 'Sudah dinilai',
+    handedIn: 'Terkumpul',
     marked: 'Ditandai selesai',
     submitted: 'Mungkin sudah dikumpulkan',
     past: 'Sudah lama lewat',
@@ -127,13 +131,15 @@ const id: Ext2TaskWords = {
   nothingInCourse: 'Tidak ada tugas di mata kuliah ini.',
   clearSearch: 'Hapus pencarian',
   back: 'Semua tugas',
-  figures: { left: 'Sisa waktu', late: 'Terlambat', due: 'Tenggat', status: 'Status' },
+  figures: { left: 'Sisa waktu', late: 'Terlambat', due: 'Tenggat', handedIn: 'Terkumpul', status: 'Status' },
   noDue: 'Belum ada',
   moment: (day, clock) => `${day}, ${clock}`,
   today: 'Hari ini',
   fullDue: (date, clock) => `${date} pukul ${clock}`,
-  status: { graded: 'Sudah dinilai', marked: 'Selesai', submitted: 'Mungkin terkumpul', past: 'Sudah lama lewat', unfollowed: 'Tidak dipantau', notHandedIn: 'Belum terkumpul', open: 'Belum selesai' },
+  status: { draft: 'Masih draf', handedIn: 'Terkumpul', graded: 'Sudah dinilai', marked: 'Selesai', submitted: 'Mungkin terkumpul', past: 'Sudah lama lewat', unfollowed: 'Tidak dipantau', notHandedIn: 'Belum terkumpul', open: 'Belum selesai' },
   handInOnSikola: 'Kumpulkan di SIKOLA',
+  filesDraft: 'Masih draf di SIKOLA',
+  filesHandedIn: 'File yang kamu kumpulkan',
   openOnSikola: 'Buka di SIKOLA',
   addToCalendar: 'Tambah ke kalender',
   google: 'Google Kalender',
@@ -216,6 +222,7 @@ const en: Ext2TaskWords = {
     later: 'Later',
     undated: 'No deadline',
     graded: 'Graded',
+    handedIn: 'Handed in',
     marked: 'Marked done',
     submitted: 'Probably handed in',
     past: 'Long past due',
@@ -233,13 +240,15 @@ const en: Ext2TaskWords = {
   nothingInCourse: 'No tasks in this course.',
   clearSearch: 'Clear search',
   back: 'All tasks',
-  figures: { left: 'Time left', late: 'Overdue', due: 'Due', status: 'Status' },
+  figures: { left: 'Time left', late: 'Overdue', due: 'Due', handedIn: 'Handed in', status: 'Status' },
   noDue: 'Not set',
   moment: (day, clock) => `${day}, ${clock}`,
   today: 'Today',
   fullDue: (date, clock) => `${date} at ${clock}`,
-  status: { graded: 'Graded', marked: 'Done', submitted: 'Probably handed in', past: 'Long past due', unfollowed: 'Not followed', notHandedIn: 'Not handed in', open: 'To do' },
+  status: { draft: 'Still a draft', handedIn: 'Handed in', graded: 'Graded', marked: 'Done', submitted: 'Probably handed in', past: 'Long past due', unfollowed: 'Not followed', notHandedIn: 'Not handed in', open: 'To do' },
   handInOnSikola: 'Hand in on SIKOLA',
+  filesDraft: 'Still a draft on SIKOLA',
+  filesHandedIn: 'The files you handed in',
   openOnSikola: 'Open on SIKOLA',
   addToCalendar: 'Add to calendar',
   google: 'Google Calendar',

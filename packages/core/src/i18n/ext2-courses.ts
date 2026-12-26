@@ -46,6 +46,9 @@ export interface Ext2CourseWords {
   noDue: string;
   moreTasks: (n: number) => string;
 
+  grades: string;
+  gradesCount: (n: number) => string;
+
   attendance: (percent: string | null) => string;
   attendanceCount: (n: number) => string;
   noAttendance: { title: string; text: string };
@@ -114,6 +117,9 @@ const id: Ext2CourseWords = {
   late: 'Terlambat',
   noDue: 'Tanpa tenggat',
   moreTasks: (n) => `${n} tugas lainnya`,
+
+  grades: 'Nilai tugas',
+  gradesCount: (n) => `${n} dinilai`,
 
   attendance: (percent) => (percent === null ? 'Presensi' : `Presensi ${percent}%`),
   attendanceCount: (n) => `${n} pertemuan`,
@@ -185,6 +191,9 @@ const en: Ext2CourseWords = {
   late: 'Overdue',
   noDue: 'No deadline',
   moreTasks: (n) => `${n} more ${n === 1 ? 'task' : 'tasks'}`,
+
+  grades: 'Task grades',
+  gradesCount: (n) => `${n} graded`,
 
   attendance: (percent) => (percent === null ? 'Attendance' : `Attendance ${percent}%`),
   attendanceCount: (n) => s(n, 'meeting'),
