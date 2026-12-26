@@ -57,6 +57,8 @@ export type HandInProblem =
   | 'unsupported'
   /** Nothing was handed in: trying again is safe. */
   | 'failed'
+  /** More requests than the day has left: never begun. */
+  | 'day_full'
   /** Nobody knows whether it arrived: never sent again by itself. */
   | 'cut_off'
   /** Saved, but SIKOLA does not show whether it counts as handed in. */

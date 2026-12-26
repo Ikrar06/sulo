@@ -225,8 +225,8 @@ export type SubmitStep =
   | { kind: 'form'; cmid: number }
   | { kind: 'upload'; fields: [string, string][]; file: { name: string; type: string; bytes: Uint8Array } }
   | { kind: 'save'; cmid: number; body: string; agreed?: true }
-  /** One of the assignment's own pages, only looked at (write/hand-in.ts; the 2.0.0 extension). */
-  | { kind: 'read'; page: ReadPage; cmid: number }
+  /** One of the assignment's own pages, only looked at (write/hand-in.ts; the 2.0.0 extension). `confirmed`: part of a send the student confirmed. */
+  | { kind: 'read'; page: ReadPage; cmid: number; confirmed?: true }
   /** A saved draft handed in for grading (owner decision, 24 and 26 Dec 2026): the tap that sent the files, or one of its own. */
   | { kind: 'handIn'; cmid: number; body: string; agreed?: true };
 

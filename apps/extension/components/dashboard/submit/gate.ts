@@ -3,11 +3,9 @@
 
 import { systemClock } from '@sulo/core/clock';
 import type { SubmitOutcome } from '@sulo/core/moodle/client';
-import { readBudget } from '@sulo/core/moodle/budget';
-import type { UnixSeconds } from '@sulo/core/types';
+import type { Clock, UnixSeconds } from '@sulo/core/types';
 import { rulesOf, type Carrier, type HandInProblem, type HandInRules } from '@sulo/core/view/hand-in';
-import type { HandInAnswer, HandInStep, PreparedForm, StoredFile } from '@sulo/core/write/hand-in';
-import { HAND_IN_MAX_FILES, mayGoAt } from '@sulo/core/write/pace';
+import { HAND_IN_MAX_FILES, type HandInAnswer, type HandInStep, type PreparedForm, type StoredFile } from '@sulo/core/write/hand-in';
 import {
   checkHandInForCurrent,
   clearSubmitInterrupted,
@@ -46,8 +44,6 @@ export type SendingStep = HandInStep;
 /** Told while something is under way. */
 export interface Watch {
   onStep: (step: SendingStep) => void;
-  /** Sulo holds itself back until then; null: it goes on. */
-  onWait: (until: UnixSeconds | null) => void;
   /** Nobody is waiting for it any more. Only asked where nothing is sent. */
   left?: () => boolean;
 }
@@ -76,8 +72,6 @@ const base64Of = (bytes: Uint8Array): Promise<string> =>
     reader.readAsDataURL(new Blob([bytes as Uint8Array<ArrayBuffer>]));
   });
 
-const sleep = (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
-
 const told = (answer: HandInAnswer): Sending => {
   switch (answer.kind) {
     case 'handed_in':
@@ -97,19 +91,11 @@ export function sikolaGate(send: DashboardActions['send']): HandInGate {
   /** A look that is still under way is not begun a second time. */
   const reading = new Map<number, Promise<Reading>>();
 
-  const depsFor = (cmid: number, watch: Watch): SubmitDeps => ({
+  const depsFor = (cmid: number, watch: Watch): SubmitDeps & { clock: Clock } => ({
     store: local,
     clock: systemClock,
     writer: {
       submitStep: async (step): Promise<SubmitOutcome> => {
-        for (;;) {
-          const now = systemClock.now();
-          const at = mayGoAt(await readBudget(local, systemClock), now, step);
-          if (at <= now) break;
-          watch.onWait(at);
-          await sleep(at - now + 1);
-        }
-        watch.onWait(null);
         if (watch.left?.()) return { kind: 'bad_response', detail: 'left' };
         const message = step.kind === 'upload' ? { ...step, file: { name: step.file.name, type: step.file.type, base64: await base64Of(step.file.bytes) } } : step;
         const answer = (await send({ type: 'task/handInStep', cmid, step: message as never })) as SubmitOutcome | null | undefined;

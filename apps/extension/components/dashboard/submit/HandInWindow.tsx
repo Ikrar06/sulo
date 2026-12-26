@@ -11,11 +11,9 @@ import type { TaskItem } from '@sulo/core/dashboard/tasks';
 import { submitWords, type Ext2SubmitWords } from '@sulo/core/i18n/ext2-submit';
 import type { UnixSeconds } from '@sulo/core/types';
 import { endingOf, kindOf, kindsOf, nameProblem, nameWithoutEnding, obstacleOf, renamed, roomIn, sizeLabel, type HandInProblem } from '@sulo/core/view/hand-in';
-import { formatClock } from '@sulo/core/format/time';
 import { spanLabel } from '@sulo/core/view/task-words';
 import { useI18n } from '@sulo/ui/i18n';
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@sulo/ui/ui/alert-dialog';
-import { timeZone } from '../data';
 import type { HandInGate, NamedFile, Reading, Sending, SendingStep, Trouble, Watch } from './gate';
 
 type Ready = Extract<Reading, { kind: 'ready' }>;
@@ -29,7 +27,7 @@ export interface Sent {
 }
 
 /** A problem nothing in this window solves: only SIKOLA itself. */
-const ELSEWHERE: ReadonlySet<HandInProblem> = new Set(['full', 'closed', 'unsupported', 'not_saved', 'cut_off', 'unconfirmed', 'handed_in']);
+const ELSEWHERE: ReadonlySet<HandInProblem> = new Set(['full', 'day_full', 'closed', 'unsupported', 'not_saved', 'cut_off', 'unconfirmed', 'handed_in']);
 /** There is no file to talk about any more. */
 const NO_FILE: ReadonlySet<HandInProblem> = new Set(['closed', 'unsupported', 'handed_in']);
 const ABOUT_NAMES: ReadonlySet<HandInProblem> = new Set(['bad_name', 'exists', 'same_name']);
@@ -60,8 +58,6 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
   const [fresh, setFresh] = useState(false);
   /** The statement the student ticked. Other words have to be ticked again. */
   const [agreedTo, setAgreedTo] = useState('');
-  /** Sulo holds itself back until then. */
-  const [until, setUntil] = useState<UnixSeconds | null>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
   /** What is on SIKOLA is there because a draft was asked for. */
   const [kept, setKept] = useState(false);
@@ -81,7 +77,7 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
   useEffect(() => {
     if (!asks) return;
     setPhase({ kind: 'checking' });
-    void gate.read(cmid, { onStep: () => undefined, onWait: (at) => live.current && setUntil(at), left: () => !live.current }).then((r) => {
+    void gate.read(cmid, { onStep: () => undefined, left: () => !live.current }).then((r) => {
       if (!live.current) return;
       if (r.kind === 'ready') {
         setReady(r);
@@ -99,7 +95,6 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
   };
   const watch = (keep: boolean): Watch => ({
     onStep: (step) => live.current && setPhase({ kind: 'sending', step, keep }),
-    onWait: (at) => live.current && setUntil(at),
   });
   const send = (keep: boolean) => {
     setKept(keep);
@@ -259,7 +254,7 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
         {checking || sending ? (
           <span className="hand-busy" role="status">
             <span className="hand-ring" />
-            {until !== null ? w.waiting(formatClock(until, timeZone, m)) : checking ? w.checking : stepWords(sending!, files.length, w)}
+            {checking ? w.checking : stepWords(sending!, files.length, w)}
           </span>
         ) : (
           way()

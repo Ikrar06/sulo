@@ -17,7 +17,6 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Each story by its name; one that is not here ends in "Terkumpul". */
 const RULES: Record<string, Partial<HandInRules>> = {
   terkumpul: { drafts: null },
-  tunggu: { drafts: null },
   draf: { drafts: true, statement: STATEMENT },
   penuh: { fileCount: 3 },
   tambah: { fileCount: 1 },
@@ -48,15 +47,10 @@ export async function demoGate(): Promise<HandInGate | null> {
       const problem = READS[story];
       return problem ? { kind: 'problem', problem } : { kind: 'ready', rules, graded: story === 'dinilai', late: story === 'lewat' };
     },
-    send: async (_cmid, files, { keep }, { onStep, onWait }) => {
+    send: async (_cmid, files, { keep }, { onStep }) => {
       for (let at = 1; at <= files.length; at += 1) {
         onStep({ step: 'file', at });
         await wait(story === 'mengirim' ? 60_000 : 700);
-      }
-      if (story === 'tunggu') {
-        onWait(Math.floor(Date.now() / 1000) + 180);
-        await wait(8000);
-        onWait(null);
       }
       onStep({ step: 'saving' });
       await wait(400);

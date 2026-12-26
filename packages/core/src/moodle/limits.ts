@@ -61,6 +61,11 @@ export const QUIET_HOURS = { startHour: 0, endHour: 6 } as const;
 export const IDLE_THRESHOLD_SEC = 300;
 export const MAX_STATE_CALLS_PER_BATCH = 10;
 export const REQUEST_TIMEOUT_MS = 20_000;
+/**
+ * An upload of the student's own file: a slow line needs minutes (owner decision, 26 Dec 2026). Below the five
+ * minutes after which Chrome ends an extension's service worker in the middle of one message.
+ */
+export const UPLOAD_TIMEOUT_MS = 240_000;
 export const HTML_ON_DEMAND_TTL_H = 24;
 /** Min gap between GET /my/ for a missing sesskey (manual refresh or setup only). */
 export const SESSKEY_FALLBACK_POPUP_GAP_H = 6;

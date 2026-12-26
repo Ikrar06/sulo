@@ -61,6 +61,11 @@ export type HandInAnswer =
   /** Nobody saw the end of it. `sent`: what to look for on SIKOLA (checkHandIn). */
   | { kind: 'cut_off'; sent: StoredFile[] };
 
+/** The most files in one go, as on the phone (SULO_MAX_FILES) and SIKOLA's own usual limit. */
+export const HAND_IN_MAX_FILES = 20;
+/** What a hand-in can cost at most: two requests a file, and around them the form, the save, the draft and the looks after it. */
+export const requestsFor = (files: number): number => 2 * files + 10;
+
 /** Any value works; SIKOLA only looks whether the button is there. */
 const BUTTON = 'Simpan perubahan';
 
@@ -69,26 +74,26 @@ const problem = (p: HandInProblem, which?: number[]): HandInAnswer => ({ kind: '
 /** Stopped by the gateway before the write itself went out: nothing has changed on SIKOLA. */
 const neverSent = (o: SubmitOutcome): boolean => o.kind === 'refused' || o.kind === 'account_mismatch' || o.kind === 'login_required' || o.kind === 'session_unconfirmed';
 
-async function look(writer: Writer, user: UserId, page: ReadPage, cmid: number): Promise<SubmitOutcome> {
-  return writer.submitStep({ kind: 'read', page, cmid }, { source: 'manual', expectUser: user });
+async function look(writer: Writer, user: UserId, page: ReadPage, cmid: number, confirmed: boolean): Promise<SubmitOutcome> {
+  return writer.submitStep({ kind: 'read', page, cmid, ...(confirmed ? { confirmed: true as const } : {}) }, { source: 'manual', expectUser: user });
 }
 
-async function readEdit(writer: Writer, user: UserId, cmid: number): Promise<EditRead | { kind: 'failed'; gone: boolean }> {
-  const page = await look(writer, user, 'form', cmid);
+async function readEdit(writer: Writer, user: UserId, cmid: number, confirmed: boolean): Promise<EditRead | { kind: 'failed'; gone: boolean }> {
+  const page = await look(writer, user, 'form', cmid, confirmed);
   if (page.kind === 'page') return readEditPage(page.html, cmid, user);
   // SIKOLA answers with an error page once the form is not open to the student any more.
   return { kind: 'failed', gone: page.kind === 'http_error' && page.status >= 400 && page.status < 500 && page.status !== 429 };
 }
 
-async function readStatus(writer: Writer, user: UserId, cmid: number): Promise<StatusRead | null> {
-  const page = await look(writer, user, 'status', cmid);
+async function readStatus(writer: Writer, user: UserId, cmid: number, confirmed: boolean): Promise<StatusRead | null> {
+  const page = await look(writer, user, 'status', cmid, confirmed);
   return page.kind === 'page' ? readStatusPage(page.html) : null;
 }
 
 /** Reads how it stands and the form, for the confirmation. Writes nothing. */
 export async function prepareHandIn(writer: Writer, user: UserId, cmid: number): Promise<Prepared> {
-  const status = await readStatus(writer, user, cmid);
-  const edit = await readEdit(writer, user, cmid);
+  const status = await readStatus(writer, user, cmid, false);
+  const edit = await readEdit(writer, user, cmid, false);
   if (edit.kind === 'unsupported') return { kind: 'problem', problem: 'unsupported' };
   if (edit.kind !== 'form') {
     if (edit.kind === 'failed' && !(edit.gone && status)) return { kind: 'problem', problem: 'failed' };
@@ -97,7 +102,7 @@ export async function prepareHandIn(writer: Writer, user: UserId, cmid: number):
   const drafts = status?.code === 'draft' && status.canHandIn ? true : status?.code === 'submitted' || edit.statement !== '' ? false : null;
   let { statement } = edit;
   if (drafts) {
-    const page = await look(writer, user, 'confirm', cmid);
+    const page = await look(writer, user, 'confirm', cmid, false);
     statement = (page.kind === 'page' ? readConfirmPage(page.html, cmid)?.statement : undefined) ?? '';
   }
   return { kind: 'ready', prepared: { form: edit.form, files: edit.files, statement: edit.statement }, drafts, statement };
@@ -111,16 +116,16 @@ const allThere = (sent: readonly StoredFile[], there: readonly StoredFile[] | nu
  * How it stands now, held to the same two conditions however the send ended (the phone's verdictOf). `sent` is
  * empty where the files are known to be there. Only reads.
  */
-async function verdict(writer: Writer, user: UserId, cmid: number, sent: StoredFile[]): Promise<HandInAnswer> {
+async function verdict(writer: Writer, user: UserId, cmid: number, sent: StoredFile[], confirmed: boolean): Promise<HandInAnswer> {
   let seen = true;
   if (sent.length > 0) {
-    const edit = await readEdit(writer, user, cmid);
+    const edit = await readEdit(writer, user, cmid, confirmed);
     if (edit.kind === 'form' && edit.files !== null) {
       if (!allThere(sent, edit.files)) return problem('not_saved');
     } else if (edit.kind === 'failed' && !edit.gone) return { kind: 'cut_off', sent };
     else seen = false;
   }
-  const status = await readStatus(writer, user, cmid);
+  const status = await readStatus(writer, user, cmid, confirmed);
   if (status === null) return { kind: 'cut_off', sent };
   // The form went away in the meantime, so the files in it cannot be counted.
   if (!seen) return problem('unconfirmed');
@@ -131,7 +136,7 @@ async function verdict(writer: Writer, user: UserId, cmid: number, sent: StoredF
 
 /** "Submit assignment" for the draft that is there. Its answer is not believed; the status read after it is. */
 export async function finishDraft(writer: Writer, user: UserId, cmid: number, agreed: string): Promise<HandInAnswer> {
-  const asked = await look(writer, user, 'confirm', cmid);
+  const asked = await look(writer, user, 'confirm', cmid, true);
   if (asked.kind !== 'page') return { kind: 'draft', statement: '', elsewhere: false };
   const confirm = readConfirmPage(asked.html, cmid);
   if (confirm === null) return { kind: 'draft', statement: '', elsewhere: true };
@@ -140,14 +145,14 @@ export async function finishDraft(writer: Writer, user: UserId, cmid: number, ag
   const ticked = confirm.statement !== '';
   const done = await writer.submitStep({ kind: 'handIn', cmid, body: handInBody(cmid, BUTTON, ticked), ...(ticked ? { agreed: true as const } : {}) }, { source: 'manual', expectUser: user });
   if (neverSent(done)) return { kind: 'draft', statement: confirm.statement, elsewhere: false };
-  const after = await verdict(writer, user, cmid, []);
+  const after = await verdict(writer, user, cmid, [], true);
   // SIKOLA took it and still calls it a draft (a group that has to hand in together): pressing again changes nothing.
   return after.kind === 'draft' ? { kind: 'draft', statement: confirm.statement, elsewhere: done.kind === 'redirected' } : after;
 }
 
 /** After a send whose end nobody saw: only looks. */
 export async function checkHandIn(writer: Writer, user: UserId, cmid: number, sent: StoredFile[]): Promise<HandInAnswer> {
-  return verdict(writer, user, cmid, sent);
+  return verdict(writer, user, cmid, sent, false);
 }
 
 /**
@@ -168,7 +173,7 @@ export async function handInFiles(
   hooks.onStep({ step: 'file', at: 1 });
   let from = prepared;
   if (from === null) {
-    const edit = await readEdit(writer, user, cmid);
+    const edit = await readEdit(writer, user, cmid, true);
     if (edit.kind !== 'form') return problem(edit.kind);
     from = edit;
   }
@@ -208,6 +213,6 @@ export async function handInFiles(
   // Whatever came back is not believed. A redirect does not say where it went, an answer that got lost may have been
   // a save, and even the form shown again may be: a browser repeats a POST whose connection broke, and SIKOLA
   // refuses the second one.
-  const after = await verdict(writer, user, cmid, sent);
+  const after = await verdict(writer, user, cmid, sent, true);
   return after.kind === 'draft' && !after.elsewhere && !order.keep ? finishDraft(writer, user, cmid, order.agreed) : after;
 }

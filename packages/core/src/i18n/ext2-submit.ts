@@ -19,8 +19,6 @@ export interface Ext2SubmitWords {
   sendingOf: (at: number, count: number) => string;
   saving: string;
   makingSure: string;
-  /** Sulo's own limit on requests is reached; it goes on by itself. */
-  waiting: (clock: string) => string;
   keeping: string;
   /** Beside a file that is up already. */
   uploaded: string;
@@ -102,7 +100,6 @@ const id: Ext2SubmitWords = {
   sendingOf: (at, count) => `Mengirim file ${at} dari ${count}`,
   saving: 'Menyimpan di SIKOLA',
   makingSure: 'Memastikan sudah terkumpul',
-  waiting: (clock) => `Jeda sebentar, lanjut pukul ${clock}`,
   keeping: 'Menyimpan draf',
   uploaded: 'Sudah diunggah',
   draftKept: 'Tersimpan sebagai draf',
@@ -160,6 +157,7 @@ const id: Ext2SubmitWords = {
     closed: () => 'Tugas ini sudah ditutup',
     unsupported: () => 'Tugas ini dikumpulkan di SIKOLA',
     failed: () => 'Belum terkirim',
+    day_full: () => 'Jatah kirim hari ini tidak cukup',
     cut_off: () => 'Belum pasti terkirim',
     unconfirmed: (n) => (n > 1 ? 'Filenya sudah ada di SIKOLA' : 'File ini sudah ada di SIKOLA'),
     draft: () => 'Masih draf, belum terkirim',
@@ -180,6 +178,7 @@ const id: Ext2SubmitWords = {
     closed: () => 'Filemu belum terkirim. Coba hubungi dosenmu.',
     unsupported: () => 'Ada isian yang belum bisa diisi dari Sulo.',
     failed: () => 'Belum ada yang terkumpul, jadi aman dicoba lagi.',
+    day_full: () => 'Sulo membatasi permintaannya ke SIKOLA tiap hari. Kurangi filenya, atau kumpulkan lewat SIKOLA.',
     cut_off: () => 'Koneksinya terputus. Cek dulu di SIKOLA supaya tidak terkirim dua kali.',
     unconfirmed: () => 'Statusnya belum bisa dipastikan dari Sulo. Cek di SIKOLA apakah sudah terkumpul.',
     draft: () => 'Belum terkumpul sampai kamu mengirimnya.',
@@ -209,7 +208,6 @@ const en: Ext2SubmitWords = {
   sendingOf: (at, count) => `Sending file ${at} of ${count}`,
   saving: 'Saving on SIKOLA',
   makingSure: 'Making sure it is handed in',
-  waiting: (clock) => `A short break, on again at ${clock}`,
   keeping: 'Saving the draft',
   uploaded: 'Uploaded',
   draftKept: 'Kept as a draft',
@@ -268,6 +266,7 @@ const en: Ext2SubmitWords = {
     closed: () => 'This task is closed',
     unsupported: () => 'This task is handed in on SIKOLA',
     failed: () => 'Not sent yet',
+    day_full: () => 'Not enough room left today',
     cut_off: () => 'Not sure it was sent',
     unconfirmed: (n) => (n > 1 ? 'The files are on SIKOLA' : 'The file is on SIKOLA'),
     draft: () => 'Still a draft, not sent yet',
@@ -288,6 +287,7 @@ const en: Ext2SubmitWords = {
     closed: () => 'Your file was not sent. Try asking your lecturer.',
     unsupported: () => 'It has fields Sulo cannot fill in yet.',
     failed: () => 'Nothing was handed in, so it is safe to try again.',
+    day_full: () => 'Sulo limits its requests to SIKOLA each day. Send fewer files, or hand in on SIKOLA.',
     cut_off: () => 'The connection broke off. Check on SIKOLA first, so it is not sent twice.',
     unconfirmed: () => 'Sulo cannot make sure of its status yet. Check on SIKOLA whether it is handed in.',
     draft: () => 'It is not handed in until you send it.',

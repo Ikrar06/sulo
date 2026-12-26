@@ -1,16 +1,15 @@
 // Handing in from the 2.0.0 extension, end to end through the real gateway, against a made-up assignment that
 // keeps files and a status (fake-assignment.ts). Nothing here reaches SIKOLA.
 import { describe, expect, it } from 'vitest';
-import { readBudget } from '@sulo/core/moodle/budget';
+import { BUDGET_KEY, readBudget } from '@sulo/core/moodle/budget';
 import { createMoodleClient, type SubmitOutcome } from '@sulo/core/moodle/client';
-import { LOOP_GUARD } from '@sulo/core/moodle/limits';
+import { DAILY_BUDGET } from '@sulo/core/moodle/limits';
 import { WRITE_FEATURES } from '@sulo/core/moodle/write-calls';
 import { REMOTE_CONFIG_KEY } from '@sulo/core/remote/remote-config';
 import { CURRENT_USER_KEY, userKey } from '@sulo/core/storage';
 import type { Task, UserId } from '@sulo/core/types';
 import { readConfirmPage, readEditPage, readStatusPage } from '@sulo/core/write/hand-in-pages';
-import type { HandInAnswer, HandInStep, PreparedForm } from '@sulo/core/write/hand-in';
-import { mayGoAt } from '@sulo/core/write/pace';
+import { requestsFor, type HandInAnswer, type HandInStep, type PreparedForm } from '@sulo/core/write/hand-in';
 import { checkSubmitStep, handInBody, saveBody, type SubmitStep } from '@sulo/core/write/submission-form';
 import { checkHandInForCurrent, finishDraftForCurrent, handInForCurrent, prepareHandInForCurrent, sendStepForCurrent, submitInterrupted, type StepMessage } from '@sulo/core/write/submit-current';
 import { messageSchema } from '@/lib/messages';
@@ -28,13 +27,10 @@ function setup(options: FakeOptions = {}, config: unknown = ON) {
   let now = START;
   const clock = { now: () => now, localDate: () => '2026-12-26', localHour: () => 10 };
   const client = createMoodleClient({ fetch: sikola.fetch, store, clock, baseUrl: 'https://sikola-v2.unhas.ac.id', getSesskey: async () => 'SESSKEY001' });
-  let waits = 0;
-  // As the dashboard does it: waits for its turn, then one message per step, through the message schema.
+  // As the dashboard does it: one message per step, through the message schema.
   const writer = {
     submitStep: async (step: SubmitStep): Promise<SubmitOutcome> => {
-      const at = mayGoAt(await readBudget(store, clock), now, step);
-      if (at > now) waits += 1;
-      now = Math.max(now, at) + 1;
+      now += 1;
       const wire = step.kind === 'upload' ? { ...step, file: { name: step.file.name, type: step.file.type, base64: Buffer.from(step.file.bytes).toString('base64') } } : step;
       const message = messageSchema.parse(JSON.parse(JSON.stringify({ type: 'task/handInStep', cmid: HAND_CMID, step: wire }))) as unknown as { step: StepMessage };
       return sendStepForCurrent({ writer: client, store, clock }, HAND_CMID, message.step);
@@ -48,7 +44,6 @@ function setup(options: FakeOptions = {}, config: unknown = ON) {
     client,
     deps,
     steps,
-    waits: () => waits,
     paused: async () => (await readBudget(store, clock)).pausedUntil,
     read: async () => (await prepareHandInForCurrent(deps, HAND_CMID)).read,
     send: (names: string[], o: { keep?: boolean; agreed?: string; prepared?: PreparedForm | null; size?: number } = {}): Promise<HandInAnswer> =>
@@ -220,27 +215,33 @@ describe('a group that has to hand in together', () => {
   });
 });
 
-describe('Sulo\'s own limit on requests', () => {
-  it('is waited for, and never tripped, even by the most files with a draft', async () => {
-    const s = setup({ drafts: true, maxFiles: 10 });
+describe('Sulo\'s own limits on requests', () => {
+  it('do not stop twenty files and a draft in the middle, and still count them for the day', async () => {
+    const s = setup({ drafts: true, maxFiles: 20 });
     const read = await s.read();
-    expect(await s.send(['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf', 'e.pdf'], { prepared: preparedOf(read) })).toEqual({ kind: 'handed_in' });
-    expect(s.waits()).toBeGreaterThan(0);
+    const names = Array.from({ length: 20 }, (_, i) => `file-${i + 1}.pdf`);
+    expect(await s.send(names, { prepared: preparedOf(read) })).toEqual({ kind: 'handed_in' });
+    expect(s.sikola.state.files).toHaveLength(20);
     expect(await s.paused()).toBeUndefined();
+    const budget = await readBudget(s.store, s.deps.clock);
+    expect(budget.used).toBe(s.sikola.log.length);
+    // The looks before the confirmation are counted as before; the send itself is not.
+    expect(budget.recent).toHaveLength(2);
+    expect(budget.used).toBeLessThanOrEqual(requestsFor(20) + 2);
   });
-  it('does not hold up one file for an assignment without drafts', async () => {
+  it('still stop looks that go round in circles, and a send while that pause holds', async () => {
     const s = setup();
-    const read = await s.read();
-    expect(await s.send(['a.pdf'], { prepared: preparedOf(read) })).toEqual({ kind: 'handed_in' });
-    expect(s.waits()).toBe(0);
+    for (let i = 0; i < 6; i += 1) await s.read();
+    expect(await s.paused()).toBeDefined();
+    expect(await s.send(['a.pdf'])).toEqual({ kind: 'problem', problem: 'failed' });
+    expect(s.sikola.state.files).toEqual([]);
   });
-  it('counts what a step costs', () => {
-    const step: SubmitStep = { kind: 'read', page: 'status', cmid: 1 };
-    const recent = Array.from({ length: LOOP_GUARD.posts - 1 }, (_, i) => 100 + i);
-    const state = { date: 'x', used: 9, recent };
-    expect(mayGoAt(state, 110, step)).toBe(110);
-    expect(mayGoAt(state, 110, { kind: 'save', cmid: 1, body: '' })).toBe(100 + LOOP_GUARD.windowSec);
-    expect(mayGoAt({ ...state, pausedUntil: 9999 }, 110, { kind: 'save', cmid: 1, body: '' })).toBe(110);
+  it('keep a send from beginning that the day has no room for', async () => {
+    const s = setup();
+    await s.store.set(BUDGET_KEY, { date: '2026-12-26', used: DAILY_BUDGET - requestsFor(2) + 1 });
+    expect(await s.send(['a.pdf', 'b.pdf'])).toEqual({ kind: 'problem', problem: 'day_full' });
+    expect(s.sikola.log).toEqual([]);
+    expect(await s.send(['a.pdf'])).toEqual({ kind: 'handed_in' });
   });
 });
 

@@ -32,6 +32,8 @@ export type RequestSource =
   /** "Pantau tugas baru" in the extension: the periodic light check (1.1.0). */
   | 'watch'
   | 'manual'
+  /** A send to an assignment the student confirmed, every request of it. */
+  | 'submit'
   | 'onboarding'
   /** Removed message (connection test); kept so older counts still show a label. */
   | 'connection-test'

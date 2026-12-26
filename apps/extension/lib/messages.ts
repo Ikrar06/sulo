@@ -19,7 +19,7 @@ const ownTaskSchema = z
 const cmidSchema = z.number().int().positive().max(1_000_000_000);
 const agreedSchema = z.literal(true).optional();
 const handInStepSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('read'), page: z.enum(['form', 'status', 'confirm']), cmid: cmidSchema }).strict(),
+  z.object({ kind: z.literal('read'), page: z.enum(['form', 'status', 'confirm']), cmid: cmidSchema, confirmed: z.literal(true).optional() }).strict(),
   z
     .object({
       kind: z.literal('upload'),

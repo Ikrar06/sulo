@@ -17,7 +17,7 @@ import { calls, isAllowedFunction, isAllowedPage, type MoodleCall } from './call
 import { ATTENDANCE_PATH, isReadOnlyAttendanceUrl } from '../presensi/urls';
 import { ASSIGN_PATH, isReadOnlyAssignUrl } from '../tasks/grade';
 import { COURSE_REPORT_PATH, isReadOnlyCourseReportUrl } from '../tasks/course-grades';
-import { DAILY_BUDGET, DAILY_CALL_BUDGET, SEND_NOSESSIONUPDATE } from './limits';
+import { DAILY_BUDGET, DAILY_CALL_BUDGET, SEND_NOSESSIONUPDATE, UPLOAD_TIMEOUT_MS } from './limits';
 import { batchResponseSchema, topLevelErrorSchema } from './schemas';
 import { readSession, writeSession } from './session';
 import { SESSKEY_FORM_MARKER, checkWrite, writeAllowed, type WriteFeature } from './write-calls';
@@ -285,7 +285,7 @@ async function writerGate(deps: ResolvedDeps, feature: WriteFeature, options: Wr
   const blocked = await ownGate(deps, feature, options);
   if (blocked) return blocked;
   // Who is signed in, asked alone, so nothing is written for the wrong account.
-  const who = await executeBatch(deps, [calls.sessionTimeRemaining()], { source: 'manual' });
+  const who = await executeBatch(deps, [calls.sessionTimeRemaining()], { source: feature === 'submit' ? 'submit' : 'manual' });
   if (who.kind !== 'ok') return who;
   const session = who.results[0];
   const userid = session?.ok ? (session.data as { userid?: unknown }).userid : undefined;
@@ -350,13 +350,15 @@ async function executeSubmitStep(deps: ResolvedDeps, step: SubmitStep, options: 
   if (gate) return gate;
   const sesskey = await deps.getSesskey();
   if (!sesskey) return refused('NO_SESSKEY');
-  const manual = { source: 'manual' as const };
+  // Only a send the student confirmed goes outside the loop guard's count (moodle/budget.ts); a look before it does not.
+  const looking = step.kind === 'form' || (step.kind === 'read' && step.confirmed !== true);
+  const submit = { source: looking ? ('manual' as const) : ('submit' as const) };
 
   if (step.kind === 'form' || step.kind === 'read') {
-    const sent = await send(deps, step.kind === 'read' ? readPath(step.page, step.cmid) : editSubmissionPath(step.cmid), { method: 'GET' }, manual, 0);
+    const sent = await send(deps, step.kind === 'read' ? readPath(step.page, step.cmid) : editSubmissionPath(step.cmid), { method: 'GET' }, submit, 0);
     if (sent.kind !== 'response') return sent;
     const page = await interpretPage(sent.response);
-    if (page.kind === 'login_required') return settleLogin(deps, page, manual);
+    if (page.kind === 'login_required') return settleLogin(deps, page, submit);
     return page.kind === 'ok' ? { kind: 'page', html: page.html } : page;
   }
 
@@ -364,10 +366,10 @@ async function executeSubmitStep(deps: ResolvedDeps, step: SubmitStep, options: 
     const body = new FormData();
     body.append('repo_upload_file', new Blob([step.file.bytes as Uint8Array<ArrayBuffer>], { type: step.file.type || 'application/octet-stream' }), step.file.name);
     for (const [k, v] of step.fields) body.append(k, fillSesskey(deps, v, sesskey));
-    const sent = await send(deps, UPLOAD_PATH, { method: 'POST', body }, manual, 0);
+    const sent = await send(deps, UPLOAD_PATH, { method: 'POST', body }, submit, 0, UPLOAD_TIMEOUT_MS);
     if (sent.kind !== 'response') return sent;
     const r = sent.response;
-    if (isRedirect(r)) return settleLogin(deps, { kind: 'login_required', why: 'upload_redirect' }, manual);
+    if (isRedirect(r)) return settleLogin(deps, { kind: 'login_required', why: 'upload_redirect' }, submit);
     if (!r.ok) return { kind: 'http_error', status: r.status };
     try {
       return { kind: 'json', data: await r.json() };
@@ -378,7 +380,7 @@ async function executeSubmitStep(deps: ResolvedDeps, step: SubmitStep, options: 
 
   const form = new URLSearchParams(step.body);
   form.set('sesskey', fillSesskey(deps, form.get('sesskey') ?? '', sesskey));
-  const sent = await send(deps, ASSIGN_VIEW, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() }, manual, 0);
+  const sent = await send(deps, ASSIGN_VIEW, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() }, submit, 0);
   if (sent.kind !== 'response') return sent;
   if (isRedirect(sent.response)) return { kind: 'redirected' };
   return sent.response.ok ? { kind: 'form_again' } : { kind: 'http_error', status: sent.response.status };
@@ -455,11 +457,12 @@ async function checkGates(deps: MoodleClientDeps): Promise<TransportFailure | nu
 type SendResult = { kind: 'response'; response: Response } | TransportFailure;
 
 /** Hands the request to the scheduler, which reserves the budget just before fetch. */
-async function send(deps: ResolvedDeps, path: string, init: RequestInit, options: RequestOptions, callCount: number): Promise<SendResult> {
+async function send(deps: ResolvedDeps, path: string, init: RequestInit, options: RequestOptions, callCount: number, timeoutMs?: number): Promise<SendResult> {
   const source = options.source ?? 'manual';
   const result = await deps.scheduler.request('sikola', `${deps.baseUrl}${path}`, init, {
     trigger: source,
     calls: callCount,
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
     reserve: () =>
       reserveRequest(
         deps.store,

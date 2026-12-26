@@ -70,6 +70,16 @@ import { IDLE_PAUSE_KEY, markOpened, pauseIfIdle, readIdlePause } from '@sulo/co
 import { watchWords } from '@sulo/core/i18n/watch';
 
 const SESSKEY_KEY = 'sesskey';
+
+/** Chrome ends the worker after 30 quiet seconds, also while it waits for an answer; an upload can take minutes. */
+async function awake<T>(work: Promise<T>): Promise<T> {
+  const beat = setInterval(() => void browser.runtime.getPlatformInfo(), 20_000);
+  try {
+    return await work;
+  } finally {
+    clearInterval(beat);
+  }
+}
 /** The one rolling alarm for every notification (docs/ARCHITECTURE.md section 9). */
 const NOTIFY_ALARM = 'notify';
 /** Storage changes that can move the next reminder. Not notified or stats (written by the cycle itself). */
@@ -570,7 +580,7 @@ export default defineBackground(() => {
           Promise.resolve([]),
         );
       case 'task/handInStep':
-        return sendStepForCurrent({ writer: client, store: local, clock }, message.cmid, message.step);
+        return awake(sendStepForCurrent({ writer: client, store: local, clock }, message.cmid, message.step));
       // "Lihat nilai": one GET of the assignment page, only on the user's tap, through the same client.
       case 'task/grade':
         return taskGradeForCurrent({ client, store: local, clock }, message.cmid, message.again);

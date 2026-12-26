@@ -27,6 +27,8 @@ export interface NetRequestMeta {
   trigger: string;
   /** Moodle function calls in the request (0 for pages and data files). */
   calls?: number;
+  /** Longer than the domain's own limit: an upload. Running out of it is a slow line, not a struggling server. */
+  timeoutMs?: number;
   /** Reserves quota just before sending; false refuses with BUDGET_EXHAUSTED. */
   reserve?: () => Promise<boolean>;
 }
@@ -88,11 +90,11 @@ async function send(deps: SchedulerDeps, policy: DomainPolicy, url: string, init
 
   let response: Response;
   try {
-    response = await deps.fetch(url, { ...init, ...policy.init, signal: AbortSignal.timeout(policy.timeoutMs) });
+    response = await deps.fetch(url, { ...init, ...policy.init, signal: AbortSignal.timeout(meta.timeoutMs ?? policy.timeoutMs) });
   } catch (error) {
     const timedOut = isTimeoutError(error);
     // A timeout may have reached the server; a network error never did.
-    if (timedOut) await recordFailure(deps.store, deps.clock, null, backoff);
+    if (timedOut && meta.timeoutMs === undefined) await recordFailure(deps.store, deps.clock, null, backoff);
     else await recordNetworkFailure(deps.store, deps.clock, backoff);
     await log(timedOut ? 'timeout' : 'network_error', null);
     return timedOut ? { kind: 'timeout' } : { kind: 'network_error' };
