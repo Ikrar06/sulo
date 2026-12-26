@@ -20,6 +20,7 @@ import { menuEntryOf } from '@sulo/core/dashboard/ext-menu';
 import { youOf } from '@sulo/core/view/you';
 import { refreshFeedback } from '@sulo/core/view/refresh-feedback';
 import { WelcomeBack } from '@/components/WelcomeBack';
+import { PageLoading } from './PageLoading';
 import { MismatchCard } from './MismatchCard';
 import type { PageProps } from './types';
 import { MascotScopeContext } from '@sulo/ui/mascot/context';
@@ -27,22 +28,33 @@ import { mascotScope } from '@/lib/ui/theme';
 
 // Each page is its own chunk, loaded when first opened. Courses and attendance are one page under both
 // hashes; so are the calendar and the timetable, and settings, help and about.
-const Kuliah = lazy(() => import('./pages/Kuliah').then((m) => ({ default: m.KuliahPage })));
-const Kalender = lazy(() => import('./pages/Kalender').then((m) => ({ default: m.KalenderPage })));
-const Kamu = lazy(() => import('./pages/Pengaturan').then((m) => ({ default: m.PengaturanPage })));
+const load = {
+  hariIni: () => import('./pages/Ringkasan').then((m) => ({ default: m.RingkasanPage })),
+  tugas: () => import('./pages/Tugas').then((m) => ({ default: m.TugasPage })),
+  kuliah: () => import('./pages/Kuliah').then((m) => ({ default: m.KuliahPage })),
+  kabar: () => import('./pages/Kabar').then((m) => ({ default: m.KabarPage })),
+  kalender: () => import('./pages/Kalender').then((m) => ({ default: m.KalenderPage })),
+  nilai: () => import('./pages/Nilai').then((m) => ({ default: m.NilaiPage })),
+  kamu: () => import('./pages/Pengaturan').then((m) => ({ default: m.PengaturanPage })),
+};
+const Kuliah = lazy(load.kuliah);
+const Kalender = lazy(load.kalender);
+const Kamu = lazy(load.kamu);
 const PAGES: Record<Page, ComponentType<PageProps>> = {
-  ringkasan: lazy(() => import('./pages/Ringkasan').then((m) => ({ default: m.RingkasanPage }))),
-  tugas: lazy(() => import('./pages/Tugas').then((m) => ({ default: m.TugasPage }))),
+  ringkasan: lazy(load.hariIni),
+  tugas: lazy(load.tugas),
   'mata-kuliah': Kuliah,
   presensi: Kuliah,
-  kabar: lazy(() => import('./pages/Kabar').then((m) => ({ default: m.KabarPage }))),
+  kabar: lazy(load.kabar),
   kalender: Kalender,
   jadwal: Kalender,
-  nilai: lazy(() => import('./pages/Nilai').then((m) => ({ default: m.NilaiPage }))),
+  nilai: lazy(load.nilai),
   pengaturan: Kamu,
   bantuan: Kamu,
   tentang: Kamu,
 };
+/** Once the first page stands, the others are fetched from the package too, so no click waits for one. */
+const PRELOAD_AFTER_MS = 800;
 
 /**
  * #dev-sesi: the session age log, tester and development builds only. The
@@ -91,6 +103,13 @@ function Router() {
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  const ready = data !== null;
+  useEffect(() => {
+    if (!ready) return;
+    const timer = window.setTimeout(() => void Promise.allSettled(Object.values(load).map((get) => get())), PRELOAD_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [ready]);
 
   const locale = resolveLocale(data?.prefs.locale ?? null, uiLanguage);
   const d = dashFor(locale);
@@ -171,7 +190,7 @@ function Router() {
                 }}
               />
             )}
-            <Suspense fallback={<p className="text-[14px] text-muted-foreground">{d.common.loading}</p>}>
+            <Suspense fallback={<PageLoading entry={menuEntryOf(page)} opened={route.detail !== null} week={neosiaOn && page !== 'kalender'} />}>
               <div key={menuEntryOf(page)}>
                 <Page d={d} data={data} actions={actions} route={page === route.page ? route : { page, detail: null }} refreshMore={refreshMore} />
               </div>

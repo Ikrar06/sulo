@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentType, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { useI18n } from '@sulo/ui/i18n';
 import { useQuietRefresh } from '@/components/quiet-refresh';
 import {
@@ -30,6 +30,7 @@ import { isDarkSky, skyMood } from '@sulo/core/dashboard/sky-mood';
 import { formatAgo } from '@sulo/core/format/time';
 import { ext2Words } from '@sulo/core/i18n';
 import type { DashMessages } from '@sulo/core/i18n/dashboard';
+import { popupWords } from '@sulo/core/i18n/ext2-popup';
 import { neosiaWords } from '@sulo/core/i18n/neosia';
 import type { Theme } from '@sulo/core/prefs';
 import type { You } from '@sulo/core/view/you';
@@ -83,6 +84,7 @@ export interface ShellProps {
 export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRefresh, refreshLabel, showUpdated = true, hiddenPages, privacy, you, theme = 'system', timeZone = 'Asia/Makassar', children }: ShellProps) {
   const { m, locale } = useI18n();
   const w = ext2Words(locale);
+  const popup = popupWords(locale);
   const quiet = useQuietRefresh(onRefresh ?? (async () => false));
   const [tools, setTools] = useState<HTMLElement | null>(null);
   const [note, setNote] = useState<HTMLElement | null>(null);
@@ -94,9 +96,16 @@ export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRe
   const shape = page === 'ringkasan' ? 'today' : 'page';
   const entry = menuEntryOf(page);
 
+  // On a narrow window the menu scrolls sideways: the current entry is brought to its middle.
+  const menu = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const at = menu.current?.querySelector<HTMLElement>('[aria-current]');
+    if (menu.current && at) menu.current.scrollLeft = at.offsetLeft - menu.current.offsetLeft - (menu.current.clientWidth - at.offsetWidth) / 2;
+  }, [entry]);
+
   const updatedAgo = lastSyncAt ? m.popup.updatedAgo(formatAgo(lastSyncAt, now, m)) : m.popup.neverUpdated;
   // The overview always says how old its data is; other pages only answer a click, and keep the age as the button's hint.
-  const answer = syncing ? d.common.updating : quiet.upToDate ? m.popup.upToDate : null;
+  const answer = syncing ? popup.updating : quiet.upToDate ? m.popup.upToDate : null;
   const updated = showUpdated ? (answer ?? (shape === 'today' ? updatedAgo : null)) : null;
 
   return (
@@ -107,7 +116,7 @@ export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRe
         <a href={routeHash('ringkasan')} className={`shell-brand outline-none ${ring}`}>
           <Logo height={38} />
         </a>
-        <nav aria-label={d.nav.label} className="shell-nav">
+        <nav ref={menu} aria-label={d.nav.label} className="shell-nav">
           {visibleMenu(hiddenPages).map((e) => {
             const current = e === entry;
             const Icon = current ? ICONS[e].solid : ICONS[e].line;
@@ -153,7 +162,7 @@ export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRe
               {onRefresh && (
                 <button type="button" onClick={quiet.click} disabled={syncing} title={showUpdated && !updated ? updatedAgo : undefined} className={`shell-button shell-glass ${ring}`}>
                   <RefreshIcon width={18} height={18} className={syncing ? 'motion-safe:animate-spin' : quiet.spinning ? 'motion-safe:animate-[spin_300ms_ease-out_1]' : ''} />
-                  {refreshLabel ?? d.common.refresh}
+                  {refreshLabel ?? popup.refresh}
                 </button>
               )}
               {/* Privacy mode: masks names, grades, GPA and credits (packages/ui/src/private.tsx). A closed eye while on. */}

@@ -235,7 +235,7 @@ const en: Ext2GradeWords = {
 
   adviser: 'Advisor',
   source: (date, sipakamase) => `From NEOSIA${sipakamase ? ' and SIPAKAMASE' : ''}, data from ${date}. If anything differs, check with your advisor (PA) or program head (KPS).`,
-  update: 'Update on NEOSIA',
+  update: 'Refresh on NEOSIA',
 };
 
 const WORDS: Record<Locale, Ext2GradeWords> = { id, en };

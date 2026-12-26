@@ -194,7 +194,7 @@ const theseEn = (count: number) => (count > 1 ? `These ${count} files` : 'This f
 const be = (count: number) => (count > 1 ? 'are' : 'is');
 const en: Ext2SubmitWords = {
   pick: 'Choose files and hand in',
-  pickHint: (limits) => `Your lecturer's limits: ${limits}.`,
+  pickHint: (limits) => `Your lecturer’s limits: ${limits}.`,
   drop: (count) => (count > 1 ? `Drop ${count} files here` : 'Drop the file here'),
   dropFor: (task, course) => `For ${task}, ${course}`,
   dropCalm: 'Nothing is sent yet. You check it first.',

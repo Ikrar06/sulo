@@ -249,6 +249,7 @@
   font-size: 40px;
   line-height: 40px;
   letter-spacing: -0.05em;
+  overflow-wrap: anywhere;
 }
 .shell-note {
   font-size: 15.5px;
@@ -290,4 +291,11 @@
     padding: 26px var(--edge-right) 40px 34px;
     border-radius: 34px 0 0;
   }
+}
+
+/* A page that is there within a blink shows no bones first. */
+.page-loading { animation: page-loading 150ms ease-out 80ms backwards; }
+@keyframes page-loading { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .page-loading { animation: none; }
 }
