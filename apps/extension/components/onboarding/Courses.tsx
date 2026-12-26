@@ -8,7 +8,7 @@ import { assignCourseColors } from '@sulo/core/courses/colors';
 import { courseNameWithClass } from '@sulo/core/courses/display-name';
 import { setupWords } from '@sulo/core/i18n/ext2-setup';
 import type { CourseId, CourseRecord } from '@sulo/core/types';
-import { courseChoice } from '@sulo/core/view/setup-page';
+import { courseChoice, type BarStands } from '@sulo/core/view/setup-page';
 import { useI18n } from '@sulo/ui/i18n';
 import '@/components/dashboard/courses/courses.css';
 import { Panel } from './Frame';
@@ -18,14 +18,14 @@ interface ListProps {
   onToggle: (id: CourseId, on: boolean) => void;
 }
 
-export function Courses({ courses, onToggle, saving, onNext }: ListProps & { saving: boolean; onNext: () => void }) {
+export function Courses({ bar, courses, onToggle, saving, onNext }: ListProps & { bar: BarStands; saving: boolean; onNext: () => void }) {
   const { locale } = useI18n();
   const w = setupWords(locale).courses;
   // As it was offered: ticking one must not change what the line says.
   const [offered] = useState(() => courses.some(isCourseActive));
   const chosen = courses.filter(isCourseActive).length;
   return (
-    <Panel at={3} wide title={w.title} line={offered ? w.line : w.choose}>
+    <Panel bar={bar} wide title={w.title} line={offered ? w.line : w.choose}>
       <List courses={courses} onToggle={onToggle} />
       <Actions>
         <button type="button" className="kit-button tabular-nums" data-kind="main" disabled={chosen === 0 || saving} onClick={onNext}>
@@ -76,7 +76,7 @@ function List({ courses, onToggle }: ListProps) {
         const on = isCourseActive(course);
         const name = courseNameWithClass(course);
         return (
-          <button key={course.id} type="button" role="checkbox" aria-checked={on} title={course.fullname} className="setup-course" onClick={() => onToggle(course.id, !on)}>
+          <button key={course.id} type="button" role="checkbox" aria-checked={on} title={course.fullname} className="setup-course" data-rise="" onClick={() => onToggle(course.id, !on)}>
             <Tile name={name} color={on ? (colors.get(course.id) ?? null) : null} />
             <span className="min-w-0 flex-1">{name}</span>
             <span className="setup-tick" aria-hidden="true">

@@ -2,31 +2,53 @@
 // with the words on it or one panel in the middle. What stands on the sky carries data-theme of its own;
 // a panel keeps the page's.
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { ChevronLeftIcon } from '@/components/kit/icons';
 import { Logo } from '@/components/kit/Logo';
 import { climbOf } from '@/components/dashboard/submit/climb';
 import { isDarkSky, type SkyMood } from '@sulo/core/dashboard/sky-mood';
 import { setupWords } from '@sulo/core/i18n/ext2-setup';
+import type { BarStands } from '@sulo/core/view/setup-page';
 import { useI18n } from '@sulo/ui/i18n';
 import '@/components/kit/kit.css';
+import { move, rise } from './move';
 import './setup.css';
 
 export const onSky = (mood: SkyMood) => (isDarkSky(mood) ? 'dark' : undefined);
 
-/** `step` names what is shown: a new one slides in and its title takes the focus. The first one simply stands there. */
+/** In the order they come: a page further on slides in from the right. */
+const PANELS = ['connect', 'reading', 'courses', 'name', 'look', 'remind'];
+const ORDER = ['intro', ...PANELS, 'done'];
+/** What arrives piece by piece even when it is the first thing on the page. */
+const ARRIVES = ['intro', 'done'];
+
+/** `step` names what is shown: a new one takes the place of the last by a move (move.ts), and its title, or its first field, takes the focus. */
 export function Frame({ mood, step, children }: { mood: SkyMood; step: string; children: ReactNode }) {
   const { m } = useI18n();
-  const first = useRef(step);
-  const moved = first.current !== step;
-  useEffect(() => {
-    document.getElementById('setup-title')?.focus({ preventScroll: true });
+  // While the move is being prepared the page before stands as it was.
+  const [held, setHeld] = useState(step);
+  const newest = useRef(step);
+  const first = useRef(true);
+  const main = useRef<HTMLElement>(null);
+  const same = held === step;
+  useLayoutEffect(() => {
+    newest.current = step;
+    if (held === step) return;
+    const [from, to] = [ORDER.indexOf(held), ORDER.indexOf(step)];
+    const between = PANELS.includes(held) && PANELS.includes(step);
+    move(between ? 'panel' : step === 'done' ? 'last' : 'page', from >= 0 && to >= 0 && to < from, () => setHeld(newest.current));
+  }, [held, step]);
+  // What a page showed last is what leaves.
+  const last = useRef(children);
+  useLayoutEffect(() => {
+    if (same) last.current = children;
+  });
+  useLayoutEffect(() => {
+    (document.getElementById('setup-first') ?? document.getElementById('setup-title'))?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-  }, [step]);
-  // Once something moved, the first one moves too when it comes back.
-  useEffect(() => {
-    if (moved) first.current = '';
-  }, [moved]);
+    if (!first.current || ARRIVES.includes(held)) rise(main.current!);
+    first.current = false;
+  }, [held]);
   return (
     <div className="setup">
       <div className="setup-sky" data-dark={isDarkSky(mood) || undefined} aria-hidden="true">
@@ -35,8 +57,8 @@ export function Frame({ mood, step, children }: { mood: SkyMood; step: string; c
       <header className="setup-top" data-theme={onSky(mood)}>
         <Logo height={38} />
       </header>
-      <main key={step} className="setup-main" data-moved={moved || undefined}>
-        {children}
+      <main ref={main} key={held} className="setup-main">
+        {same ? children : last.current}
       </main>
       <footer className="setup-foot" data-theme={onSky(mood)}>
         {m.disclaimerShort}
@@ -45,29 +67,37 @@ export function Frame({ mood, step, children }: { mood: SkyMood; step: string; c
   );
 }
 
-export function Panel({ at, onBack, wide = false, title, line, children }: { /** Of the three steps, from 1; without it the panel stands on its own. */ at?: 1 | 2 | 3; onBack?: () => void; wide?: boolean; title: string; line?: ReactNode; children?: ReactNode }) {
+/** `bar`: where it stands in the first use; without it the panel stands on its own. `beside`: at the right of the title. */
+export function Panel({ bar, onBack, wide = false, title, line, beside, children }: { bar?: BarStands; onBack?: () => void; wide?: boolean; title: string; line?: ReactNode; beside?: ReactNode; children?: ReactNode }) {
   const { m, locale } = useI18n();
   return (
     <section className="setup-panel" data-wide={wide || undefined} aria-labelledby="setup-title">
-      {at && (
+      {bar && (
         <div className="setup-steps">
           {onBack && (
             <button type="button" className="kit-button" data-round="" data-size="small" aria-label={setupWords(locale).back} onClick={onBack}>
               <ChevronLeftIcon width={20} height={20} />
             </button>
           )}
-          <div role="img" aria-label={m.onboarding.stepLabel(at, 3)}>
-            {[1, 2, 3].map((i) => (
-              <span key={i} data-on={i <= at || undefined} />
+          <div role="img" aria-label={m.onboarding.stepLabel(bar.at, bar.of)}>
+            {Array.from({ length: bar.of }, (_, i) => (
+              <span key={i} data-on={i < bar.at || undefined} />
             ))}
           </div>
         </div>
       )}
-      <h1 id="setup-title" tabIndex={-1}>
-        {title}
-      </h1>
-      {line && <p className="setup-line">{line}</p>}
-      {children}
+      <div className="setup-body">
+        <div className="setup-head">
+          <div className="min-w-0 flex-1">
+            <h1 id="setup-title" tabIndex={-1}>
+              {title}
+            </h1>
+            {line && <p className="setup-line">{line}</p>}
+          </div>
+          {beside}
+        </div>
+        {children}
+      </div>
     </section>
   );
 }

@@ -25,13 +25,13 @@ export function Intro({ mood, now, timeZone, theme, onStart, onWhy }: { mood: Sk
   return (
     <div className="setup-intro">
       <div className="setup-words" data-theme={onSky(mood)}>
-        <h1 id="setup-title" tabIndex={-1}>
+        <h1 id="setup-title" tabIndex={-1} data-rise="">
           {w.title}
         </h1>
-        <p>{w.line}</p>
+        <p data-rise="">{w.line}</p>
         <ul>
           {w.points.map((point, i) => (
-            <li key={point.title}>
+            <li key={point.title} data-rise="">
               <GlassIcon name={POINTS[i]!} size={46} />
               <span className="min-w-0">
                 <span className="block text-[16.5px] leading-5 font-semibold tracking-[-0.3px]">{point.title}</span>

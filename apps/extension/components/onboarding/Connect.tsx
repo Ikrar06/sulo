@@ -11,35 +11,38 @@ import { setupWords, type FailedReason } from '@sulo/core/i18n/ext2-setup';
 import type { OnboardingStages } from '@sulo/core/onboarding/stages';
 import { localParts } from '@sulo/core/reminders/zoned';
 import type { UnixSeconds } from '@sulo/core/types';
-import { readingParts, type PartStands, type ReadingEnd } from '@sulo/core/view/setup-page';
+import { readingParts, type BarStands, type PartStands, type ReadingEnd } from '@sulo/core/view/setup-page';
 import { dueInSentence } from '@sulo/core/view/today-parts';
 import { useI18n } from '@sulo/ui/i18n';
+import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
 import { Panel } from './Frame';
 import { WhyButton } from './Intro';
 
 export type ConnectPhase = 'checking' | 'need_login' | 'waiting' | 'connected';
 
-export function Connect({ phase, switching, onBack, onOpen, onWhy }: { phase: ConnectPhase; /** Another account is signed in to SIKOLA already. */ switching: boolean; onBack?: () => void; onOpen: () => void; onWhy: () => void }) {
+export function Connect({ bar, phase, switching, onBack, onOpen, onWhy }: { bar: BarStands; phase: ConnectPhase; /** Another account is signed in to SIKOLA already. */ switching: boolean; onBack?: () => void; onOpen: () => void; onWhy: () => void }) {
   const { locale } = useI18n();
   const w = setupWords(locale).connect;
   const waits = phase === 'waiting';
   return (
-    <Panel at={1} onBack={onBack} title={w.title} line={switching ? w.other : w.line}>
+    <Panel bar={bar} onBack={onBack} title={w.title} line={switching ? w.other : w.line}>
       <div className="setup-connect" role="status">
-        {phase === 'need_login' ? (
-          <ol>
-            {w.steps.map((step, i) => (
-              <li key={step}>
-                <span aria-hidden="true">{i + 1}</span>
-                {step}
-              </li>
-            ))}
-          </ol>
-        ) : phase === 'connected' ? (
-          <Note icon={<DoneIcon width={22} height={22} className="setup-done" />} {...w.connected} />
-        ) : (
-          <Note icon={<RefreshIcon width={21} height={21} className="setup-turning" />} title={waits ? w.waiting.title : w.checking} line={waits ? w.waiting.line : undefined} />
-        )}
+        <div key={phase} className="setup-faded">
+          {phase === 'need_login' ? (
+            <ol>
+              {w.steps.map((step, i) => (
+                <li key={step}>
+                  <span aria-hidden="true">{i + 1}</span>
+                  {step}
+                </li>
+              ))}
+            </ol>
+          ) : phase === 'connected' ? (
+            <Note icon={<DoneIcon width={22} height={22} className="setup-done" />} {...w.connected} />
+          ) : (
+            <Note icon={<RefreshIcon width={21} height={21} className="setup-turning" />} title={waits ? w.waiting.title : w.checking} line={waits ? w.waiting.line : undefined} />
+          )}
+        </div>
       </div>
       <div className="setup-buttons">
         <button type="button" className="kit-button" data-kind={phase === 'need_login' ? 'main' : undefined} disabled={phase === 'checking' || phase === 'connected'} onClick={onOpen}>
@@ -77,6 +80,7 @@ const MARK: Record<PartStands, ReactNode> = {
 };
 
 export interface ReadingProps {
+  bar: BarStands;
   stages: OnboardingStages['stages'];
   counts: { tasks: number; courses: number };
   failed: FailedReason | null;
@@ -88,7 +92,7 @@ export interface ReadingProps {
   onOpen: () => void;
 }
 
-export function Reading({ stages, counts, failed, until, rest, timeZone, onAgain, onOpen }: ReadingProps) {
+export function Reading({ bar, stages, counts, failed, until, rest, timeZone, onAgain, onOpen }: ReadingProps) {
   const { m, locale } = useI18n();
   const words = setupWords(locale);
   const w = words.reading;
@@ -98,10 +102,10 @@ export function Reading({ stages, counts, failed, until, rest, timeZone, onAgain
   const line = rest ? (rest.kind === 'day' ? words.rest.dayLine : over ? words.rest.over : words.rest.until(formatClock(rest.until, timeZone, m))) : failed ? `${words.failed.reasons[failed]}${until === null || over ? '' : ` ${words.failed.until(clockIn(until, timeZone, m, words.failed.at))}`}` : w.line;
   const lineOf: Record<PartStands, string> = { done: w.ready, now: w.now, later: w.later, waits: w.waits, failed: w.unread };
   return (
-    <Panel at={2} title={title} line={line}>
+    <Panel bar={bar} title={title} line={line} beside={<SuloMascot mood={rest ? 'sleepy' : failed ? 'sad' : 'busy'} size={92} effects={false} className="setup-beside" />}>
       <ul className="setup-parts" aria-live="polite">
         {readingParts(stages, end).map(({ part, stands }) => (
-          <li key={part} data-stands={stands}>
+          <li key={part} data-stands={stands} data-rise="">
             <GlassIcon name={PICTURE[part]} size={42} />
             <span className="min-w-0 flex-1 text-[16.5px] leading-5 font-semibold tracking-[-0.3px]">{w.parts[part]}</span>
             <span className="text-[14px] leading-[18px] text-muted-foreground tabular-nums">{stands === 'done' && part !== 'attendance' ? w[part](counts[part]) : lineOf[stands]}</span>

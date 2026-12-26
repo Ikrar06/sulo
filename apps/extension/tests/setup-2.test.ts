@@ -5,10 +5,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Connect, Reading, type ConnectPhase } from '@/components/onboarding/Connect';
 import { Courses } from '@/components/onboarding/Courses';
+import { Look, Name, Remind } from '@/components/onboarding/Questions';
+import { Ready, type OptionalAccount } from '@/components/onboarding/Ready';
 import { messagesFor } from '@sulo/core/i18n';
 import { setupWords } from '@sulo/core/i18n/ext2-setup';
+import { DEFAULT_REMINDERS } from '@sulo/core/reminders/settings';
 import type { CourseRecord, SyncOutcome } from '@sulo/core/types';
-import { courseChoice, failedReason, readingParts, readyLine } from '@sulo/core/view/setup-page';
+import { barStands, besideQuestion, courseChoice, failedReason, readingParts, readyLine, savedQuestion } from '@sulo/core/view/setup-page';
 import { samplePopup } from '@sulo/core/view/setup-sample';
 import { I18nProvider } from '@sulo/ui/i18n';
 
@@ -106,14 +109,15 @@ describe('samplePopup', () => {
 
 describe('the steps', () => {
   const noop = () => {};
+  const bar = barStands('connect', false);
   const phases: ConnectPhase[] = ['checking', 'need_login', 'waiting', 'connected'];
   it.each(['id', 'en'] as const)('no field and no sign-in words while connecting (%s)', (locale) => {
     for (const phase of phases) {
-      const page = html(createElement(Connect, { phase, switching: false, onOpen: noop, onWhy: noop }), locale);
+      const page = html(createElement(Connect, { bar, phase, switching: false, onOpen: noop, onWhy: noop }), locale);
       expect(page).not.toMatch(/<input|<textarea|username|nama pengguna/i);
     }
   });
-  const reading = { stages: [], counts: { tasks: 0, courses: 0 }, timeZone: TZ, onAgain: noop, onOpen: noop, failed: null, until: null, rest: null };
+  const reading = { bar, stages: [], counts: { tasks: 0, courses: 0 }, timeZone: TZ, onAgain: noop, onOpen: noop, failed: null, until: null, rest: null };
   const disabled = / disabled=""/;
   it('a short pause keeps "Lanjutkan" off until it is over', () => {
     expect(html(createElement(Reading, { ...reading, rest: { kind: 'short', until: Date.now() / 1000 + 600 } }))).toMatch(disabled);
@@ -131,8 +135,52 @@ describe('the steps', () => {
   });
   it('going on needs at least one course', () => {
     const list = [course(1, 'Statistika')];
-    const page = (courses: CourseRecord[]) => html(createElement(Courses, { courses, saving: false, onToggle: noop, onNext: noop }));
+    const page = (courses: CourseRecord[]) => html(createElement(Courses, { bar, courses, saving: false, onToggle: noop, onNext: noop }));
     expect(page(list)).not.toMatch(disabled);
     expect(page(list.map((c) => ({ ...c, activePin: false })))).toMatch(disabled);
+  });
+
+  it('a name can be left out', () => {
+    const page = html(createElement(Name, { bar, nickname: '', year: null, now: NOW, timeZone: TZ, onBack: noop, onNext: noop, onSave: noop }));
+    expect(page).not.toMatch(disabled);
+    expect(page).toContain('Lewati');
+  });
+  it('the look that is on is the one that is chosen', () => {
+    const page = html(createElement(Look, { bar, mood: 'noon-dark', theme: 'dark', dueFormat: 'both', onTheme: noop, onLocale: noop, onDueFormat: noop, onBack: noop, onNext: noop }));
+    expect(page.match(/<input[^>]*>/g)!.map((i) => i.includes('checked'))).toEqual([false, true, false]);
+  });
+  it('the sample reminder counts the shortest time that is chosen, in both languages', () => {
+    const page = (stages: (typeof DEFAULT_REMINDERS)['stages'], locale: 'id' | 'en') => html(createElement(Remind, { bar, reminders: { ...DEFAULT_REMINDERS, stages }, onStages: noop, onBack: noop, onNext: noop }), locale);
+    expect(page([4320, 180], 'id')).toContain('3 jam lagi');
+    expect(page([1440], 'id')).toContain('1 hari lagi');
+    expect(page([60], 'en')).toContain('1 hour left');
+  });
+  it('the other two accounts are optional, and say why one did not connect', () => {
+    const account = (over: Partial<OptionalAccount>): OptionalAccount => ({ id: 'neosia', connected: false, notice: null, busy: false, onConnect: noop, ...over });
+    const page = (a: OptionalAccount) => html(createElement(Ready, { mood: 'noon', name: 'Ikrar', line: '', accounts: [a], onOpen: noop }));
+    expect(page(account({}))).toContain('Opsional');
+    expect(page(account({ notice: 'denied' }))).toContain('Izinnya belum diberikan');
+    expect(page(account({ connected: true }))).not.toContain('Hubungkan');
+  });
+});
+
+describe('the questions', () => {
+  it('follow the courses one by one and lead back to them', () => {
+    expect(besideQuestion('courses', 1, false)).toBe('name');
+    expect(besideQuestion('name', 1, false)).toBe('look');
+    expect(besideQuestion('look', 1, false)).toBe('remind');
+    expect(besideQuestion('remind', 1, false)).toBe('done');
+    expect(besideQuestion('name', -1, false)).toBe('courses');
+    expect(besideQuestion('courses', -1, false)).toBe('courses');
+  });
+  it('after changing accounts only the name is asked', () => {
+    expect(besideQuestion('name', 1, true)).toBe('done');
+    expect(barStands('name', true)).toEqual({ at: 3, of: 3 });
+    expect(barStands('remind', false)).toEqual({ at: 5, of: 5 });
+  });
+  it('only a question is gone on with', () => {
+    expect(savedQuestion('look')).toBe('look');
+    expect(savedQuestion('courses')).toBeNull();
+    expect(savedQuestion(null)).toBeNull();
   });
 });

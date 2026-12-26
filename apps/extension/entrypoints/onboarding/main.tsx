@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { sikolaUrl } from '@sulo/core/links';
 import ReactDOM from 'react-dom/client';
 import { browser } from 'wxt/browser';
@@ -7,15 +7,19 @@ import { Courses, ManageCourses } from '@/components/onboarding/Courses';
 import { Frame } from '@/components/onboarding/Frame';
 import { Intro, WhyWindow } from '@/components/onboarding/Intro';
 import { AccountChanged, NothingChanged, OtherAccount, Saved, WhatsNew } from '@/components/onboarding/Others';
+import { move } from '@/components/onboarding/move';
+import { Look, Name, Remind } from '@/components/onboarding/Questions';
 import { Ready } from '@/components/onboarding/Ready';
+import { useOptionalAccounts } from '@/components/onboarding/accounts';
+import { climbOf } from '@/components/dashboard/submit/climb';
 import { ONBOARDING_STAGES_KEY, type OnboardingStages } from '@sulo/core/onboarding/stages';
 import { ACCOUNT_PENDING_KEY, readPending } from '@sulo/core/account/pending';
 import { accountStatus, decideOnboardingMode, resumeStep, SETUP_PROGRESS_KEY, setupStatus, type OnboardingMode } from '@sulo/core/account/state';
 import { createBrowserStore } from '@/src/platform/store';
 import { systemClock } from '@sulo/core/clock';
 import { I18nProvider, useI18n } from '@sulo/ui/i18n';
-import { messagesFor, resolveLocale, type Messages } from '@sulo/core/i18n';
-import { readPrefs, type Theme } from '@sulo/core/prefs';
+import { messagesFor, resolveLocale, type Locale, type Messages } from '@sulo/core/i18n';
+import { readPrefs, writePrefs, type Prefs, type Theme } from '@sulo/core/prefs';
 import type { Message } from '@/lib/messages';
 import { readSession } from '@sulo/core/moodle/session';
 import { isBackingOff, readBackoff } from '@sulo/core/moodle/backoff';
@@ -27,8 +31,8 @@ import { hasCourseChanges, mergeDraft, toggleDraft } from '@sulo/core/onboarding
 import { nextStep, ONBOARDING_STEPS, visibleSteps, type M2StepId } from '@sulo/core/onboarding/flow';
 import { pendingWhatsNew, WHATS_NEW, type WhatsNewEntry } from '@sulo/core/onboarding/whats-new';
 import { loadPopupInput } from '@sulo/core/view/load';
-import { buildPopupView } from '@sulo/core/view/popup-view';
-import { failedReason, readyLine } from '@sulo/core/view/setup-page';
+import { buildPopupView, type PopupView } from '@sulo/core/view/popup-view';
+import { barStands, besideQuestion, failedReason, readyLine, savedQuestion, type Question } from '@sulo/core/view/setup-page';
 import { skyMood } from '@sulo/core/dashboard/sky-mood';
 import { setupWords, type FailedReason } from '@sulo/core/i18n/ext2-setup';
 import type { CourseId, CourseRecord, SyncOutcome } from '@sulo/core/types';
@@ -51,7 +55,7 @@ installInputModality(document, document.documentElement);
 
 const local = createBrowserStore(browser.storage.local);
 const session = createBrowserStore(browser.storage.session);
-type Screen = M2StepId | 'whats-new' | 'mismatch' | 'saved' | 'no-changes';
+type Screen = M2StepId | Question | 'whats-new' | 'mismatch' | 'saved' | 'no-changes';
 /** The first reading takes at least this long, so its page can be read. */
 const CONNECTED_PAUSE_MS = 900;
 /** "Tersambung" shows this long before "Menyiapkan Sulo". */
@@ -90,8 +94,15 @@ const outcomeText = (o: SyncOutcome | null, m: Messages): string => {
   }
 };
 
-function App({ theme, nickname }: { theme: Theme; nickname: string }) {
+function App({ start, onLocale }: { start: Prefs; onLocale: (locale: Locale) => void }) {
   const { m, locale } = useI18n();
+  const [prefs, setPrefs] = useState(start);
+  const { theme } = prefs;
+  /** Counts at once and is stored. */
+  const choose = (patch: Partial<Prefs>) => {
+    setPrefs((p) => ({ ...p, ...patch }));
+    void writePrefs(local, patch);
+  };
   // The hour it was opened: the sky stays as it was found.
   const [now] = useState(() => systemClock.now());
   const mood = skyMood(now, timeZone, useDark(theme));
@@ -109,7 +120,8 @@ function App({ theme, nickname }: { theme: Theme; nickname: string }) {
   // The stored list and the draft the user edits; only "Simpan" writes.
   const [storedCourses, setStoredCourses] = useState<CourseRecord[]>([]);
   const [courses, setCourses] = useState<CourseRecord[]>([]);
-  const [readySays, setReadySays] = useState('');
+  // What the reading found, for "Semua siap".
+  const [listed, setListed] = useState<PopupView | null>(null);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [manageNote, setManageNote] = useState<string | null>(null);
@@ -126,7 +138,8 @@ function App({ theme, nickname }: { theme: Theme; nickname: string }) {
   const [counts, setCounts] = useState({ tasks: 0, courses: 0 });
 
   const steps = visibleSteps(ONBOARDING_STEPS, { completed, mode: mode === 'switch-account' ? 'switch-account' : 'first-run' });
-  const goNext = (from: M2StepId) => setScreen(nextStep(steps, from));
+  const switching = mode === 'switch-account';
+  const accounts = useOptionalAccounts(sendMessage);
 
   const loadCourses = useCallback(async () => {
     const userId = await currentUser(local);
@@ -170,6 +183,13 @@ function App({ theme, nickname }: { theme: Theme; nickname: string }) {
       setNoticeRead(read);
       setCompleted(done);
       setWhatsNew(entries);
+      // The questions were still open when the tab was closed: they go on, unless something else was asked for.
+      const question = savedQuestion((await local.get<{ step: string }>(SETUP_PROGRESS_KEY))?.step ?? null);
+      if (question && next === 'manage-courses' && location.hash === '') {
+        await loadCourses();
+        setMode('first-run');
+        return setScreen(question);
+      }
       setMode(next);
       if (next === 'mismatch') return setScreen('mismatch');
       if (next === 'whats-new') return setScreen('whats-new');
@@ -187,7 +207,7 @@ function App({ theme, nickname }: { theme: Theme; nickname: string }) {
 
   // First-run remembers the step it reached, so closing the tab resumes there.
   useEffect(() => {
-    if (mode !== 'first-run' || (screen !== 'intro' && screen !== 'connect' && screen !== 'courses')) return;
+    if (mode !== 'first-run' || screen === null || (savedQuestion(screen) === null && screen !== 'intro' && screen !== 'connect' && screen !== 'courses')) return;
     void local.set(SETUP_PROGRESS_KEY, { step: screen });
   }, [mode, screen]);
 
@@ -309,12 +329,31 @@ function App({ theme, nickname }: { theme: Theme; nickname: string }) {
       setAccountChanged(true);
       return;
     }
-    await local.remove(SETUP_PROGRESS_KEY);
-    // "Semua siap" says what the reading found.
-    const own = buildPopupView(await loadPopupInput(local, systemClock, timeZone));
-    setReadySays(readyLine(own, systemClock.now(), timeZone, m, setupWords(locale).ready));
     setSaving(false);
-    goNext('courses');
+    await goTo('courses', 1);
+  };
+
+  /** From the courses through the questions to "Semua siap", and back. */
+  const goTo = async (from: Question | 'courses', by: 1 | -1) => {
+    const next = besideQuestion(from, by, switching);
+    if (next === 'done') {
+      await local.remove(SETUP_PROGRESS_KEY);
+      setListed(buildPopupView(await loadPopupInput(local, systemClock, timeZone)));
+    }
+    setScreen(next);
+  };
+  const beside = (from: Question) => ({ bar: barStands(from, switching), onBack: () => void goTo(from, -1), onNext: () => void goTo(from, 1) });
+
+  /** The whole page goes over into the other look at once, its sky with it. */
+  const onTheme = async (next: Theme) => {
+    const dark = next === 'system' ? !window.matchMedia('(prefers-color-scheme: light)').matches : next === 'dark';
+    const sky = new Image();
+    sky.src = climbOf(skyMood(now, timeZone, dark))[0]!;
+    await sky.decode().catch(() => undefined);
+    move('fade', false, () => {
+      applyTheme(document.documentElement, next);
+      choose({ theme: next });
+    });
   };
 
   /** "Simpan" in "Mata kuliahmu": nothing changed closes the tab after a short note. */
@@ -384,12 +423,37 @@ function App({ theme, nickname }: { theme: Theme; nickname: string }) {
       return ['manage', <ManageCourses courses={courses} onToggle={onToggle} busy={saving} reloading={refreshing} note={manageNote} onSave={() => void onManageSave()} onReload={() => void onRefreshList()} />];
     }
     if (screen === 'intro') return [screen, <Intro mood={mood} now={now} timeZone={timeZone} theme={theme} onStart={() => void onNoticeRead(nextStep(steps, 'intro'))} onWhy={() => setWhyOpen(true)} />];
-    if (screen === 'courses') return [screen, <Courses courses={courses} onToggle={onToggle} saving={saving} onNext={() => void onSave()} />];
-    if (screen === 'done') return [screen, <Ready mood={mood} name={nickname} line={readySays} watch={mode !== 'switch-account'} onOpen={() => location.assign(browser.runtime.getURL('/dashboard.html#ringkasan'))} />];
+    if (screen === 'courses') return [screen, <Courses bar={barStands('courses', switching)} courses={courses} onToggle={onToggle} saving={saving} onNext={() => void onSave()} />];
+    if (screen === 'name') return [screen, <Name {...beside(screen)} nickname={prefs.nickname} year={prefs.angkatan} now={now} timeZone={timeZone} onSave={choose} />];
+    if (screen === 'look') {
+      const speak = (next: Locale) => {
+        choose({ locale: next });
+        move('fade', false, () => onLocale(next));
+      };
+      return [screen, <Look {...beside(screen)} mood={mood} theme={theme} dueFormat={prefs.dueFormat} onTheme={(t) => void onTheme(t)} onLocale={speak} onDueFormat={(dueFormat) => choose({ dueFormat })} />];
+    }
+    if (screen === 'remind') {
+      const { reminders } = prefs;
+      const { bar, onBack, onNext } = beside(screen);
+      const answer = (enabled: boolean) => {
+        choose({ reminders: { ...reminders, enabled } });
+        onNext();
+      };
+      return [screen, <Remind bar={bar} reminders={reminders} onStages={(stages) => choose({ reminders: { ...reminders, stages } })} onBack={onBack} onNext={answer} />];
+    }
+    if (screen === 'done') {
+      return [
+        screen,
+        <Ready mood={mood} name={prefs.nickname} line={listed ? readyLine(listed, systemClock.now(), timeZone, m, setupWords(locale).ready) : ''} accounts={accounts.list} onOpen={() => location.assign(browser.runtime.getURL('/dashboard.html#ringkasan'))}>
+          {accounts.dialogs}
+        </Ready>,
+      ];
+    }
     if (readingShown) {
       return [
         'reading',
         <Reading
+          bar={barStands('connect', switching)}
           stages={stages}
           counts={counts}
           failed={connect === 'failed' && rest === null ? failed : null}
@@ -404,8 +468,9 @@ function App({ theme, nickname }: { theme: Theme; nickname: string }) {
     return [
       'connect',
       <Connect
+        bar={barStands('connect', switching)}
         phase={connect as ConnectPhase}
-        switching={mode === 'switch-account'}
+        switching={switching}
         // Changing accounts begins here; a first use may look at the introduction again.
         onBack={mode === 'first-run' && connect !== 'connected' ? () => setScreen('intro') : undefined}
         onOpen={() => {
@@ -428,17 +493,26 @@ function App({ theme, nickname }: { theme: Theme; nickname: string }) {
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Onboarding root element not found');
+function Page({ prefs, first }: { prefs: Prefs; first: Locale }) {
+  const [locale, setLocale] = useState(first);
+  // Before the page is drawn, so a change of language is one change.
+  useLayoutEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = messagesFor(locale).onboarding.pageTitle;
+  }, [locale]);
+  return (
+    <I18nProvider locale={locale}>
+      <App start={prefs} onLocale={setLocale} />
+    </I18nProvider>
+  );
+}
+
 // The language is resolved before the first render: stored choice, else the browser's.
 void readPrefs(local).then((prefs) => {
   applyTheme(document.documentElement, prefs.theme);
-  const locale = resolveLocale(prefs.locale, browser.i18n.getUILanguage());
-  document.documentElement.lang = locale;
-  document.title = messagesFor(locale).onboarding.pageTitle;
   ReactDOM.createRoot(root).render(
     <React.StrictMode>
-      <I18nProvider locale={locale}>
-        <App theme={prefs.theme} nickname={prefs.nickname ?? ''} />
-      </I18nProvider>
+      <Page prefs={prefs} first={resolveLocale(prefs.locale, browser.i18n.getUILanguage())} />
     </React.StrictMode>,
   );
 });

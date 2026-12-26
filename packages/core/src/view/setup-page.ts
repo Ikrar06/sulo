@@ -1,5 +1,6 @@
 // The first use in the extension, 2.0.0: what the page shows of the first reading, which courses are
-// offered, and what "Semua siap" says. Pure. Which step comes when is still onboarding/flow.ts.
+// offered, the questions after them, and what "Semua siap" says. Pure. Which step comes when up to the
+// courses is still onboarding/flow.ts.
 
 import { ACTIVE_THRESHOLD } from '../courses/active-score';
 import { courseNameWithClass } from '../courses/display-name';
@@ -10,6 +11,36 @@ import type { SyncStage } from '../sync/run-sync';
 import type { CourseRecord, SyncOutcome, UnixSeconds } from '../types';
 import type { PopupView } from './popup-view';
 import { dueInSentence } from './today-parts';
+
+// ---------- The questions (native/shared EntryFlow.kt) ----------
+
+export type Question = 'name' | 'look' | 'remind';
+const QUESTIONS: readonly Question[] = ['name', 'look', 'remind'];
+
+/** After changing accounts the look and the reminders of this browser stay as they are. */
+export const questionsAfterCourses = (switching: boolean): readonly Question[] => (switching ? ['name'] : QUESTIONS);
+
+/** The question after or before one, from the courses to "Semua siap". */
+export function besideQuestion(from: Question | 'courses', by: 1 | -1, switching: boolean): Question | 'courses' | 'done' {
+  const all = ['courses', ...questionsAfterCourses(switching), 'done'] as const;
+  return all[Math.max(0, all.indexOf(from) + by)] ?? 'done';
+}
+
+export interface BarStands {
+  at: number;
+  of: number;
+}
+
+/** Signing in and the first reading are one step of the bar, the first. */
+export const barStands = (step: 'connect' | 'courses' | Question, switching: boolean): BarStands => {
+  const all = ['connect', 'courses', ...questionsAfterCourses(switching)];
+  return { at: all.indexOf(step) + 1, of: all.length };
+};
+
+/** The question a closed tab goes on with. The courses are stored by then, so onboarding/flow.ts takes the setup as done. */
+export const savedQuestion = (saved: string | null): Question | null => QUESTIONS.find((q) => q === saved) ?? null;
+
+// ---------- The first reading ----------
 
 /** `resting`: Sulo's own request limits stopped it, which is no failure. */
 export type ReadingEnd = 'running' | 'failed' | 'resting';

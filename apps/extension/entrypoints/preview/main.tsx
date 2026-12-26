@@ -9,11 +9,12 @@ import { Courses, ManageCourses } from '@/components/onboarding/Courses';
 import { Frame } from '@/components/onboarding/Frame';
 import { Intro, WhyWindow } from '@/components/onboarding/Intro';
 import { AccountChanged, NothingChanged, OtherAccount, Saved, WhatsNew } from '@/components/onboarding/Others';
+import { Look, Name, Remind } from '@/components/onboarding/Questions';
 import { Ready } from '@/components/onboarding/Ready';
 import { useDark } from '@/lib/ui/use-dark';
 import { skyMood, type SkyMood } from '@sulo/core/dashboard/sky-mood';
 import { setupWords, type FailedReason } from '@sulo/core/i18n/ext2-setup';
-import { readyLine } from '@sulo/core/view/setup-page';
+import { barStands, readyLine } from '@sulo/core/view/setup-page';
 import { I18nProvider } from '@sulo/ui/i18n';
 import { NO_ACTIONS, PopupView } from '@/components/popup/PopupView';
 import { messagesFor, type Locale } from '@sulo/core/i18n';
@@ -56,7 +57,7 @@ const localized = (index: number) => {
   return lang === 'id' ? state.view : buildPopupView({ ...state.input, messages: messagesFor('en') });
 };
 
-const SETUP = ['intro', 'why', 'connect', 'waiting', 'reading', 'resting', 'day', 'failed', 'courses', 'ready', 'manage', 'saved', 'same', 'mismatch', 'changed', 'news'];
+const SETUP = ['intro', 'why', 'connect', 'waiting', 'reading', 'resting', 'day', 'failed', 'courses', 'name', 'look', 'remind', 'ready', 'manage', 'saved', 'same', 'mismatch', 'changed', 'news'];
 
 function Themes({ children }: { children: (theme: Theme) => ReactNode }) {
   return (
@@ -206,21 +207,25 @@ function SetupPage({ step }: { step: string }) {
   const start = params.has('many') ? manyCourses() : PREVIEW_COURSES;
   const [courses, setCourses] = useState<CourseRecord[]>(params.has('none') ? start.map((c) => ({ ...c, activePin: false })) : start);
   const [why, setWhy] = useState(step === 'why');
+  const [reminders, setReminders] = useState(DEFAULT_REMINDERS);
   const toggle = (courseId: CourseId, active: boolean) => setCourses((cs) => cs.map((c) => (c.id === courseId ? { ...c, activePin: active } : c)));
   const none = () => {};
   const list = localized(params.has('notasks') ? 1 : 0);
   const pm = messagesFor(lang);
   const stages = (['tasks', 'courses', 'attendance'] as const).slice(0, Number(params.get('done') ?? 1)).map((stage) => ({ stage, result: 'ok' as const }));
-  const reading = { stages, counts: { tasks: 12, courses: 9 }, timeZone: TZ, onAgain: none, onOpen: none, failed: null, until: null, rest: null };
+  const reading = { bar: barStands('connect', false), stages, counts: { tasks: 12, courses: 9 }, timeZone: TZ, onAgain: none, onOpen: none, failed: null, until: null, rest: null };
   const pages: Record<string, () => ReactNode> = {
-    connect: () => <Connect phase={(params.get('phase') as ConnectPhase | null) ?? 'need_login'} switching={params.has('switch')} onBack={params.has('switch') ? undefined : none} onOpen={none} onWhy={() => setWhy(true)} />,
-    waiting: () => <Connect phase="waiting" switching={false} onBack={none} onOpen={none} onWhy={() => setWhy(true)} />,
+    connect: () => <Connect bar={barStands('connect', params.has('switch'))} phase={(params.get('phase') as ConnectPhase | null) ?? 'need_login'} switching={params.has('switch')} onBack={params.has('switch') ? undefined : none} onOpen={none} onWhy={() => setWhy(true)} />,
+    waiting: () => <Connect bar={barStands('connect', params.has('switch'))} phase="waiting" switching={false} onBack={none} onOpen={none} onWhy={() => setWhy(true)} />,
     reading: () => <Reading {...reading} />,
     resting: () => <Reading {...reading} rest={{ kind: 'short', until: now + 600 }} />,
     day: () => <Reading {...reading} rest={{ kind: 'day' }} />,
     failed: () => <Reading {...reading} failed={(params.get('reason') as FailedReason | null) ?? 'offline'} until={params.has('until') ? now + 600 : null} />,
-    courses: () => <Courses courses={courses} onToggle={toggle} saving={false} onNext={none} />,
-    ready: () => <Ready mood={mood} name="Ikrar" line={readyLine(params.has('notasks') ? { ...list, pendingCount: 0 } : list, NOW, TZ, pm, setupWords(lang).ready)} watch={!params.has('switch')} onOpen={none} />,
+    courses: () => <Courses bar={barStands('courses', false)} courses={courses} onToggle={toggle} saving={false} onNext={none} />,
+    ready: () => <Ready mood={mood} name="Ikrar" line={readyLine(params.has('notasks') ? { ...list, pendingCount: 0 } : list, NOW, TZ, pm, setupWords(lang).ready)} accounts={[{ id: 'neosia', connected: params.has('linked'), notice: null, busy: false, onConnect: none }, { id: 'sipakamase', connected: false, notice: params.has('denied') ? 'denied' : null, busy: false, onConnect: none }]} onOpen={none} />,
+    name: () => <Name bar={barStands('name', params.has('switch'))} nickname={params.get('name') ?? ''} year={null} now={now} timeZone={TZ} onBack={none} onNext={none} onSave={none} />,
+    look: () => <Look bar={barStands('look', false)} mood={mood} theme={pageTheme} dueFormat="both" onTheme={none} onLocale={none} onDueFormat={none} onBack={none} onNext={none} />,
+    remind: () => <Remind bar={barStands('remind', false)} reminders={reminders} onStages={(s) => setReminders({ ...reminders, stages: s })} onBack={none} onNext={none} />,
     manage: () => <ManageCourses courses={courses} onToggle={toggle} busy={false} reloading={false} note={null} onSave={none} onReload={none} />,
     saved: () => <Saved note={null} onBack={none} onClose={none} />,
     same: () => <NothingChanged />,
