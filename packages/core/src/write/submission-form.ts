@@ -15,6 +15,8 @@ import { SIKOLA_ORIGIN } from '../moodle/limits';
 import { SESSKEY_FORM_MARKER } from '../moodle/write-calls';
 
 export const ASSIGN_VIEW = '/mod/assign/view.php';
+/** The statement a lecturer can ask for: sent only when the student ticked it in Sulo, under its own words. */
+export const STATEMENT_FIELD = 'submissionstatement';
 export const UPLOAD_PATH = '/repository/repository_ajax.php?action=upload';
 
 /** The form's fields Sulo knows; any other named field makes the form unsupported. */
@@ -163,7 +165,7 @@ export function uploadFields(form: SubmissionForm, fileName: string): [string, s
 }
 
 /** The saved form: the same fields the page holds, with the draft that now has the new file. */
-export function saveBody(form: SubmissionForm, submitLabel: string): string {
+export function saveBody(form: SubmissionForm, submitLabel: string, agreed = false): string {
   const body = new URLSearchParams();
   body.set('lastmodified', String(form.lastModified));
   body.set('id', String(form.cmid));
@@ -172,6 +174,19 @@ export function saveBody(form: SubmissionForm, submitLabel: string): string {
   body.set('_qf__mod_assign_submission_form', '1');
   body.set('mform_isexpanded_id_submissionheader', '1');
   body.set('files_filemanager', String(form.draftItemId));
+  if (agreed) body.set(STATEMENT_FIELD, '1');
+  body.set('submitbutton', submitLabel);
+  return body.toString();
+}
+
+/** "Submit assignment", confirmed: the fields of SIKOLA's own confirmation page (mod_assign_confirm_submission_form). */
+export function handInBody(cmid: number, submitLabel: string, agreed = false): string {
+  const body = new URLSearchParams();
+  body.set('id', String(cmid));
+  body.set('action', 'confirmsubmit');
+  body.set('sesskey', SESSKEY_FORM_MARKER);
+  body.set('_qf__mod_assign_confirm_submission_form', '1');
+  if (agreed) body.set(STATEMENT_FIELD, '1');
   body.set('submitbutton', submitLabel);
   return body.toString();
 }
@@ -209,10 +224,22 @@ export const SUBMIT_MAX_BYTES = 50 * 1024 * 1024;
 export type SubmitStep =
   | { kind: 'form'; cmid: number }
   | { kind: 'upload'; fields: [string, string][]; file: { name: string; type: string; bytes: Uint8Array } }
-  | { kind: 'save'; cmid: number; body: string };
+  | { kind: 'save'; cmid: number; body: string; agreed?: true }
+  /** One of the assignment's own pages, only looked at (write/hand-in.ts; the 2.0.0 extension). */
+  | { kind: 'read'; page: ReadPage; cmid: number }
+  /** A saved draft handed in for grading (owner decision, 24 and 26 Dec 2026): the tap that sent the files, or one of its own. */
+  | { kind: 'handIn'; cmid: number; body: string; agreed?: true };
+
+/** The form, how the submission stands, and what SIKOLA asks before a draft is handed in. */
+export type ReadPage = 'form' | 'status' | 'confirm';
+const READ_QUERY: Record<ReadPage, string> = { form: '&action=editsubmission', status: '', confirm: '&action=submit' };
+export const readPath = (page: ReadPage, cmid: number): string => `${ASSIGN_VIEW}?id=${cmid}${READ_QUERY[page]}`;
 
 const UPLOAD_KEYS = 'title,author,license,itemid,repo_id,p,page,env,sesskey,client_id,maxbytes,areamaxbytes,ctx_id,savepath';
 const SAVE_KEYS = 'lastmodified,id,action,sesskey,_qf__mod_assign_submission_form,mform_isexpanded_id_submissionheader,files_filemanager,submitbutton';
+const HAND_IN_KEYS = 'id,action,sesskey,_qf__mod_assign_confirm_submission_form,submitbutton';
+/** The statement goes along exactly when the step says the student agreed to it. */
+const withStatement = (keys: string, agreed: boolean): string => (agreed ? keys.replace(/submitbutton$/, `${STATEMENT_FIELD},submitbutton`) : keys);
 const FILE_NAME = /^[^\\/:*?"<>|\u0000-\u001f]{1,200}$/;
 
 /**
@@ -230,8 +257,22 @@ export function checkSubmitStep(step: SubmitStep): boolean {
     if (positive(f.get('itemid')) === null || positive(f.get('repo_id')) === null || positive(f.get('ctx_id')) === null) return false;
     return FILE_NAME.test(step.file.name) && step.file.bytes.byteLength > 0 && step.file.bytes.byteLength <= SUBMIT_MAX_BYTES;
   }
+  if (step.kind === 'read') return Number.isInteger(step.cmid) && step.cmid > 0 && Object.hasOwn(READ_QUERY, step.page);
   const body = new URLSearchParams(step.body);
-  if ([...body.keys()].join(',') !== SAVE_KEYS) return false;
+  const agreed = step.agreed === true;
+  if (agreed && body.get(STATEMENT_FIELD) !== '1') return false;
+  if (step.kind === 'handIn') {
+    return (
+      [...body.keys()].join(',') === withStatement(HAND_IN_KEYS, agreed) &&
+      Number.isInteger(step.cmid) &&
+      step.cmid > 0 &&
+      body.get('id') === String(step.cmid) &&
+      body.get('action') === 'confirmsubmit' &&
+      body.get('sesskey') === SESSKEY_FORM_MARKER &&
+      body.get('_qf__mod_assign_confirm_submission_form') === '1'
+    );
+  }
+  if ([...body.keys()].join(',') !== withStatement(SAVE_KEYS, agreed)) return false;
   return (
     body.get('action') === 'savesubmission' &&
     body.get('id') === String(step.cmid) &&

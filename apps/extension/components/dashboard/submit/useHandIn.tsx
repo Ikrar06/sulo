@@ -87,8 +87,8 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
           onFiles={(files) => setOpen({ ...open, files })}
           onPick={(place) => ask(open.item, place)}
           onSending={() => {
-            // Only a gate that can be sure of "submitted" ever shows it.
-            if (gate === demo) void Promise.all([loadShow(), import('./climb')]).then(([, climb]) => climb.loadClimb(mood));
+            // Ready before SIKOLA answers, so "Terkumpul" starts without a gap.
+            void Promise.all([loadShow(), import('./climb')]).then(([, climb]) => climb.loadClimb(mood));
           }}
           onSent={(sent) => {
             setReceipt({ item: open.item, sent, mood, next: next(open.item) });

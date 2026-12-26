@@ -16,6 +16,21 @@ const ownTaskSchema = z
   })
   .strict() as unknown as z.ZodType<OwnTask>;
 
+const cmidSchema = z.number().int().positive().max(1_000_000_000);
+const agreedSchema = z.literal(true).optional();
+const handInStepSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('read'), page: z.enum(['form', 'status', 'confirm']), cmid: cmidSchema }).strict(),
+  z
+    .object({
+      kind: z.literal('upload'),
+      fields: z.array(z.tuple([z.string().max(40), z.string().max(300)])).max(20),
+      file: z.object({ name: z.string().min(1).max(200), type: z.string().max(200), base64: z.string().min(1) }).strict(),
+    })
+    .strict(),
+  z.object({ kind: z.literal('save'), cmid: cmidSchema, body: z.string().max(4000), agreed: agreedSchema }).strict(),
+  z.object({ kind: z.literal('handIn'), cmid: cmidSchema, body: z.string().max(4000), agreed: agreedSchema }).strict(),
+]);
+
 export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('sesskey/found'), sesskey: z.string().refine(isValidSesskey) }),
   /** Content script: the user opened a SIKOLA page that is logged out. */
@@ -48,13 +63,8 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('task/doneSettled'), eventId: z.number().int(), done: z.boolean() }),
   // The user added, edited or deleted added tasks: SIKOLA's calendar follows when they chose so (write/own-calendar.ts).
   z.object({ type: z.literal('own/changed'), changes: z.array(z.tuple([ownTaskSchema.nullable(), ownTaskSchema.nullable()])).min(1).max(50) }),
-  // "Kumpulkan dari Sulo" (owner decision 9 Dec 2026, write/submit-current.ts): read the form, then send the one file the user confirmed.
-  z.object({ type: z.literal('task/submitPrepare'), cmid: z.number().int().positive().max(1_000_000_000) }),
-  z.object({
-    type: z.literal('task/submitFile'),
-    cmid: z.number().int().positive().max(1_000_000_000),
-    file: z.object({ name: z.string().min(1).max(200), type: z.string().max(200), base64: z.string().min(1) }).strict(),
-  }),
+  // Handing in (write/hand-in.ts): one step of it, from the window the student confirmed. The gateway checks its content.
+  z.object({ type: z.literal('task/handInStep'), cmid: cmidSchema, step: handInStepSchema }),
   z.object({ type: z.literal('task/grade'), cmid: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),
   /** "Lihat nilai" on one course (the history lists): its grade report, one page for all its assignments. */
   z.object({ type: z.literal('course/grades'), courseId: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),

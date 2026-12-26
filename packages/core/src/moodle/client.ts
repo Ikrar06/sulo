@@ -21,7 +21,7 @@ import { DAILY_BUDGET, DAILY_CALL_BUDGET, SEND_NOSESSIONUPDATE } from './limits'
 import { batchResponseSchema, topLevelErrorSchema } from './schemas';
 import { readSession, writeSession } from './session';
 import { SESSKEY_FORM_MARKER, checkWrite, writeAllowed, type WriteFeature } from './write-calls';
-import { ASSIGN_VIEW, UPLOAD_PATH, checkSubmitStep, editSubmissionPath, type SubmitStep } from '../write/submission-form';
+import { ASSIGN_VIEW, UPLOAD_PATH, checkSubmitStep, editSubmissionPath, readPath, type SubmitStep } from '../write/submission-form';
 import { readPending } from '../account/pending';
 import { currentUser } from '../storage';
 
@@ -132,13 +132,15 @@ export interface MoodleWriter {
   /**
    * One step of "Kumpulkan dari Sulo" through SIKOLA's own submission form
    * (write/submission-form.ts): the form page, one upload into its draft area,
-   * or the form saved. Same gates as callWrite, under the `submit` switch.
+   * the form saved, or a draft handed in. Same gates as callWrite, under the
+   * `submit` switch; a page that is only read (`read`) skips the separate
+   * session call, since nothing is written.
    */
   submitStep(step: SubmitStep, options: WriteOptions): Promise<SubmitOutcome>;
 }
 
 export type SubmitOutcome =
-  /** The form page (step `form`). */
+  /** The page asked for (steps `form` and `read`). */
   | { kind: 'page'; html: string }
   /** The upload's JSON answer (step `upload`). */
   | { kind: 'json'; data: unknown }
@@ -216,7 +218,7 @@ export function createMoodleClient(input: MoodleClientDeps): MoodleClient & Mood
       enqueue(async () => {
         const outcome = await executeSubmitStep(deps, step, options);
         const status = outcome.kind === 'page' || outcome.kind === 'json' || outcome.kind === 'redirected' || outcome.kind === 'form_again' || outcome.kind === 'account_mismatch' ? outcome.kind : statusOf(outcome);
-        await recordTech(deps.store, { at: deps.clock.now(), fn: `submit:${step.kind}`, status }).catch(() => undefined);
+        await recordTech(deps.store, { at: deps.clock.now(), fn: `submit:${step.kind === 'read' ? step.page : step.kind}`, status }).catch(() => undefined);
         await noteSessionAge(deps, outcome.kind === 'page' || outcome.kind === 'json' ? 'ok' : outcome.kind);
         return outcome;
       }),
@@ -280,17 +282,24 @@ async function executeBatch(deps: ResolvedDeps, calls: readonly MoodleCall[], op
  * account in a separate session call. Null when the write may go.
  */
 async function writerGate(deps: ResolvedDeps, feature: WriteFeature, options: WriteOptions): Promise<{ kind: 'account_mismatch' } | { kind: 'invalid_sesskey' } | TransportFailure | null> {
-  // Only the user's own tap; the type says so, and so does this check for callers outside TypeScript.
-  if (options.source !== 'manual') return refused('NOT_ALLOWLISTED');
-  if (!writeAllowed(await readRemoteConfig(deps.store), feature)) return refused('DISABLED_REMOTELY');
-  // Data is locked per account (hard rule 10): never write while another account waits for the user's answer.
-  if ((await readPending(deps.store)) !== null || (await currentUser(deps.store)) !== options.expectUser) return { kind: 'account_mismatch' };
+  const blocked = await ownGate(deps, feature, options);
+  if (blocked) return blocked;
   // Who is signed in, asked alone, so nothing is written for the wrong account.
   const who = await executeBatch(deps, [calls.sessionTimeRemaining()], { source: 'manual' });
   if (who.kind !== 'ok') return who;
   const session = who.results[0];
   const userid = session?.ok ? (session.data as { userid?: unknown }).userid : undefined;
   return userid === options.expectUser ? null : { kind: 'account_mismatch' };
+}
+
+/** The part of writerGate that Sulo can answer by itself, without a request. */
+async function ownGate(deps: ResolvedDeps, feature: WriteFeature, options: WriteOptions): Promise<{ kind: 'account_mismatch' } | TransportFailure | null> {
+  // Only the user's own tap; the type says so, and so does this check for callers outside TypeScript.
+  if (options.source !== 'manual') return refused('NOT_ALLOWLISTED');
+  if (!writeAllowed(await readRemoteConfig(deps.store), feature)) return refused('DISABLED_REMOTELY');
+  // Data is locked per account (hard rule 10): never write while another account waits for the user's answer.
+  if ((await readPending(deps.store)) !== null || (await currentUser(deps.store)) !== options.expectUser) return { kind: 'account_mismatch' };
+  return null;
 }
 
 async function executeWrite(deps: ResolvedDeps, call: MoodleCall, options: WriteOptions): Promise<WriteOutcome> {
@@ -335,7 +344,7 @@ const fillSesskey = (deps: ResolvedDeps, value: string, sesskey: string): string
 
 async function executeSubmitStep(deps: ResolvedDeps, step: SubmitStep, options: WriteOptions): Promise<SubmitOutcome> {
   if (options.source !== 'manual' || !checkSubmitStep(step)) return refused('NOT_ALLOWLISTED');
-  const blocked = await writerGate(deps, 'submit', options);
+  const blocked = await (step.kind === 'read' ? ownGate : writerGate)(deps, 'submit', options);
   if (blocked) return blocked.kind === 'invalid_sesskey' ? { kind: 'bad_response', detail: 'invalid sesskey' } : blocked;
   const gate = await checkGates(deps);
   if (gate) return gate;
@@ -343,8 +352,8 @@ async function executeSubmitStep(deps: ResolvedDeps, step: SubmitStep, options: 
   if (!sesskey) return refused('NO_SESSKEY');
   const manual = { source: 'manual' as const };
 
-  if (step.kind === 'form') {
-    const sent = await send(deps, editSubmissionPath(step.cmid), { method: 'GET' }, manual, 0);
+  if (step.kind === 'form' || step.kind === 'read') {
+    const sent = await send(deps, step.kind === 'read' ? readPath(step.page, step.cmid) : editSubmissionPath(step.cmid), { method: 'GET' }, manual, 0);
     if (sent.kind !== 'response') return sent;
     const page = await interpretPage(sent.response);
     if (page.kind === 'login_required') return settleLogin(deps, page, manual);

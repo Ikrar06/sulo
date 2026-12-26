@@ -13,13 +13,14 @@ export interface Ext2SubmitWords {
   dropCalm: string;
   dropHere: string;
   dragToTask: string;
-  oneOnly: string;
   confirm: (count: number) => string;
   checking: string;
   sending: string;
   sendingOf: (at: number, count: number) => string;
   saving: string;
   makingSure: string;
+  /** Sulo's own limit on requests is reached; it goes on by itself. */
+  waiting: (clock: string) => string;
   keeping: string;
   /** Beside a file that is up already. */
   uploaded: string;
@@ -27,8 +28,6 @@ export interface Ext2SubmitWords {
   overdue: (late: string) => string;
   stay: string;
   change: string;
-  /** One of the dropped files, where only one can go. */
-  choose: string;
   add: string;
   room: (left: number) => string;
   rename: string;
@@ -49,6 +48,7 @@ export interface Ext2SubmitWords {
   otherFile: string;
   without: (count: number) => string;
   tryAgain: string;
+  checkAgain: string;
   /** The lines of the confirmation. */
   /** What stands before the task's name, which stands out. */
   into: string;
@@ -58,13 +58,15 @@ export interface Ext2SubmitWords {
   beside: (count: number) => string;
   graded: string;
   locks: string;
+  /** The same, where SIKOLA does not say yet whether the lecturer uses drafts. */
+  mayLock: string;
   /** "sampai 3 file PDF atau Word, paling besar 10 MB per file" */
   limits: (maxFiles: number | null, kinds: string[], size: string, bySulo: boolean) => string;
   kinds: (kinds: string[]) => string;
   names: (names: string[]) => string;
   filesTogether: (count: number, size: string) => string;
   title: Record<HandInProblem, (count: number) => string>;
-  hint: Record<HandInProblem, (o: { count: number; size: string; kinds: string; room: number }) => string>;
+  hint: Record<HandInProblem, (o: { count: number; size: string; kinds: string; room: number; bySulo: boolean }) => string>;
   /** An earlier send that never came back. */
   cutOffEarlier: string;
   done: string;
@@ -94,20 +96,19 @@ const id: Ext2SubmitWords = {
   dropCalm: 'Belum langsung terkirim. Kamu periksa dulu.',
   dropHere: 'Lepas di sini',
   dragToTask: 'Seret ke tugasnya',
-  oneOnly: 'Satu file dulu, ya',
   confirm: (count) => (count > 1 ? `Kumpulkan ${count} file ini?` : 'Kumpulkan file ini?'),
   checking: 'Memeriksa tugas',
   sending: 'Mengirim ke SIKOLA',
   sendingOf: (at, count) => `Mengirim file ${at} dari ${count}`,
   saving: 'Menyimpan di SIKOLA',
   makingSure: 'Memastikan sudah terkumpul',
+  waiting: (clock) => `Jeda sebentar, lanjut pukul ${clock}`,
   keeping: 'Menyimpan draf',
   uploaded: 'Sudah diunggah',
   draftKept: 'Tersimpan sebagai draf',
   overdue: (late) => `terlambat ${late}`,
   stay: 'Biarkan halaman ini terbuka sampai selesai, ya.',
   change: 'Ganti',
-  choose: 'Pilih ini',
   add: 'Tambah file',
   room: (left) => `Masih bisa ${left} lagi`,
   rename: 'Ganti nama',
@@ -128,6 +129,7 @@ const id: Ext2SubmitWords = {
   otherFile: 'Pilih file lain',
   without: (count) => (count > 1 ? `Lanjut tanpa ${count} file ini` : 'Lanjut tanpa file ini'),
   tryAgain: 'Coba lagi',
+  checkAgain: 'Cek lagi',
   into: 'Masuk ke',
   onTime: (left) => `Tepat waktu, tenggatnya masih ${left} lagi`,
   late: 'Lewat tenggat, bisa tercatat terlambat',
@@ -135,6 +137,7 @@ const id: Ext2SubmitWords = {
   beside: (count) => `Ditambahkan ke ${count} file yang sudah ada`,
   graded: 'Sudah dinilai, nanti menunggu dinilai ulang',
   locks: 'Setelah dikirim, tidak bisa diubah lagi',
+  mayLock: 'Pastikan filenya sudah benar. Di sebagian tugas, yang sudah dikirim tidak bisa diubah lagi',
   limits: (maxFiles, kinds, size, bySulo) => {
     const count = maxFiles === null ? 'file' : maxFiles === 1 ? 'satu file' : `sampai ${maxFiles} file`;
     return `${count} ${kinds.length === 0 ? 'jenis apa saja' : list(kinds, 'atau', 'beberapa jenis lain')}, paling besar ${size}${maxFiles === 1 ? '' : ' per file'}${bySulo ? ' lewat Sulo' : ''}`;
@@ -152,7 +155,6 @@ const id: Ext2SubmitWords = {
     wrong_type: (n) => (n > 1 ? `Jenis ${n} file tidak diterima` : 'Jenis filenya tidak diterima'),
     full: () => 'Tugas ini sudah penuh',
     too_many: () => 'Filenya terlalu banyak',
-    one_at_a_time: () => 'Satu file sekali kirim',
     exists: () => 'Sudah ada file dengan nama ini',
     not_saved: () => 'SIKOLA belum menyimpannya',
     closed: () => 'Tugas ini sudah ditutup',
@@ -172,8 +174,7 @@ const id: Ext2SubmitWords = {
     too_big: ({ size }) => `Paling besar ${size} untuk tugas ini.`,
     wrong_type: ({ kinds }) => `Tugas ini hanya menerima ${kinds}.`,
     full: () => 'Hapus file lama di SIKOLA kalau mau mengganti.',
-    too_many: ({ room }) => `Tugas ini masih bisa menerima ${room} file.`,
-    one_at_a_time: ({ count }) => `Kamu melepas ${count} file, dan belum ada yang dikirim. Pilih satu dulu, atau kumpulkan semuanya lewat SIKOLA.`,
+    too_many: ({ room, bySulo }) => (bySulo ? `Sekali kirim paling banyak ${room} file. Sisanya bisa menyusul.` : `Tugas ini masih bisa menerima ${room} file.`),
     exists: () => 'Ganti dulu namanya, lalu kirim lagi.',
     not_saved: () => 'Pastikan dulu filenya di SIKOLA, ya.',
     closed: () => 'Filemu belum terkirim. Coba hubungi dosenmu.',
@@ -202,20 +203,19 @@ const en: Ext2SubmitWords = {
   dropCalm: 'Nothing is sent yet. You check it first.',
   dropHere: 'Drop here',
   dragToTask: 'Drag it to its task',
-  oneOnly: 'One file at a time, please',
   confirm: (count) => (count > 1 ? `Hand in these ${count} files?` : 'Hand in this file?'),
   checking: 'Checking the task',
   sending: 'Sending to SIKOLA',
   sendingOf: (at, count) => `Sending file ${at} of ${count}`,
   saving: 'Saving on SIKOLA',
   makingSure: 'Making sure it is handed in',
+  waiting: (clock) => `A short break, on again at ${clock}`,
   keeping: 'Saving the draft',
   uploaded: 'Uploaded',
   draftKept: 'Kept as a draft',
   overdue: (late) => `${late} late`,
   stay: 'Please keep this page open until it is done.',
   change: 'Change',
-  choose: 'Choose',
   add: 'Add a file',
   room: (left) => `Room for ${left} more`,
   rename: 'Rename',
@@ -236,6 +236,7 @@ const en: Ext2SubmitWords = {
   otherFile: 'Choose another file',
   without: (count) => (count > 1 ? `Go on without these ${count} files` : 'Go on without this file'),
   tryAgain: 'Try again',
+  checkAgain: 'Check again',
   into: 'Goes into',
   onTime: (left) => `On time, ${left} left until it is due`,
   late: 'Past the due time, may be marked late',
@@ -243,6 +244,7 @@ const en: Ext2SubmitWords = {
   beside: (count) => (count === 1 ? 'Added beside the file already there' : `Added beside the ${count} files already there`),
   graded: 'Already graded, it will wait to be graded again',
   locks: 'Once sent, it cannot be changed',
+  mayLock: 'Make sure it is the right file. In some tasks, what has been sent cannot be changed',
   limits: (maxFiles, kinds, size, bySulo) => {
     const kind = kinds.length === 0 ? 'any kind' : list(kinds, 'or', 'a few other kinds');
     const count = maxFiles === null ? 'files' : maxFiles === 1 ? 'one file' : `up to ${maxFiles} files`;
@@ -261,7 +263,6 @@ const en: Ext2SubmitWords = {
     wrong_type: () => 'This kind of file is not accepted',
     full: () => 'This task is full',
     too_many: () => 'Too many files',
-    one_at_a_time: () => 'One file at a time',
     exists: () => 'A file with this name is already there',
     not_saved: () => 'SIKOLA has not saved it',
     closed: () => 'This task is closed',
@@ -281,8 +282,7 @@ const en: Ext2SubmitWords = {
     too_big: ({ size }) => `At most ${size} for this task.`,
     wrong_type: ({ kinds }) => `This task only takes ${kinds}.`,
     full: () => 'Remove an old file on SIKOLA if you want to replace it.',
-    too_many: ({ room }) => (room === 1 ? 'This task has room for one more file.' : `This task has room for ${room} more files.`),
-    one_at_a_time: ({ count }) => `You dropped ${count} files, and none has been sent. Choose one first, or hand them all in on SIKOLA.`,
+    too_many: ({ room, bySulo }) => (bySulo ? `At most ${room} files in one go. The rest can follow.` : room === 1 ? 'This task has room for one more file.' : `This task has room for ${room} more files.`),
     exists: () => 'Rename it first, then send it again.',
     not_saved: () => 'Please make sure of the file on SIKOLA first.',
     closed: () => 'Your file was not sent. Try asking your lecturer.',

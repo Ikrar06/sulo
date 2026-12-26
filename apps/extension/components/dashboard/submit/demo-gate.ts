@@ -6,21 +6,33 @@
 
 import { browser } from 'wxt/browser';
 import type { HandInProblem, HandInRules } from '@sulo/core/view/hand-in';
-import type { HandInGate, Sending } from './gate';
+import type { HandInGate, Sending, Trouble } from './gate';
 
 const KEY = 'dev:handIn';
 const MB = 1024 * 1024;
 const LIMITS: HandInRules = { fileCount: 0, maxFiles: 3, maxBytes: 10 * MB, accepted: ['.pdf', '.doc', '.docx'], drafts: false, statement: '' };
+const STATEMENT = 'Tugas ini hasil kerja saya sendiri, kecuali bagian yang saya beri sumbernya.';
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /** Each story by its name; one that is not here ends in "Terkumpul". */
 const RULES: Record<string, Partial<HandInRules>> = {
-  draf: { drafts: true, statement: 'Tugas ini hasil kerja saya sendiri, kecuali bagian yang saya beri sumbernya.' },
+  terkumpul: { drafts: null },
+  tunggu: { drafts: null },
+  draf: { drafts: true, statement: STATEMENT },
   penuh: { fileCount: 3 },
   tambah: { fileCount: 1 },
 };
 const READS: Record<string, HandInProblem> = { tutup: 'closed', isian: 'unsupported', sudah: 'handed_in' };
-const SENDS: Record<string, HandInProblem> = { putus: 'cut_off', gagal: 'failed', kembar: 'exists', belumsimpan: 'not_saved', cek: 'unconfirmed' };
+const SENDS: Record<string, Omit<Trouble, 'kind'>> = {
+  putus: { problem: 'cut_off', sent: [] },
+  gagal: { problem: 'failed' },
+  kembar: { problem: 'exists', which: [0] },
+  belumsimpan: { problem: 'not_saved' },
+  cek: { problem: 'unconfirmed' },
+  // The lecturer's statement only comes up once the draft is there.
+  pernyataan: { problem: 'draft', statement: STATEMENT },
+  kelompok: { problem: 'draft', elsewhere: true },
+};
 
 export async function demoGate(): Promise<HandInGate | null> {
   const story = (await browser.storage.local.get(KEY))[KEY];
@@ -36,20 +48,29 @@ export async function demoGate(): Promise<HandInGate | null> {
       const problem = READS[story];
       return problem ? { kind: 'problem', problem } : { kind: 'ready', rules, graded: story === 'dinilai', late: story === 'lewat' };
     },
-    send: async (_cmid, files, keep, onStep) => {
+    send: async (_cmid, files, { keep }, { onStep, onWait }) => {
       for (let at = 1; at <= files.length; at += 1) {
         onStep({ step: 'file', at });
         await wait(story === 'mengirim' ? 60_000 : 700);
       }
+      if (story === 'tunggu') {
+        onWait(Math.floor(Date.now() / 1000) + 180);
+        await wait(8000);
+        onWait(null);
+      }
       onStep({ step: 'saving' });
       await wait(400);
-      const problem = SENDS[story] ?? (keep ? 'draft' : undefined);
-      if (problem) return { kind: 'problem', problem };
+      const trouble = SENDS[story] ?? (keep ? { problem: 'draft' as const } : undefined);
+      if (trouble) return { kind: 'problem', ...trouble };
       onStep({ step: 'makingSure' });
       await wait(500);
       return received();
     },
     finish: async () => {
+      await wait(900);
+      return received();
+    },
+    check: async () => {
       await wait(900);
       return received();
     },

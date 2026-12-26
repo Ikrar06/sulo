@@ -1,7 +1,6 @@
 // Handing in, as the extension's window sees it (2.0.0): what stands between the chosen files and
-// SIKOLA, and what may be said afterwards. Sending itself is write/submit.ts. Pure.
+// SIKOLA, and what may be said afterwards. Sending itself is write/hand-in.ts. Pure.
 
-import type { SubmitResult } from '../write/submit';
 import type { SubmissionForm } from '../write/submission-form';
 
 /** A chosen file as far as the window needs it. `size` null: it could not be read. */
@@ -19,21 +18,21 @@ export interface HandInRules {
   maxBytes: number | null;
   /** ".pdf", ".docx"; empty when any kind is fine. */
   accepted: readonly string[];
-  /** Saving alone leaves a draft, and what was handed in cannot be changed any more. */
-  drafts: boolean;
+  /** Saving alone leaves a draft, and what was handed in cannot be changed any more. null: SIKOLA does not say yet. */
+  drafts: boolean | null;
   /** What SIKOLA wants agreed to first, in its own words. Empty: nothing. */
   statement: string;
 }
 
-/** The rules of a form Sulo has read. Forms with drafts or a statement are not read by core yet; it calls those unsupported. */
-export const rulesOf = (form: Pick<SubmissionForm, 'fileCount' | 'maxFiles' | 'maxBytes' | 'accepted'>): HandInRules => ({
+/** The rules of a form Sulo has read. */
+export const rulesOf = (form: Pick<SubmissionForm, 'fileCount' | 'maxFiles' | 'maxBytes' | 'accepted'>, { drafts, statement }: Pick<HandInRules, 'drafts' | 'statement'>): HandInRules => ({
   fileCount: form.fileCount,
   // The parser turns "no limit" into the largest number there is.
   maxFiles: form.maxFiles >= Number.MAX_SAFE_INTEGER ? null : form.maxFiles,
   maxBytes: form.maxBytes,
   accepted: form.accepted,
-  drafts: false,
-  statement: '',
+  drafts,
+  statement,
 });
 
 /** What Sulo itself can carry in one go. */
@@ -52,8 +51,6 @@ export type HandInProblem =
   | 'wrong_type'
   | 'full'
   | 'too_many'
-  /** Sulo sends one at a time so far, and more were dropped. */
-  | 'one_at_a_time'
   | 'exists'
   | 'not_saved'
   | 'closed'
@@ -62,7 +59,7 @@ export type HandInProblem =
   | 'failed'
   /** Nobody knows whether it arrived: never sent again by itself. */
   | 'cut_off'
-  /** Saved, and SIKOLA counts the file, but its status was not read. */
+  /** Saved, but SIKOLA does not show whether it counts as handed in. */
   | 'unconfirmed'
   /** Saved, and SIKOLA calls it a draft: a second press, the student's own, hands it in. */
   | 'draft'
@@ -114,7 +111,6 @@ function problemOf(file: HandInFile, rules: HandInRules | null, carrier: Carrier
  */
 export function obstacleOf(files: readonly HandInFile[], rules: HandInRules | null, carrier: Carrier): { problem: HandInProblem; which: number[] } | null {
   const all = files.map((_, i) => i);
-  if (carrier.maxFiles === 1 && files.length > 1) return { problem: 'one_at_a_time', which: all };
   if (rules && rules.maxFiles !== null && rules.fileCount >= rules.maxFiles) return { problem: 'full', which: all };
   const problems = files.map((f) => problemOf(f, rules, carrier));
   const first = problems.find((p) => p !== null);
@@ -122,25 +118,6 @@ export function obstacleOf(files: readonly HandInFile[], rules: HandInRules | nu
   const again = all.filter((i) => files.findIndex((f) => f.name === files[i]!.name) < i);
   if (again.length > 0) return { problem: 'same_name', which: again };
   return files.length > (rules ? roomIn(rules, carrier) : carrier.maxFiles) ? { problem: 'too_many', which: all } : null;
-}
-
-/**
- * What core's answer allows Sulo to say. "Terkumpul" is not among it: core sees the file in the form, not
- * SIKOLA's own status. A send that broke off after it began is never called safe to repeat.
- */
-export function problemOfResult(result: SubmitResult): HandInProblem {
-  switch (result.kind) {
-    case 'submitted':
-      return 'unconfirmed';
-    case 'refused_file':
-      return result.check === 'too_many' ? 'full' : result.check;
-    case 'failed':
-      // Refused by Sulo's own gate, or by SIKOLA at the upload: the form was not saved.
-      if (/^(refused|upload):/.test(result.why) || result.why === 'not_a_task') return 'failed';
-      return result.why === 'read_file' ? 'unreadable' : 'cut_off';
-    default:
-      return result.kind;
-  }
 }
 
 /** Those everybody knows are named first, whatever order the form has them in. */

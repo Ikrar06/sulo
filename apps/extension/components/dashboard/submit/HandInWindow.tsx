@@ -11,13 +11,15 @@ import type { TaskItem } from '@sulo/core/dashboard/tasks';
 import { submitWords, type Ext2SubmitWords } from '@sulo/core/i18n/ext2-submit';
 import type { UnixSeconds } from '@sulo/core/types';
 import { endingOf, kindOf, kindsOf, nameProblem, nameWithoutEnding, obstacleOf, renamed, roomIn, sizeLabel, type HandInProblem } from '@sulo/core/view/hand-in';
+import { formatClock } from '@sulo/core/format/time';
 import { spanLabel } from '@sulo/core/view/task-words';
 import { useI18n } from '@sulo/ui/i18n';
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@sulo/ui/ui/alert-dialog';
-import type { HandInGate, NamedFile, Reading, Sending, SendingStep } from './gate';
+import { timeZone } from '../data';
+import type { HandInGate, NamedFile, Reading, Sending, SendingStep, Trouble, Watch } from './gate';
 
 type Ready = Extract<Reading, { kind: 'ready' }>;
-type Phase = { kind: 'look' } | { kind: 'checking' } | { kind: 'sending'; step: SendingStep | null; keep: boolean } | { kind: 'problem'; problem: HandInProblem };
+type Phase = { kind: 'look' } | { kind: 'checking' } | { kind: 'sending'; step: SendingStep | null; keep: boolean; /** Only asking how it stands. */ asking?: true } | Trouble;
 
 export interface Sent {
   at: UnixSeconds;
@@ -54,7 +56,12 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
   const cmid = task.cmId!;
   const [phase, setPhase] = useState<Phase>({ kind: 'look' });
   const [ready, setReady] = useState<Ready | null>(null);
-  const [agreed, setAgreed] = useState(false);
+  /** Whether `ready` still holds: a form is used up by one send. */
+  const [fresh, setFresh] = useState(false);
+  /** The statement the student ticked. Other words have to be ticked again. */
+  const [agreedTo, setAgreedTo] = useState('');
+  /** Sulo holds itself back until then. */
+  const [until, setUntil] = useState<UnixSeconds | null>(null);
   const [renaming, setRenaming] = useState<number | null>(null);
   /** What is on SIKOLA is there because a draft was asked for. */
   const [kept, setKept] = useState(false);
@@ -70,13 +77,16 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
   const rules = ready?.rules ?? gate.known(cmid);
   const obstacle = obstacleOf(files.map((f) => ({ name: f.name, size: f.file.size })), rules, gate);
   // SIKOLA is asked once the files are such that they could go, and not again for another choice of files.
-  const asks = phase.kind === 'look' && ready === null && obstacle === null;
+  const asks = phase.kind === 'look' && !fresh && obstacle === null;
   useEffect(() => {
     if (!asks) return;
     setPhase({ kind: 'checking' });
-    void gate.read(cmid).then((r) => {
+    void gate.read(cmid, { onStep: () => undefined, onWait: (at) => live.current && setUntil(at), left: () => !live.current }).then((r) => {
       if (!live.current) return;
-      if (r.kind === 'ready') setReady(r);
+      if (r.kind === 'ready') {
+        setReady(r);
+        setFresh(true);
+      }
       setPhase(r.kind === 'ready' ? { kind: 'look' } : r);
     });
   }, [asks, gate, cmid]);
@@ -87,17 +97,31 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
     const box = panel.current;
     onSent({ at: r.at, files, from: box && { panel: box.getBoundingClientRect(), icons: [...box.querySelectorAll('.hand-file img')].map((i) => i.getBoundingClientRect()) } });
   };
+  const watch = (keep: boolean): Watch => ({
+    onStep: (step) => live.current && setPhase({ kind: 'sending', step, keep }),
+    onWait: (at) => live.current && setUntil(at),
+  });
   const send = (keep: boolean) => {
     setKept(keep);
+    setFresh(false);
     setPhase({ kind: 'sending', step: null, keep });
     onSending();
-    void gate.send(cmid, files, keep, (step) => live.current && setPhase({ kind: 'sending', step, keep })).then(answered);
+    void gate.send(cmid, files, { keep, agreed: agreedTo }, watch(keep)).then(answered);
   };
-  const finish = gate.finish && (() => {
-    setPhase({ kind: 'sending', step: { step: 'makingSure' }, keep: false });
+  const finish = () => {
+    setPhase({ kind: 'sending', step: null, keep: false });
     onSending();
-    void gate.finish!(cmid).then(answered);
-  });
+    void gate.finish(cmid, agreedTo, watch(false)).then(answered);
+  };
+  const checkAgain = (sent: NonNullable<Trouble['sent']>) => {
+    setPhase({ kind: 'sending', step: { step: 'makingSure' }, keep: kept, asking: true });
+    onSending();
+    void gate.check(cmid, sent, watch(kept)).then((r) => {
+      // SIKOLA has answered that they never arrived, so they may be sent after all.
+      if (r.kind === 'problem' && r.problem === 'not_saved') return live.current && setPhase({ kind: 'look' });
+      answered(r);
+    });
+  };
   const change = (next: NamedFile[]) => {
     setRenaming(null);
     // Another choice of files answers what was wrong with the last one.
@@ -108,10 +132,14 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
   const sending = phase.kind === 'sending' ? phase : null;
   const checking = phase.kind === 'checking' || asks;
   const problem = phase.kind === 'problem' ? phase.problem : checking || sending ? null : (obstacle?.problem ?? null);
-  const which = phase.kind !== 'problem' && obstacle ? obstacle.which : files.map((_, i) => i);
+  const trouble = phase.kind === 'problem' ? phase : null;
+  const which = (trouble ? trouble.which : obstacle?.which) ?? files.map((_, i) => i);
   const many = files.length > 1;
   const confirms = problem === null && !checking && !sending;
-  const choosing = problem === 'one_at_a_time';
+  /** The draft on SIKOLA can be handed in from here. */
+  const finishable = problem === 'draft' && !trouble?.elsewhere;
+  const statement = confirms ? (ready?.rules.statement ?? '') : finishable ? (trouble?.statement ?? '') : '';
+  const agreed = statement === '' || agreedTo === statement;
   const removable = many && (confirms || problem === 'too_many');
   const renamable = confirms || (problem !== null && ABOUT_NAMES.has(problem));
   const left = rules ? roomIn(rules, gate) : gate.maxFiles;
@@ -130,10 +158,10 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
       </Frame>
     );
 
-  const title = sending ? (sending.keep ? w.keeping : w.sending) : problem === 'draft' && kept ? w.draftKept : problem ? w.title[problem](which.length) : w.confirm(files.length);
+  const title = sending ? (sending.asking ? w.title.cut_off(files.length) : sending.keep ? w.keeping : w.sending) : problem === 'draft' && kept ? w.draftKept : problem ? w.title[problem](which.length) : w.confirm(files.length);
   const hint = sending
     ? w.stay
-    : problem && w.hint[problem]({ count: files.length, size: sizeLabel(problem === 'over_sulo' ? gate.maxBytes : (rules?.maxBytes ?? gate.maxBytes), m.intl), kinds: w.kinds(kindsOf(rules?.accepted ?? [])), room: left });
+    : problem && w.hint[problem]({ count: files.length, size: sizeLabel(problem === 'over_sulo' ? gate.maxBytes : (rules?.maxBytes ?? gate.maxBytes), m.intl), kinds: w.kinds(kindsOf(rules?.accepted ?? [])), room: left, bySulo: !rules || rules.maxFiles === null || rules.maxFiles - rules.fileCount > gate.maxFiles });
 
   return (
     <Frame title={title} onLeave={leave} busy={checking || sending !== null} panel={panel}>
@@ -153,11 +181,6 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
                   </span>
                   <span className="mt-0.5 block text-[14px] leading-[17px] text-muted-foreground">{[kindOf(endingOf(f.name)), sizeLabel(f.file.size, m.intl)].filter(Boolean).join(', ')}</span>
                 </span>
-                {choosing && (
-                  <button type="button" className="kit-button" data-kind="card" data-size="small" aria-label={`${w.choose}: ${f.name}`} onClick={() => change([f])}>
-                    {w.choose}
-                  </button>
-                )}
                 {(renamable || removable) && (
                   <span className="flex shrink-0 items-center">
                     {renamable && (
@@ -202,6 +225,12 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
           ))}
         </div>
       )}
+      {finishable && (
+        <div className="hand-facts">
+          <Fact tone="soon" icon={<LockIcon width={20} height={20} />}>{w.locks}</Fact>
+          {statement !== '' && <Statement text={statement} agreed={agreed} onAgree={setAgreedTo} />}
+        </div>
+      )}
       {confirms && ready && (
         <div className="hand-facts kit-arrived">
           <Fact icon={<UploadIcon width={20} height={20} />}>
@@ -216,16 +245,8 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
           {ready.rules.fileCount > 0 && <Fact icon={<PlusIcon width={20} height={20} />}>{w.beside(ready.rules.fileCount)}</Fact>}
           {ready.graded && <Fact tone="soon" icon={<InfoIcon width={20} height={20} />}>{w.graded}</Fact>}
           {ready.rules.drafts && <Fact tone="soon" icon={<LockIcon width={20} height={20} />}>{w.locks}</Fact>}
-          {ready.rules.statement !== '' && (
-            <div className="hand-statement">
-              <button type="button" role="checkbox" aria-checked={agreed} aria-labelledby="hand-statement" className={`kit-check ${agreed ? 'kit-ticked' : ''}`} onClick={() => setAgreed(!agreed)}>
-                {agreed && <CheckIcon width={14} height={14} />}
-              </button>
-              <span id="hand-statement" className="cursor-default" onClick={() => setAgreed(!agreed)}>
-                {ready.rules.statement}
-              </span>
-            </div>
-          )}
+          {ready.rules.drafts === null && <Fact icon={<LockIcon width={20} height={20} />}>{w.mayLock}</Fact>}
+          {statement !== '' && <Statement text={statement} agreed={agreed} onAgree={setAgreedTo} />}
         </div>
       )}
 
@@ -238,7 +259,7 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
         {checking || sending ? (
           <span className="hand-busy" role="status">
             <span className="hand-ring" />
-            {checking ? w.checking : stepWords(sending!, files.length, w)}
+            {until !== null ? w.waiting(formatClock(until, timeZone, m)) : checking ? w.checking : stepWords(sending!, files.length, w)}
           </span>
         ) : (
           way()
@@ -266,7 +287,7 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
               {w.saveDraft}
             </button>
           )}
-          <button {...main} disabled={ready?.rules.statement !== '' && !agreed} onClick={() => send(false)}>
+          <button {...main} disabled={!agreed} onClick={() => send(false)}>
             {w.send}
           </button>
         </>
@@ -282,17 +303,26 @@ export function HandInWindow({ item, now, gate, files, onFiles, onPick, onSendin
           {w.otherFile}
         </button>
       );
-    if (TO_CHECK.has(problem) || (problem === 'draft' && !finish)) return sikola(w.check, 'main');
-    if (ELSEWHERE.has(problem) || problem === 'one_at_a_time') return sikola(w.openSikola);
+    if (trouble?.sent)
+      return (
+        <>
+          {sikola(w.check)}
+          <button {...main} onClick={() => checkAgain(trouble.sent!)}>
+            {w.checkAgain}
+          </button>
+        </>
+      );
+    if (TO_CHECK.has(problem) || (problem === 'draft' && !finishable)) return sikola(w.check, 'main');
+    if (ELSEWHERE.has(problem)) return sikola(w.openSikola);
     switch (problem) {
       case 'draft':
-        return <button {...main} onClick={finish}>{w.sendNow}</button>;
+        return <button {...main} disabled={!agreed} onClick={finish}>{w.sendNow}</button>;
       case 'failed':
         return (
           <button
             {...main}
             onClick={() => {
-              setReady(null);
+              setFresh(false);
               setPhase({ kind: 'look' });
             }}
           >
@@ -352,6 +382,21 @@ function Fact({ icon, tone, children }: { icon: ReactNode; tone?: 'late' | 'soon
       {icon}
       <span>{children}</span>
     </p>
+  );
+}
+
+/** SIKOLA's own words, for the student alone to agree to. */
+function Statement({ text, agreed, onAgree }: { text: string; agreed: boolean; onAgree: (to: string) => void }) {
+  const toggle = () => onAgree(agreed ? '' : text);
+  return (
+    <div className="hand-statement">
+      <button type="button" role="checkbox" aria-checked={agreed} aria-labelledby="hand-statement" className={`kit-check ${agreed ? 'kit-ticked' : ''}`} onClick={toggle}>
+        {agreed && <CheckIcon width={14} height={14} />}
+      </button>
+      <span id="hand-statement" className="cursor-default" onClick={toggle}>
+        {text}
+      </span>
+    </div>
   );
 }
 
