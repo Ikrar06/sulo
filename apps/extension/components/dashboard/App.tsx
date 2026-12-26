@@ -140,7 +140,8 @@ function Router() {
         theme={data.prefs.theme}
         timeZone={timeZone}
         you={youOf({ nickname: data.prefs.nickname, privacyMode: data.prefs.privacyMode, semester: neosiaOn ? (profile(data.neosia.snapshots)?.semester ?? null) : null, angkatan: data.prefs.angkatan }, ext2Words(locale))}
-        privacy={SENSITIVE_PAGES.has(page) || reloadsCourses || (neosiaOn && page === 'kalender') ? { on: data.prefs.privacyMode, toggle: () => void actions.setPrefs({ privacyMode: !data.prefs.privacyMode }) } : null}
+        // Nilai has a button of its own for its grades; two eyes side by side would ask which is which.
+        privacy={(SENSITIVE_PAGES.has(page) && (page !== 'nilai' || data.prefs.privacyMode)) || reloadsCourses || (neosiaOn && page === 'kalender') ? { on: data.prefs.privacyMode, toggle: () => void actions.setPrefs({ privacyMode: !data.prefs.privacyMode }) } : null}
       >
         {DevSession && devSession ? (
           <Suspense fallback={null}>

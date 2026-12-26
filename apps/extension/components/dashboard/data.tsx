@@ -46,7 +46,10 @@ const DashboardContext = createContext<Ctx | null>(null);
 const load = () => loadDashboardData(local, systemClock, timeZone, navigator.onLine);
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<DashboardData | null>(null);
+  const [stored, setData] = useState<DashboardData | null>(null);
+  // One cover over every grade on every page. It is never kept: each dashboard that is opened starts covered.
+  const [gradesShown, setGradesShown] = useState(false);
+  const data = useMemo(() => stored && { ...stored, prefs: { ...stored.prefs, gradesShown } }, [stored, gradesShown]);
   const reloading = useRef<number | null>(null);
 
   const reload = useCallback(async () => {
@@ -90,8 +93,9 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
         }
         return written;
       },
-      setPrefs: async (patch) => {
-        await writePrefs(local, patch);
+      setPrefs: async ({ gradesShown: shown, ...patch }) => {
+        if (shown !== undefined) setGradesShown(shown);
+        if (Object.keys(patch).length > 0) await writePrefs(local, patch);
       },
       send: async (message) => {
         try {
