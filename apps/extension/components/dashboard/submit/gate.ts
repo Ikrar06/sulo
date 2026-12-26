@@ -3,7 +3,7 @@
 
 import { systemClock } from '@sulo/core/clock';
 import type { SubmitOutcome } from '@sulo/core/moodle/client';
-import type { Clock, UnixSeconds } from '@sulo/core/types';
+import type { UnixSeconds } from '@sulo/core/types';
 import { rulesOf, type Carrier, type HandInProblem, type HandInRules } from '@sulo/core/view/hand-in';
 import { HAND_IN_MAX_FILES, type HandInAnswer, type HandInStep, type PreparedForm, type StoredFile } from '@sulo/core/write/hand-in';
 import {
@@ -91,7 +91,7 @@ export function sikolaGate(send: DashboardActions['send']): HandInGate {
   /** A look that is still under way is not begun a second time. */
   const reading = new Map<number, Promise<Reading>>();
 
-  const depsFor = (cmid: number, watch: Watch): SubmitDeps & { clock: Clock } => ({
+  const depsFor = (cmid: number, watch: Watch): SubmitDeps => ({
     store: local,
     clock: systemClock,
     writer: {

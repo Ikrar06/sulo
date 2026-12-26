@@ -8,8 +8,7 @@ import { currentUser, readUser, writeUserIfCurrent } from '../storage';
 import { gradedCmIds } from '../tasks/grade-view';
 import type { Clock, KeyValueStore, UserId } from '../types';
 import { prepareSubmission, submitFile, type PickedFile, type PrepareResult, type SubmitFacts, type SubmitResult } from './submit';
-import { readBudget, remainingQuota } from '../moodle/budget';
-import { checkHandIn, finishDraft, handInFiles, prepareHandIn, requestsFor, type HandInAnswer, type HandInOrder, type HandInStep, type Prepared, type PreparedForm, type StoredFile } from './hand-in';
+import { checkHandIn, finishDraft, handInFiles, prepareHandIn, type HandInAnswer, type HandInOrder, type HandInStep, type Prepared, type PreparedForm, type StoredFile } from './hand-in';
 import { SUBMIT_MAX_BYTES, type SubmitStep } from './submission-form';
 
 /**
@@ -148,12 +147,8 @@ async function marked(deps: SubmitDeps, cmid: number, run: (user: UserId, mark: 
   return answer;
 }
 
-export const handInForCurrent = (deps: SubmitDeps & { clock: Clock }, cmid: number, order: HandInOrder, prepared: PreparedForm | null, onStep: (step: HandInStep) => void): Promise<HandInAnswer> =>
-  marked(deps, cmid, async (user, mark) => {
-    // Never begun when the day's budget could run out in the middle of it.
-    if (remainingQuota(await readBudget(deps.store, deps.clock)).posts < requestsFor(order.files.length)) return { kind: 'problem', problem: 'day_full' };
-    return handInFiles(deps.writer, user, cmid, order, prepared, { onStep, beforeSave: mark });
-  });
+export const handInForCurrent = (deps: SubmitDeps, cmid: number, order: HandInOrder, prepared: PreparedForm | null, onStep: (step: HandInStep) => void): Promise<HandInAnswer> =>
+  marked(deps, cmid, (user, mark) => handInFiles(deps.writer, user, cmid, order, prepared, { onStep, beforeSave: mark }));
 
 export const finishDraftForCurrent = (deps: SubmitDeps, cmid: number, agreed: string): Promise<HandInAnswer> =>
   marked(deps, cmid, async (user, mark) => {

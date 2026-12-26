@@ -27,7 +27,7 @@ export interface Sent {
 }
 
 /** A problem nothing in this window solves: only SIKOLA itself. */
-const ELSEWHERE: ReadonlySet<HandInProblem> = new Set(['full', 'day_full', 'closed', 'unsupported', 'not_saved', 'cut_off', 'unconfirmed', 'handed_in']);
+const ELSEWHERE: ReadonlySet<HandInProblem> = new Set(['full', 'closed', 'unsupported', 'not_saved', 'cut_off', 'unconfirmed', 'handed_in']);
 /** There is no file to talk about any more. */
 const NO_FILE: ReadonlySet<HandInProblem> = new Set(['closed', 'unsupported', 'handed_in']);
 const ABOUT_NAMES: ReadonlySet<HandInProblem> = new Set(['bad_name', 'exists', 'same_name']);

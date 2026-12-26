@@ -350,9 +350,7 @@ async function executeSubmitStep(deps: ResolvedDeps, step: SubmitStep, options: 
   if (gate) return gate;
   const sesskey = await deps.getSesskey();
   if (!sesskey) return refused('NO_SESSKEY');
-  // Only a send the student confirmed goes outside the loop guard's count (moodle/budget.ts); a look before it does not.
-  const looking = step.kind === 'form' || (step.kind === 'read' && step.confirmed !== true);
-  const submit = { source: looking ? ('manual' as const) : ('submit' as const) };
+  const submit = { source: 'submit' as const };
 
   if (step.kind === 'form' || step.kind === 'read') {
     const sent = await send(deps, step.kind === 'read' ? readPath(step.page, step.cmid) : editSubmissionPath(step.cmid), { method: 'GET' }, submit, 0);

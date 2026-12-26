@@ -46,6 +46,13 @@ export async function reserveRequest(
 ): Promise<boolean> {
   const current = await readBudget(store, clock);
   const now = clock.now();
+  // Handing in (source 'submit') has no quota (owner decision, 26 Dec 2026): every request of it follows from the
+  // student's own tap. It is noted, takes nothing from the day's budget, and a pause does not hold it. The remote
+  // switch, the backoff when SIKOLA struggles, and one request at a time still apply (moodle/client.ts).
+  if (source === 'submit') {
+    await store.set<BudgetState>(BUDGET_KEY, { ...current, bySource: { ...current.bySource, submit: (current.bySource?.submit ?? 0) + 1 } });
+    return true;
+  }
   // Hard limits and the loop guard refuse silently (the dev log shows why).
   if (current.used >= limit) return false;
   if (calls > 0 && (current.calls ?? 0) + calls > callLimit) return false;
@@ -53,9 +60,7 @@ export async function reserveRequest(
   // Grade pages (source 'assign', owner's rule of 27 Nov 2026) are bounded by their own rules (tasks/grade-sweep.ts:
   // one sweep every 10 minutes, every course at most once in it, the day's budget): outside the loop guard's count,
   // so one sync can read every course without pausing Sulo. A pause already in force still stops them.
-  // A confirmed hand-in (source 'submit', owner decision of 26 Dec 2026) is bounded too: by the files the student confirmed, two
-  // requests each, and the day's budget. Stopping in the middle of one would leave them in the dark.
-  const guarded = source !== 'assign' && source !== 'submit';
+  const guarded = source !== 'assign';
   const recent = (current.recent ?? []).filter((t) => now - t < LOOP_GUARD.windowSec);
   if (guarded && recent.length >= LOOP_GUARD.posts) {
     await store.set<BudgetState>(BUDGET_KEY, { ...current, recent, pausedUntil: now + LOOP_GUARD.pauseSec });

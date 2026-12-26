@@ -1,6 +1,8 @@
 // Handing in from the 2.0.0 extension, end to end through the real gateway, against a made-up assignment that
 // keeps files and a status (fake-assignment.ts). Nothing here reaches SIKOLA.
 import { describe, expect, it } from 'vitest';
+import { BACKOFF_KEY } from '@sulo/core/moodle/backoff';
+import { calls } from '@sulo/core/moodle/calls';
 import { BUDGET_KEY, readBudget } from '@sulo/core/moodle/budget';
 import { createMoodleClient, type SubmitOutcome } from '@sulo/core/moodle/client';
 import { DAILY_BUDGET } from '@sulo/core/moodle/limits';
@@ -9,7 +11,7 @@ import { REMOTE_CONFIG_KEY } from '@sulo/core/remote/remote-config';
 import { CURRENT_USER_KEY, userKey } from '@sulo/core/storage';
 import type { Task, UserId } from '@sulo/core/types';
 import { readConfirmPage, readEditPage, readStatusPage } from '@sulo/core/write/hand-in-pages';
-import { requestsFor, type HandInAnswer, type HandInStep, type PreparedForm } from '@sulo/core/write/hand-in';
+import type { HandInAnswer, HandInStep, PreparedForm } from '@sulo/core/write/hand-in';
 import { checkSubmitStep, handInBody, saveBody, type SubmitStep } from '@sulo/core/write/submission-form';
 import { checkHandInForCurrent, finishDraftForCurrent, handInForCurrent, prepareHandInForCurrent, sendStepForCurrent, submitInterrupted, type StepMessage } from '@sulo/core/write/submit-current';
 import { messageSchema } from '@/lib/messages';
@@ -216,32 +218,23 @@ describe('a group that has to hand in together', () => {
 });
 
 describe('Sulo\'s own limits on requests', () => {
-  it('do not stop twenty files and a draft in the middle, and still count them for the day', async () => {
+  const day = { date: '2026-12-26', used: DAILY_BUDGET, pausedUntil: START + 9999 };
+  it('never hold a hand-in, and it takes nothing from the day', async () => {
     const s = setup({ drafts: true, maxFiles: 20 });
+    await s.store.set(BUDGET_KEY, day);
     const read = await s.read();
     const names = Array.from({ length: 20 }, (_, i) => `file-${i + 1}.pdf`);
     expect(await s.send(names, { prepared: preparedOf(read) })).toEqual({ kind: 'handed_in' });
     expect(s.sikola.state.files).toHaveLength(20);
-    expect(await s.paused()).toBeUndefined();
-    const budget = await readBudget(s.store, s.deps.clock);
-    expect(budget.used).toBe(s.sikola.log.length);
-    // The looks before the confirmation are counted as before; the send itself is not.
-    expect(budget.recent).toHaveLength(2);
-    expect(budget.used).toBeLessThanOrEqual(requestsFor(20) + 2);
+    expect(await readBudget(s.store, s.deps.clock)).toEqual({ ...day, bySource: { submit: s.sikola.log.length } });
   });
-  it('still stop looks that go round in circles, and a send while that pause holds', async () => {
+  it('still hold everything else, and a struggling SIKOLA still holds a hand-in', async () => {
     const s = setup();
-    for (let i = 0; i < 6; i += 1) await s.read();
-    expect(await s.paused()).toBeDefined();
+    await s.store.set(BUDGET_KEY, day);
+    expect(await s.client.callBatch([calls.sessionTimeRemaining()])).toMatchObject({ kind: 'refused', reason: 'BUDGET_EXHAUSTED' });
+    await s.store.set(BACKOFF_KEY, { failures: 1, nextAllowedAt: START + 9999 });
     expect(await s.send(['a.pdf'])).toEqual({ kind: 'problem', problem: 'failed' });
-    expect(s.sikola.state.files).toEqual([]);
-  });
-  it('keep a send from beginning that the day has no room for', async () => {
-    const s = setup();
-    await s.store.set(BUDGET_KEY, { date: '2026-12-26', used: DAILY_BUDGET - requestsFor(2) + 1 });
-    expect(await s.send(['a.pdf', 'b.pdf'])).toEqual({ kind: 'problem', problem: 'day_full' });
     expect(s.sikola.log).toEqual([]);
-    expect(await s.send(['a.pdf'])).toEqual({ kind: 'handed_in' });
   });
 });
 
