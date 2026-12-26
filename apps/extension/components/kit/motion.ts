@@ -3,7 +3,8 @@
 
 import { useRef } from 'react';
 
-export const lessMotion = (): boolean => typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Asked for by the device, or by "Gerakan" in "Kamu" (lib/ui/theme.ts). */
+export const lessMotion = (): boolean => typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.dataset.motion === 'less';
 
 /** The class for what takes the place of a skeleton: it fades in, and only where a skeleton was seen before it. */
 export function useArrived(loading: boolean): string | undefined {

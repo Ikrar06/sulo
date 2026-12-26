@@ -4,9 +4,9 @@
 // Nothing moves under prefers-reduced-motion. No layout animation at all.
 
 import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { lessMotion } from '@/components/kit/motion';
 
 const DURATION_MS = 180;
-const reduced = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function useFlip(container: RefObject<HTMLElement | null>): void {
   const tops = useRef(new Map<string, number>());
@@ -23,7 +23,7 @@ export function useFlip(container: RefObject<HTMLElement | null>): void {
       const top = row.getBoundingClientRect().top - origin;
       next.set(key, top);
       const before = tops.current.get(key);
-      if (before === undefined || reduced() || typeof row.animate !== 'function') continue;
+      if (before === undefined || lessMotion() || typeof row.animate !== 'function') continue;
       const dy = before - top;
       if (Math.abs(dy) < 1) continue;
       row.animate([{ transform: `translateY(${dy}px)` }, { transform: 'translateY(0)' }], { duration: DURATION_MS, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)' });

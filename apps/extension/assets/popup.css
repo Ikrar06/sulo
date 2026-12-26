@@ -10,6 +10,7 @@
 @source "../components/kit";
 /* Shared with the overview: the ask for feedback. */
 @source "../components/FeedbackAskDialog.tsx";
+@source "../components/WelcomeBack.tsx";
 @source "../../../packages/ui/src/ui/dropdown-menu.tsx";
 @source "../../../packages/ui/src/ui/alert-dialog.tsx";
 @source "../../../packages/ui/src/mascot";

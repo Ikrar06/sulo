@@ -7,11 +7,14 @@ import { AlertDialogCancel, AlertDialogDescription } from '@sulo/ui/ui/alert-dia
 import { Window, WindowButtons } from '@/components/kit/Window';
 import { youWords } from '@sulo/core/i18n/ext2-you';
 import { sipakamaseWords } from '@sulo/core/i18n/sipakamase';
-import { SIPAKAMASE_CONSENT as C } from '@sulo/core/privacy/content';
+import { siteNames } from '@sulo/core/i18n/ext2-names';
+import { SIPAKAMASE_CONSENT } from '@sulo/core/privacy/content';
+
+const C = siteNames(SIPAKAMASE_CONSENT);
 
 export function SipakamaseConsent({ open, busy, onCancel, onConnect }: { open: boolean; busy: boolean; onCancel: () => void; onConnect: () => void }) {
   const { locale: l } = useI18n();
-  const w = sipakamaseWords(l);
+  const w = siteNames(sipakamaseWords(l));
   if (!open) return null;
   return (
     <Window title={C.title[l]} onClose={() => !busy && onCancel()} className="sm:max-w-[560px]">

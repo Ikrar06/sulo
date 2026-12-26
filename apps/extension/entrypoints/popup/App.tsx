@@ -17,13 +17,16 @@ import type { SyncOutcome } from '@sulo/core/types';
 import { readRequestLog } from '@sulo/core/net/request-log';
 import type { RequestLogEntry } from '@sulo/core/net/scheduler';
 import { DEFAULT_PREFS, readPrefs, type Prefs } from '@sulo/core/prefs';
-import { currentUser, readUser, writeUser } from '@sulo/core/storage';
+import { currentUser, readUser, writeUser, type UserData } from '@sulo/core/storage';
 import { setDone, setSnooze } from '@sulo/core/tasks/local-state';
 import { loadPopupInput } from '@sulo/core/view/load';
 import { withSeen } from '@sulo/core/view/news-page';
 import { loadPopupContext, NO_CONTEXT, type PopupContext } from '@sulo/core/view/popup-load';
 import { buildPopupView, type PopupView as View, type TaskRow } from '@sulo/core/view/popup-view';
-import { applyTheme } from '@/lib/ui/theme';
+import { MascotScopeContext } from '@sulo/ui/mascot/context';
+import { WelcomeBack } from '@/components/WelcomeBack';
+import { applyLook, mascotScope } from '@/lib/ui/theme';
+import { routeHash } from '@sulo/core/dashboard/routes';
 import { bumpUsage } from '@sulo/core/stats/usage';
 import { localParts } from '@sulo/core/reminders/zoned';
 
@@ -70,6 +73,7 @@ export default function App({ startedAt }: { startedAt: number }) {
   const [view, setView] = useState<View | null>(null);
   const [context, setContext] = useState<PopupContext>(NO_CONTEXT);
   const [never, setNever] = useState(false);
+  const [user, setUser] = useState<UserData | null>(null);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [now, setNow] = useState(systemClock.now());
   const [celebrate, setCelebrate] = useState(0);
@@ -97,9 +101,10 @@ export default function App({ startedAt }: { startedAt: number }) {
       if (request.panel === 'updates' && input.now - request.at < 120) setStartPanel('news');
     }
     setPrefs(stored);
-    applyTheme(document.documentElement, stored.theme);
+    applyLook(document.documentElement, stored);
     setNow(input.now);
     setContext(around);
+    setUser(input.accountPending ? null : input.user);
     setNever(input.user?.tasks.length === 0);
     if (isDev) setRequestLog(await readRequestLog(local));
     setView(
@@ -198,6 +203,7 @@ export default function App({ startedAt }: { startedAt: number }) {
 
   return (
     <I18nProvider locale={locale}>
+      <MascotScopeContext.Provider value={mascotScope(prefs.animation)}>
       <PopupView
         view={view}
         now={now}
@@ -233,6 +239,18 @@ export default function App({ startedAt }: { startedAt: number }) {
         onOpenDashboard={(hash) => void browser.tabs.create({ url: browser.runtime.getURL(`/dashboard.html${hash}`) })}
         store={local}
       />
+      {user && view.onboarded && (
+        <WelcomeBack
+          store={local}
+          user={user}
+          view={view}
+          now={now}
+          timeZone={timeZone}
+          onRefresh={() => send({ type: 'sync/request', trigger: 'manual' })}
+          onGo={(act) => void browser.tabs.create({ url: act === 'signIn' ? sikolaUrl('expired') : browser.runtime.getURL(`/dashboard.html${routeHash(act === 'news' ? 'kabar' : 'tugas')}`) })}
+        />
+      )}
+      </MascotScopeContext.Provider>
     </I18nProvider>
   );
 }

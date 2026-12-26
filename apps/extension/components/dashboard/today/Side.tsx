@@ -21,13 +21,14 @@ export interface NeedsProps {
   /** When each source was read, in words ("hari ini", "14 November"); null when unknown. */
   neosiaDate: string | null;
   sipakamaseDate: string | null;
+  onChooseCourses: () => void;
   onConnectNeosia: () => void;
   onLaterNeosia: () => void;
   onConnectSipakamase: () => void;
   onLaterSipakamase: () => void;
 }
 
-export function Needs({ needs, neosiaDate, sipakamaseDate, onConnectNeosia, onLaterNeosia, onConnectSipakamase, onLaterSipakamase }: NeedsProps) {
+export function Needs({ needs, neosiaDate, sipakamaseDate, onChooseCourses, onConnectNeosia, onLaterNeosia, onConnectSipakamase, onLaterSipakamase }: NeedsProps) {
   const { w } = useToday();
   if (needs.length === 0) return null;
   const n = w.needs;
@@ -35,6 +36,8 @@ export function Needs({ needs, neosiaDate, sipakamaseDate, onConnectNeosia, onLa
   const sipakamase = sipakamaseDate ? n.sipakamase(sipakamaseDate) : 'SIPAKAMASE';
   const row = (need: Need): { icon: GlassName; title: string; line: string; to: Target; onLater?: () => void } => {
     switch (need.kind) {
+      case 'newCourses':
+        return { icon: 'material', title: n.newCourses(need.n), line: n.newCoursesWhy, to: { onClick: onChooseCourses } };
       case 'connectNeosia':
         return { icon: 'calendar', title: n.connectNeosia, line: n.connectNeosiaWhy, to: { onClick: onConnectNeosia }, onLater: onLaterNeosia };
       case 'neosiaData':

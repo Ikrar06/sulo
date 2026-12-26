@@ -4,18 +4,21 @@ import { browser } from 'wxt/browser';
 import { createBrowserStore } from '@/src/platform/store';
 import { messagesFor, resolveLocale, type Locale } from '@sulo/core/i18n';
 import { readPrefs } from '@sulo/core/prefs';
-import { PRIVACY_INTRO, PRIVACY_SECTIONS, PRIVACY_TITLE, PRIVACY_UPDATED, type Block } from '@sulo/core/privacy/content';
+import { siteNames } from '@sulo/core/i18n/ext2-names';
+import { PRIVACY_INTRO, PRIVACY_SECTIONS as SECTIONS, PRIVACY_TITLE, PRIVACY_UPDATED, type Block } from '@sulo/core/privacy/content';
 import { PUBLIC_PRIVACY_URL } from '@sulo/core/privacy/render';
 import '@/assets/tailwind.css';
 import { DocLayout } from '@sulo/ui/ui/doc-layout';
 import { installInputModality } from '@/lib/ui/input-modality';
-import { applyTheme } from '@/lib/ui/theme';
+import { applyLook } from '@/lib/ui/theme';
 
 // In-extension privacy policy, rendered from the same source as PRIVACY.md,
 // in the user's language (stored choice, else the browser's).
 
 // Focus rings for keyboard users only (see assets/tailwind.css).
 installInputModality(document, document.documentElement);
+
+const PRIVACY_SECTIONS = siteNames(SECTIONS);
 
 function BlockView({ block, lang }: { block: Block; lang: Locale }) {
   if (block.kind === 'p') return <p>{block.text[lang]}</p>;
@@ -57,7 +60,7 @@ function Privacy({ lang }: { lang: Locale }) {
 const root = document.getElementById('root');
 if (!root) throw new Error('Privacy root element not found');
 void readPrefs(createBrowserStore(browser.storage.local)).then((prefs) => {
-  applyTheme(document.documentElement, prefs.theme);
+  applyLook(document.documentElement, prefs);
   const lang = resolveLocale(prefs.locale, browser.i18n.getUILanguage());
   document.documentElement.lang = lang;
   document.title = PRIVACY_TITLE[lang];

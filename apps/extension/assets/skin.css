@@ -160,7 +160,7 @@
 
 /* ---------- Motion (Tahap 2, audit group b) ---------- */
 /* Response motion 120 to 220 ms, transform and opacity only, never from scale(0).
-   All of it stops under prefers-reduced-motion (tokens.css cuts every duration;
+   All of it stops under prefers-reduced-motion (theme.css cuts every duration;
    the rules below also say so). Extension only: the phone keeps its own motion. */
 
 @keyframes ext-rise-in { from { opacity: 0; transform: translateY(4px); } }

@@ -10,8 +10,8 @@ import { currentUser, readUser, writeUserIfCurrent, type UserData } from '@sulo/
 import type { SyncOutcome } from '@sulo/core/types';
 import { loadDashboardData, type DashboardData } from '@sulo/core/view/dashboard-data';
 import { localParts } from '@sulo/core/reminders/zoned';
-import { applyTheme } from '@/lib/ui/theme';
-import { markOpened } from '@sulo/core/watch/idle';
+import { applyLook } from '@/lib/ui/theme';
+import { noteReturn } from '@sulo/core/view/welcome-back';
 import { bumpUsage } from '@sulo/core/stats/usage';
 
 // The dashboard's data: everything comes from chrome.storage, re-read when
@@ -54,7 +54,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
 
   const reload = useCallback(async () => {
     const next = await load();
-    applyTheme(document.documentElement, next.prefs.theme);
+    applyLook(document.documentElement, next.prefs);
     setData(next);
   }, []);
 
@@ -62,7 +62,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     void reload();
     void bumpUsage(local, localParts(systemClock.now(), timeZone).dateKey, 'dashboardOpens');
     // Opening the dashboard counts as opening Sulo (watch/idle.ts: 7 days without it pause the watch).
-    void markOpened(local, systemClock.now());
+    void noteReturn(local, systemClock.now());
     // Coalesces bursts of storage writes (a sync writes several keys).
     const onChange = (_c: unknown, area: string) => {
       if (area !== 'local') return;

@@ -134,11 +134,14 @@ export function Accounts({ w, data, actions, asked, editing }: AccountsProps) {
         <Row title={w.dueText}>
           {() => <Segments label={w.dueText} options={[['both', w.dueTexts.clock], ['countdown', w.dueTexts.countdown]]} value={prefs.dueFormat === 'countdown' ? 'countdown' : 'both'} onChange={(dueFormat) => void actions.setPrefs({ dueFormat })} />}
         </Row>
+        <Row title={w.motion} hint={w.motionLine}>
+          {() => <Segments label={w.motion} options={[['auto', w.motions.auto], ['lite', w.motions.lite]]} value={prefs.animation === 'lite' ? 'lite' : 'auto'} onChange={(animation) => void actions.setPrefs({ animation })} />}
+        </Row>
       </Part>
 
       <Part title={w.about} id="set-tentangKamu">
         <Row title={w.nickname}>{(label) => <Nickname label={label} value={prefs.nickname} covered={prefs.privacyMode} editing={editing} onSave={(nickname) => void actions.setPrefs({ nickname })} />}</Row>
-        <Row title={w.year}>
+        <Row title={w.year} hint={w.yearLine}>
           {(label) => (
             <Select value={prefs.angkatan === null ? NONE : String(prefs.angkatan)} onValueChange={(v) => void actions.setPrefs({ angkatan: v === NONE ? null : Number(v) })}>
               <SelectTrigger aria-labelledby={label} className="kit-field you-field tabular-nums">

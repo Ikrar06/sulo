@@ -4,6 +4,7 @@ import { ExternalIcon } from '@/components/kit/icons';
 import { dashboardPath } from '@sulo/core/dashboard/routes';
 import { popupWords } from '@sulo/core/i18n/ext2-popup';
 import { setupWords } from '@sulo/core/i18n/ext2-setup';
+import { siteNames } from '@sulo/core/i18n/ext2-names';
 import { sipakamaseWords } from '@sulo/core/i18n/sipakamase';
 import { entryText, type WhatsNewEntry } from '@sulo/core/onboarding/whats-new';
 import { useI18n } from '@sulo/ui/i18n';
@@ -79,7 +80,7 @@ export function WhatsNew({ entries, privacyChanged, onDone }: { entries: readonl
   return (
     <Panel title={w.title}>
       <ul className="setup-news">
-        {entries.map((entry) => {
+        {siteNames(entries).map((entry) => {
           const { title, body } = entryText(entry, locale);
           return (
             <li key={`${entry.noticeVersion}-${entry.id}`}>
@@ -88,7 +89,7 @@ export function WhatsNew({ entries, privacyChanged, onDone }: { entries: readonl
               {entry.action === 'watch' && <WatchCard />}
               {entry.action === 'sipakamase' && (
                 <a className="kit-button" data-size="small" href={dashboardPath('pengaturan', 'sipakamase')} {...newTab}>
-                  {sipakamaseWords(locale).connectCta}
+                  {siteNames(sipakamaseWords(locale).connectCta)}
                   <ExternalIcon width={17} height={17} />
                 </a>
               )}

@@ -318,6 +318,18 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+/* The same by the student's own choice ("Gerakan" in Kamu, lib/ui/theme.ts). Delays go too: what fades in late would stay away. */
+html[data-motion="less"] *,
+html[data-motion="less"] *::before,
+html[data-motion="less"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-property: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-motion="less"] :is(button, a):active { transform: none !important; }
+html[data-motion="less"] .bone { animation: none !important; background: var(--bone); }
 
 /* Checkbox: a short pop and the tick drawing itself when checked (M6).
    The tick path has pathLength=1, so one dash covers it. Still with reduced motion. */

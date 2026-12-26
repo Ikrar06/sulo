@@ -79,7 +79,7 @@ const id: Ext2PopupWords = {
     text: 'Tugas akun sebelumnya disembunyikan sampai kamu memilih.',
     use: 'Pakai akun ini',
     note: 'Data akun sebelumnya di Sulo akan dihapus. Data di SIKOLA tidak tersentuh.',
-    later: 'Nanti, aku masuk dengan akun sebelumnya',
+    later: 'Nanti saja',
     laterTitle: 'Menunggu akun sebelumnya',
     laterText: 'Masuk ke SIKOLA dengan akun itu, lalu klik Perbarui.',
   },

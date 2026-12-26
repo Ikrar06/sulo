@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDownIcon, InfoIcon } from '@/components/kit/icons';
 import type { Ext2GradeWords } from '@sulo/core/i18n/ext2-grades';
 import { neosiaWords } from '@sulo/core/i18n/neosia';
+import { siteNames } from '@sulo/core/i18n/ext2-names';
 import { sipakamaseWords } from '@sulo/core/i18n/sipakamase';
 import { MKPK_INFO_URL } from '@sulo/core/links';
 import { estimateLoad } from '@sulo/core/mkpk/load';
@@ -36,7 +37,7 @@ export function Mkpk({ data, actions, route, w }: Pick<PageProps, 'data' | 'acti
   if (!there) return null;
 
   const m = neosiaWords(locale).mkpk;
-  const sw = sipakamaseWords(locale);
+  const sw = siteNames(sipakamaseWords(locale));
   const text = (sks: number) => sksText(sks, locale);
   const summary = summarizeSipakamase(data.sipakamase.data, data.sipakamase.connection);
   // Credits not converted (d) are a line above already; the list holds what has a name.

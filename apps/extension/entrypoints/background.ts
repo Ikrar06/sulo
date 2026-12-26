@@ -66,7 +66,8 @@ import { NEOSIA_HOME, NEOSIA_KHS, NEOSIA_KRS } from '@sulo/core/links';
 import { recordGrades } from '@sulo/core/neosia/grades';
 import { buildPopupView } from '@sulo/core/view/popup-view';
 import { EXTENSION_WATCH_KEY, readExtensionWatch, setExtensionWatch, watchInForce } from '@sulo/core/watch/extension';
-import { IDLE_PAUSE_KEY, markOpened, pauseIfIdle, readIdlePause } from '@sulo/core/watch/idle';
+import { IDLE_PAUSE_KEY, pauseIfIdle, readIdlePause } from '@sulo/core/watch/idle';
+import { noteReturn } from '@sulo/core/view/welcome-back';
 import { watchWords } from '@sulo/core/i18n/watch';
 
 const SESSKEY_KEY = 'sesskey';
@@ -546,7 +547,7 @@ export default defineBackground(() => {
       // With "Pantau tugas baru" on, opening the popup also checks once (runSync skips it
       // when the last check is younger than 2 minutes); the popup shows stored data at once.
       case 'popup/opened':
-        return markOpened(local, clock.now())
+        return noteReturn(local, clock.now())
           .then(countOpen)
           .then(() => bumpUsage(local, today(), 'popupOpens'))
           .then(async () => {

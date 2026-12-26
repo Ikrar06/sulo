@@ -102,6 +102,8 @@ export function studyTiles({ today, calendar, season, neosia, sksTarget, krsWind
 // ---------- To take care of ----------
 
 export type Need =
+  /** On SIKOLA since the courses were chosen. */
+  | { kind: 'newCourses'; n: number }
   | { kind: 'connectNeosia' }
   | { kind: 'neosiaData'; done: number; total: number }
   | { kind: 'payment' }
@@ -112,6 +114,7 @@ export type Need =
   | { kind: 'connectSipakamase' };
 
 export interface NeedsInput {
+  newCourses: number;
   inviteNeosia: boolean;
   neosiaData: { done: number; total: number; complete: boolean } | null;
   /** False answers only; null (unknown) is not something to do. */
@@ -129,6 +132,7 @@ export const NEEDS_MAX = 3;
 
 export function needsList(i: NeedsInput): Need[] {
   const out: Need[] = [];
+  if (i.newCourses > 0) out.push({ kind: 'newCourses', n: i.newCourses });
   if (i.inviteNeosia) out.push({ kind: 'connectNeosia' });
   if (i.neosiaData && !i.neosiaData.complete) out.push({ kind: 'neosiaData', done: i.neosiaData.done, total: i.neosiaData.total });
   if (i.krsNear && i.paid === false) out.push({ kind: 'payment' });

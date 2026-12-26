@@ -3,6 +3,7 @@
 // data already stored: opening the page requests nothing.
 
 import { useMemo } from 'react';
+import { browser } from 'wxt/browser';
 import { currentWeek } from '@sulo/core/calendar/current-week';
 import { loadMap } from '@sulo/core/dashboard/load-map';
 import { groupOverview, withNext } from '@sulo/core/dashboard/overview';
@@ -112,6 +113,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
   if (season === 'krs') told.add('payment').add('survey');
   if (card?.kind === 'survey') told.add('survey');
   const needs = needsList({
+    newCourses: data.view.reviewSuggestedCount,
     inviteNeosia: showInvite({ moduleOn: neosiaOn, ...data.neosia.invite, now, today, krsWindows: calendarKrs }),
     neosiaData: neosiaOn ? progress : null,
     paid: facts?.paid ?? null,
@@ -167,6 +169,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
             needs={needs}
             neosiaDate={neosiaDate}
             sipakamaseDate={readOn(sipakamase.readAt)}
+            onChooseCourses={() => actions.openTab(browser.runtime.getURL('/onboarding.html#courses'))}
             onConnectNeosia={neosiaConnect.start}
             onLaterNeosia={() => void dismissInvite(local, now, today)}
             onConnectSipakamase={sipakamaseConnect.start}

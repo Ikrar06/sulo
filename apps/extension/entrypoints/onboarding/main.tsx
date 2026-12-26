@@ -38,7 +38,8 @@ import { setupWords, type FailedReason } from '@sulo/core/i18n/ext2-setup';
 import type { CourseId, CourseRecord, SyncOutcome } from '@sulo/core/types';
 import '@/assets/tailwind.css';
 import { installInputModality } from '@/lib/ui/input-modality';
-import { applyTheme } from '@/lib/ui/theme';
+import { MascotScopeContext } from '@sulo/ui/mascot/context';
+import { applyLook, applyTheme, mascotScope } from '@/lib/ui/theme';
 import { useDark } from '@/lib/ui/use-dark';
 
 // The setup page in a full tab: one flow, four modes (lib/account/state.ts):
@@ -502,14 +503,16 @@ function Page({ prefs, first }: { prefs: Prefs; first: Locale }) {
   }, [locale]);
   return (
     <I18nProvider locale={locale}>
-      <App start={prefs} onLocale={setLocale} />
+      <MascotScopeContext.Provider value={mascotScope(prefs.animation)}>
+        <App start={prefs} onLocale={setLocale} />
+      </MascotScopeContext.Provider>
     </I18nProvider>
   );
 }
 
 // The language is resolved before the first render: stored choice, else the browser's.
 void readPrefs(local).then((prefs) => {
-  applyTheme(document.documentElement, prefs.theme);
+  applyLook(document.documentElement, prefs);
   ReactDOM.createRoot(root).render(
     <React.StrictMode>
       <Page prefs={prefs} first={resolveLocale(prefs.locale, browser.i18n.getUILanguage())} />

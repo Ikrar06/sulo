@@ -163,11 +163,14 @@ describe('study cards', () => {
 
 describe('to take care of', () => {
   const sipakamase: Pick<SipakamaseSummary, 'connected' | 'state' | 'unconvertedActivities' | 'notInNeosia'> = { connected: true, state: 'live', unconvertedActivities: 2, notInNeosia: [] };
-  const base: NeedsInput = { inviteNeosia: false, neosiaData: { done: 2, total: 2, complete: true }, paid: null, surveyFilled: false, krsNear: false, told: new Set(), sipakamase, inviteSipakamase: false };
+  const base: NeedsInput = { newCourses: 0, inviteNeosia: false, neosiaData: { done: 2, total: 2, complete: true }, paid: null, surveyFilled: false, krsNear: false, told: new Set(), sipakamase, inviteSipakamase: false };
   it('lists what is known to be open, not what is unknown', () => {
     expect(needsList(base).map((n) => n.kind)).toEqual(['survey', 'conversions']);
     expect(needsList({ ...base, surveyFilled: null, paid: false, sipakamase: { ...sipakamase, connected: false } })).toEqual([]);
     expect(needsList({ ...base, krsNear: true, paid: false }).map((n) => n.kind)).toContain('payment');
+  });
+  it('puts new courses first: their tasks are not followed yet', () => {
+    expect(needsList({ ...base, newCourses: 2 })[0]).toEqual({ kind: 'newCourses', n: 2 });
   });
   it('does not say twice what the card says, and stays short', () => {
     expect(needsList({ ...base, told: new Set(['survey'] as const) }).map((n) => n.kind)).toEqual(['conversions']);

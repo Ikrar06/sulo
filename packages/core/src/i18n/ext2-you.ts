@@ -30,9 +30,13 @@ export interface Ext2YouWords {
   auto: string;
   dueText: string;
   dueTexts: { clock: string; countdown: string };
+  motion: string;
+  motionLine: string;
+  motions: { auto: string; lite: string };
   about: string;
   nickname: string;
   year: string;
+  yearLine: string;
   noYear: string;
 
   window: {
@@ -170,9 +174,13 @@ const id: Ext2YouWords = {
   auto: 'Otomatis',
   dueText: 'Tulisan tenggat',
   dueTexts: { clock: 'Hari dan jam', countdown: 'Hitung mundur' },
+  motion: 'Gerakan',
+  motionLine: 'Ringan lebih tenang dan hemat daya.',
+  motions: { auto: 'Ikuti perangkat', lite: 'Ringan' },
   about: 'Tentang kamu',
   nickname: 'Nama panggilan',
   year: 'Angkatan',
+  yearLine: 'Angkatan menentukan aturan MKPK-mu.',
   noYear: 'Belum diisi',
 
   window: {
@@ -375,9 +383,13 @@ const en: Ext2YouWords = {
   auto: 'Automatic',
   dueText: 'Deadlines',
   dueTexts: { clock: 'Day and time', countdown: 'Countdown' },
+  motion: 'Motion',
+  motionLine: 'Reduced is calmer and saves power.',
+  motions: { auto: 'Match device', lite: 'Reduced' },
   about: 'About you',
   nickname: 'Nickname',
   year: 'Intake year',
+  yearLine: 'It decides which MKPK rules apply to you.',
   noYear: 'Not set',
 
   window: {

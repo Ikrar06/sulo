@@ -64,7 +64,7 @@ function activityOf(url: string | null): number | null {
   return id ? Number(id) : null;
 }
 
-function taskOf(change: Change, tasks: readonly TaskItem[]): TaskItem | null {
+export function taskOf(change: Change, tasks: readonly TaskItem[]): TaskItem | null {
   const cmId = 'notification' in change ? activityOf(change.notification.contexturl) : 'cmId' in change ? change.cmId : null;
   const eventId = 'eventId' in change ? change.eventId : null;
   return tasks.find((t) => t.task.eventId === eventId) ?? (cmId === null ? undefined : tasks.find((t) => t.task.cmId === cmId)) ?? null;

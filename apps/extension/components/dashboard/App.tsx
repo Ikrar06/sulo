@@ -9,7 +9,7 @@ import { NeosiaArrivals } from './NeosiaArrivals';
 import { ext2Words, messagesFor, resolveLocale } from '@sulo/core/i18n';
 import { dashFor } from '@sulo/core/i18n/dashboard';
 import { youWords } from '@sulo/core/i18n/ext2-you';
-import { DashboardProvider, timeZone, useDashboard } from './data';
+import { DashboardProvider, local, timeZone, useDashboard } from './data';
 import { TroubleLine } from '@/components/kit/TroubleLine';
 import { DashboardShell } from './Shell';
 import { sikolaUrl } from '@sulo/core/links';
@@ -19,8 +19,11 @@ import { profile } from '@sulo/core/neosia/view';
 import { menuEntryOf } from '@sulo/core/dashboard/ext-menu';
 import { youOf } from '@sulo/core/view/you';
 import { refreshFeedback } from '@sulo/core/view/refresh-feedback';
+import { WelcomeBack } from '@/components/WelcomeBack';
 import { MismatchCard } from './MismatchCard';
 import type { PageProps } from './types';
+import { MascotScopeContext } from '@sulo/ui/mascot/context';
+import { mascotScope } from '@/lib/ui/theme';
 
 // Each page is its own chunk, loaded when first opened. Courses and attendance are one page under both
 // hashes; so are the calendar and the timetable, and settings, help and about.
@@ -120,6 +123,7 @@ function Router() {
 
   return (
     <I18nProvider locale={locale}>
+      <MascotScopeContext.Provider value={mascotScope(data.prefs.animation)}>
       <PrivacyProvider value={data.prefs.privacyMode}>
       <ToastProvider viewportClassName="bottom-6 db-toasts">
       {data.neosia.module.enabled && <NeosiaArrivals snapshots={data.neosia.snapshots} page={page} />}
@@ -175,8 +179,23 @@ function Router() {
           </>
         )}
       </DashboardShell>
+      {connected && data.user && !data.pending && (
+        <WelcomeBack
+          store={local}
+          user={data.user}
+          view={data.view}
+          now={data.now}
+          timeZone={timeZone}
+          onRefresh={() => actions.sync()}
+          onGo={(act) => {
+            if (act === 'signIn') actions.openTab(sikolaUrl('expired'));
+            else location.hash = routeHash(act === 'news' ? 'kabar' : 'tugas');
+          }}
+        />
+      )}
       </ToastProvider>
       </PrivacyProvider>
+      </MascotScopeContext.Provider>
     </I18nProvider>
   );
 }

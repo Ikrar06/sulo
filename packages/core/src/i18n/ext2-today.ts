@@ -124,6 +124,8 @@ export interface Ext2TodayWords {
     neosia: (date: string) => string;
     sipakamase: (date: string) => string;
     today: string;
+    newCourses: (n: number) => string;
+    newCoursesWhy: string;
     connectNeosia: string;
     connectNeosiaWhy: string;
     data: string;
@@ -176,7 +178,7 @@ const id: Ext2TodayWords = {
     break: 'Libur semester',
     breakTitle: 'Selamat libur',
     breakUntil: (date) => `Libur sampai ${date}`,
-    breakFrom: (date) => `Mulai ${date}`,
+    breakFrom: (date) => `Sejak ${date}`,
     due: 'Tenggat terdekat',
     over: 'Kelas hari ini selesai',
     rest: 'Selamat istirahat',
@@ -272,6 +274,8 @@ const id: Ext2TodayWords = {
     neosia: (date) => `NEOSIA, data ${date}`,
     sipakamase: (date) => `SIPAKAMASE, data ${date}`,
     today: 'hari ini',
+    newCourses: (n) => `${inWords(ID_NUMBERS, n)} mata kuliah baru`,
+    newCoursesWhy: 'Pilih yang mau dipantau',
     connectNeosia: 'Hubungkan NEOSIA',
     connectNeosiaWhy: 'Jadwal, nilai, dan KRS tampil di sini',
     data: 'Lengkapi data NEOSIA',
@@ -408,6 +412,8 @@ const en: Ext2TodayWords = {
     neosia: (date) => `NEOSIA, data from ${date}`,
     sipakamase: (date) => `SIPAKAMASE, data from ${date}`,
     today: 'today',
+    newCourses: (n) => `${inWords(EN_NUMBERS, n)} new course${n === 1 ? '' : 's'}`,
+    newCoursesWhy: 'Choose the ones to follow',
     connectNeosia: 'Connect NEOSIA',
     connectNeosiaWhy: 'See your schedule, grades and KRS here',
     data: 'Complete your NEOSIA data',
