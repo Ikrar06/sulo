@@ -22,7 +22,8 @@ import {
 } from '@/components/kit/icons';
 import { Logo } from '@/components/kit/Logo';
 import { HeaderSlotsContext, type HeaderSlots } from './header-tools';
-import { Sky, useDark } from './Sky';
+import { useDark } from '@/lib/ui/use-dark';
+import { Sky } from './Sky';
 import { firstPageOf, menuEntryOf, visibleMenu, type MenuEntry } from '@sulo/core/dashboard/ext-menu';
 import { routeHash, type Page } from '@sulo/core/dashboard/routes';
 import { isDarkSky, skyMood } from '@sulo/core/dashboard/sky-mood';

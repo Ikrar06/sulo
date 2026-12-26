@@ -7,7 +7,8 @@ import { createBrowserStore } from '@/src/platform/store';
 import { systemClock } from '@sulo/core/clock';
 import { formatCopyList, type CopyScope } from '@sulo/core/format/copy-list';
 import { taskCalendarUrl } from '@sulo/core/format/gcal';
-import { messagesFor, resolveLocale, type Locale } from '@sulo/core/i18n';
+import { messagesFor, resolveLocale } from '@sulo/core/i18n';
+import { popupWords } from '@sulo/core/i18n/ext2-popup';
 import type { Message } from '@/lib/messages';
 import { DAILY_BUDGET, DAILY_CALL_BUDGET } from '@sulo/core/moodle/limits';
 import { refreshFeedback } from '@sulo/core/view/refresh-feedback';
@@ -15,13 +16,12 @@ import { undoDone } from '@sulo/core/tasks/done-undo';
 import type { SyncOutcome } from '@sulo/core/types';
 import { readRequestLog } from '@sulo/core/net/request-log';
 import type { RequestLogEntry } from '@sulo/core/net/scheduler';
-import { DEFAULT_PREFS, readPrefs, writePrefs, type DueFormat, type Prefs } from '@sulo/core/prefs';
+import { DEFAULT_PREFS, readPrefs, type Prefs } from '@sulo/core/prefs';
 import { currentUser, readUser, writeUser } from '@sulo/core/storage';
-import type { ReminderSettings } from '@sulo/core/reminders/settings';
-import { markAllSeen } from '@sulo/core/radar/log';
-import type { UpdateSettings } from '@sulo/core/radar/settings';
 import { setDone, setSnooze } from '@sulo/core/tasks/local-state';
 import { loadPopupInput } from '@sulo/core/view/load';
+import { withSeen } from '@sulo/core/view/news-page';
+import { loadPopupContext, NO_CONTEXT, type PopupContext } from '@sulo/core/view/popup-load';
 import { buildPopupView, type PopupView as View, type TaskRow } from '@sulo/core/view/popup-view';
 import { applyTheme } from '@/lib/ui/theme';
 import { bumpUsage } from '@sulo/core/stats/usage';
@@ -68,12 +68,14 @@ const probeSession = (m: ReturnType<typeof messagesFor>): (() => Promise<string>
 
 export default function App({ startedAt }: { startedAt: number }) {
   const [view, setView] = useState<View | null>(null);
+  const [context, setContext] = useState<PopupContext>(NO_CONTEXT);
+  const [never, setNever] = useState(false);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [now, setNow] = useState(systemClock.now());
   const [celebrate, setCelebrate] = useState(0);
   const [note, setNote] = useState<string | null>(null);
   const [openMs, setOpenMs] = useState<number | null>(null);
-  const [startPanel, setStartPanel] = useState<'updates' | undefined>(undefined);
+  const [startPanel, setStartPanel] = useState<'news' | undefined>(undefined);
   const [requestLog, setRequestLog] = useState<RequestLogEntry[]>([]);
   const measured = useRef(false);
 
@@ -86,15 +88,19 @@ export default function App({ startedAt }: { startedAt: number }) {
       readPrefs(local),
       browser.notifications.getPermissionLevel().catch(() => 'granted' as const),
     ]);
-    // A click on an update summary asks the popup to open on "Kabar terbaru" (once, within 2 minutes).
+    // Nothing of an account that is set aside is read.
+    const around = await loadPopupContext(local, input.accountPending ? null : input.user, stored.privacyMode, input.now, timeZone);
+    // A click on an update summary asks the popup to open on its news (once, within 2 minutes).
     const request = await local.get<{ panel: string; at: number }>(POPUP_PANEL_KEY);
     if (request) {
       await local.remove(POPUP_PANEL_KEY);
-      if (request.panel === 'updates' && input.now - request.at < 120) setStartPanel('updates');
+      if (request.panel === 'updates' && input.now - request.at < 120) setStartPanel('news');
     }
     setPrefs(stored);
     applyTheme(document.documentElement, stored.theme);
     setNow(input.now);
+    setContext(around);
+    setNever(input.user?.tasks.length === 0);
     if (isDev) setRequestLog(await readRequestLog(local));
     setView(
       buildPopupView({
@@ -159,13 +165,13 @@ export default function App({ startedAt }: { startedAt: number }) {
 
   const onCopy = async (scope: CopyScope) => {
     await navigator.clipboard.writeText(formatCopyList(view.copyItems, scope, now, timeZone, m));
-    flash(m.popup.copy.copied(m.popup.copy[scope]));
+    flash(popupWords(locale).copied[scope]);
   };
 
-  const onMarkAllSeen = async () => {
+  const onSeen = async (ids: string[], seen: boolean) => {
     const userId = await currentUser(local);
     if (userId === null) return;
-    await writeUser(local, userId, 'changes', markAllSeen(await readUser(local, userId, 'changes')));
+    await writeUser(local, userId, 'changes', withSeen(await readUser(local, userId, 'changes'), new Set(ids), seen));
   };
 
   const onSnooze = async (eventId: number, until: number | null) => {
@@ -187,7 +193,7 @@ export default function App({ startedAt }: { startedAt: number }) {
     const outcome = (await local.get<{ lastOutcome?: { status: string; where?: string; code?: string } }>('global:syncStatus'))?.lastOutcome;
     const info = `Sulo ${browser.runtime.getManifest().version}: ${outcome?.status ?? '-'} ${outcome?.where ?? outcome?.code ?? ''} (${new Date().toISOString().slice(0, 16)})`;
     await navigator.clipboard.writeText(info.trim());
-    setNote(m.banner.reportCopied);
+    flash(m.banner.reportCopied);
   };
 
   return (
@@ -198,16 +204,17 @@ export default function App({ startedAt }: { startedAt: number }) {
         timeZone={timeZone}
         dueFormat={prefs.dueFormat}
         reminders={prefs.reminders}
-        updatesSettings={prefs.updates}
+        theme={prefs.theme}
+        context={context}
+        never={never}
         initialPanel={startPanel}
         celebrate={celebrate}
         note={note}
         dev={isDev ? { openMs, budgetLimit: DAILY_BUDGET, callLimit: DAILY_CALL_BUDGET, requestLog, onProbeSession: probeSession(m) } : null}
         onDone={(e) => void onDone(e)}
         onUndo={(e) => void onUndo(e)}
-        // A task the student added has no SIKOLA page: it opens on the dashboard's Tugas page instead.
-        onNoteOpened={(entryId) => void send({ type: 'note/opened', entryId })}
-        onOpenTask={(url) => void browser.tabs.create({ url: url || browser.runtime.getURL('/dashboard.html#tugas') })}
+        onNewsOpened={(entryId) => void send({ type: 'note/opened', entryId })}
+        onOpenUrl={(url) => void browser.tabs.create({ url })}
         onAddToCalendar={onAddToCalendar}
         onRefresh={async () => {
           const outcome = (await send({ type: 'sync/request', trigger: 'manual' })) as SyncOutcome | null;
@@ -219,19 +226,12 @@ export default function App({ startedAt }: { startedAt: number }) {
         onOpenSikola={() => void browser.tabs.create({ url: sikolaUrl('expired') })}
         onReport={() => void onReport()}
         onOpenPrivacy={() => void browser.tabs.create({ url: browser.runtime.getURL('/privacy.html') })}
-        onSetDueFormat={(dueFormat: DueFormat) => void writePrefs(local, { dueFormat })}
-        onSetLocale={(next: Locale) => void writePrefs(local, { locale: next })}
         onSnooze={(eventId, until) => void onSnooze(eventId, until)}
-        onSetReminders={(reminders: ReminderSettings) => void writePrefs(local, { reminders })}
-        onSetUpdates={(updates: UpdateSettings) => void writePrefs(local, { updates })}
-        onMarkAllSeen={() => void onMarkAllSeen()}
+        onSeen={(ids, seen) => void onSeen(ids, seen)}
         onUseNewAccount={() => void send({ type: 'account/useNew' }).then(() => window.close())}
         onDeferAccount={() => void send({ type: 'account/defer' })}
         onOpenDashboard={(hash) => void browser.tabs.create({ url: browser.runtime.getURL(`/dashboard.html${hash}`) })}
         store={local}
-        onTestNotification={async () => {
-          await send({ type: 'notify/test' });
-        }}
       />
     </I18nProvider>
   );

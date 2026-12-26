@@ -11,7 +11,7 @@ import { readRemoteConfig } from '@sulo/core/remote/remote-config';
 import { isOwnTask } from '@sulo/core/tasks/own';
 import { isSubmittableModule } from '@sulo/core/write/submit-current';
 import { local, timeZone, type DashboardActions, type DashboardData } from '../data';
-import { useDark } from '../Sky';
+import { useDark } from '@/lib/ui/use-dark';
 import { sikolaGate, type HandInGate, type NamedFile } from './gate';
 import { HandInWindow, type Sent } from './HandInWindow';
 

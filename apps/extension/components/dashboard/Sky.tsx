@@ -3,9 +3,8 @@
 // higher, just above the sheet of every other page. Pictures only: nothing here moves, except the
 // 0.6 s fade when the hour changes the mood.
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SkyMood } from '@sulo/core/dashboard/sky-mood';
-import type { Theme } from '@sulo/core/prefs';
 import pageAfternoon from '@/assets/sky/page-afternoon.webp';
 import pageAfternoonDark from '@/assets/sky/page-afternoon-dark.webp';
 import pageMorning from '@/assets/sky/page-morning.webp';
@@ -43,19 +42,6 @@ const PICTURES: Record<SkyShape, Record<SkyMood, string>> = {
     'afternoon-dark': pageAfternoonDark,
   },
 };
-
-const LIGHT = '(prefers-color-scheme: light)';
-const watchSystem = (onChange: () => void) => {
-  const query = window.matchMedia(LIGHT);
-  query.addEventListener('change', onChange);
-  return () => query.removeEventListener('change', onChange);
-};
-
-/** Dark or light as the page shows it: the setting, or the system's own (dark unless it asks for light, as the tokens do). */
-export function useDark(theme: Theme): boolean {
-  const systemLight = useSyncExternalStore(watchSystem, () => window.matchMedia(LIGHT).matches);
-  return theme === 'system' ? !systemLight : theme === 'dark';
-}
 
 const FADE_MS = 600;
 

@@ -8,7 +8,7 @@ import type { UnixSeconds } from '@sulo/core/types';
 import type { Banner } from '@sulo/core/view/popup-view';
 import { ClockIcon } from './icons';
 
-const ICON: Record<Exclude<Banner['kind'], 'syncing'>, typeof AlertIcon> = {
+export const TROUBLE_ICON: Record<Exclude<Banner['kind'], 'syncing'>, typeof AlertIcon> = {
   disabled_remotely: PauseIcon,
   session_expired: KeyIcon,
   offline: OfflineIcon,
@@ -24,7 +24,7 @@ export function TroubleLine({ banner, lastSyncAt, now, timeZone, onAct }: { bann
   const { m, locale } = useI18n();
   const trouble = troubleOf(banner, lastSyncAt, now, timeZone, locale, m);
   if (trouble === null || banner.kind === 'syncing') return null;
-  const Icon = ICON[banner.kind];
+  const Icon = TROUBLE_ICON[banner.kind];
   return (
     <div role="status" className="mb-6 flex min-h-9 items-center gap-3">
       <Icon className="size-5 shrink-0 text-muted-foreground" />

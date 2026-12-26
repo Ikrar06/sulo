@@ -1,44 +1,57 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import './list-fade.css';
-import { useI18n } from '@sulo/ui/i18n';
-import { ChevronRightIcon, RefreshIcon } from '@sulo/ui/icons';
-import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
-import { Button } from '@sulo/ui/ui/button';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@sulo/ui/ui/tooltip';
-import type { CopyScope } from '@sulo/core/format/copy-list';
-import { formatAgo, formatClock } from '@sulo/core/format/time';
-import type { ReminderSettings } from '@sulo/core/reminders/settings';
-import { addDays, localParts, zonedToUnix } from '@sulo/core/reminders/zoned';
-import type { Locale } from '@sulo/core/i18n';
-import type { DueFormat } from '@sulo/core/prefs';
-import { useQuietRefresh } from '@/components/quiet-refresh';
-import { Logo } from '@/components/kit/Logo';
-import { COLLAPSE_MS, UNDO_MS } from '@sulo/core/tasks/done-undo';
-import { GROUP_ORDER } from '@sulo/core/tasks/group';
-import type { RequestLogEntry } from '@sulo/core/net/scheduler';
-import type { UnixSeconds } from '@sulo/core/types';
-import type { MascotState, PopupView as View, TaskRow } from '@sulo/core/view/popup-view';
+// The popup, 2.0.0: what matters now on the sky, and the tasks on a sheet below it. Where there is
+// nothing to list, one message takes the whole sky. Which of these shows is decided in core
+// (view/popup-view.ts, view/popup-page.ts); opening the popup requests nothing.
+
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useCountdownTicker } from '@/components/countdown-ticker';
-import { formatDateKey, type Countdown } from '@sulo/core/calendar/countdown';
-import { CopyMenu, SettingsMenu, type SnoozeOption } from './Menus';
-// Rarely opened panels load on demand, so opening the popup stays light.
-const RemindersPanel = lazy(() => import('@sulo/ui/reminders/RemindersPanel').then((mod) => ({ default: mod.RemindersPanel })));
-const UpdatesPanel = lazy(() => import('@sulo/ui/updates/UpdatesPanel').then((mod) => ({ default: mod.UpdatesPanel })));
-import type { UpdateSettings } from '@sulo/core/radar/settings';
-import { StatusLine } from '@sulo/ui/status-line';
-import { MismatchScreen } from './AccountScreens';
-import { FeedbackAskDialog } from '../FeedbackAskDialog';
-import type { KeyValueStore } from '@sulo/core/types';
+import { FeedbackAskDialog } from '@/components/FeedbackAskDialog';
+import { Bone } from '@/components/kit/Bone';
+import { GlassIcon } from '@/components/kit/GlassIcon';
+import { BellIcon, CalendarIcon, ChevronLeftIcon, ExternalIcon, MoreIcon, RefreshIcon } from '@/components/kit/icons';
+import { Logo } from '@/components/kit/Logo';
+import { MiddleText } from '@/components/kit/MiddleText';
+import { useArrived } from '@/components/kit/motion';
+import { TROUBLE_ICON } from '@/components/kit/TroubleLine';
+import { useQuietRefresh } from '@/components/quiet-refresh';
 import { useFlip } from '@/lib/ui/flip';
-import { Group, type DoneLinger } from './TaskRows';
+import { useDark } from '@/lib/ui/use-dark';
+import { formatDateKey, type Countdown } from '@sulo/core/calendar/countdown';
+import { isDarkSky, skyMood } from '@sulo/core/dashboard/sky-mood';
+import { routeHash } from '@sulo/core/dashboard/routes';
+import type { CopyScope } from '@sulo/core/format/copy-list';
+import { formatAgo } from '@sulo/core/format/time';
+import { popupWords } from '@sulo/core/i18n/ext2-popup';
+import { todayWords } from '@sulo/core/i18n/ext2-today';
+import { troubleOf, type TroubleAct } from '@sulo/core/i18n/ext2-trouble';
+import { SIKOLA_ORIGIN } from '@sulo/core/moodle/limits';
+import type { RequestLogEntry } from '@sulo/core/net/scheduler';
+import type { DueFormat, Theme } from '@sulo/core/prefs';
+import { ATTENDANCE_PATH } from '@sulo/core/presensi/urls';
+import type { UpdateSettings } from '@sulo/core/radar/settings';
+import type { ReminderSettings } from '@sulo/core/reminders/settings';
+import { COLLAPSE_MS, UNDO_MS } from '@sulo/core/tasks/done-undo';
+import type { KeyValueStore, UnixSeconds } from '@sulo/core/types';
+import { NO_CONTEXT, type PopupContext } from '@sulo/core/view/popup-load';
+import { attendanceOf, nextClassCard, popupGroups, popupHero, popupShape, type PopupHero } from '@sulo/core/view/popup-page';
+import type { PopupView as View, TaskRow } from '@sulo/core/view/popup-view';
+import { todayLead } from '@sulo/core/view/today-lead';
+import { goodMomentToAsk } from '@sulo/core/view/you-page';
+import { useI18n } from '@sulo/ui/i18n';
+import type { Mood } from '@sulo/ui/mascot/moods';
+import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
+import { HeadMenu } from './Menus';
+import { MarkRead, PopupNews } from './News';
+import { POPUP_SKY } from './sky';
+import { TaskList } from './Tasks';
+import '@/components/kit/kit.css';
+import './popup.css';
 
 export interface PopupActions {
   onDone: (eventId: number) => void;
   /** Urungkan on a row just marked done. */
   onUndo: (eventId: number) => void;
-  onOpenTask: (url: string) => void;
-  /** A news entry was opened (its SIKOLA notification is then marked read there). */
-  onNoteOpened?: (entryId: string) => void;
+  /** A page of SIKOLA, in a new tab. */
+  onOpenUrl: (url: string) => void;
   onAddToCalendar: (row: TaskRow) => void;
   /** Resolves true when the click sent nothing and the data is recent ("Sudah terbaru"). */
   onRefresh: () => Promise<boolean>;
@@ -47,26 +60,23 @@ export interface PopupActions {
   onOpenSikola: () => void;
   onReport: () => void;
   onOpenPrivacy: () => void;
-  onSetDueFormat: (format: DueFormat) => void;
-  onSetLocale: (locale: Locale) => void;
   onSnooze: (eventId: number, until: UnixSeconds | null) => void;
-  onSetReminders: (settings: ReminderSettings) => void;
-  onTestNotification: () => Promise<void>;
-  onSetUpdates: (settings: UpdateSettings) => void;
-  onMarkAllSeen: () => void;
+  /** News marked read, or unread again. */
+  onSeen: (ids: string[], seen: boolean) => void;
+  /** A piece of news was opened (its SIKOLA notification is then marked read there). */
+  onNewsOpened: (entryId: string) => void;
   /** Another account: "Pakai akun ini" and "Nanti". */
   onUseNewAccount: () => void;
   onDeferAccount: () => void;
-  /** "Hapus semua data", after the confirmation dialog. */
-  /** Opens the dashboard at a page hash, e.g. "#kalender" ('' = Ringkasan). */
+  /** Opens the dashboard at a page's hash, e.g. "#kalender" ('' = Hari ini). */
   onOpenDashboard: (hash: string) => void;
 }
 
-/** Inert actions for the onboarding example card and the dev preview. */
+/** Inert actions, for a popup that is only a picture (the landing page, the dev preview). */
 export const NO_ACTIONS: PopupActions = {
   onDone: () => {},
   onUndo: () => {},
-  onOpenTask: () => {},
+  onOpenUrl: () => {},
   onAddToCalendar: () => {},
   onRefresh: async () => false,
   onCopy: () => {},
@@ -74,13 +84,9 @@ export const NO_ACTIONS: PopupActions = {
   onOpenSikola: () => {},
   onReport: () => {},
   onOpenPrivacy: () => {},
-  onSetDueFormat: () => {},
-  onSetLocale: () => {},
   onSnooze: () => {},
-  onSetReminders: () => {},
-  onTestNotification: async () => {},
-  onSetUpdates: () => {},
-  onMarkAllSeen: () => {},
+  onSeen: () => {},
+  onNewsOpened: () => {},
   onUseNewAccount: () => {},
   onDeferAccount: () => {},
   onOpenDashboard: () => {},
@@ -92,50 +98,430 @@ export interface PopupViewProps extends PopupActions {
   timeZone: string;
   dueFormat: DueFormat;
   reminders: ReminderSettings;
-  /** Open the reminder settings panel on first render (dev preview). */
-  updatesSettings: UpdateSettings;
-  initialPanel?: 'reminders' | 'updates';
+  /** The setting; only the sky needs it, everything else follows the page. */
+  theme?: Theme;
+  /** Classes and the academic calendar; left out, the sky shows the nearest deadline. */
+  context?: PopupContext;
+  /** Not one task this semester. */
+  never?: boolean;
+  initialPanel?: 'news';
   /** Increment to play the celebrate sequence (last task marked done). */
   celebrate?: number;
+  /** A short answer to what was just done ("Semua tugas disalin"). */
   note?: string | null;
   /** Static mascot (also automatic under prefers-reduced-motion). */
   mascotStill?: boolean;
-  /** Dev and tester builds: request counters and the request log. */
+  /** Development builds: request counters and the request log. */
   dev?: {
     openMs: number | null;
     budgetLimit: number;
     callLimit: number;
     requestLog: readonly RequestLogEntry[];
-    /** Development builds only: one session-time call, to verify nosessionupdate. */
+    /** One session-time call, to verify nosessionupdate. */
     onProbeSession?: () => Promise<string>;
   } | null;
-  /**
-   * Example card in onboarding: no header mascot (a larger one perches on the
-   * card) and no footer (the page already shows the disclaimer once).
-   */
-  sample?: boolean;
   /** For the ask for feedback (feedback/ask.ts); left out, the ask is not shown. */
   store?: KeyValueStore;
+  /** Unused since 2.0.0 (the settings are on the dashboard); the landing page still passes it. */
+  updatesSettings?: UpdateSettings;
 }
 
 /** Development builds only (lazy, so production and tester bundles never contain it). */
 const DevPanel = import.meta.env.MODE === 'development' ? lazy(() => import('./DevPanel')) : null;
 
-function IconButton({ label, onClick, disabled, children }: { label: string; onClick: () => void; disabled?: boolean; children: ReactNode }) {
+export function PopupView(props: PopupViewProps) {
+  const { view, now, timeZone, context = NO_CONTEXT, never = false, celebrate = 0 } = props;
+  const { m, locale } = useI18n();
+  const p = popupWords(locale);
+  const listRef = useRef<HTMLDivElement>(null);
+  const [panel, setPanel] = useState<'tasks' | 'news'>(props.initialPanel ?? 'tasks');
+  const { lingering, rows, markDone, undo } = useLingering(view, props);
+
+  const mood = skyMood(now, timeZone, useDark(props.theme ?? 'system'));
+  const tasks = view.copyItems.map((item) => item.task);
+  const lead = todayLead({ now, timeZone, meetings: context.meetings, holidays: context.holidays, events: context.events, krs: context.krs, tasks });
+  const words = { now, timeZone, m, w: todayWords(locale), p };
+  const shape = popupShape(view, lead.kind, { never, lingering: lingering.size > 0 });
+  const news = panel === 'news' && view.onboarded;
+  const sheet = news || shape === 'list' || shape === 'loading';
+  const arrived = useArrived(shape === 'loading');
+
+  useCountdownTicker(listRef, props.dueFormat === 'countdown', timeZone, m);
+  useFlip(listRef);
+  const fade = useScrollFade(listRef, sheet);
+
+  const act = (what: TroubleAct) => {
+    if (what === 'sikola') props.onOpenSikola();
+    else if (what === 'refresh') void props.onRefresh();
+    else if (what === 'report') props.onReport();
+    else props.onOpenDashboard(routeHash('pengaturan', 'pengingat'));
+  };
+  // How old the data is stands in the head already.
+  const trouble = view.banner && troubleOf(view.banner, null, now, timeZone, locale, m);
+  const still = props.mascotStill ? ('off' as const) : undefined;
+
+  const dashboard = (
+    <button type="button" className="kit-button" onClick={() => props.onOpenDashboard('')}>
+      {p.dashboard}
+    </button>
+  );
+  const newsButton = (
+    <button type="button" className="kit-button" onClick={() => setPanel('news')}>
+      <BellIcon width={18} height={18} />
+      {p.news(view.updatesUnseen)}
+    </button>
+  );
+
+  let body: ReactNode;
+  let buttons: ReactNode = null;
+  if (news) {
+    body = (
+      <PopupNews
+        entries={view.updates}
+        facts={{ tasks: context.tasks, followed: context.followed, courseNames: view.courseNames, now, timeZone }}
+        now={now}
+        onOpen={(row) => {
+          if (row.unread) props.onSeen([row.id], true);
+          props.onNewsOpened(row.id);
+          if (row.to) 'hash' in row.to ? props.onOpenDashboard(row.to.hash) : props.onOpenUrl(row.to.url);
+        }}
+      />
+    );
+    buttons = (
+      <>
+        <MarkRead entries={view.updates} onSeen={props.onSeen} />
+        <button type="button" className="kit-button" onClick={() => props.onOpenDashboard(routeHash('kabar'))}>
+          {p.allNews}
+        </button>
+      </>
+    );
+  } else if (shape === 'loading') {
+    body = <LoadingRows />;
+    buttons = dashboard;
+  } else if (shape === 'list') {
+    const groups = popupGroups(rows, now, timeZone);
+    const Icon = view.banner && view.banner.kind !== 'syncing' ? TROUBLE_ICON[view.banner.kind] : null;
+    body = (
+      <>
+        {trouble && Icon && (
+          <div role="status" className="popup-trouble">
+            <Icon className="size-5 shrink-0" />
+            <p>
+              <span className="font-semibold">{trouble.title}</span>
+              {trouble.line && <span className="block text-muted-foreground">{trouble.line}</span>}
+            </p>
+            {trouble.button && (
+              <button type="button" className="kit-button" data-size="small" onClick={() => act(trouble.button!.act)}>
+                {trouble.button.label}
+              </button>
+            )}
+          </div>
+        )}
+        {view.important && (
+          <DateLine what={view.important.judul} countdown={view.important.countdown} onOpen={() => props.onOpenDashboard(routeHash('kalender'))} />
+        )}
+        {view.reviewSuggestedCount > 0 && (
+          <div className="kit-card popup-courses">
+            <GlassIcon name="material" size={34} />
+            <span className="min-w-0 flex-1">
+              <span className="kit-card-title">{p.newCourses(view.reviewSuggestedCount)}</span>
+              <span className="kit-card-hint">{p.newCoursesLine}</span>
+            </span>
+            <button type="button" className="kit-button" data-kind="card" data-size="small" onClick={() => props.onOpenOnboarding('#courses')}>
+              {p.choose}
+            </button>
+          </div>
+        )}
+        {groups.length === 0 ? (
+          <div className="popup-empty">
+            <GlassIcon name="task" size={56} />
+            <h2>{never ? p.never.title : p.clear.title}</h2>
+            <p>{never ? p.never.text : p.clear.text}</p>
+          </div>
+        ) : (
+          <TaskList
+            groups={groups}
+            lingering={lingering}
+            now={now}
+            timeZone={timeZone}
+            dueFormat={props.dueFormat}
+            reminders={props.reminders}
+            onDone={markDone}
+            onUndo={undo}
+            onOpen={(row) => props.onOpenDashboard(routeHash('tugas', row.eventId))}
+            onOpenSikola={(row) => props.onOpenUrl(row.url)}
+            onAddToCalendar={props.onAddToCalendar}
+            onSnooze={props.onSnooze}
+          />
+        )}
+        {(view.probablySubmittedCount > 0 || view.inactiveCourseTaskCount > 0) && (
+          <div className="popup-notes">
+            {view.probablySubmittedCount > 0 && <p>{p.gone(view.probablySubmittedCount)}</p>}
+            {view.inactiveCourseTaskCount > 0 && (
+              <button type="button" onClick={() => props.onOpenOnboarding('#courses')}>
+                {p.unfollowed(view.inactiveCourseTaskCount)}
+              </button>
+            )}
+          </div>
+        )}
+        {props.dev && DevPanel && (
+          <Suspense fallback={null}>
+            <DevPanel view={view} dev={props.dev} />
+          </Suspense>
+        )}
+      </>
+    );
+    buttons = (
+      <>
+        {newsButton}
+        {dashboard}
+      </>
+    );
+  } else if (shape === 'account') {
+    const a = p.account;
+    body = (
+      <Message mood="neutral" still={still} title={view.mismatchDeferred ? a.laterTitle : a.title} text={view.mismatchDeferred ? a.laterText : a.text}>
+        <button type="button" className="kit-button" data-kind="main" onClick={props.onUseNewAccount}>
+          {a.use}
+        </button>
+        <p className="popup-message-note">{a.note}</p>
+        {!view.mismatchDeferred && (
+          <button type="button" className="kit-button" onClick={props.onDeferAccount}>
+            {a.later}
+          </button>
+        )}
+      </Message>
+    );
+  } else if (shape === 'setup') {
+    body = (
+      <Message mood="neutral" still={still} title={p.setup.title} text={p.setup.text}>
+        <button type="button" className="kit-button" data-kind="main" onClick={() => props.onOpenOnboarding()}>
+          {p.setup.button}
+        </button>
+      </Message>
+    );
+  } else if (shape === 'blocked' && trouble) {
+    body = (
+      <Message mood={view.banner?.kind === 'session_expired' ? 'sleepy' : 'stale'} still={still} title={trouble.title} text={trouble.line}>
+        {trouble.button && (
+          <button type="button" className="kit-button" data-kind="main" onClick={() => act(trouble.button!.act)}>
+            {view.banner?.kind === 'session_expired' ? p.signIn : trouble.button.label}
+          </button>
+        )}
+      </Message>
+    );
+    buttons = dashboard;
+  } else {
+    const card = nextClassCard(lead, words);
+    body = (
+      <Message mood="happy" still={still} title={p.clear.title} text={p.clear.text} celebrate={celebrate}>
+        {card && (
+          <div className="popup-next popup-glass">
+            <GlassIcon name="time" size={46} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[16px] leading-5 font-semibold tracking-[-0.3px]">{card.title}</span>
+              <span className="popup-next-line" title={card.line}>
+                {card.line}
+              </span>
+            </span>
+          </div>
+        )}
+      </Message>
+    );
+    buttons = (
+      <>
+        {view.updatesUnseen > 0 && newsButton}
+        {dashboard}
+      </>
+    );
+  }
+
+  const skyTheme = isDarkSky(mood) ? 'dark' : 'light';
+  const cmid = attendanceOf(lead, context.attendance);
+  const footer = (
+    <footer className="popup-foot">
+      <span>{m.disclaimerShort}</span>
+      <button type="button" onClick={props.onOpenPrivacy}>
+        {m.privacyLink}
+      </button>
+    </footer>
+  );
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button size="icon-sm" variant="ghost" aria-label={label} onClick={onClick} disabled={disabled}>
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
+    <div className="popup">
+      {/* What lies on the sky has the sky's theme: at night it is dark in light mode too, while the sheet stays white. */}
+      <div className="popup-top" data-theme={skyTheme} data-full={!sheet || undefined}>
+        <div className="popup-sky" aria-hidden="true" data-dim={mood.endsWith('-dark') || undefined} style={{ backgroundImage: `url("${POPUP_SKY[sheet ? 'short' : 'full'][mood]}")` }} />
+        <Head {...props} title={news ? p.newsTitle : null} onBack={() => setPanel('tasks')} />
+        {sheet ? !news && (shape === 'loading' ? <LoadingHero /> : <Hero hero={popupHero(lead, words)} attendance={cmid} className={arrived} />) : body}
+        {!sheet && buttons && <div className="popup-buttons">{buttons}</div>}
+        {!sheet && footer}
+      </div>
+      {sheet && (
+        <main className="popup-sheet">
+          <div key={news ? 'news' : 'tasks'} ref={listRef} data-fade={fade} className={`popup-list ${arrived ?? ''}`} aria-busy={shape === 'loading' || undefined}>
+            {body}
+          </div>
+          <div className="popup-buttons">{buttons}</div>
+          {footer}
+        </main>
+      )}
+      <p role="status" className="popup-note" data-shown={props.note ? '' : undefined}>
+        {props.note}
+      </p>
+      {props.store && view.onboarded && (
+        <FeedbackAskDialog store={props.store} now={now} onboarded problem={(view.banner !== null && view.banner.kind !== 'syncing') || !goodMomentToAsk(lead.kind, tasks.map((t) => t.dueAt), now)} />
+      )}
+    </div>
   );
 }
 
-function countdownText(c: Countdown, t: ReturnType<typeof useI18n>['m']): string {
-  const k = t.popup.important;
+/** Rows just marked done stay in place for five seconds, then leave. */
+function useLingering(view: View, { onDone, onUndo }: Pick<PopupActions, 'onDone' | 'onUndo'>) {
+  const [kept, setKept] = useState<{ row: TaskRow; leaving: boolean; token: number }[]>([]);
+  const token = useRef(0);
+  const timers = useRef<number[]>([]);
+  useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
+  const markDone = (row: TaskRow) => {
+    const mine = ++token.current;
+    setKept((list) => [...list.filter((k) => k.row.eventId !== row.eventId), { row, leaving: false, token: mine }]);
+    onDone(row.eventId);
+    timers.current.push(
+      window.setTimeout(() => setKept((list) => list.map((k) => (k.token === mine ? { ...k, leaving: true } : k))), UNDO_MS),
+      window.setTimeout(() => setKept((list) => list.filter((k) => k.token !== mine)), UNDO_MS + COLLAPSE_MS),
+    );
+  };
+  const undo = (eventId: number) => {
+    setKept((list) => list.filter((k) => k.row.eventId !== eventId));
+    onUndo(eventId);
+  };
+  const lingering = new Map(kept.map((k) => [k.row.eventId, k.leaving]));
+  const rows = [...view.groups.flatMap((g) => g.rows).filter((r) => !lingering.has(r.eventId)), ...kept.map((k) => k.row)];
+  return { lingering, rows, markDone, undo };
+}
+
+/** The list's edges fade only where more of it is hidden. */
+function useScrollFade(ref: React.RefObject<HTMLElement | null>, active: boolean) {
+  const [fade, setFade] = useState<'none' | 'top' | 'bottom' | 'both'>('none');
+  // Every render: the list may have grown, shrunk or been replaced.
+  useEffect(() => {
+    const el = ref.current;
+    if (!active || !el) return;
+    const update = () => {
+      const top = el.scrollTop > 0;
+      const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
+      setFade(top && bottom ? 'both' : top ? 'top' : bottom ? 'bottom' : 'none');
+    };
+    update();
+    el.addEventListener('scroll', update, { passive: true });
+    // A group folded or unfolded is no render of this component.
+    const seen = new MutationObserver(update);
+    seen.observe(el, { childList: true, subtree: true });
+    return () => {
+      el.removeEventListener('scroll', update);
+      seen.disconnect();
+    };
+  });
+  return fade;
+}
+
+function Head({ view, now, title, onBack, onRefresh, onCopy, onOpenOnboarding, onOpenDashboard }: PopupViewProps & { /** A page of its own instead of the logo. */ title: string | null; onBack: () => void }) {
+  const { m, locale } = useI18n();
+  const p = popupWords(locale);
+  const quiet = useQuietRefresh(onRefresh);
+  const back = useRef<HTMLButtonElement>(null);
+  // The button that opened the page is gone with it, so the keyboard goes on from here.
+  useEffect(() => {
+    if (title !== null) back.current?.focus();
+  }, [title]);
+  const mismatch = view.screen === 'mismatch';
+  const updated = view.syncing ? p.updating : quiet.upToDate ? m.popup.upToDate : view.lastSyncAt ? m.popup.updatedAgo(formatAgo(view.lastSyncAt, now, m)) : m.popup.neverUpdated;
+  return (
+    <header className="popup-head">
+      {title === null ? (
+        // Nothing was read yet before the setup, and another account's time says nothing: the logo alone.
+        <h1 className="min-w-0 flex-1">
+          <Logo height={34} line={view.onboarded ? <span className="truncate text-[13px] leading-4 font-medium tracking-normal">{updated}</span> : null} />
+        </h1>
+      ) : (
+        <>
+          <button ref={back} type="button" className="popup-round popup-glass" aria-label={p.back} onClick={onBack}>
+            <ChevronLeftIcon width={17} height={17} />
+          </button>
+          <h1 className="min-w-0 flex-1 truncate text-[27px] leading-8 tracking-[-1px]">{title}</h1>
+        </>
+      )}
+      {(view.onboarded || mismatch) && (
+        <>
+          <button type="button" className="popup-round popup-glass" aria-label={p.refresh} title={p.refresh} onClick={quiet.click} disabled={view.syncing}>
+            <RefreshIcon width={17} height={17} className={view.syncing ? 'motion-safe:animate-spin' : quiet.spinning ? 'motion-safe:animate-[spin_300ms_ease-out_1]' : ''} />
+          </button>
+          <HeadMenu
+            settingsOnly={mismatch}
+            onCopy={onCopy}
+            onReminders={() => onOpenDashboard(routeHash('pengaturan', 'pengingat'))}
+            onCourses={() => onOpenOnboarding('#courses')}
+            onSettings={() => onOpenDashboard(routeHash('pengaturan'))}
+            trigger={
+              <button type="button" className="popup-round popup-glass" aria-label={p.more} title={p.more}>
+                <MoreIcon width={17} height={17} />
+              </button>
+            }
+          />
+        </>
+      )}
+    </header>
+  );
+}
+
+function Hero({ hero, attendance, className = '' }: { hero: PopupHero; attendance: number | null; className?: string }) {
+  const p = popupWords(useI18n().locale);
+  return (
+    <section className={`popup-hero ${className}`}>
+      {hero.pill && (
+        <div className="popup-pills">
+          <span className="popup-pill popup-glass">
+            {hero.live && <span aria-hidden="true" className="popup-live" />}
+            {hero.pill}
+          </span>
+          {attendance !== null && (
+            <a href={`${SIKOLA_ORIGIN}${ATTENDANCE_PATH}?id=${attendance}`} target="_blank" rel="noopener noreferrer" className="popup-pill popup-glass" data-link="">
+              <ExternalIcon width={15} height={15} />
+              {p.attendance}
+            </a>
+          )}
+        </div>
+      )}
+      <div className="popup-title" style={{ '--letters': Array.from(hero.title).length } as CSSProperties}>
+        <MiddleText>{hero.title}</MiddleText>
+      </div>
+      {(hero.line || hero.side) && (
+        <div className="popup-line">
+          <span className="min-w-0 flex-1">{hero.line && <MiddleText>{hero.line}</MiddleText>}</span>
+          {hero.side && <span className="shrink-0">{hero.side}</span>}
+        </div>
+      )}
+      {hero.progress !== null && (
+        <div aria-hidden="true" className="popup-bar">
+          <div style={{ width: `${Math.round(hero.progress * 1000) / 10}%` }} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Message({ mood, still, title, text, celebrate = 0, children }: { mood: Mood; still?: 'off'; title: string; text: string | null; celebrate?: number; children?: ReactNode }) {
+  return (
+    <main className="popup-message">
+      <SuloMascot mood={mood} size={124} motion={still} effects={false} reaction={celebrate > 0 ? { name: 'allClear', key: celebrate } : null} />
+      <h2 style={{ '--letters': Array.from(title).length } as CSSProperties}>{title}</h2>
+      {text && <p>{text}</p>}
+      {children && <div className="popup-message-more">{children}</div>}
+    </main>
+  );
+}
+
+function countdownText(c: Countdown, { popup, intl }: ReturnType<typeof useI18n>['m']): string {
+  const k = popup.important;
   switch (c.kind) {
     case 'today':
       return k.today;
@@ -144,271 +530,59 @@ function countdownText(c: Countdown, t: ReturnType<typeof useI18n>['m']): string
     case 'days':
       return k.days(c.n);
     case 'ongoing':
-      return k.ongoing(formatDateKey(c.until, t.intl, { day: 'numeric', month: 'short' }));
+      return k.ongoing(formatDateKey(c.until, intl, { day: 'numeric', month: 'short' }));
     case 'ongoingOpen':
       return k.ongoingOpen;
   }
 }
 
-/** One quiet line under the title: the nearest academic date and its countdown. */
-function ImportantLine({ judul, countdown, onOpen }: { judul: string; countdown: Countdown; onOpen: () => void }) {
-  const { m } = useI18n();
+/** The nearest date of the academic calendar. */
+function DateLine({ what, countdown, onOpen }: { what: string; countdown: Countdown; onOpen: () => void }) {
+  const { m, locale } = useI18n();
   const when = countdownText(countdown, m);
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={m.popup.important.open(`${judul}, ${when}`)}
-      className="mx-3 flex w-[calc(100%-24px)] items-baseline gap-2 rounded-md px-1 pb-1.5 text-left text-[12.5px] leading-4 outline-none hover:text-foreground focus-ring:ring-2 focus-ring:ring-focus"
-    >
+    <button type="button" className="popup-date" aria-label={popupWords(locale).dates(`${what}, ${when}`)} onClick={onOpen}>
+      <CalendarIcon width={17} height={17} />
       <span className="shrink-0 font-semibold tabular-nums">{when}</span>
-      <span className="min-w-0 truncate text-muted-foreground">{judul}</span>
+      <span className="truncate text-muted-foreground" title={what}>
+        {what}
+      </span>
     </button>
   );
 }
 
-function EmptyState({ celebrate, still }: { celebrate: number; still?: boolean }) {
-  const t = useI18n().m.popup;
+function LoadingHero() {
   return (
-    <div className="flex flex-col items-center px-6 pt-6 pb-8 text-center">
-      <SuloMascot mood="happy" size={132} reaction={celebrate > 0 ? { name: 'allClear', key: celebrate } : null} motion={still ? 'off' : undefined} grounded />
-      <p className="mt-3 font-heading text-[17px]">{t.emptyTitle}</p>
-      <p className="mt-0.5 text-[13px] text-muted-foreground">{t.emptyBody}</p>
+    <div className="popup-hero" aria-hidden="true">
+      <Bone sky w={176} h={28} radius={14} />
+      <Bone sky w={214} h={24} radius={12} mt={16} />
+      <Bone sky w={96} h={12} mt={14} />
     </div>
   );
 }
 
-export function PopupView(props: PopupViewProps) {
-  const { view, now } = props;
-  const { m } = useI18n();
-  const t = m.popup;
-  const listRef = useRef<HTMLDivElement>(null);
-  useCountdownTicker(listRef, props.dueFormat === 'countdown' && !props.sample, props.timeZone, m);
-  useFlip(listRef);
-  // The list's scroll edges fade only where more of it is hidden (list-fade.css).
-  const [fade, setFade] = useState<'none' | 'top' | 'bottom' | 'both'>('none');
-  useEffect(() => {
-    const el = listRef.current;
-    if (!el) return;
-    const update = () => {
-      const top = el.scrollTop > 0;
-      const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
-      setFade(top && bottom ? 'both' : top ? 'top' : bottom ? 'bottom' : 'none');
-    };
-    update();
-    el.addEventListener('scroll', update, { passive: true });
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    // A group opened or closed changes the height without a scroll.
-    const mo = new MutationObserver(() => requestAnimationFrame(update));
-    mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-state'] });
-    return () => {
-      el.removeEventListener('scroll', update);
-      ro.disconnect();
-      mo.disconnect();
-    };
-  }, []);
-  const [panel, setPanel] = useState<'list' | 'reminders' | 'updates'>(props.initialPanel ?? 'list');
-  const settingsRef = useRef<HTMLButtonElement>(null);
-  const mismatch = view.screen === 'mismatch';
-  const celebrate = props.celebrate ?? 0;
-  // Snooze choices: 1 hour, 3 hours, tomorrow morning at the chosen time.
-  const snoozeOptions = useMemo<SnoozeOption[]>(() => {
-    const tomorrow = zonedToUnix(addDays(localParts(now, props.timeZone).dateKey, 1), props.reminders.snoozeMorningMin, props.timeZone);
-    return [
-      { label: m.time.hours(1), until: now + 3600 },
-      { label: m.time.hours(3), until: now + 3 * 3600 },
-      { label: t.row.snoozeMorning(formatClock(tomorrow, props.timeZone, m)), until: tomorrow },
-    ];
-  }, [now, props.timeZone, props.reminders.snoozeMorningMin, m, t]);
-  const due = { format: props.dueFormat, now, timeZone: props.timeZone, snoozeOptions };
-  const openReminders = () => setPanel('reminders');
-  // Another account: the stored account's update time is hidden too.
-  const quiet = useQuietRefresh(props.onRefresh);
-  const updated =
-    view.screen === 'mismatch' ? '' : view.syncing ? t.updating : quiet.upToDate ? t.upToDate : view.lastSyncAt ? t.updatedAgo(formatAgo(view.lastSyncAt, now, m)) : t.neverUpdated;
-  // Rows marked done stay in place as "Selesai · Urungkan" for 5 seconds, then close (no toast in the popup).
-  const [lingering, setLingering] = useState<(DoneLinger & { token: number })[]>([]);
-  const token = useRef(0);
-  const markDone = (eventId: number) => {
-    const g = view.groups.find((x) => x.rows.some((r) => r.eventId === eventId));
-    const index = g ? g.rows.findIndex((r) => r.eventId === eventId) : -1;
-    const mine = ++token.current;
-    if (g) setLingering((l) => [...l.filter((x) => x.row.eventId !== eventId), { row: g.rows[index]!, group: g.key, index, leaving: false, token: mine }]);
-    props.onDone(eventId);
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    window.setTimeout(() => setLingering((l) => l.map((x) => (x.token === mine ? { ...x, leaving: true } : x))), UNDO_MS);
-    window.setTimeout(() => setLingering((l) => l.filter((x) => x.token !== mine)), UNDO_MS + (still ? 0 : COLLAPSE_MS));
-  };
-  const undo = (eventId: number) => {
-    setLingering((l) => l.filter((x) => x.row.eventId !== eventId));
-    props.onUndo(eventId);
-  };
-  const rowActions = { ...props, onDone: markDone, onUndo: undo };
-  // A group emptied by a just-done row still shows that row until it leaves.
-  const groups = GROUP_ORDER.flatMap((key) => {
-    const g = view.groups.find((x) => x.key === key);
-    if (g) return [g];
-    return lingering.some((l) => l.group === key) ? [{ key, rows: [], collapsedByDefault: false }] : [];
-  });
-  const empty = view.onboarded && groups.length === 0;
-
+function LoadingRows() {
   return (
-    <TooltipProvider delayDuration={450}>
-      <div className="flex max-h-[560px] w-[380px] flex-col bg-background text-foreground">
-        {panel === 'reminders' ? (
-          <Suspense fallback={null}>
-          <RemindersPanel
-            settings={props.reminders}
-            timeZone={props.timeZone}
-            onChange={props.onSetReminders}
-            onTest={props.onTestNotification}
-            onBack={() => setPanel('list')}
-            onOpenUpdates={() => setPanel('updates')}
-          />
-          </Suspense>
-        ) : panel === 'updates' ? (
-          <Suspense fallback={null}>
-          <UpdatesPanel
-            entries={view.updates}
-            courseNames={view.courseNames}
-            courseColors={view.courseColors}
-            now={now}
-            timeZone={props.timeZone}
-            settings={props.updatesSettings}
-            onOpen={props.onOpenTask}
-            onOpened={props.onNoteOpened}
-            onMarkAllSeen={props.onMarkAllSeen}
-            onChangeSettings={props.onSetUpdates}
-            onBack={() => setPanel('list')}
-          />
-          </Suspense>
-        ) : (
-          <>
-        <header className="flex items-center gap-2.5 py-3 pr-3 pl-4">
-          <h1 className="min-w-0 flex-1">
-            {/* Nothing was read yet while Sulo is not set up, and another account's time says nothing: the logo alone. */}
-            <Logo height={34} line={view.onboarded && !mismatch ? <span className="truncate text-[13px] leading-4 font-medium tracking-normal">{updated}</span> : null} />
-          </h1>
-          {(view.onboarded || mismatch) && (
-            <div className="flex items-center">
-              <IconButton label={t.refresh} onClick={quiet.click} disabled={view.syncing}>
-                <RefreshIcon className={`size-4 ${view.syncing ? 'motion-safe:animate-spin' : quiet.spinning ? 'motion-safe:animate-[spin_300ms_ease-out_1]' : ''}`} />
-              </IconButton>
-              {!mismatch && <CopyMenu onCopy={props.onCopy} />}
-              <SettingsMenu
-                dueFormat={props.dueFormat}
-                onSetDueFormat={props.onSetDueFormat}
-                onSetLocale={props.onSetLocale}
-                onManageCourses={mismatch ? undefined : () => props.onOpenOnboarding('#courses')}
-                onOpenReminders={mismatch ? undefined : openReminders}
-                onOpenDashboard={() => props.onOpenDashboard('')}
-                onOpenSettings={() => props.onOpenDashboard('#pengaturan')}
-                triggerRef={settingsRef}
-              />
+    <div aria-hidden="true">
+      <Bone w={190} h={12} mt={6} />
+      {[1, 3].map((rows) => (
+        <div key={rows}>
+          <Bone w={72} h={11} mt={22} />
+          {Array.from({ length: rows }, (_, i) => (
+            <div key={i} className="mt-4 flex items-center gap-3.5">
+              <Bone w={26} h={26} radius={13} />
+              <span className="grid flex-1 gap-2">
+                <Bone w={138 - i * 12} h={13} />
+                <Bone w={82 + i * 14} h={11} />
+              </span>
+              <span className="grid justify-items-end gap-2">
+                <Bone w={44} h={12} />
+                <Bone w={56} h={10} />
+              </span>
             </div>
-          )}
-        </header>
-
-        {view.important && !props.sample && (
-          <ImportantLine judul={view.important.judul} countdown={view.important.countdown} onOpen={() => props.onOpenDashboard('#kalender')} />
-        )}
-        <div ref={listRef} data-fade={fade} className="popup-list flex-1 overflow-y-auto pb-2">
-          <div className="space-y-2 px-3">
-            {view.banner && <StatusLine banner={view.banner} now={now} actions={{ ...props, onOpenReminders: openReminders }} />}
-            {props.note && (
-              <p role="status" className="px-1 text-[12px] text-muted-foreground">
-                {props.note}
-              </p>
-            )}
-            {/* Only on a calm popup: signed in, no problem line, no other account waiting, not the sample. */}
-            {view.onboarded && !props.sample && !view.banner && !mismatch && props.store && <FeedbackAskDialog store={props.store} now={now} onboarded problem={false} />}
-            {view.onboarded && view.reviewSuggestedCount > 0 && (
-              <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-raised px-3 py-2.5 text-[13px] leading-snug">
-                <span>{t.reviewCourses(view.reviewSuggestedCount)}</span>
-                <Button size="xs" variant="outline" className="shrink-0" onClick={() => props.onOpenOnboarding('#courses')}>
-                  {t.review}
-                </Button>
-              </div>
-            )}
-          </div>
-
-          {mismatch ? (
-            <MismatchScreen deferred={view.mismatchDeferred} still={props.mascotStill} onUseNew={props.onUseNewAccount} onDefer={props.onDeferAccount} />
-          ) : !view.onboarded ? (
-            <div className="flex flex-col items-center px-8 pt-4 pb-8 text-center">
-              <SuloMascot mood="neutral" size={116} motion={props.mascotStill ? 'off' : undefined} />
-              <p className="mt-3 font-heading text-[17px]">{t.notOnboardedTitle}</p>
-              <p className="mt-1 text-[13px] text-muted-foreground">{t.notOnboardedBody}</p>
-              <Button className="mt-4" onClick={() => props.onOpenOnboarding()}>
-                {t.continueSetup}
-              </Button>
-            </div>
-          ) : empty ? (
-            <EmptyState celebrate={celebrate} still={props.mascotStill} />
-          ) : (
-            <div className="px-1">
-              {groups.map((g) => (
-                <Group key={g.key} group={g} due={due} actions={rowActions} lingering={lingering.filter((l) => l.group === g.key)} />
-              ))}
-            </div>
-          )}
-
-          {view.onboarded && !props.sample && (
-            <div className="px-1 pt-1">
-              <button
-                type="button"
-                onClick={() => setPanel('updates')}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[13px] outline-none hover:bg-surface-raised focus-ring:ring-2 focus-ring:ring-focus"
-              >
-                {view.updatesUnseen > 0 && <span aria-hidden="true" className="size-1.5 rounded-full bg-foreground" />}
-                <span className={`flex-1 ${view.updatesUnseen > 0 ? 'font-semibold' : 'text-muted-foreground'}`}>
-                  {view.updatesUnseen > 0 ? m.popup.updates.line(view.updatesUnseen) : m.popup.updates.lineNone}
-                </span>
-                <ChevronRightIcon className="size-4 text-muted-foreground" />
-              </button>
-            </div>
-          )}
-
-          {view.onboarded && (view.inactiveCourseTaskCount > 0 || view.probablySubmittedCount > 0) && (
-            <div className="space-y-1 px-4 pt-2 text-[12px] leading-4 text-muted-foreground">
-              {view.inactiveCourseTaskCount > 0 && (
-                <button type="button" className="block text-left underline-offset-2 hover:text-foreground hover:underline" onClick={() => props.onOpenOnboarding('#courses')}>
-                  {t.inactiveTasks(view.inactiveCourseTaskCount)}
-                </button>
-              )}
-              {view.probablySubmittedCount > 0 && <p>{t.probablySubmitted(view.probablySubmittedCount)}</p>}
-            </div>
-          )}
-          {props.dev && DevPanel && (
-            <Suspense fallback={null}>
-              <DevPanel view={view} dev={props.dev} />
-            </Suspense>
-          )}
+          ))}
         </div>
-
-          </>
-        )}
-
-        {/* The dashboard, always in sight (1.1.0): it was only in the ⚙ menu. */}
-        {!props.sample && (view.onboarded || mismatch) && (
-          <button
-            type="button"
-            onClick={() => props.onOpenDashboard('')}
-            className="flex min-h-10 w-full items-center justify-between gap-2 border-t border-border px-4 text-[13px] font-medium outline-none hover:bg-muted focus-ring:ring-2 focus-ring:ring-inset focus-ring:ring-focus"
-          >
-            {m.popup.settings.openDashboard}
-            <ChevronRightIcon aria-hidden="true" className="size-4 text-muted-foreground" />
-          </button>
-        )}
-        {!props.sample && <footer className="flex items-center justify-between border-t border-border px-4 py-2 text-[11.5px] text-muted-foreground">
-          <span>{m.disclaimerShort}</span>
-          <button type="button" className="underline-offset-2 hover:text-foreground hover:underline" onClick={props.onOpenPrivacy}>
-            {m.privacyLink}
-          </button>
-        </footer>}
-      </div>
-    </TooltipProvider>
+      ))}
+    </div>
   );
 }
-

@@ -1,11 +1,9 @@
 // One thing that changed: its picture, what happened, which course, and when. A press leads to it.
 
-import { GlassIcon, type GlassName } from '@/components/kit/GlassIcon';
+import { GlassIcon } from '@/components/kit/GlassIcon';
 import { MiddleText } from '@/components/kit/MiddleText';
-import type { ChangePicture } from '@sulo/core/view/change-kind';
+import { NEWS_PICTURE } from '@/components/kit/news-picture';
 import type { NewsRow } from '@sulo/core/view/news-page';
-
-export const NEWS_PICTURE: Record<ChangePicture, GlassName> = { grade: 'grade', task: 'task', time: 'time', material: 'material', announcement: 'announcement', other: 'reminder' };
 
 export function NewsLine({ row, unreadLabel, onOpen }: { row: NewsRow; unreadLabel: string; onOpen: () => void }) {
   const inside = (

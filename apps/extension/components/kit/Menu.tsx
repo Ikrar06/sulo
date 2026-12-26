@@ -4,11 +4,11 @@ import type { ReactNode } from 'react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@sulo/ui/ui/dropdown-menu';
 import './kit.css';
 
-export function Menu({ trigger, children, align = 'start', open, onOpenChange }: { trigger: ReactNode; children: ReactNode; align?: 'start' | 'end'; open?: boolean; onOpenChange?: (open: boolean) => void }) {
+export function Menu({ trigger, children, align = 'start', className = '', open, onOpenChange }: { trigger: ReactNode; children: ReactNode; align?: 'start' | 'end'; className?: string; open?: boolean; onOpenChange?: (open: boolean) => void }) {
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align={align} sideOffset={6} className="kit-menu">
+      <DropdownMenuContent align={align} sideOffset={6} className={`kit-menu ${className}`}>
         {children}
       </DropdownMenuContent>
     </DropdownMenu>

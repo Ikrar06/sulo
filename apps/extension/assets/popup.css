@@ -7,22 +7,16 @@
    here when the popup starts rendering a component from somewhere new. */
 @source "../entrypoints/popup";
 @source "../components/popup";
-@source "../components/kit/Logo.tsx";
+@source "../components/kit";
 /* Shared with the overview: the ask for feedback. */
 @source "../components/FeedbackAskDialog.tsx";
-@source "../../../packages/ui/src/ui";
-@source "../../../packages/ui/src/updates";
+@source "../../../packages/ui/src/ui/dropdown-menu.tsx";
+@source "../../../packages/ui/src/ui/alert-dialog.tsx";
 @source "../../../packages/ui/src/mascot";
 @source "../../../packages/ui/src/i18n.tsx";
 @source "../../../packages/ui/src/icons.tsx";
-@source "../../../packages/ui/src/urgency.ts";
-@source "../../../packages/ui/src/status-line.tsx";
-@source "../../../packages/ui/src/row-actions.ts";
-@source "../../../packages/ui/src/reminders";
-/* The phone's chip, check circle and one-line time (rows of the task list). */
-@source "../../../packages/ui/src/mobile/cards.tsx";
-@source "../../../packages/ui/src/mobile/controls.tsx";
-@source "../../../packages/ui/src/mobile/fit-line.tsx";
+/* The panel of development builds. */
+@source "../../../packages/ui/src/ui/button.tsx";
 @source "../lib";
 /* Shared logic moved to packages/core in M8a; scanned as before. */
 @source "../../../packages/core/src";

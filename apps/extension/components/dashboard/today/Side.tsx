@@ -11,7 +11,7 @@ import { NEOSIA_HOME } from '@sulo/core/links';
 import type { ChangeLogEntry } from '@sulo/core/types';
 import { newsRow, type NewsFacts } from '@sulo/core/view/news-page';
 import type { Need } from '@sulo/core/view/today-parts';
-import { NEWS_PICTURE } from '../news/NewsLine';
+import { NEWS_PICTURE } from '@/components/kit/news-picture';
 import { useToday } from './words';
 
 type Target = { href: string; outside?: boolean } | { onClick: () => void };
