@@ -6,6 +6,8 @@ import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.platform.PickedFile
+import dev.ikrar.sulo.core.request.BACKOFF_KEY
+import dev.ikrar.sulo.core.request.BUDGET_KEY
 import dev.ikrar.sulo.core.request.GateHost
 import dev.ikrar.sulo.core.request.SikolaGate
 import dev.ikrar.sulo.core.request.SikolaWriter
@@ -16,6 +18,7 @@ import dev.ikrar.sulo.core.support.coreVectors
 import dev.ikrar.sulo.core.support.get
 import dev.ikrar.sulo.core.support.text
 import dev.ikrar.sulo.core.tasks.OwnTask
+import dev.ikrar.sulo.core.time.localDate
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -28,6 +31,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 
@@ -102,6 +106,43 @@ class UserWritesTest {
         assertEquals(HandInResult(HandInKind.FAILED, why = "threw"), writes.handIn(4242, file))
         assertEquals(WriteResult.FAILED, writes.markCompletion(1, isDone = true))
         assertFalse(writes.wasInterrupted(4242))
+    }
+
+    /** The day is used up and the loop guard paused Sulo: a hand-in still goes through, and nothing else does. */
+    @Test
+    fun handingInHasNoQuota() = runBlocking {
+        val store = store()
+        val full = """{"date":"${TestClock().localDate()}","used":150,"bySource":{"manual":150},"calls":1000,"recent":[1],"pausedUntil":${TestClock().now + 900}}"""
+        store.set(BUDGET_KEY, full)
+        val sent = mutableListOf<HttpRequest>()
+        val writes = writes(store) { sent += it; answers[sent.size - 1] }
+        assertEquals(HandInKind.SUBMITTED, writes.handIn(4242, file).kind)
+        val noted = full.replace("\"manual\":150", "\"manual\":150,\"submit\":${answers.size}")
+        assertEquals(Json.parseToJsonElement(noted), store.json(BUDGET_KEY))
+        assertEquals(sent.map { if (it.upload != null) 240_000 else 20_000 }, sent.map { it.timeoutMs })
+        assertEquals(1, sent.count { it.upload != null })
+
+        assertEquals(WriteResult.FAILED, writes.markCompletion(1, isDone = true))
+        assertEquals(answers.size, sent.size)
+    }
+
+    @Test
+    fun onlyAnUploadMayRunOutOfTimeWithoutAPause() = runBlocking {
+        val upload = answers.indices.first { uploadAt(it) }
+        for (at in listOf(0, upload)) {
+            val store = store()
+            var sent = 0
+            val writes = writes(store) { if (sent++ == at) HttpReply(HttpReplyKind.TIMEOUT) else answers[sent - 1] }
+            assertEquals(HandInKind.FAILED, writes.handIn(4242, file).kind)
+            assertEquals(at != upload, store.data[BACKOFF_KEY].orEmpty().contains("\"failures\":1"), "request $at")
+        }
+    }
+
+    /** Whether the hand-in's request number [at] carries the file. */
+    private suspend fun uploadAt(at: Int): Boolean {
+        val sent = mutableListOf<HttpRequest>()
+        writes(store()) { sent += it; answers[sent.size - 1] }.handIn(4242, file)
+        return sent[at].upload != null
     }
 
     @Test

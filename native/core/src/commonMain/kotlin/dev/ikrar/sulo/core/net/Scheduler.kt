@@ -29,6 +29,8 @@ internal data class Outgoing(
     val freshConnection: Boolean = false,
     val trigger: String,
     val calls: Int = 0,
+    /** Null: the ordinary one. */
+    val timeoutMs: Int? = null,
     /** Takes the request from the daily budget just before it is sent; false refuses it. */
     val reserve: (suspend () -> Boolean)? = null,
 )
@@ -77,6 +79,8 @@ public class Scheduler(
 
         val reply = attempt(domain, outgoing)
         when {
+            // More time was given because the file is large: running out of it is no sign of trouble on SIKOLA.
+            reply.kind == HttpReplyKind.TIMEOUT && outgoing.timeoutMs != null -> Unit
             reply.kind == HttpReplyKind.TIMEOUT -> recordFailure(store, clock, null, random, domain.backoffKey)
             reply.kind == HttpReplyKind.NETWORK_ERROR -> recordNetworkFailure(store, clock, random, domain.backoffKey)
             isServerFailure(reply) -> {
@@ -106,7 +110,7 @@ public class Scheduler(
                 sendsCookies = domain.sendsCookies,
                 followsRedirects = domain.followsRedirects,
                 cache = domain.cache,
-                timeoutMs = Limits.REQUEST_TIMEOUT_MS,
+                timeoutMs = outgoing.timeoutMs ?: Limits.REQUEST_TIMEOUT_MS,
                 freshConnection = outgoing.freshConnection,
                 upload = outgoing.upload,
             ),

@@ -21,6 +21,9 @@ public enum class RequestSource(public val key: String) {
     POPUP("popup"),
     WATCH("watch"),
     MANUAL("manual"),
+
+    /** Handing in an assignment, every request of it: no quota (request/Budget.kt). */
+    SUBMIT("submit"),
     ONBOARDING("onboarding"),
     CONNECTION_TEST("connection-test"),
     SESSKEY_FALLBACK("sesskey-fallback"),

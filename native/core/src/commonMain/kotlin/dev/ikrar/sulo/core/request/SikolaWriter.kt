@@ -6,6 +6,7 @@ import dev.ikrar.sulo.core.json.asObject
 import dev.ikrar.sulo.core.json.asText
 import dev.ikrar.sulo.core.json.parseJson
 import dev.ikrar.sulo.core.model.ClientRefusal
+import dev.ikrar.sulo.core.model.RequestSource
 import dev.ikrar.sulo.core.net.Outgoing
 import dev.ikrar.sulo.core.net.formBody
 import dev.ikrar.sulo.core.net.parseForm
@@ -42,22 +43,23 @@ public interface MoodleWriter {
     public suspend fun saveSubmission(cmId: Long, body: String, user: Long): GateOutcome
 }
 
-/** Uses the gate's queue, budget and backoff, so a write waits its turn like any other request. */
+/** Uses the gate's queue, budget and backoff, so a write waits its turn like any other request. Handing in has no quota. */
 public class SikolaWriter(private val gate: SikolaGate) : MoodleWriter {
     private val manual = RequestOptions()
+    private val submit = RequestOptions(RequestSource.SUBMIT)
 
     override suspend fun callWrite(call: MoodleCall, user: Long): GateOutcome = gate.logged("write:${call.methodname}") {
         val body = writeBody(call)
         val feature = if (writeOfBody(body) == null) null else checkWrite(call)
-        guarded(feature, user) { sesskey ->
+        guarded(feature, user, manual) { sesskey ->
             val sent = writeBody(MoodleCall(call.methodname, withSesskey(call.args, sesskey)))
             val url = batchPath(sesskey, gate.settings.noSessionUpdate)
-            send(post(url, calls = 1, contentType = "application/json", body = sent)) { readWrite(it, call) }
+            send(post(url, manual, calls = 1, contentType = "application/json", body = sent), manual) { readWrite(it, call) }
         }
     }
 
     override suspend fun readSubmissionForm(cmId: Long, user: Long): GateOutcome = submission("form", cmId > 0, user) {
-        send(Outgoing(Limits.SIKOLA_ORIGIN + editSubmissionPath(cmId), "GET", trigger = manual.source.key)) { reply ->
+        send(Outgoing(Limits.SIKOLA_ORIGIN + editSubmissionPath(cmId), "GET", trigger = submit.source.key), submit) { reply ->
             val page = interpretPage(reply)
             if (page.kind == OutcomeKind.OK) GateOutcome(OutcomeKind.PAGE, html = page.html) else page
         }
@@ -66,13 +68,13 @@ public class SikolaWriter(private val gate: SikolaGate) : MoodleWriter {
     override suspend fun uploadSubmission(fields: List<FormField>, file: PickedFile, user: Long): GateOutcome =
         submission("upload", isSubmissionUpload(fields, file), user) { sesskey ->
             val upload = FileUpload(UPLOAD_FILE_FIELD, file.copy(type = file.type.ifEmpty { "application/octet-stream" }), fields.map { it.filled(sesskey) })
-            send(post(UPLOAD_PATH, upload = upload), ::readUpload)
+            send(post(UPLOAD_PATH, submit, upload = upload).copy(timeoutMs = Limits.UPLOAD_TIMEOUT_MS), submit, ::readUpload)
         }
 
     override suspend fun saveSubmission(cmId: Long, body: String, user: Long): GateOutcome =
         submission("save", isSubmissionSave(cmId, body), user) { sesskey ->
             val form = formBody(parseForm(body).map { it.filled(sesskey) })
-            send(post(ASSIGN_PAGE, contentType = "application/x-www-form-urlencoded", body = form)) { reply ->
+            send(post(ASSIGN_PAGE, submit, contentType = "application/x-www-form-urlencoded", body = form), submit) { reply ->
                 when {
                     reply.isRedirect -> GateOutcome(OutcomeKind.REDIRECTED)
                     reply.isSuccess -> GateOutcome(OutcomeKind.FORM_AGAIN)
@@ -83,7 +85,7 @@ public class SikolaWriter(private val gate: SikolaGate) : MoodleWriter {
 
     private suspend fun submission(step: String, isAllowed: Boolean, user: Long, task: suspend (String) -> GateOutcome): GateOutcome =
         gate.logged("submit:$step") {
-            val outcome = guarded(if (isAllowed) WriteFeature.SUBMIT else null, user, task)
+            val outcome = guarded(if (isAllowed) WriteFeature.SUBMIT else null, user, submit, task)
             if (outcome.kind == OutcomeKind.INVALID_SESSKEY) badResponse("invalid sesskey") else outcome
         }
 
@@ -91,11 +93,11 @@ public class SikolaWriter(private val gate: SikolaGate) : MoodleWriter {
      * In order: Sulo builds this write, its switch is on, no other account is waiting, and SIKOLA itself names the
      * same account in a request of its own. Then the checks every request passes.
      */
-    private suspend fun guarded(feature: WriteFeature?, user: Long, task: suspend (sesskey: String) -> GateOutcome): GateOutcome {
+    private suspend fun guarded(feature: WriteFeature?, user: Long, options: RequestOptions, task: suspend (sesskey: String) -> GateOutcome): GateOutcome {
         if (feature == null) return refused(ClientRefusal.NOT_ALLOWLISTED)
         if (!writeAllowed(readRemoteConfig(gate.store), feature)) return refused(ClientRefusal.DISABLED_REMOTELY)
         if (isAccountPending(gate.store) || currentUser(gate.store) != user) return GateOutcome(OutcomeKind.ACCOUNT_MISMATCH)
-        val who = gate.batch(listOf(MoodleCalls.sessionTimeRemaining()), manual)
+        val who = gate.batch(listOf(MoodleCalls.sessionTimeRemaining()), options)
         if (who.kind != OutcomeKind.OK) return who
         if (who.results.first().data.asObject()?.get("userid").asInteger() != user) return GateOutcome(OutcomeKind.ACCOUNT_MISMATCH)
         gate.closedReason()?.let { return refused(it) }
@@ -104,13 +106,13 @@ public class SikolaWriter(private val gate: SikolaGate) : MoodleWriter {
     }
 
     /** Once. An answer that asks to sign in only makes the gate ask about the session, never send the write again. */
-    private suspend fun send(outgoing: Outgoing, read: (HttpReply) -> GateOutcome): GateOutcome {
-        val outcome = gate.send(outgoing, manual, read)
-        return if (outcome.kind == OutcomeKind.LOGIN_REQUIRED) gate.settleLogin(outcome, manual) else outcome
+    private suspend fun send(outgoing: Outgoing, options: RequestOptions, read: (HttpReply) -> GateOutcome): GateOutcome {
+        val outcome = gate.send(outgoing, options, read)
+        return if (outcome.kind == OutcomeKind.LOGIN_REQUIRED) gate.settleLogin(outcome, options) else outcome
     }
 
-    private fun post(path: String, calls: Int = 0, contentType: String? = null, body: String? = null, upload: FileUpload? = null) =
-        Outgoing(Limits.SIKOLA_ORIGIN + path, "POST", contentType, body, upload, trigger = manual.source.key, calls = calls)
+    private fun post(path: String, options: RequestOptions, calls: Int = 0, contentType: String? = null, body: String? = null, upload: FileUpload? = null) =
+        Outgoing(Limits.SIKOLA_ORIGIN + path, "POST", contentType, body, upload, trigger = options.source.key, calls = calls)
 }
 
 private fun FormField.filled(sesskey: String): FormField =

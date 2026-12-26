@@ -45,6 +45,9 @@ public object Limits {
     public const val IDLE_THRESHOLD_SEC: Int = 300
     public const val MAX_STATE_CALLS_PER_BATCH: Int = 10
     public const val REQUEST_TIMEOUT_MS: Int = 20_000
+
+    /** A large file on a slow connection. Running out says nothing about SIKOLA, so it does not start the backoff. */
+    public const val UPLOAD_TIMEOUT_MS: Int = 240_000
     public const val HTML_ON_DEMAND_TTL_H: Int = 24
     public const val SESSKEY_FALLBACK_GAP_H: Int = 6
     public const val STALE_WARNING_H: Int = 12

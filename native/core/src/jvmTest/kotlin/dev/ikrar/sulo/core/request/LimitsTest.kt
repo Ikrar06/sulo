@@ -41,8 +41,10 @@ class LimitsTest {
         for (kind in listOf("activeMinutes", "idleMinutes")) assertEquals(watch[kind], watch["limits"][kind]["min"])
         val expected = all.flatMap { (name, value) -> flat(name, value) }.filterNot { it.first.endsWith("Minutes.min") }
             .associate { (name, value) -> (renamed[name] ?: name.replace('.', '_').uppercase()) to value }
+        // Owner's decision of 26 Dec 2026. limits.ts has it once feat/extension-2.0.0 is merged; the same value then.
+        val decided = mapOf("UPLOAD_TIMEOUT_MS" to "240000")
         val actual = Limits::class.java.declaredFields.filter { it.name != "INSTANCE" }
             .associate { it.isAccessible = true; it.name to it.get(Limits).toString() }
-        assertEquals(expected.toSortedMap(), actual.toSortedMap())
+        assertEquals((expected + decided).toSortedMap(), actual.toSortedMap())
     }
 }
