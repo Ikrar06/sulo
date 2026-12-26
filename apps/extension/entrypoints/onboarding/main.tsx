@@ -1,48 +1,45 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { sikolaUrl } from '@sulo/core/links';
 import ReactDOM from 'react-dom/client';
 import { browser } from 'wxt/browser';
-import { AccountMismatch } from '@/components/onboarding/AccountMismatch';
-import { CoursesFooter, StepCourses } from '@/components/onboarding/CourseStep';
-import { ManageFooter, ManageNoChanges, ManageSaved } from '@/components/onboarding/ManageCourses';
-import { OnboardingShell } from '@/components/onboarding/Shell';
-import { StepWhatsNew, type ConnectStatus } from '@/components/onboarding/Steps';
-import { Journey } from '@/components/onboarding/journey';
-import { INTRO_PAGES, IntroText, introScene, WhyDialog } from '@/components/onboarding/journey-intro';
-import { ConnectText, SceneConnect } from '@/components/onboarding/journey-connect';
-import { CoursesText, SceneCourses } from '@/components/onboarding/journey-courses';
-import { DoneText, doneTasks, SceneDone } from '@/components/onboarding/journey-done';
-import { ScenePreparing } from '@/components/onboarding/journey-preparing';
+import { Connect, Reading, type ConnectPhase, type Rest } from '@/components/onboarding/Connect';
+import { Courses, ManageCourses } from '@/components/onboarding/Courses';
+import { Frame } from '@/components/onboarding/Frame';
+import { Intro, WhyWindow } from '@/components/onboarding/Intro';
+import { AccountChanged, NothingChanged, OtherAccount, Saved, WhatsNew } from '@/components/onboarding/Others';
+import { Ready } from '@/components/onboarding/Ready';
 import { ONBOARDING_STAGES_KEY, type OnboardingStages } from '@sulo/core/onboarding/stages';
 import { ACCOUNT_PENDING_KEY, readPending } from '@sulo/core/account/pending';
 import { accountStatus, decideOnboardingMode, resumeStep, SETUP_PROGRESS_KEY, setupStatus, type OnboardingMode } from '@sulo/core/account/state';
 import { createBrowserStore } from '@/src/platform/store';
-import { isCourseActive } from '@sulo/core/courses/active-score';
 import { systemClock } from '@sulo/core/clock';
 import { I18nProvider, useI18n } from '@sulo/ui/i18n';
-import { Button } from '@sulo/ui/ui/button';
 import { messagesFor, resolveLocale, type Messages } from '@sulo/core/i18n';
-import { readPrefs } from '@sulo/core/prefs';
+import { readPrefs, type Theme } from '@sulo/core/prefs';
 import type { Message } from '@/lib/messages';
 import { readSession } from '@sulo/core/moodle/session';
+import { isBackingOff, readBackoff } from '@sulo/core/moodle/backoff';
 import { BUDGET_KEY, restKind } from '@sulo/core/moodle/budget';
 import type { BudgetState } from '@sulo/core/types';
-import type { SetupRest } from '@/components/onboarding/journey-connect';
 import { isValidSesskey } from '@sulo/core/sesskey';
 import { CURRENT_USER_KEY, currentUser, NOTICE_KEY, NOTICE_VERSION, readUser, writeUserIfCurrent } from '@sulo/core/storage';
 import { hasCourseChanges, mergeDraft, toggleDraft } from '@sulo/core/onboarding/course-draft';
-import { nextStep, ONBOARDING_STEPS, progressOf, visibleSteps, type M2StepId } from '@sulo/core/onboarding/flow';
+import { nextStep, ONBOARDING_STEPS, visibleSteps, type M2StepId } from '@sulo/core/onboarding/flow';
 import { pendingWhatsNew, WHATS_NEW, type WhatsNewEntry } from '@sulo/core/onboarding/whats-new';
 import { loadPopupInput } from '@sulo/core/view/load';
-import { buildPopupView, type PopupView } from '@sulo/core/view/popup-view';
+import { buildPopupView } from '@sulo/core/view/popup-view';
+import { failedReason, readyLine } from '@sulo/core/view/setup-page';
+import { skyMood } from '@sulo/core/dashboard/sky-mood';
+import { setupWords, type FailedReason } from '@sulo/core/i18n/ext2-setup';
 import type { CourseId, CourseRecord, SyncOutcome } from '@sulo/core/types';
 import '@/assets/tailwind.css';
 import { installInputModality } from '@/lib/ui/input-modality';
 import { applyTheme } from '@/lib/ui/theme';
+import { useDark } from '@/lib/ui/use-dark';
 
 // The setup page in a full tab: one flow, four modes (lib/account/state.ts):
 // - first-run: resumes at the last step reached (global:setupProgress)
-// - manage-courses (#courses): "Mata kuliahmu", no progress dots, cached list
+// - manage-courses (#courses): "Mata kuliahmu", no steps, the cached list
 //   plus "Segarkan daftar", saved only on "Simpan"
 // - switch-account (#switch-account): starts at the connect step
 // - whats-new: one short screen after an update
@@ -55,7 +52,7 @@ installInputModality(document, document.documentElement);
 const local = createBrowserStore(browser.storage.local);
 const session = createBrowserStore(browser.storage.session);
 type Screen = M2StepId | 'whats-new' | 'mismatch' | 'saved' | 'no-changes';
-/** How long the lit wire stays on screen before the course step. */
+/** The first reading takes at least this long, so its page can be read. */
 const CONNECTED_PAUSE_MS = 900;
 /** "Tersambung" shows this long before "Menyiapkan Sulo". */
 const CONNECTED_SHOWN_MS = 600;
@@ -93,23 +90,26 @@ const outcomeText = (o: SyncOutcome | null, m: Messages): string => {
   }
 };
 
-function App() {
-  const { m } = useI18n();
+function App({ theme, nickname }: { theme: Theme; nickname: string }) {
+  const { m, locale } = useI18n();
+  // The hour it was opened: the sky stays as it was found.
+  const [now] = useState(() => systemClock.now());
+  const mood = skyMood(now, timeZone, useDark(theme));
   const [mode, setMode] = useState<OnboardingMode | null>(null);
   const [screen, setScreen] = useState<Screen | null>(null);
   const [completed, setCompleted] = useState(false);
   const [noticeRead, setNoticeRead] = useState(0);
   const [whatsNew, setWhatsNew] = useState<WhatsNewEntry[]>([]);
-  const [connect, setConnect] = useState<ConnectStatus>('checking');
-  const [failedReason, setFailedReason] = useState('');
+  const [connect, setConnect] = useState<ConnectPhase | 'failed'>('checking');
+  const [failed, setFailed] = useState<FailedReason>('sikola');
+  // After a failure SIKOLA is left alone until then (moodle/backoff.ts); a press before that would send nothing.
+  const [until, setUntil] = useState<number | null>(null);
   // The request limits stopped the setup before SIKOLA answered: a pause with its end, or the day's limit.
-  const [rest, setRest] = useState<SetupRest | null>(null);
-  // SIKOLA never answered (offline, or the limits): "Terhubung ke SIKOLA" is not ticked.
-  const [unreached, setUnreached] = useState<'paused' | 'offline' | null>(null);
+  const [rest, setRest] = useState<Rest | null>(null);
   // The stored list and the draft the user edits; only "Simpan" writes.
   const [storedCourses, setStoredCourses] = useState<CourseRecord[]>([]);
   const [courses, setCourses] = useState<CourseRecord[]>([]);
-  const [ownView, setOwnView] = useState<PopupView | null>(null);
+  const [readySays, setReadySays] = useState('');
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [manageNote, setManageNote] = useState<string | null>(null);
@@ -120,8 +120,7 @@ function App() {
   const [ownerId, setOwnerId] = useState<number | null>(null);
   const [accountChanged, setAccountChanged] = useState(false);
   const connecting = useRef(false);
-  // Tahap 2: the intro's page, "Kenapa aman?", and the setup sync's real stages with the counts they found.
-  const [introPage, setIntroPage] = useState(0);
+  // "Kenapa aman?", and the first reading's real stages with the counts they found.
   const [whyOpen, setWhyOpen] = useState(false);
   const [stages, setStages] = useState<OnboardingStages['stages']>([]);
   const [counts, setCounts] = useState({ tasks: 0, courses: 0 });
@@ -213,7 +212,6 @@ function App() {
       }
       connecting.current = true;
       setRest(null);
-      setUnreached(null);
       setConnect(key ? 'connected' : 'checking');
       const [outcome] = await Promise.all([
         sendMessage<SyncOutcome>({ type: 'sync/request', trigger: 'onboarding' }),
@@ -240,15 +238,14 @@ function App() {
           const budget = await local.get<BudgetState>(BUDGET_KEY);
           const now = Math.floor(Date.now() / 1000);
           setRest(budget && restKind(budget, now) === 'short' && budget.pausedUntil !== undefined ? { kind: 'short', until: budget.pausedUntil } : { kind: 'day' });
-          setUnreached('paused');
-        } else if (outcome?.status === 'offline') {
-          setUnreached('offline');
         }
-        setFailedReason(outcomeText(outcome, m));
+        const wait = await readBackoff(local);
+        setUntil(isBackingOff(wait, systemClock.now()) ? wait.nextAllowedAt : null);
+        setFailed(failedReason(outcome));
         setConnect('failed');
       }
     },
-    [loadCourses, m],
+    [loadCourses],
   );
 
   // The connect step notices a fresh sesskey from the content script without a reload.
@@ -280,20 +277,7 @@ function App() {
     return () => browser.storage.onChanged.removeListener(onChange);
   }, [screen]);
 
-  // The intro's pages with the arrow keys (not while typing).
-  useEffect(() => {
-    if (screen !== 'intro') return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || document.querySelector('[role="alertdialog"]')) return;
-      if (e.key === 'ArrowRight') setIntroPage((p) => Math.min(INTRO_PAGES - 1, p + 1));
-      if (e.key === 'ArrowLeft') setIntroPage((p) => Math.max(0, p - 1));
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [screen]);
-
   // "Tersambung" stays on screen 600 ms before "Menyiapkan Sulo" (the sync goes on meanwhile).
-  // The new step's title takes the focus in the journey frame, once the old step has left.
   const [preparing, setPreparing] = useState(false);
   useEffect(() => {
     // A sync that fails while preparing keeps the rows on screen, with the failed one marked and "Coba lagi".
@@ -326,8 +310,9 @@ function App() {
       return;
     }
     await local.remove(SETUP_PROGRESS_KEY);
-    // The done step shows the user's own list in the same popup component.
-    setOwnView(buildPopupView(await loadPopupInput(local, systemClock, timeZone)));
+    // "Semua siap" says what the reading found.
+    const own = buildPopupView(await loadPopupInput(local, systemClock, timeZone));
+    setReadySays(readyLine(own, systemClock.now(), timeZone, m, setupWords(locale).ready));
     setSaving(false);
     goNext('courses');
   };
@@ -356,7 +341,7 @@ function App() {
       const refreshed = await readUser(local, ownerId, 'courses');
       setCourses(mergeDraft(refreshed, courses, storedCourses));
       setStoredCourses(refreshed);
-      setManageNote(m.onboarding.manage.refreshed);
+      setManageNote(setupWords(locale).manage.reloaded);
     } else if (outcome?.status === 'account_mismatch') {
       setScreen('mismatch');
     } else {
@@ -384,132 +369,60 @@ function App() {
 
   if (screen === null) return null;
 
-  if (accountChanged) {
-    return (
-      <OnboardingShell stepKey="account-changed">
-        <div className="space-y-6">
-          <h1 className="font-heading text-[clamp(34px,3.2vw,46px)] leading-[1.08] tracking-[-0.02em]">{m.onboarding.accountChanged.title}</h1>
-          <p className="max-w-[34em] text-[18px] leading-[1.6] text-foreground/85">{m.onboarding.accountChanged.body}</p>
-          <Button size="lg" className="ob-cta" onClick={() => location.reload()}>
-            {m.onboarding.accountChanged.reload}
-          </Button>
-        </div>
-      </OnboardingShell>
-    );
-  }
-
-  if (screen === 'mismatch') {
-    return (
-      <OnboardingShell stepKey="mismatch">
-        <AccountMismatch
-          onUseNew={() => void sendMessage({ type: 'account/useNew' }).then(() => window.close())}
-          onDefer={() => void sendMessage({ type: 'account/defer' }).then(() => window.close())}
-        />
-      </OnboardingShell>
-    );
-  }
-
-  if (screen === 'whats-new') {
-    return (
-      <OnboardingShell stepKey="whats-new">
-        <StepWhatsNew entries={whatsNew} noticeChanged={noticeRead < NOTICE_VERSION} onDone={() => void onNoticeRead(null).then(() => window.close())} />
-      </OnboardingShell>
-    );
-  }
-
-  if (mode === 'manage-courses') {
-    if (screen === 'no-changes') {
-      return (
-        <OnboardingShell stepKey="no-changes">
-          <ManageNoChanges />
-        </OnboardingShell>
-      );
+  const readingShown = connect === 'failed' || (connect === 'connected' && preparing);
+  /** What is on the page and the name of it: a new name moves on (Frame.tsx). */
+  const shown = (): [step: string, content: ReactNode] => {
+    if (accountChanged) return ['account-changed', <AccountChanged onReload={() => location.reload()} />];
+    if (screen === 'mismatch') {
+      const answer = (type: 'account/useNew' | 'account/defer') => void sendMessage({ type }).then(() => window.close());
+      return ['mismatch', <OtherAccount onUse={() => answer('account/useNew')} onLater={() => answer('account/defer')} />];
     }
-    if (screen === 'saved') {
-      return (
-        <OnboardingShell stepKey="saved">
-          <ManageSaved note={manageNote} onBack={() => void onOpenPopup(setManageNote)} onClose={() => window.close()} />
-        </OnboardingShell>
-      );
+    if (screen === 'whats-new') return [screen, <WhatsNew entries={whatsNew} privacyChanged={noticeRead < NOTICE_VERSION} onDone={() => void onNoticeRead(null).then(() => window.close())} />];
+    if (screen === 'no-changes') return [screen, <NothingChanged />];
+    if (screen === 'saved') return [screen, <Saved note={manageNote} onBack={() => void onOpenPopup(setManageNote)} onClose={() => window.close()} />];
+    if (mode === 'manage-courses') {
+      return ['manage', <ManageCourses courses={courses} onToggle={onToggle} busy={saving} reloading={refreshing} note={manageNote} onSave={() => void onManageSave()} onReload={() => void onRefreshList()} />];
     }
-    return (
-      <OnboardingShell
-        stepKey="manage"
-        full
-        footer={
-          <ManageFooter
-            selected={courses.filter(isCourseActive).length}
-            saving={saving}
-            refreshing={refreshing}
-            note={manageNote}
-            onRefresh={() => void onRefreshList()}
-            onSave={() => void onManageSave()}
-          />
-        }
-      >
-        <StepCourses courses={courses} onToggle={onToggle} title={m.onboarding.manage.title} lead={m.onboarding.manage.lead} />
-      </OnboardingShell>
-    );
-  }
-
-  if (screen !== 'intro' && screen !== 'connect' && screen !== 'courses' && screen !== 'done') return null;
-
-  // Tahap 2: the journey (components/onboarding/journey.tsx), one column of text beside the scene.
-  // The bar counts the setup steps after the intro (as on the phone); the intro shows "Lewati" instead.
-  const setupSteps = steps.filter((s) => s.id !== 'intro');
-  const progress = screen === 'intro' ? undefined : progressOf(setupSteps, screen);
-  const selected = courses.filter(isCourseActive).length;
-  const nextIntro = () => (introPage < INTRO_PAGES - 1 ? setIntroPage(introPage + 1) : void onNoticeRead(nextStep(steps, 'intro')));
-  const scene =
-    screen === 'intro' ? (
-      introScene(introPage)
-    ) : screen === 'connect' ? (
-      preparing ? <ScenePreparing stages={stages} counts={counts} failed={connect === 'failed' && rest === null} connectedRow={unreached === 'paused' ? 'waiting' : unreached === 'offline' ? 'failed' : 'done'} /> : <SceneConnect />
-    ) : screen === 'courses' ? (
-      <SceneCourses courses={courses} onToggle={onToggle} />
-    ) : (
-      <SceneDone tasks={ownView ? doneTasks(ownView.groups) : []} />
-    );
-  return (
-    <Journey
-      stepKey={screen === 'intro' ? `intro-${introPage}` : screen === 'connect' && preparing ? 'preparing' : screen}
-      progress={progress}
-      scene={scene}
-      sceneInteractive={screen === 'courses'}
-      onSkip={screen === 'intro' ? () => void onNoticeRead(nextStep(steps, 'intro')) : undefined}
-      footnote={m.disclaimerShort}
-    >
-      {screen === 'intro' && (
-        <>
-          <IntroText page={introPage} onNext={nextIntro} onGo={setIntroPage} onBack={introPage > 0 ? () => setIntroPage(introPage - 1) : undefined} onWhy={() => setWhyOpen(true)} />
-        </>
-      )}
-      {screen === 'connect' && (
-        <ConnectText
-          phase={connect}
-          preparing={preparing}
+    if (screen === 'intro') return [screen, <Intro mood={mood} now={now} timeZone={timeZone} theme={theme} onStart={() => void onNoticeRead(nextStep(steps, 'intro'))} onWhy={() => setWhyOpen(true)} />];
+    if (screen === 'courses') return [screen, <Courses courses={courses} onToggle={onToggle} saving={saving} onNext={() => void onSave()} />];
+    if (screen === 'done') return [screen, <Ready mood={mood} name={nickname} line={readySays} watch={mode !== 'switch-account'} onOpen={() => location.assign(browser.runtime.getURL('/dashboard.html#ringkasan'))} />];
+    if (readingShown) {
+      return [
+        'reading',
+        <Reading
           stages={stages}
-          failedReason={failedReason}
+          counts={counts}
+          failed={connect === 'failed' && rest === null ? failed : null}
+          until={until}
           rest={rest}
-          switching={mode === 'switch-account'}
-          onOpen={() => {
-            setConnect('waiting');
-            // First setup: no account yet, so the login page. Switching accounts: another account is signed in, so SIKOLA's dashboard.
-            void browser.tabs.create({ url: sikolaUrl(mode === 'switch-account' ? 'mismatch' : 'none') });
-          }}
-          onRetry={() => void tryConnect('retry')}
-          onWhy={() => setWhyOpen(true)}
-        />
-      )}
-      {screen === 'courses' && <CoursesText selected={selected} saving={saving} onNext={() => void onSave()} />}
-      {screen === 'done' && <DoneText watch={mode !== 'switch-account'} tasks={ownView?.pendingCount ?? 0} courses={selected} onOpen={() => location.assign(browser.runtime.getURL('/dashboard.html#ringkasan'))} />}
-      <WhyDialog
-        open={whyOpen}
-        onOpenChange={setWhyOpen}
-        outdated={noticeRead > 0 && noticeRead < NOTICE_VERSION ? m.onboarding.intro.noticeUpdated : undefined}
-        onPrivacy={() => void browser.tabs.create({ url: browser.runtime.getURL('/privacy.html') })}
-      />
-    </Journey>
+          timeZone={timeZone}
+          onAgain={() => void tryConnect('retry')}
+          onOpen={() => void browser.tabs.create({ url: sikolaUrl('mismatch') })}
+        />,
+      ];
+    }
+    return [
+      'connect',
+      <Connect
+        phase={connect as ConnectPhase}
+        switching={mode === 'switch-account'}
+        // Changing accounts begins here; a first use may look at the introduction again.
+        onBack={mode === 'first-run' && connect !== 'connected' ? () => setScreen('intro') : undefined}
+        onOpen={() => {
+          setConnect('waiting');
+          // First setup: no account yet, so the login page. Switching accounts: another account is signed in, so SIKOLA's dashboard.
+          void browser.tabs.create({ url: sikolaUrl(mode === 'switch-account' ? 'mismatch' : 'none') });
+        }}
+        onWhy={() => setWhyOpen(true)}
+      />,
+    ];
+  };
+  const [step, content] = shown();
+  return (
+    <Frame mood={mood} step={step}>
+      {content}
+      {whyOpen && <WhyWindow outdated={noticeRead > 0 && noticeRead < NOTICE_VERSION ? m.onboarding.intro.noticeUpdated : undefined} onClose={() => setWhyOpen(false)} />}
+    </Frame>
   );
 }
 
@@ -524,7 +437,7 @@ void readPrefs(local).then((prefs) => {
   ReactDOM.createRoot(root).render(
     <React.StrictMode>
       <I18nProvider locale={locale}>
-        <App />
+        <App theme={prefs.theme} nickname={prefs.nickname ?? ''} />
       </I18nProvider>
     </React.StrictMode>,
   );

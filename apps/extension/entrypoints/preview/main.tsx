@@ -4,16 +4,16 @@ import { NOTICE_VERSION } from '@sulo/core/storage';
 import ReactDOM from 'react-dom/client';
 import { MOODS, type Mood } from '@sulo/ui/mascot/moods';
 import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
-import { CoursesFooter, StepCourses } from '@/components/onboarding/CourseStep';
-import { OnboardingShell } from '@/components/onboarding/Shell';
-import { Journey } from '@/components/onboarding/journey';
-import { INTRO_PAGES, IntroText, introScene, WhyDialog } from '@/components/onboarding/journey-intro';
-import { ConnectText, SceneConnect } from '@/components/onboarding/journey-connect';
-import { CoursesText, SceneCourses } from '@/components/onboarding/journey-courses';
-import { DoneText, doneTasks, SceneDone } from '@/components/onboarding/journey-done';
-import { ScenePreparing } from '@/components/onboarding/journey-preparing';
-import { StepWhatsNew, type ConnectStatus } from '@/components/onboarding/Steps';
-import { ONBOARDING_STEPS, progressOf, type M2StepId } from '@sulo/core/onboarding/flow';
+import { Connect, Reading, type ConnectPhase } from '@/components/onboarding/Connect';
+import { Courses, ManageCourses } from '@/components/onboarding/Courses';
+import { Frame } from '@/components/onboarding/Frame';
+import { Intro, WhyWindow } from '@/components/onboarding/Intro';
+import { AccountChanged, NothingChanged, OtherAccount, Saved, WhatsNew } from '@/components/onboarding/Others';
+import { Ready } from '@/components/onboarding/Ready';
+import { useDark } from '@/lib/ui/use-dark';
+import { skyMood, type SkyMood } from '@sulo/core/dashboard/sky-mood';
+import { setupWords, type FailedReason } from '@sulo/core/i18n/ext2-setup';
+import { readyLine } from '@sulo/core/view/setup-page';
 import { I18nProvider } from '@sulo/ui/i18n';
 import { NO_ACTIONS, PopupView } from '@/components/popup/PopupView';
 import { messagesFor, type Locale } from '@sulo/core/i18n';
@@ -22,7 +22,6 @@ import { DEFAULT_REMINDERS } from '@sulo/core/reminders/settings';
 import { DEFAULT_UPDATES } from '@sulo/core/radar/settings';
 import { buildPopupView } from '@sulo/core/view/popup-view';
 import { Button } from '@sulo/ui/ui/button';
-import { isCourseActive } from '@sulo/core/courses/active-score';
 import { id } from '@sulo/core/i18n/id';
 import type { CourseId, CourseRecord } from '@sulo/core/types';
 import type { MascotState } from '@sulo/core/view/popup-view';
@@ -39,7 +38,7 @@ import { installInputModality } from '@/lib/ui/input-modality';
 //   (none)                               overview: mascot playground, colors, every popup state
 //   ?only=popup[&still]                  one popup, for measuring render time
 //   ?popup=N&theme=dark|light            one popup state at 380 px, for screenshots
-//   ?onboarding=1..4[&connect=..][&many][&notice]&theme=..   one full-screen onboarding step
+//   ?setup=<step>&theme=..                 one step of the first use, full screen (SetupPage below)
 //   ?mascots&theme=..                    every mascot state, large, for screenshots
 
 // Focus rings for keyboard users only (see assets/tailwind.css).
@@ -57,7 +56,7 @@ const localized = (index: number) => {
   return lang === 'id' ? state.view : buildPopupView({ ...state.input, messages: messagesFor('en') });
 };
 
-const CONNECT: ConnectStatus[] = ['checking', 'need_login', 'waiting', 'connected', 'failed'];
+const SETUP = ['intro', 'why', 'connect', 'waiting', 'reading', 'resting', 'day', 'failed', 'courses', 'ready', 'manage', 'saved', 'same', 'mismatch', 'changed', 'news'];
 
 function Themes({ children }: { children: (theme: Theme) => ReactNode }) {
   return (
@@ -181,19 +180,12 @@ function Overview() {
           ))}
         </div>
       </Section>
-      <Section title="Onboarding (layar penuh)">
+      <Section title="Pemakaian pertama (layar penuh)">
         <ul className="list-disc pl-5 text-sm">
-          {[1, 2, 3, 4].map((n) => (
-            <li key={n}>
-              <a className="underline" href={`?onboarding=${n}`}>
-                Langkah {n}
-              </a>
-            </li>
-          ))}
-          {CONNECT.map((c) => (
-            <li key={c}>
-              <a className="underline" href={`?onboarding=2&connect=${c}`}>
-                Langkah 2: {c}
+          {SETUP.map((step) => (
+            <li key={step}>
+              <a className="underline" href={`?setup=${step}`}>
+                {step}
               </a>
             </li>
           ))}
@@ -203,53 +195,44 @@ function Overview() {
   );
 }
 
-const STEP_IDS: M2StepId[] = ['intro', 'connect', 'courses', 'done'];
-
-/** The onboarding journey (Tahap 2), one step at a time, synthetic data:
- *  ?onboarding=1&page=0..2[&why]   the intro's pages ("Kenapa aman?" open with &why)
- *  ?onboarding=2&connect=checking|waiting|need_login|connected|failed[&why]
- *  ?onboarding=2&prep=0..3[&fail]   "Menyiapkan Sulo" with that many stages done (the next one failed)
- *  ?onboarding=3[&many|&none]       courses (many, or none chosen)
- *  ?onboarding=4[&notasks]          done (with no task) */
-function OnboardingPage({ step }: { step: number }) {
-  const connect = (params.get('connect') as ConnectStatus | null) ?? 'waiting';
-  const prep = params.has('prep') ? Number(params.get('prep')) : null;
+/** The first use, one step at a time, synthetic data: ?setup=<one of SETUP>
+ *  [&mood=noon-dark]                       the sky (else the hour's own)
+ *  connect: [&switch]; reading, failed: [&done=0..3]; failed: [&reason=offline|...] [&until]
+ *  courses, manage: [&many|&none]; ready: [&notasks] */
+function SetupPage({ step }: { step: string }) {
+  const [now] = useState(() => Math.floor(Date.now() / 1000));
+  const own = skyMood(now, TZ, useDark(pageTheme));
+  const mood = (params.get('mood') as SkyMood | null) ?? own;
   const start = params.has('many') ? manyCourses() : PREVIEW_COURSES;
   const [courses, setCourses] = useState<CourseRecord[]>(params.has('none') ? start.map((c) => ({ ...c, activePin: false })) : start);
-  const [page, setPage] = useState(Number(params.get('page') ?? 0));
-  const [why, setWhy] = useState(params.has('why'));
+  const [why, setWhy] = useState(step === 'why');
   const toggle = (courseId: CourseId, active: boolean) => setCourses((cs) => cs.map((c) => (c.id === courseId ? { ...c, activePin: active } : c)));
-  const stepId = STEP_IDS[step - 1]!;
-  const own = localized(0);
+  const none = () => {};
+  const list = localized(params.has('notasks') ? 1 : 0);
   const pm = messagesFor(lang);
-  const tasks = params.has('notasks') ? [] : doneTasks(own.groups);
-  // &fail: the stage after the finished ones failed (the sync's own failure shows the same way).
-  const fail = params.has('fail');
-  const stages = prep === null ? [] : (['tasks', 'courses', 'attendance'] as const).slice(0, prep + (fail ? 1 : 0)).map((stage, i) => ({ stage, result: fail && i === prep ? ('failed' as const) : ('ok' as const) }));
-  const selected = courses.filter(isCourseActive).length;
-  const scene =
-    stepId === 'intro' ? introScene(page) : stepId === 'connect' ? (prep !== null ? <ScenePreparing stages={stages} counts={{ tasks: 12, courses: 5 }} failed={fail} /> : <SceneConnect />) : stepId === 'courses' ? <SceneCourses courses={courses} onToggle={toggle} /> : <SceneDone tasks={tasks} />;
+  const stages = (['tasks', 'courses', 'attendance'] as const).slice(0, Number(params.get('done') ?? 1)).map((stage) => ({ stage, result: 'ok' as const }));
+  const reading = { stages, counts: { tasks: 12, courses: 9 }, timeZone: TZ, onAgain: none, onOpen: none, failed: null, until: null, rest: null };
+  const pages: Record<string, () => ReactNode> = {
+    connect: () => <Connect phase={(params.get('phase') as ConnectPhase | null) ?? 'need_login'} switching={params.has('switch')} onBack={params.has('switch') ? undefined : none} onOpen={none} onWhy={() => setWhy(true)} />,
+    waiting: () => <Connect phase="waiting" switching={false} onBack={none} onOpen={none} onWhy={() => setWhy(true)} />,
+    reading: () => <Reading {...reading} />,
+    resting: () => <Reading {...reading} rest={{ kind: 'short', until: now + 600 }} />,
+    day: () => <Reading {...reading} rest={{ kind: 'day' }} />,
+    failed: () => <Reading {...reading} failed={(params.get('reason') as FailedReason | null) ?? 'offline'} until={params.has('until') ? now + 600 : null} />,
+    courses: () => <Courses courses={courses} onToggle={toggle} saving={false} onNext={none} />,
+    ready: () => <Ready mood={mood} name="Ikrar" line={readyLine(params.has('notasks') ? { ...list, pendingCount: 0 } : list, NOW, TZ, pm, setupWords(lang).ready)} watch={!params.has('switch')} onOpen={none} />,
+    manage: () => <ManageCourses courses={courses} onToggle={toggle} busy={false} reloading={false} note={null} onSave={none} onReload={none} />,
+    saved: () => <Saved note={null} onBack={none} onClose={none} />,
+    same: () => <NothingChanged />,
+    mismatch: () => <OtherAccount onUse={none} onLater={none} />,
+    changed: () => <AccountChanged onReload={none} />,
+    news: () => <WhatsNew entries={WHATS_NEW.filter((e) => e.noticeVersion === NOTICE_VERSION)} privacyChanged onDone={none} />,
+  };
   return (
-    <Journey stepKey={stepId === 'intro' ? `intro-${page}` : prep !== null ? 'preparing' : stepId} progress={stepId === 'intro' ? undefined : progressOf(ONBOARDING_STEPS.filter((s) => s.id !== 'intro'), stepId)} onSkip={stepId === 'intro' ? () => {} : undefined} scene={scene} sceneInteractive={stepId === 'courses'} footnote={pm.disclaimerShort}>
-      {stepId === 'intro' && <IntroText page={page} onNext={() => setPage(Math.min(INTRO_PAGES - 1, page + 1))} onGo={setPage} onBack={page > 0 ? () => setPage(page - 1) : undefined} onWhy={() => setWhy(true)} />}
-      {stepId === 'connect' && <ConnectText phase={prep !== null ? (fail ? 'failed' : 'connected') : connect} preparing={prep !== null} stages={stages} failedReason={pm.result.server_error} switching={false} onOpen={() => {}} onRetry={() => {}} onWhy={() => setWhy(true)} />}
-      {stepId === 'courses' && <CoursesText selected={selected} saving={false} onNext={() => {}} />}
-      {stepId === 'done' && <DoneText tasks={tasks.length === 0 ? 0 : own.pendingCount} courses={selected} onOpen={() => {}} />}
-      <WhyDialog open={why} onOpenChange={setWhy} outdated={params.has('notice') ? pm.onboarding.intro.noticeUpdated : undefined} onPrivacy={() => {}} />
-    </Journey>
-  );
-}
-
-// The real 1.1.0 entries; the one with the watch switch needs the service worker, so the preview leaves it out.
-function WhatsNewPage() {
-  return (
-    <OnboardingShell stepKey="whats-new">
-      <StepWhatsNew
-        entries={WHATS_NEW.filter((e) => e.noticeVersion === NOTICE_VERSION && e.action === undefined)}
-        noticeChanged
-        onDone={() => {}}
-      />
-    </OnboardingShell>
+    <Frame mood={mood} step={step}>
+      {pages[step]?.() ?? <Intro mood={mood} now={now} timeZone={TZ} theme={pageTheme} onStart={none} onWhy={() => setWhy(true)} />}
+      {why && <WhyWindow outdated={params.has('notice') ? pm.onboarding.intro.noticeUpdated : undefined} onClose={() => setWhy(false)} />}
+    </Frame>
   );
 }
 
@@ -362,9 +345,8 @@ function Route() {
   if (params.has('mascot')) return <MascotStage />;
   if (params.get('only') === 'popup') return <SinglePopup still={params.has('still')} />;
   if (params.has('popup')) return <SinglePopup still={params.has('still')} index={Number(params.get('popup'))} />;
-  if (params.get('onboarding') === 'whats-new') return <WhatsNewPage />;
-  const step = Number(params.get('onboarding'));
-  if (step >= 1 && step <= 4) return <OnboardingPage step={step} />;
+  const setup = params.get('setup');
+  if (setup !== null) return <SetupPage step={setup} />;
   if (params.has('mascots')) return <MascotSheet />;
   return <Overview />;
 }

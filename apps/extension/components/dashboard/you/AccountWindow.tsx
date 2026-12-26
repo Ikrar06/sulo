@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { ChevronDownIcon } from '@/components/kit/icons';
 import { QuestionButtons, Window, WindowButtons } from '@/components/kit/Window';
-import { useWatch } from '@/components/WatchSwitch';
+import { useWatch } from '@/components/use-watch';
 import { formatAgo } from '@sulo/core/format/time';
 import type { Locale } from '@sulo/core/i18n';
 import type { Ext2YouWords } from '@sulo/core/i18n/ext2-you';
