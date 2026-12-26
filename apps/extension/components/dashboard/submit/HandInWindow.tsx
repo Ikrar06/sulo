@@ -14,7 +14,9 @@ import { endingOf, kindOf, kindsOf, nameProblem, nameWithoutEnding, obstacleOf, 
 import type { KeptFile } from '@sulo/core/view/hand-in-record';
 import { spanLabel } from '@sulo/core/view/task-words';
 import { useI18n } from '@sulo/ui/i18n';
+import { clockIn, useOver } from '@/components/wait-over';
 import { AlertDialog, AlertDialogContent, AlertDialogTitle } from '@sulo/ui/ui/alert-dialog';
+import { timeZone } from '../data';
 import type { HandInGate, NamedFile, Reading, Sending, SendingStep, Trouble, Watch } from './gate';
 
 type Ready = Extract<Reading, { kind: 'ready' }>;
@@ -49,12 +51,14 @@ export interface HandInWindowProps {
   onSent: (sent: Sent) => void;
   /** SIKOLA keeps them, but they are not handed in. */
   onDraft: (files: readonly KeptFile[], elsewhere: boolean) => void;
+  /** The files chosen here do not fit any more: go on with the draft that is on SIKOLA. */
+  onUseDraft: (files: readonly KeptFile[]) => void;
   /** The draft is not there any more. */
   onGone: () => void;
   onClose: () => void;
 }
 
-export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, onSending, onSent, onDraft, onGone, onClose }: HandInWindowProps) {
+export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, onSending, onSent, onDraft, onUseDraft, onGone, onClose }: HandInWindowProps) {
   const { m, locale } = useI18n();
   const w = submitWords(locale);
   const { task } = item;
@@ -148,6 +152,9 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
   const problem = phase.kind === 'problem' ? phase.problem : checking || sending ? null : (obstacle?.problem ?? null);
   const trouble = phase.kind === 'problem' ? phase : null;
   const which = (trouble ? trouble.which : obstacle?.which) ?? shown.map((_, i) => i);
+  /** Until when asking again does nothing; null when it may. */
+  const over = useOver(trouble?.until ?? null);
+  const waits = over ? null : (trouble?.until ?? null);
   const many = shown.length > 1;
   const confirms = problem === null && !checking && !sending;
   /** The draft on SIKOLA can be handed in from here. */
@@ -175,6 +182,10 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
   const title = sending ? (sending.asking ? w.title.cut_off(shown.length) : sending.keep ? w.keeping : w.sending) : problem === 'draft' && kept ? w.draftKept : problem ? w.title[problem](which.length) : saved ? w.confirmDraft : w.confirm(files.length);
   const hint = sending
     ? w.stay
+    : problem === 'failed' && waits !== null
+    ? w.waits(clockIn(waits, timeZone, m, w.waitsAt))
+    : problem === 'draft' && trouble?.elsewhere
+    ? w.draftWaits
     : problem && w.hint[problem]({ count: shown.length, size: sizeLabel(problem === 'over_sulo' ? gate.maxBytes : (rules?.maxBytes ?? gate.maxBytes), m.intl), kinds: w.kinds(kindsOf(rules?.accepted ?? [])), room: left, bySulo: !rules || rules.maxFiles === null || rules.maxFiles - rules.fileCount > gate.maxFiles });
 
   return (
@@ -318,7 +329,9 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
         </button>
       );
     if (trouble?.sent)
-      return (
+      return waits !== null ? (
+        sikola(w.check, 'main')
+      ) : (
         <>
           {sikola(w.check)}
           <button {...main} onClick={() => checkAgain(trouble.sent!)}>
@@ -327,6 +340,16 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
         </>
       );
     if (TO_CHECK.has(problem) || (problem === 'draft' && !finishable)) return sikola(w.check, 'main');
+    // Full with a draft: that draft can still be handed in from here.
+    if (problem === 'full' && ready?.rules.drafts && ready.there?.length)
+      return (
+        <>
+          {sikola(w.openSikola)}
+          <button {...main} onClick={() => onUseDraft(ready.there!)}>
+            {w.finishDraft}
+          </button>
+        </>
+      );
     if (ELSEWHERE.has(problem)) return sikola(w.openSikola);
     switch (problem) {
       case 'draft':
@@ -335,6 +358,7 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
         return (
           <button
             {...main}
+            disabled={waits !== null}
             onClick={() => {
               setFresh(false);
               setPhase({ kind: 'look' });

@@ -2,6 +2,7 @@
 // core's order of steps here (write/hand-in.ts) and has the background send each of them, one after another.
 
 import { systemClock } from '@sulo/core/clock';
+import { holdsHandIn, readBackoff } from '@sulo/core/moodle/backoff';
 import type { SubmitOutcome } from '@sulo/core/moodle/client';
 import type { UnixSeconds } from '@sulo/core/types';
 import type { KeptFile } from '@sulo/core/view/hand-in-record';
@@ -35,8 +36,10 @@ export interface Trouble {
   elsewhere?: boolean;
   /** With `cut_off`: what `check` looks for. */
   sent?: StoredFile[];
+  /** With `failed` and `cut_off`: SIKOLA is left alone until then, so asking again before would send nothing. */
+  until?: UnixSeconds;
 }
-export type Reading = { kind: 'ready'; rules: HandInRules; graded: boolean; late: boolean } | Trouble;
+export type Reading = { kind: 'ready'; rules: HandInRules; graded: boolean; late: boolean; /** What is in the submission already; null when it cannot be seen. */ there: readonly KeptFile[] | null } | Trouble;
 /** `handed_in` only when SIKOLA itself says "submitted" and has every file. */
 export type Sending = { kind: 'handed_in'; at: UnixSeconds } | Trouble;
 export type SendingStep = HandInStep;
@@ -85,6 +88,19 @@ const told = (answer: HandInAnswer): Sending => {
   }
 };
 
+/** Only a list that can be shown whole. */
+const known = (files: readonly StoredFile[] | null): KeptFile[] | null => {
+  const shown = files?.flatMap(({ name, size }) => (size === null ? [] : [{ name, size }])) ?? [];
+  return files !== null && shown.length === files.length ? shown : null;
+};
+
+/** A trouble that asking again may solve, with the time from which that does anything. */
+async function withWait<T extends Reading | Sending>(answer: T): Promise<T> {
+  if (answer.kind !== 'problem' || (answer.problem !== 'failed' && answer.problem !== 'cut_off')) return answer;
+  const wait = await readBackoff(local);
+  return holdsHandIn(wait, systemClock.now()) ? { ...answer, until: wait.nextAllowedAt } : answer;
+}
+
 export function sikolaGate(send: DashboardActions['send']): HandInGate {
   /** The form the confirmation was made from. Used once: its draft area on SIKOLA may hold files after that. */
   const prepared = new Map<number, PreparedForm>();
@@ -107,9 +123,9 @@ export function sikolaGate(send: DashboardActions['send']): HandInGate {
 
   const read = async (cmid: number, watch: Watch): Promise<Reading> => {
     const { read: found, facts } = await prepareHandInForCurrent(depsFor(cmid, watch), cmid);
-    if (found.kind === 'problem') return found;
+    if (found.kind === 'problem') return withWait(found);
     prepared.set(cmid, found.prepared);
-    return { kind: 'ready', rules: rulesOf(found.prepared.form, found), ...facts };
+    return { kind: 'ready', rules: rulesOf(found.prepared.form, found), ...facts, there: known(found.prepared.files) };
   };
 
   return {
@@ -129,10 +145,10 @@ export function sikolaGate(send: DashboardActions['send']): HandInGate {
         keep,
         agreed,
       };
-      return told(await handInForCurrent(depsFor(cmid, watch), cmid, order, form, watch.onStep));
+      return withWait(told(await handInForCurrent(depsFor(cmid, watch), cmid, order, form, watch.onStep)));
     },
-    finish: async (cmid, agreed, watch) => told(await finishDraftForCurrent(depsFor(cmid, watch), cmid, agreed)),
-    check: async (cmid, sent, watch) => told(await checkHandInForCurrent(depsFor(cmid, watch), cmid, sent)),
+    finish: async (cmid, agreed, watch) => withWait(told(await finishDraftForCurrent(depsFor(cmid, watch), cmid, agreed))),
+    check: async (cmid, sent, watch) => withWait(told(await checkHandInForCurrent(depsFor(cmid, watch), cmid, sent))),
     interrupted: (cmid) => submitInterrupted(local, cmid),
     dismissInterrupted: (cmid) => clearSubmitInterrupted(local, cmid),
   };

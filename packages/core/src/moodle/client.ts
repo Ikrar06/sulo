@@ -11,7 +11,7 @@ import { recordTech, statusOf } from '../net/tech-log';
 import type { ClientRefusal, Clock, FetchLike, KeyValueStore, RequestSource, UserId } from '../types';
 import { createScheduler, type Scheduler } from '../net/scheduler';
 import { readRemoteConfig } from '../remote/remote-config';
-import { isBackingOff, readBackoff } from './backoff';
+import { holdsHandIn, isBackingOff, readBackoff } from './backoff';
 import { reserveRequest } from './budget';
 import { calls, isAllowedFunction, isAllowedPage, type MoodleCall } from './calls';
 import { ATTENDANCE_PATH, isReadOnlyAttendanceUrl } from '../presensi/urls';
@@ -252,7 +252,7 @@ async function executeBatch(deps: ResolvedDeps, calls: readonly MoodleCall[], op
   if (calls.length === 0 || !calls.every((c) => isAllowedFunction(c.methodname))) {
     return refused('NOT_ALLOWLISTED');
   }
-  const gate = await checkGates(deps);
+  const gate = await checkGates(deps, options.source);
   if (gate) return gate;
 
   const sesskey = await deps.getSesskey();
@@ -346,7 +346,7 @@ async function executeSubmitStep(deps: ResolvedDeps, step: SubmitStep, options: 
   if (options.source !== 'manual' || !checkSubmitStep(step)) return refused('NOT_ALLOWLISTED');
   const blocked = await (step.kind === 'read' ? ownGate : writerGate)(deps, 'submit', options);
   if (blocked) return blocked.kind === 'invalid_sesskey' ? { kind: 'bad_response', detail: 'invalid sesskey' } : blocked;
-  const gate = await checkGates(deps);
+  const gate = await checkGates(deps, 'submit');
   if (gate) return gate;
   const sesskey = await deps.getSesskey();
   if (!sesskey) return refused('NO_SESSKEY');
@@ -443,12 +443,12 @@ async function askSessionOnly(deps: ResolvedDeps, options: RequestOptions): Prom
   return interpretBatch(sent.response, only);
 }
 
-async function checkGates(deps: MoodleClientDeps): Promise<TransportFailure | null> {
+async function checkGates(deps: MoodleClientDeps, source?: RequestSource): Promise<TransportFailure | null> {
   // The phone below a required update's minVersionCode (M8e E3): nothing leaves for SIKOLA.
   if (deps.updateRequired && (await deps.updateRequired())) return refused('UPDATE_REQUIRED');
   if (!(await readRemoteConfig(deps.store)).enabled) return refused('DISABLED_REMOTELY');
   if ((await readSession(deps.store)).state === 'EXPIRED') return refused('SESSION_EXPIRED');
-  if (isBackingOff(await readBackoff(deps.store), deps.clock.now())) return refused('BACKING_OFF');
+  if ((source === 'submit' ? holdsHandIn : isBackingOff)(await readBackoff(deps.store), deps.clock.now())) return refused('BACKING_OFF');
   return null;
 }
 

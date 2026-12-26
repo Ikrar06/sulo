@@ -13,6 +13,7 @@ import { localParts } from '../reminders/zoned';
 import type { UnixSeconds } from '../types';
 import type { PopupView, TaskRow } from './popup-view';
 import type { TodayLead } from './today-lead';
+import { spanLabel } from './task-words';
 import { dueWithClock } from './today-parts';
 
 export type PopupShape =
@@ -88,7 +89,8 @@ export function popupDue(dueAt: UnixSeconds | null, format: DueFormat, now: Unix
   if (dueAt < now) {
     const late = now - dueAt;
     // The group's name already says "Terlambat".
-    const by = late < 3600 ? m.time.minutes(Math.max(1, Math.floor(late / 60))) : days === 0 ? m.time.hours(Math.floor(late / 3600)) : m.time.days(-days);
+// The same figure as on "Tugas": whole days passed, not dates crossed.
+    const by = late < 3600 || late >= 86_400 ? spanLabel(late, m) : m.time.hours(Math.floor(late / 3600));
     return { primary: by, secondary: days === 0 ? clock : day, tone: 'late', ticking: false };
   }
   const tone = days === 0 ? 'soon' : 'plain';

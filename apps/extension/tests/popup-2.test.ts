@@ -117,6 +117,9 @@ describe('the list', () => {
     expect(due(at(23, 59, 18))).toMatchObject({ primary: 'Rabu', secondary: '23.59' });
     expect(due(at(9, 0, 27))).toMatchObject({ primary: '27 Nov', secondary: '09.00' });
     expect(due(at(9, 0, 14))).toMatchObject({ primary: '2 hari', secondary: 'Sabtu', tone: 'late' });
+    // Whole days passed, like the row on "Tugas"; the day of the deadline still stands behind it.
+    expect(due(at(23, 59, 14))).toMatchObject({ primary: '1 hari', secondary: 'Sabtu', tone: 'late' });
+    expect(due(at(20, 0, 15))).toMatchObject({ primary: '18 jam', secondary: 'Minggu', tone: 'late' });
     expect(due(at(13, 30))).toMatchObject({ primary: '30 menit', secondary: '13.30', tone: 'late' });
     expect(due(at(17), 'countdown')).toMatchObject({ primary: '03:00:00', secondary: '17.00', ticking: true });
     expect(due(at(13), 'countdown')).toMatchObject({ ticking: false, tone: 'late' });

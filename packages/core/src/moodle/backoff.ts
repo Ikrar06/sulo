@@ -69,6 +69,17 @@ export function isBackingOff(state: BackoffState, now: UnixSeconds): boolean {
   return (state.failures > 0 || (state.network ?? 0) > 0) && now < state.nextAllowedAt;
 }
 
+/**
+ * Whether the wait holds a hand-in (source 'submit', owner decision, 26 Dec 2026). A dropped connection is the
+ * student's own line, not SIKOLA in trouble, so a wait made of nothing but network errors does not: the student may
+ * look or send again as soon as they are back. The first two network errors do not count as failures
+ * (afterNetworkFailure); one failure more than that came from SIKOLA itself, and holds.
+ */
+export function holdsHandIn(state: BackoffState, now: UnixSeconds): boolean {
+  const network = state.network ?? 0;
+  return isBackingOff(state, now) && !(network > 0 && state.failures === Math.max(0, network - NETWORK_BACKOFF_STEPS_MIN.length));
+}
+
 /** Each domain has its own backoff; the default key is SIKOLA's. */
 export interface BackoffOptions {
   key?: string;

@@ -1,7 +1,7 @@
 // Handing in from the 2.0.0 extension, end to end through the real gateway, against a made-up assignment that
 // keeps files and a status (fake-assignment.ts). Nothing here reaches SIKOLA.
 import { describe, expect, it } from 'vitest';
-import { BACKOFF_KEY } from '@sulo/core/moodle/backoff';
+import { afterFailure, afterNetworkFailure, BACKOFF_KEY, holdsHandIn } from '@sulo/core/moodle/backoff';
 import { calls } from '@sulo/core/moodle/calls';
 import { BUDGET_KEY, readBudget } from '@sulo/core/moodle/budget';
 import { createMoodleClient, type SubmitOutcome } from '@sulo/core/moodle/client';
@@ -9,7 +9,7 @@ import { DAILY_BUDGET } from '@sulo/core/moodle/limits';
 import { WRITE_FEATURES } from '@sulo/core/moodle/write-calls';
 import { REMOTE_CONFIG_KEY } from '@sulo/core/remote/remote-config';
 import { CURRENT_USER_KEY, userKey } from '@sulo/core/storage';
-import type { Task, UserId } from '@sulo/core/types';
+import type { BackoffState, Task, UserId } from '@sulo/core/types';
 import { readConfirmPage, readEditPage, readStatusPage } from '@sulo/core/write/hand-in-pages';
 import type { HandInAnswer, HandInStep, PreparedForm } from '@sulo/core/write/hand-in';
 import { checkSubmitStep, handInBody, saveBody, type SubmitStep } from '@sulo/core/write/submission-form';
@@ -168,23 +168,49 @@ describe('what never goes', () => {
 
 describe('a connection that breaks', () => {
   it('during the save: finds out by looking, and never saves twice', async () => {
+    // Back at once: the look afterwards finds it.
     const arrived = setup();
     arrived.sikola.faults.set('save', 'lost');
-    // The network's own short pause holds the look afterwards back, so nobody knows yet.
-    expect(await arrived.send(['a.pdf'])).toEqual({ kind: 'cut_off', sent: [{ name: 'a.pdf', size: 3 }] });
+    expect(await arrived.send(['a.pdf'])).toEqual({ kind: 'handed_in' });
     expect(arrived.sikola.log.filter((l) => l === 'save')).toHaveLength(1);
-    expect(await arrived.mark()).toBe(true);
-    await arrived.store.remove('global:backoff');
-    expect(await arrived.check([{ name: 'a.pdf', size: 3 }])).toEqual({ kind: 'handed_in' });
     expect(await arrived.mark()).toBe(false);
 
+    // Still away: nobody knows yet, and "Cek lagi" may ask as soon as the student is back.
+    const away = setup();
+    const form = preparedOf(await away.read());
+    away.sikola.faults.set('save', 'lost');
+    away.sikola.faults.set('form', 'never');
+    expect(await away.send(['a.pdf'], { prepared: form })).toEqual({ kind: 'cut_off', sent: [{ name: 'a.pdf', size: 3 }] });
+    expect(await away.mark()).toBe(true);
+    expect(await away.check([{ name: 'a.pdf', size: 3 }])).toEqual({ kind: 'handed_in' });
+    expect(away.sikola.log.filter((l) => l === 'save')).toHaveLength(1);
+    expect(await away.mark()).toBe(false);
+
+    // It never arrived. The first look is too soon to be sure; the next one is.
     const not = setup({ status: 'submitted', files: [{ name: 'lama.pdf', size: 9 }] });
     not.sikola.faults.set('save', 'never');
     expect(await not.send(['a.pdf'])).toMatchObject({ kind: 'cut_off' });
-    await not.store.remove('global:backoff');
     // Still "submitted" from before, but the new file is not there.
     expect(await not.check([{ name: 'a.pdf', size: 3 }])).toEqual({ kind: 'problem', problem: 'not_saved' });
     expect(not.sikola.log.filter((l) => l === 'save')).toHaveLength(1);
+  });
+  it('is the student\'s own line: it starts no wait, and one that a sync started does not hold a hand-in', async () => {
+    const s = setup();
+    s.sikola.faults.set('upload', 'never');
+    expect(await s.send(['a.pdf'])).toEqual({ kind: 'problem', problem: 'failed' });
+    expect(await s.store.get(BACKOFF_KEY)).toBeUndefined();
+    const held = { failures: 0, network: 2, nextAllowedAt: START + 9999 };
+    await s.store.set(BACKOFF_KEY, held);
+    expect(await s.client.callBatch([calls.sessionTimeRemaining()])).toMatchObject({ kind: 'refused', reason: 'BACKING_OFF' });
+    expect(await s.send(['a.pdf'])).toEqual({ kind: 'handed_in' });
+  });
+  it('is told apart from a SIKOLA in trouble, however long either lasts', () => {
+    const net = (state: BackoffState) => afterNetworkFailure(state, START);
+    const idle: BackoffState = { failures: 0, nextAllowedAt: 0 };
+    expect([net(idle), net(net(idle)), net(net(net(idle))), net(net(net(net(idle))))].map((b) => holdsHandIn(b, START))).toEqual([false, false, false, false]);
+    const down = afterFailure(idle, START);
+    expect([down, net(down), net(net(down)), net(net(net(down))), afterFailure(net(net(idle)), START)].map((b) => holdsHandIn(b, START))).toEqual([true, true, true, true, true]);
+    expect(holdsHandIn(down, down.nextAllowedAt)).toBe(false);
   });
   it('repeated by the browser itself: believes the list of files, not the refusal of the second save', async () => {
     const s = setup();
@@ -194,9 +220,7 @@ describe('a connection that breaks', () => {
   it('while the draft is handed in: looks at the status alone', async () => {
     const s = setup({ drafts: true });
     s.sikola.faults.set('handIn', 'lost');
-    expect(await s.send(['a.pdf'])).toEqual({ kind: 'cut_off', sent: [] });
-    await s.store.remove('global:backoff');
-    expect(await s.check([])).toEqual({ kind: 'handed_in' });
+    expect(await s.send(['a.pdf'])).toEqual({ kind: 'handed_in' });
     expect(s.sikola.log.filter((l) => l === 'handIn')).toHaveLength(1);
   });
   it('signed out in the middle is never called handed in', async () => {

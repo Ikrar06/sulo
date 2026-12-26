@@ -12,10 +12,10 @@ import { buildTaskItems } from '@sulo/core/dashboard/tasks';
 import { summarizeSipakamase } from '@sulo/core/mkpk/sipakamase-summary';
 import { mkpkProgress } from '@sulo/core/mkpk/progress';
 import { dismissInvite, showInvite } from '@sulo/core/neosia/invite';
-import { linkedMeetings } from '@sulo/core/neosia/linked';
+import { weeklyClasses } from '@sulo/core/view/class-names';
 import { holidayRanges } from '@sulo/core/neosia/schedule';
 import { completion, sourceStatuses } from '@sulo/core/neosia/sources';
-import { classMeetings, krsStatus, krsWindow, neosiaStatus, paymentPaid, profile, showKrsCard, sksQuota, surveyFilled } from '@sulo/core/neosia/view';
+import { krsStatus, krsWindow, neosiaStatus, paymentPaid, profile, showKrsCard, sksQuota, surveyFilled } from '@sulo/core/neosia/view';
 import { attendanceSummary } from '@sulo/core/presensi/service';
 import { localParts } from '@sulo/core/reminders/zoned';
 import { attendanceScanAllowed } from '@sulo/core/remote/attendance-scan';
@@ -76,7 +76,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
   );
 
   // NEOSIA and the academic calendar.
-  const meetings = useMemo(() => (neosiaOn ? linkedMeetings(classMeetings(snapshots), user.courses, data.neosia.courseMap) : []), [neosiaOn, snapshots, user.courses, data.neosia.courseMap]);
+  const meetings = useMemo(() => (neosiaOn ? weeklyClasses(snapshots, user.courses, data.neosia.courseMap) : []), [neosiaOn, snapshots, user.courses, data.neosia.courseMap]);
   const calendarKrs = useMemo(() => calendar.kegiatan.filter((k) => k.kategori === 'krs' && !k.perkiraan && k.audiens !== 'calon_mahasiswa'), [calendar]);
   const window = krsWindow(snapshots, today, calendarKrs);
   const krs = neosiaOn ? { window, status: krsStatus(snapshots) } : null;

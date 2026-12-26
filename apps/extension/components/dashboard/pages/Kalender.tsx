@@ -18,10 +18,10 @@ import { localDateKey } from '@sulo/core/format/time';
 import { calendarWords } from '@sulo/core/i18n/ext2-calendar';
 import { neosiaWords } from '@sulo/core/i18n/neosia';
 import { NEOSIA_KRS } from '@sulo/core/links';
-import { linkedMeetings } from '@sulo/core/neosia/linked';
+import { weeklyClasses } from '@sulo/core/view/class-names';
 import { mondayOf, scheduleIcs, semesterRange } from '@sulo/core/neosia/schedule';
 import { fromOtherSemester, sourceDone } from '@sulo/core/neosia/sources';
-import { classMeetings, krsSemester, neosiaStatus } from '@sulo/core/neosia/view';
+import { krsSemester, neosiaStatus } from '@sulo/core/neosia/view';
 import { attendanceCmids } from '@sulo/core/presensi/service';
 import { localParts } from '@sulo/core/reminders/zoned';
 import { CALENDAR_KINDS, calendarDays, kindsShown, listDays, monthWeeks, nextRows, turned, weekLine, weekView, withKind, type CalendarKind, type DueTask, type Facts } from '@sulo/core/view/calendar-page';
@@ -92,7 +92,7 @@ export function KalenderPage({ d, data, actions, route }: PageProps) {
   // ---------- What there is to show ----------
   const items = useMemo(() => (user ? buildTaskItems(user, d.tugas.own).filter((i) => i.status === 'pending' && i.task.dueAt !== null) : []), [user, d.tugas.own]);
   const courses = useMemo(() => user?.courses ?? [], [user]);
-  const meetings = useMemo(() => (neosiaOn ? linkedMeetings(classMeetings(data.neosia.snapshots), courses, data.neosia.courseMap) : []), [neosiaOn, data.neosia, courses]);
+  const meetings = useMemo(() => (neosiaOn ? weeklyClasses(data.neosia.snapshots, courses, data.neosia.courseMap) : []), [neosiaOn, data.neosia, courses]);
   const sessions = useMemo(() => {
     const cmids = new Map(user ? [...attendanceCmids(user.snapshots), ...(user.presensi?.recap?.rows ?? []).map((r) => [r.courseId, r.cmid] as const)] : []);
     return new Map([...cmids].map(([course, cmid]) => [course, user?.presensi?.details[String(cmid)]?.sessions ?? []]));

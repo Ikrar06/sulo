@@ -1,18 +1,15 @@
 // "Hubungkan dengan SIKOLA" (Figma 70:3804, 70:3848) and the first reading after it (70:3885, 99:6258).
 // Nobody types anything here: the student signs in on SIKOLA's own page, in its own tab.
 
-import { useEffect, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import { clockIn, useOver } from '@/components/wait-over';
 import { GlassIcon } from '@/components/kit/GlassIcon';
 import { ClockIcon, DoneIcon, ExternalIcon, InfoIcon, RefreshIcon } from '@/components/kit/icons';
-import { systemClock } from '@sulo/core/clock';
 import { formatClock } from '@sulo/core/format/time';
-import type { Messages } from '@sulo/core/i18n';
 import { setupWords, type FailedReason } from '@sulo/core/i18n/ext2-setup';
 import type { OnboardingStages } from '@sulo/core/onboarding/stages';
-import { localParts } from '@sulo/core/reminders/zoned';
 import type { UnixSeconds } from '@sulo/core/types';
 import { readingParts, type BarStands, type PartStands, type ReadingEnd } from '@sulo/core/view/setup-page';
-import { dueInSentence } from '@sulo/core/view/today-parts';
 import { useI18n } from '@sulo/ui/i18n';
 import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
 import { Panel } from './Frame';
@@ -131,20 +128,3 @@ export function Reading({ bar, stages, counts, failed, until, rest, timeZone, on
 }
 
 /** "pukul 14.12", or "besok 02.10" when the wait goes past midnight. */
-function clockIn(at: UnixSeconds, timeZone: string, m: Messages, words: (clock: string) => string): string {
-  const now = systemClock.now();
-  return localParts(at, timeZone).dateKey === localParts(now, timeZone).dateKey ? words(formatClock(at, timeZone, m)) : dueInSentence(at, now, timeZone, m);
-}
-
-/** True once a wait is over, by a timer: the button turns on by itself, and nothing is sent by itself. */
-function useOver(until: UnixSeconds | null): boolean {
-  const left = until === null ? 0 : until * 1000 - Date.now();
-  const [, tick] = useState(0);
-  useEffect(() => {
-    if (left <= 0) return;
-    const timer = window.setTimeout(() => tick((n) => n + 1), left + 250);
-    return () => window.clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [until]);
-  return left <= 0;
-}

@@ -212,5 +212,7 @@ export async function handInFiles(
   // a save, and even the form shown again may be: a browser repeats a POST whose connection broke, and SIKOLA
   // refuses the second one.
   const after = await verdict(writer, user, cmid, sent);
+  // The connection broke and the look came at once: SIKOLA may still be busy saving, so "not there" is not final yet.
+  if ((saved.kind === 'network_error' || saved.kind === 'timeout') && after.kind === 'problem' && after.problem === 'not_saved') return { kind: 'cut_off', sent };
   return after.kind === 'draft' && !after.elsewhere && !order.keep ? finishDraft(writer, user, cmid, order.agreed) : after;
 }

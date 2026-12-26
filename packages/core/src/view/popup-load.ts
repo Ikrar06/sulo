@@ -6,14 +6,15 @@ import { readCalendar } from '../calendar/remote';
 import { activeCourseIds } from '../courses/active-score';
 import { buildTaskItems, type TaskItem } from '../dashboard/tasks';
 import { readCourseMap } from '../neosia/course-map';
-import { linkedMeetings, type LinkedMeeting } from '../neosia/linked';
+import type { LinkedMeeting } from '../neosia/linked';
 import { readModuleState } from '../neosia/module';
 import { holidayRanges } from '../neosia/schedule';
 import { readSnapshots } from '../neosia/store';
-import { classMeetings, krsStatus, krsWindow } from '../neosia/view';
+import { krsStatus, krsWindow } from '../neosia/view';
 import { localParts } from '../reminders/zoned';
 import type { UserData } from '../storage';
 import type { CourseId, KeyValueStore, UnixSeconds } from '../types';
+import { weeklyClasses } from './class-names';
 import type { LeadInput } from './today-lead';
 
 export interface PopupContext extends Pick<LeadInput<LinkedMeeting>, 'meetings' | 'holidays' | 'events' | 'krs'> {
@@ -33,7 +34,7 @@ export async function loadPopupContext(store: KeyValueStore, user: UserData | nu
   const [snapshots, courseMap] = module.enabled ? await Promise.all([readSnapshots(store), readCourseMap(store)]) : [{}, {}];
   const opens = events.filter((k) => k.kategori === 'krs' && !k.perkiraan && k.audiens !== 'calon_mahasiswa');
   return {
-    meetings: module.enabled ? linkedMeetings(classMeetings(snapshots), user.courses, courseMap) : [],
+    meetings: module.enabled ? weeklyClasses(snapshots, user.courses, courseMap) : [],
     holidays: holidayRanges(calendar),
     events,
     krs: module.enabled ? { window: krsWindow(snapshots, localParts(now, timeZone).dateKey, opens), status: krsStatus(snapshots) } : null,

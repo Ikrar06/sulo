@@ -100,6 +100,10 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
             void Promise.all([loadShow(), import('./climb')]).then(([, climb]) => climb.loadClimb(mood));
           }}
           onDraft={(files, elsewhere) => record((map) => keepRecord(map, open.item.task.eventId, { at: systemClock.now(), draft: true, elsewhere, files: [...files] }))}
+          onUseDraft={(files) => {
+            record((map) => keepRecord(map, open.item.task.eventId, { at: systemClock.now(), draft: true, elsewhere: false, files: [...files] }));
+            setOpen({ ...open, files: [], draft: files });
+          }}
           onGone={() => record((map) => forgetRecord(map, open.item.task.eventId))}
           onSent={(sent) => {
             setReceipt({ item: open.item, sent, mood, next: next(open.item) });

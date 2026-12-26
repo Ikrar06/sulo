@@ -70,6 +70,11 @@ export interface Ext2SubmitWords {
   hint: Record<HandInProblem, (o: { count: number; size: string; kinds: string; room: number; bySulo: boolean }) => string>;
   /** An earlier send that never came back. */
   cutOffEarlier: string;
+  /** Still a draft after it was handed in: a group where everyone has to. */
+  draftWaits: string;
+  /** SIKOLA itself did not answer well, so Sulo leaves it alone until then. */
+  waits: (when: string) => string;
+  waitsAt: (clock: string) => string;
   done: string;
   received: (clock: string) => string;
   next: string;
@@ -187,6 +192,9 @@ const id: Ext2SubmitWords = {
     draft: () => 'Belum terkumpul sampai kamu mengirimnya.',
     handed_in: () => 'Yang sudah dikirim tidak bisa diubah lagi.',
   },
+  waits: (when) => `SIKOLA sedang sulit dihubungi. Coba lagi ${when}.`,
+  waitsAt: (clock) => `pukul ${clock}`,
+  draftWaits: 'Mungkin menunggu anggota kelompokmu. Cek di SIKOLA, ya.',
   cutOffEarlier: 'Kiriman tadi terputus. Cek dulu di SIKOLA supaya tidak terkirim dua kali.',
   done: 'Terkumpul',
   received: (clock) => `SIKOLA menerimanya pukul ${clock}`,
@@ -296,6 +304,9 @@ const en: Ext2SubmitWords = {
     draft: () => 'It is not handed in until you send it.',
     handed_in: () => 'What has been sent can no longer be changed.',
   },
+  waits: (when) => `SIKOLA is hard to reach right now. Try again ${when}.`,
+  waitsAt: (clock) => `at ${clock}`,
+  draftWaits: 'It may be waiting for your group. Check on SIKOLA.',
   cutOffEarlier: 'The last upload was cut off. Check on SIKOLA first, so it is not sent twice.',
   done: 'Handed in',
   received: (clock) => `SIKOLA received it at ${clock}`,
