@@ -94,11 +94,11 @@ describe('a problem report', () => {
   const report = (log: { at: number; fn: string; status: string }[]) =>
     problemReport({ version: '2.0.0', userAgent: 'Mozilla/5.0 Chrome/143.0 Safari/537.36', lastSyncAt: NOW, lastAttemptAt: NOW, lastOutcome: null, log, neosia: { enabled: true, lastSeenAt: NOW }, notifications: [], ago: '5 menit lalu', accounts: ['sikola', 'neosia'] }, youWords('id').reportWindow).split('\n');
   it('starts with four lines anyone can read', () => {
-    expect(report([]).slice(0, 5)).toEqual(['Sulo 2.0.0, Chrome 143', 'Diperbarui 5 menit lalu', 'SIKOLA dan NEOSIA terhubung', 'Tidak ada galat tercatat', '']);
+    expect(report([]).slice(0, 5)).toEqual(['Sulo 2.0.0, Chrome 143', 'Diperbarui 5 menit lalu', 'SIKOLA dan NEOSIA terhubung', 'Tidak ada masalah tercatat', '']);
   });
   it('counts what failed, not what Sulo held back itself', () => {
     const log = ['ok', 'refused:BACKING_OFF', 'http_error 500', 'offline'].map((status) => ({ at: NOW, fn: 'page', status }));
-    expect(report(log)[3]).toBe('2 galat tercatat');
+    expect(report(log)[3]).toBe('2 masalah tercatat');
     expect(report(log).join('\n')).toContain('http_error 500 page');
   });
   it('lists accounts as a sentence would', () => {

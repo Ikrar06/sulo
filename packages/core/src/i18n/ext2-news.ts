@@ -93,7 +93,7 @@ const id: Ext2NewsWords = {
     title: 'Notifikasi kabar',
     note: 'Yang dimatikan tetap bisa dibaca di Kabar.',
     names: { materials: 'Materi dan tugas baru', deadlines: 'Perubahan tugas', grades: 'Nilai baru', forum: 'Pengumuman' },
-    hints: { deadlines: 'Tenggat yang berubah', grades: 'Angkanya tidak ikut ditulis' },
+    hints: { deadlines: 'Tenggat yang berubah', grades: 'Tanpa menyebut angkanya' },
   },
   quiet: { title: 'Jam tenang', range: (from, to) => `${from} sampai ${to}`, note: (overnight) => (overnight ? 'Kabar ditahan sampai pagi' : 'Kabar ditahan sampai selesai'), change: 'Ubah jamnya' },
 };
@@ -101,27 +101,27 @@ const id: Ext2NewsWords = {
 const en: Ext2NewsWords = {
   title: {
     added: (name) => `${name ?? 'Material'} was uploaded`,
-    shown: (name) => `${name ?? 'Material'} can be opened now`,
-    hidden: (name) => `${name ?? 'Material'} was hidden by the lecturer`,
-    removed: (name) => `${name ?? 'Material'} was removed by the lecturer`,
+    shown: (name) => `${name ?? 'Material'} is now available`,
+    hidden: (name) => `${name ?? 'Material'} was hidden by your lecturer`,
+    removed: (name) => `${name ?? 'Material'} was removed by your lecturer`,
     renamed: (from) => `${from ?? 'Material'} has a new name`,
     task: (name) => (name ? `New task: ${inside(name)}` : 'New task'),
     due: (name, how) => `Deadline of ${name ? inside(name) : 'a task'} ${{ removed: 'removed', set: 'set', earlier: 'moved earlier', later: 'moved later' }[how]}`,
     grade: (name) => (name ? `Grade for ${inside(name)} is out` : 'A new grade is out'),
     gradeOrComment: (name) => (name ? `New grade or comment: ${inside(name)}` : 'New grade or comment'),
     finalGrade: (name) => (name ? `Final grade for ${name} is out` : 'A final grade is out'),
-    announcement: 'Announcement from the lecturer',
-    other: 'News from SIKOLA',
+    announcement: 'Announcement from your lecturer',
+    other: 'Update from SIKOLA',
   },
   line: { now: (what) => `now ${what}`, due: (when) => `due ${when}`, neosia: 'From NEOSIA' },
   groups: { today: 'Today', yesterday: 'Yesterday', thisWeek: 'This week', lastWeek: 'Last week', older: 'Older' },
-  unread: 'Not read yet',
+  unread: 'Unread',
 
   markAll: 'Mark as read',
   marked: 'Marked as read',
   undo: 'Undo',
 
-  kindLabel: 'Kind',
+  kindLabel: 'Type',
   all: 'All',
   kinds: { grades: 'Grades', deadlines: 'Task changes', materials: 'New materials and tasks', forum: 'Announcements' },
   course: 'Course',
@@ -132,10 +132,10 @@ const en: Ext2NewsWords = {
   none: { title: 'No updates yet', text: 'New materials, tasks and grades show up here.' },
 
   notices: {
-    title: 'Update notifications',
-    note: 'What is off can still be read here.',
+    title: 'Notifications for updates',
+    note: 'You can still read them here when turned off.',
     names: { materials: 'New materials and tasks', deadlines: 'Task changes', grades: 'New grades', forum: 'Announcements' },
-    hints: { deadlines: 'Deadlines that changed', grades: 'Never with the grade itself' },
+    hints: { deadlines: 'Changed deadlines', grades: 'Without showing the grade' },
   },
   quiet: { title: 'Quiet hours', range: (from, to) => `${from} to ${to}`, note: (overnight) => (overnight ? 'Updates wait until morning' : 'Updates wait until they end'), change: 'Change the hours' },
 };
