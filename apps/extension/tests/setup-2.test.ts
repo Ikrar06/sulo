@@ -184,3 +184,12 @@ describe('the questions', () => {
     expect(savedQuestion(null)).toBeNull();
   });
 });
+
+describe('an account without courses', () => {
+  it('goes on instead of asking to choose one', () => {
+    const page = html(createElement(Courses, { bar: barStands('courses', false), courses: [], saving: false, onToggle: () => undefined, onNext: () => undefined }));
+    expect(page).toContain(setupWords('id').courses.empty.title);
+    expect(page).not.toContain(setupWords('id').courses.none);
+    expect(page).not.toContain('disabled');
+  });
+});

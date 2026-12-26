@@ -82,6 +82,7 @@ export default function App({ startedAt }: { startedAt: number }) {
   const [startPanel, setStartPanel] = useState<'news' | undefined>(undefined);
   const [requestLog, setRequestLog] = useState<RequestLogEntry[]>([]);
   const measured = useRef(false);
+  const noteTimer = useRef(0);
 
   const locale = resolveLocale(prefs.locale, uiLanguage);
   const m = messagesFor(locale);
@@ -149,7 +150,9 @@ export default function App({ startedAt }: { startedAt: number }) {
 
   const flash = (text: string) => {
     setNote(text);
-    window.setTimeout(() => setNote(null), 2500);
+    // A second message gets its full time too.
+    window.clearTimeout(noteTimer.current);
+    noteTimer.current = window.setTimeout(() => setNote(null), 2500);
   };
 
   const onDone = async (eventId: number) => {

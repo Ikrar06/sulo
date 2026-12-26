@@ -4,13 +4,18 @@ import { browser } from 'wxt/browser';
 import { createBrowserStore } from '@/src/platform/store';
 import { messagesFor, resolveLocale, type Locale } from '@sulo/core/i18n';
 import { readPrefs } from '@sulo/core/prefs';
+import { youWords } from '@sulo/core/i18n/ext2-you';
 import { siteNames } from '@sulo/core/i18n/ext2-names';
 import { PRIVACY_INTRO, PRIVACY_SECTIONS as SECTIONS, PRIVACY_TITLE, PRIVACY_UPDATED, type Block } from '@sulo/core/privacy/content';
 import { PUBLIC_PRIVACY_URL } from '@sulo/core/privacy/render';
 import '@/assets/tailwind.css';
+import { ShieldIcon } from '@sulo/ui/dashboard-icons';
+import { ExternalIcon, EyeOffIcon, LockIcon } from '@/components/kit/icons';
+import { Logo } from '@/components/kit/Logo';
 import { DocLayout } from '@sulo/ui/ui/doc-layout';
 import { installInputModality } from '@/lib/ui/input-modality';
 import { applyLook } from '@/lib/ui/theme';
+import './privacy.css';
 
 // In-extension privacy policy, rendered from the same source as PRIVACY.md,
 // in the user's language (stored choice, else the browser's).
@@ -26,18 +31,30 @@ function BlockView({ block, lang }: { block: Block; lang: Locale }) {
   return block.kind === 'ol' ? <ol className="list-decimal space-y-1 pl-6">{items}</ol> : <ul className="list-disc space-y-1 pl-6">{items}</ul>;
 }
 
-/** Same document layout as Bantuan and Tentang: the text at 68ch and a table of contents beside it. */
+/** The text at 68ch and a table of contents beside it. */
 function Privacy({ lang }: { lang: Locale }) {
   const toc = PRIVACY_SECTIONS.map((s, i) => ({ id: `bagian-${i + 1}`, label: s.heading[lang] }));
+  const { points } = youWords(lang).privacy;
   return (
-    <main className="mx-auto max-w-[1040px] px-4 py-8 text-[14px] leading-normal sm:px-8">
-      <h1 className="font-heading text-[20px] leading-8">{PRIVACY_TITLE[lang]}</h1>
-      <p className="mb-6 text-[12px] text-muted-foreground">
-        {messagesFor(lang).privacyPage.updated(PRIVACY_UPDATED[lang])} ·{' '}
-        <a href={PUBLIC_PRIVACY_URL[lang]} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+    <main className="privacy">
+      <Logo height={34} />
+      <h1 className="privacy-title">{PRIVACY_TITLE[lang]}</h1>
+      <p className="privacy-date">
+        <span>{messagesFor(lang).privacyPage.updated(PRIVACY_UPDATED[lang])}</span>
+        <a href={PUBLIC_PRIVACY_URL[lang]} target="_blank" rel="noopener noreferrer">
           {messagesFor(lang).privacyPage.publicVersion}
+          <ExternalIcon width={16} height={16} aria-hidden="true" />
         </a>
       </p>
+      {/* The policy in three lines, the same as in "Kamu"; the full text follows. */}
+      <ul className="privacy-points">
+        {[LockIcon, ShieldIcon, EyeOffIcon].map((Icon, i) => (
+          <li key={i}>
+            <Icon width={20} height={20} aria-hidden="true" />
+            <span>{points[i]}</span>
+          </li>
+        ))}
+      </ul>
       <DocLayout toc={toc} tocLabel={messagesFor(lang).privacyPage.onThisPage}>
         <div className="space-y-3">
           {PRIVACY_INTRO.map((b, i) => (
@@ -45,8 +62,8 @@ function Privacy({ lang }: { lang: Locale }) {
           ))}
         </div>
         {PRIVACY_SECTIONS.map((s, i) => (
-          <section key={s.heading.id} id={`bagian-${i + 1}`} className="space-y-2 pt-4">
-            <h2 className="text-[16px] leading-6 font-semibold">{s.heading[lang]}</h2>
+          <section key={s.heading.id} id={`bagian-${i + 1}`} className="space-y-2.5 pt-5">
+            <h2 className="outline-none">{s.heading[lang]}</h2>
             {s.blocks.map((b, j) => (
               <BlockView key={j} block={b} lang={lang} />
             ))}

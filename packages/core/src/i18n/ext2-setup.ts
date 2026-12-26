@@ -39,7 +39,7 @@ export interface Ext2SetupWords {
   /** `reasons`: why, in the same place as the line. */
   failed: { title: string; reasons: Record<FailedReason, string>; /** SIKOLA is left alone for a while after a failure. */ until: (when: string) => string; at: (clock: string) => string; again: string };
   rest: { title: string; until: (clock: string) => string; over: string; go: string; dayTitle: string; dayLine: string };
-  courses: Titled & { choose: string; older: string; count: (n: number) => string; go: (n: number) => string; none: string; search: string; nothing: string };
+  courses: Titled & { choose: string; older: string; count: (n: number) => string; go: (n: number) => string; none: string; search: string; nothing: string; /** SIKOLA lists none: a new student before the semester. */ empty: Titled };
   next: string;
   skip: string;
   name: Titled;
@@ -130,6 +130,7 @@ const id: Ext2SetupWords = {
     none: 'Pilih paling sedikit satu',
     search: 'Cari mata kuliah',
     nothing: 'Tidak ada mata kuliah dengan nama itu.',
+    empty: { title: 'Belum ada mata kuliah', line: 'Kalau sudah ada di SIKOLA, Sulo memberi tahumu.' },
   },
   next: 'Lanjut',
   skip: 'Lewati',
@@ -250,6 +251,7 @@ const en: Ext2SetupWords = {
     none: 'Choose at least one',
     search: 'Search courses',
     nothing: 'No course by that name.',
+    empty: { title: 'No courses yet', line: 'Sulo tells you once SIKOLA has one.' },
   },
   next: 'Continue',
   skip: 'Skip',

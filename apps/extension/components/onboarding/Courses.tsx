@@ -20,10 +20,22 @@ interface ListProps {
 
 export function Courses({ bar, courses, onToggle, saving, onNext }: ListProps & { bar: BarStands; saving: boolean; onNext: () => void }) {
   const { locale } = useI18n();
-  const w = setupWords(locale).courses;
+  const { courses: w, next } = setupWords(locale);
   // As it was offered: ticking one must not change what the line says.
   const [offered] = useState(() => courses.some(isCourseActive));
   const chosen = courses.filter(isCourseActive).length;
+  // Nothing to choose from is no reason to stop here.
+  if (courses.length === 0) {
+    return (
+      <Panel bar={bar} title={w.empty.title} line={w.empty.line}>
+        <div className="setup-buttons">
+          <button type="button" className="kit-button" data-kind="main" disabled={saving} onClick={onNext}>
+            {next}
+          </button>
+        </div>
+      </Panel>
+    );
+  }
   return (
     <Panel bar={bar} wide title={w.title} line={offered ? w.line : w.choose}>
       <List courses={courses} onToggle={onToggle} />
