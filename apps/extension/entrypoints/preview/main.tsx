@@ -24,9 +24,10 @@ import { DEFAULT_UPDATES } from '@sulo/core/radar/settings';
 import { buildPopupView } from '@sulo/core/view/popup-view';
 import { Button } from '@sulo/ui/ui/button';
 import type { CourseId, CourseRecord } from '@sulo/core/types';
-import { NotificationMock, RemindersSim } from './RemindersSim';
+import { NotificationMock, PLAIN_FACTS, RemindersSim } from './RemindersSim';
 import { RadarSim } from './RadarSim';
-import { noticeView } from '@sulo/core/reminders/text';
+import { notifyWords } from '@sulo/core/i18n/ext2-notify';
+import { noticeText } from '@sulo/core/view/notice-text';
 import { courseAlias } from '@sulo/core/courses/display-name';
 import { manyCourses, NOW, POPUP_STATES, PREVIEW_COURSES, TZ } from './fixtures';
 import '@/assets/tailwind.css';
@@ -265,14 +266,14 @@ function NotificationGallery() {
     <main className="grid grid-cols-2 gap-6 p-6 text-foreground">
       {(['id', 'en'] as Locale[]).map((l) => {
         const m = messagesFor(l);
-        const ctx = { now: NOW, timeZone: TZ, m, courseName };
+        const ctx = { ...PLAIN_FACTS, now: NOW, timeZone: TZ, m, w: notifyWords(l), courseOfTask: courseName, pending: tasks };
         return (
           <section key={l} className="space-y-3">
             <h2 className="text-sm text-muted-foreground">{l === 'id' ? 'Bahasa Indonesia' : 'English'}</h2>
-            <NotificationMock view={noticeView({ kind: 'task', key: 'k', task: nearest, snoozed: false }, ctx)} />
-            <NotificationMock view={noticeView({ kind: 'summary', key: 'k', count: 3, nearest }, ctx)} />
-            <NotificationMock view={noticeView({ kind: 'morning', key: 'k', today: 1, week: 3, nearest }, ctx)} />
-            <NotificationMock view={noticeView({ kind: 'session', key: 'k', repeat: false }, ctx)} />
+            <NotificationMock view={noticeText({ kind: 'task', key: 'k', task: nearest, snoozed: false }, ctx)} />
+            <NotificationMock view={noticeText({ kind: 'summary', key: 'k', count: 3, nearest }, ctx)} />
+            <NotificationMock view={noticeText({ kind: 'morning', key: 'k', today: 1, week: 3, nearest }, ctx)} />
+            <NotificationMock view={noticeText({ kind: 'session', key: 'k', repeat: false }, ctx)} />
           </section>
         );
       })}

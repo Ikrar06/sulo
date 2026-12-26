@@ -1,7 +1,6 @@
 import { sendStepForCurrent } from '@sulo/core/write/submit-current';
 import { browser } from 'wxt/browser';
 import { sikolaUrl } from '@sulo/core/links';
-import { nudgeTarget } from '@sulo/core/neosia/nudges';
 import { defineBackground } from 'wxt/utils/define-background';
 import { BADGE_COLORS } from '@/lib/brand';
 import { createBrowserStore } from '@/src/platform/store';
@@ -34,11 +33,13 @@ import { isContentScriptOn, isExtensionPageSender } from '@/lib/sender';
 import { isValidSesskey } from '@sulo/core/sesskey';
 import { CURRENT_USER_KEY, currentUser, NOTICE_KEY, NOTICE_VERSION, pruneOrphanUserKeys, readUser, writeUser } from '@sulo/core/storage';
 import { readPrefs } from '@sulo/core/prefs';
-import { changeUrl } from '@sulo/core/radar/describe';
 import { countPopupOpen } from '@sulo/core/radar/log';
 import { noteStart } from '@sulo/core/feedback/ask';
 import { recordShown } from '@sulo/core/reminders/shown-log';
-import { parseNotificationId, runNotifyCycle, type Notifier } from '@sulo/core/reminders/run';
+import { buttonOf, clickTarget, withButtons } from '@sulo/core/view/notice-click';
+import { noticeContext, runNotices } from '@sulo/core/view/notice-cycle';
+import { mkpkText, SNOOZE_SECONDS, type NoticeView } from '@sulo/core/view/notice-text';
+import { notifyWords } from '@sulo/core/i18n/ext2-notify';
 import { createSingleFlight, isSyncRunning } from '@sulo/core/sync/lock';
 import { bumpUsage } from '@sulo/core/stats/usage';
 import { ACCOUNT_PENDING_KEY, readPending, type AccountPending } from '@sulo/core/account/pending';
@@ -57,7 +58,7 @@ import { loadPopupInput } from '@sulo/core/view/load';
 import { browserModuleDeps } from '@/src/platform/neosia';
 import { createSipakamaseService, SIPAKAMASE_ALARM } from '@/src/sipakamase';
 import { SIPAKAMASE_ORIGIN } from '@sulo/core/sipakamase/allowlist';
-import { SIPAKAMASE_NEWS_KEY } from '@sulo/core/sipakamase/store';
+import { SIPAKAMASE_NEWS_KEY, type SipakamaseNews } from '@sulo/core/sipakamase/store';
 import { disableModule, enableModule, reconcileModule } from '@sulo/core/neosia/module';
 import { NEOSIA_APP_ORIGIN } from '@sulo/core/neosia/allowlist';
 import { ingestCapture, pruneUnlistedSnapshots } from '@sulo/core/neosia/store';
@@ -68,7 +69,6 @@ import { buildPopupView } from '@sulo/core/view/popup-view';
 import { EXTENSION_WATCH_KEY, readExtensionWatch, setExtensionWatch, watchInForce } from '@sulo/core/watch/extension';
 import { IDLE_PAUSE_KEY, pauseIfIdle, readIdlePause } from '@sulo/core/watch/idle';
 import { noteReturn } from '@sulo/core/view/welcome-back';
-import { watchWords } from '@sulo/core/i18n/watch';
 
 const SESSKEY_KEY = 'sesskey';
 
@@ -85,9 +85,8 @@ async function awake<T>(work: Promise<T>): Promise<T> {
 const NOTIFY_ALARM = 'notify';
 /** Storage changes that can move the next reminder. Not notified or stats (written by the cycle itself). */
 const REMINDER_INPUTS = /^(u:\d+:(tasks|ownTasks|taskState|courses|changes)|global:(prefs|session|currentUser|accountPending|calendar|neosia)|neosia:snap:checkJadwalBelanjaKRS)$/;
-/** The popup opens on this panel once (a click on an update summary). */
-const POPUP_PANEL_KEY = 'global:popupPanel';
-const SNOOZE_FROM_NOTIFICATION = 3600;
+/** "Pemantauan dijeda" waits here until quiet hours end. */
+const PAUSED_NOTICE_KEY = 'global:pausedNotice';
 const ONBOARDING_PAGE = '/onboarding.html';
 /** "Pantau tugas baru" (1.1.0): the periodic light check, only while it is on. */
 const WATCH_ALARM = 'watch';
@@ -230,12 +229,17 @@ export default defineBackground(() => {
    * watch again; Sipakamase asks to connect again.
    */
   const checkIdle = async () => {
-    if (!(await pauseIfIdle(local, clock.now()))) return;
-    await ensureAlarms();
-    await sipakamase.idle();
-    const prefs = await readPrefs(local);
-    const w = watchWords(resolveLocale(prefs.locale, browser.i18n.getUILanguage()));
-    await notifier.show('idle', { icon: 'sleepy', title: w.idleTitle, message: w.idleBody, buttons: [] }).catch(() => undefined);
+    if (await pauseIfIdle(local, clock.now())) {
+      await ensureAlarms();
+      await sipakamase.idle();
+      await local.set(PAUSED_NOTICE_KEY, true);
+    }
+    if (!(await local.get<boolean>(PAUSED_NOTICE_KEY))) return;
+    const back = (await readIdlePause(local)) === null;
+    if (!back && (await inQuietHours())) return;
+    await local.remove(PAUSED_NOTICE_KEY);
+    // Opened in the meantime: nothing is paused any more.
+    if (!back) await showNotice('idle', plain((await noticeWords()).paused)).catch(() => undefined);
   };
 
   /** "Pantau tugas baru" switched: stored, the alarm follows, and turning it on checks once at once. */
@@ -248,17 +252,22 @@ export default defineBackground(() => {
 
   // ---------- Reminders: one rolling alarm ----------
 
-  const notifier: Notifier = {
-    show: async (id, view) => {
-      await browser.notifications.create(id, {
-        type: 'basic',
-        iconUrl: browser.runtime.getURL(`/notify/${view.icon}.png`),
-        title: view.title,
-        message: view.message,
-        buttons: view.buttons.map((title) => ({ title })),
-        priority: 1,
-      });
-    },
+  const showNotice = async (id: string, view: NoticeView, quiet = false) => {
+    await browser.notifications.create(withButtons(id, view.buttons), {
+      type: 'basic',
+      iconUrl: browser.runtime.getURL('/icon/icon-128.png'),
+      title: view.title,
+      message: view.message,
+      buttons: view.buttons.map(({ label }) => ({ title: label })),
+      priority: quiet ? 0 : 1,
+      ...(quiet ? { silent: true } : {}),
+    });
+  };
+  const plain = ({ title, body }: { title: string; body: string }): NoticeView => ({ title, message: body, buttons: [] });
+  const noticeWords = async () => notifyWords(resolveLocale((await readPrefs(local)).locale, browser.i18n.getUILanguage()));
+  const inQuietHours = async () => {
+    const { quiet } = (await readPrefs(local)).reminders;
+    return quiet.enabled && inWindow(clock.now(), quiet, timeZone());
   };
 
   // Orders overlapping cycles (an alarm and a storage change at once). It only
@@ -266,17 +275,17 @@ export default defineBackground(() => {
   let reminderQueue: Promise<unknown> = Promise.resolve();
   const runRemindersAt = (now: number) => {
     const run = reminderQueue.then(async () => {
-      // The phone's full morning summary (Tahap 2): overdue, today, tomorrow and today's calendar events; none when all are empty.
-      const result = await runNotifyCycle({ store: local, now, timeZone: timeZone(), uiLanguage: browser.i18n.getUILanguage(), morningStyle: 'full', notifier });
-      await countShown(result.shownKinds ?? []);
-      // MKPK (1.1.0): courses near the grade deadline or in the KRS window, and Sipakamase news.
-      const prefs = await readPrefs(local);
+      const result = await runNotices({ store: local, now, timeZone: timeZone(), uiLanguage: browser.i18n.getUILanguage(), show: showNotice });
+      await countShown(result.shownKinds);
+      // MKPK: courses near the grade deadline or in the KRS window, and news from SIPAKAMASE. Its rules are the phone's; the words are not.
+      const [prefs, w, news] = await Promise.all([readPrefs(local), noticeWords(), local.get<SipakamaseNews[]>(SIPAKAMASE_NEWS_KEY)]);
+      const today = localParts(now, timeZone()).dateKey;
       await runMkpkNotices({
         store: local,
         now,
         timeZone: timeZone(),
         locale: resolveLocale(prefs.locale, browser.i18n.getUILanguage()),
-        show: (id, title, body) => notifier.show(id, { icon: 'idle', title, message: body, buttons: [] }),
+        show: (id, title, body) => showNotice(id, mkpkText(id.slice('mkpk|'.length), { today, news: news ?? [], w }) ?? plain({ title, body })),
       }).catch(() => 0);
       if (result.nextAt === null) await browser.alarms.clear(NOTIFY_ALARM);
       else await browser.alarms.create(NOTIFY_ALARM, { when: result.nextAt * 1000 });
@@ -287,66 +296,27 @@ export default defineBackground(() => {
   };
   const runReminders = () => void runRemindersAt(clock.now()).catch(() => undefined);
 
-  const findTask = async (eventId: number) => {
-    const userId = await currentUser(local);
-    if (userId === null) return null;
-    return { userId, task: (await readUser(local, userId, 'tasks')).find((t) => t.eventId === eventId) ?? null };
-  };
+  const contextNow = () => noticeContext({ store: local, now: clock.now(), timeZone: timeZone(), uiLanguage: browser.i18n.getUILanguage() });
 
   const onNotificationClick = async (id: string) => {
-    const { kind, eventId, entryId, courseId } = parseNotificationId(id);
     await browser.notifications.clear(id);
-    if (kind === 'changes' && courseId !== null) {
-      await browser.tabs.create({ url: browser.runtime.getURL(`/dashboard.html#kabar/${courseId}`) });
-      return;
-    }
-    if (kind === 'changes' || kind === 'changes_summary') {
-      const userId = await currentUser(local);
-      const entry = entryId && userId !== null ? (await readUser(local, userId, 'changes')).find((e) => e.id === entryId) : undefined;
-      const url = entry ? changeUrl(entry.change) : null;
-      if (url) {
-        await browser.tabs.create({ url });
-        return;
-      }
-      await local.set(POPUP_PANEL_KEY, { panel: 'updates', at: clock.now() });
-      try {
-        await browser.action.openPopup();
-      } catch {
-        await browser.tabs.create({ url: sikolaUrl('connected') });
-      }
-    } else if (kind === 'task' && eventId !== null) {
-      const found = await findTask(eventId);
-      if (found?.task) await browser.tabs.create({ url: found.task.url });
-    } else if (kind === 'summary' || kind === 'morning') {
-      try {
-        await browser.action.openPopup();
-      } catch {
-        await browser.tabs.create({ url: `${SIKOLA_ORIGIN}/calendar/view.php?view=upcoming` });
-      }
-    } else if (kind === 'nudge') {
-      // The user clicked the notification: open the NEOSIA page it names. Sulo never touches that tab.
-      await browser.tabs.create({ url: nudgeTarget(id) });
-    } else if (kind === 'krs' || kind === 'mkpk' || kind === 'idle') {
-      // MKPK notices (1.1.0) open the overview, where the MKPK card is.
-      await browser.tabs.create({ url: browser.runtime.getURL(dashboardPath('ringkasan')) });
-    } else if (kind === 'calendar') {
-      await browser.tabs.create({ url: browser.runtime.getURL(dashboardPath('kalender')) });
-    } else if (kind === 'session') {
-      await browser.tabs.create({ url: sikolaUrl('expired') });
-    } else if (kind === 'relogin') {
-      await browser.tabs.create({ url: browser.runtime.getURL(dashboardPath('ringkasan')) });
-    }
+    const target = clickTarget(id, await contextNow());
+    await browser.tabs.create({ url: 'path' in target ? browser.runtime.getURL(target.path) : 'url' in target ? target.url : sikolaUrl('expired') });
   };
 
   const onNotificationButton = async (id: string, index: number) => {
-    const { kind, eventId } = parseNotificationId(id);
     await browser.notifications.clear(id);
-    if (kind !== 'task' || eventId === null) return;
-    const found = await findTask(eventId);
-    if (!found) return;
-    const state = await readUser(local, found.userId, 'taskState');
-    const next = index === 0 ? setSnooze(state, eventId, clock.now() + SNOOZE_FROM_NOTIFICATION) : setDone(state, eventId, true);
-    await writeUser(local, found.userId, 'taskState', next);
+    const pressed = buttonOf(id, index);
+    const userId = await currentUser(local);
+    if (!pressed || userId === null) return;
+    const { act, eventId } = pressed;
+    // Pressed long after it came: a deadline that is too close now is told again instead of put off past itself.
+    const again = act === 'snooze' ? (await contextNow()).dueAgain(eventId) : null;
+    if (act === 'snooze' && again === null) return;
+    if (again && !again.view.buttons.some((b) => b.act === 'snooze')) return showNotice(id, again.view);
+    const state = await readUser(local, userId, 'taskState');
+    // Only in Sulo: nothing is written to SIKOLA.
+    await writeUser(local, userId, 'taskState', act === 'snooze' ? setSnooze(state, eventId, clock.now() + SNOOZE_SECONDS) : setDone(state, eventId, true));
   };
 
   /** The "baru" marker on task rows fades after 3 popup opens. */
@@ -359,9 +329,7 @@ export default defineBackground(() => {
   };
 
   const sendTestNotification = async () => {
-    const prefs = await readPrefs(local);
-    const m = messagesFor(resolveLocale(prefs.locale, browser.i18n.getUILanguage()));
-    await notifier.show(`test|${clock.now()}`, { title: m.notify.testTitle, message: m.notify.testBody, icon: 'idle', buttons: [] });
+    await showNotice(`test|${clock.now()}`, plain((await noticeWords()).test));
     await recordShown(local, [{ at: clock.now(), kind: 'test' }]).catch(() => undefined);
     return { ok: true };
   };
@@ -438,19 +406,9 @@ export default defineBackground(() => {
       else if (marker) await session.remove(RELOGIN_KEY);
       if (!step.sync) return;
       const outcome = await sync('relogin');
-      const prefs = await readPrefs(local);
-      const quiet = prefs.reminders.quiet.enabled && inWindow(clock.now(), prefs.reminders.quiet, timeZone());
-      if (!announceRelogin({ status: outcome.status, inQuietHours: quiet })) return;
-      const m = messagesFor(resolveLocale(prefs.locale, browser.i18n.getUILanguage()));
-      // A quiet, light notification: no sound, low priority.
-      await browser.notifications.create(`relogin|${clock.now()}`, {
-        type: 'basic',
-        iconUrl: browser.runtime.getURL('/notify/happy.png'),
-        title: m.notify.reloginTitle,
-        message: m.notify.reloginBody,
-        priority: 0,
-        silent: true,
-      });
+      if (!announceRelogin({ status: outcome.status, inQuietHours: await inQuietHours() })) return;
+      // No sound, low priority.
+      await showNotice(`relogin|${clock.now()}`, plain((await noticeWords()).signedIn), true);
     });
     reloginQueue = run.catch(() => undefined);
   };

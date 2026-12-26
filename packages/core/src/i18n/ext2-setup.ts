@@ -139,7 +139,7 @@ const id: Ext2SetupWords = {
   remind: {
     title: 'Mau diingatkan?',
     line: 'Contohnya akan tampil seperti ini.',
-    sample: (left) => ({ title: `Laporan aliran pipa, ${left} lagi`, line: 'Mekanika Fluida, tenggat 20.40' }),
+    sample: (left) => ({ title: `Tenggat 20.40, ${left} lagi`, line: 'Laporan aliran pipa, Mekanika Fluida' }),
     before: 'Ingatkan sebelum tenggat',
     on: 'Nyalakan pengingat',
     later: 'Nanti saja',
@@ -260,7 +260,7 @@ const en: Ext2SetupWords = {
   remind: {
     title: 'Want reminders?',
     line: 'They will look like this.',
-    sample: (left) => ({ title: `Pipe flow report, ${left} left`, line: 'Fluid Mechanics, due 20:40' }),
+    sample: (left) => ({ title: `Due 20:40, ${left} left`, line: 'Pipe flow report, Fluid Mechanics' }),
     before: 'Remind me before a deadline',
     on: 'Turn on reminders',
     later: 'Not now',

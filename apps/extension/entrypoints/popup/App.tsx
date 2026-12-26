@@ -34,8 +34,6 @@ import { localParts } from '@sulo/core/reminders/zoned';
 // sends a request to SIKOLA or anywhere else; only "Perbarui" asks the
 // service worker to sync (docs/ATURAN-REQUEST.md).
 
-/** Written by the background when an update summary is clicked. */
-const POPUP_PANEL_KEY = 'global:popupPanel';
 const local = createBrowserStore(browser.storage.local);
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 // Technical info (request counts, the request log) is for development builds only, never testers (M5a.4).
@@ -79,7 +77,6 @@ export default function App({ startedAt }: { startedAt: number }) {
   const [celebrate, setCelebrate] = useState(0);
   const [note, setNote] = useState<string | null>(null);
   const [openMs, setOpenMs] = useState<number | null>(null);
-  const [startPanel, setStartPanel] = useState<'news' | undefined>(undefined);
   const [requestLog, setRequestLog] = useState<RequestLogEntry[]>([]);
   const measured = useRef(false);
   const noteTimer = useRef(0);
@@ -95,12 +92,6 @@ export default function App({ startedAt }: { startedAt: number }) {
     ]);
     // Nothing of an account that is set aside is read.
     const around = await loadPopupContext(local, input.accountPending ? null : input.user, stored.privacyMode, input.now, timeZone);
-    // A click on an update summary asks the popup to open on its news (once, within 2 minutes).
-    const request = await local.get<{ panel: string; at: number }>(POPUP_PANEL_KEY);
-    if (request) {
-      await local.remove(POPUP_PANEL_KEY);
-      if (request.panel === 'updates' && input.now - request.at < 120) setStartPanel('news');
-    }
     setPrefs(stored);
     applyLook(document.documentElement, stored);
     setNow(input.now);
@@ -216,7 +207,6 @@ export default function App({ startedAt }: { startedAt: number }) {
         theme={prefs.theme}
         context={context}
         never={never}
-        initialPanel={startPanel}
         celebrate={celebrate}
         note={note}
         dev={isDev ? { openMs, budgetLimit: DAILY_BUDGET, callLimit: DAILY_CALL_BUDGET, requestLog, onProbeSession: probeSession(m) } : null}
