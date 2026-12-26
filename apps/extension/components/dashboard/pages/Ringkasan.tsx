@@ -22,6 +22,7 @@ import { dismissSipakamaseInvite, mkpkCardShown, showSipakamaseInvite } from '@s
 import type { Task } from '@sulo/core/types';
 import { nextTask } from '@sulo/core/view/task-list';
 import { krsOpen, namedTask, semesterBreak, todayCard, todayLead } from '@sulo/core/view/today-lead';
+import { goodMomentToAsk } from '@sulo/core/view/you-page';
 import { importantDates, needsList, studyTiles, type Need } from '@sulo/core/view/today-parts';
 import { useDoneUndo } from '@sulo/ui/dashboard/done-undo';
 import { FeedbackAskDialog } from '../../FeedbackAskDialog';
@@ -175,7 +176,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
           {!withTasks && <p className="text-[14.5px] leading-[18px] text-muted-foreground">{pause ? w.tasks.noneInBreak : w.tasks.none}</p>}
         </div>
       </div>
-      <FeedbackAskDialog store={local} now={now} onboarded={user.onboarding.completedAt != null} problem={banner !== undefined && banner !== 'syncing'} />
+      <FeedbackAskDialog store={local} now={now} onboarded={user.onboarding.completedAt != null} problem={(banner !== undefined && banner !== 'syncing') || !goodMomentToAsk(lead.kind, open.map((t) => t.dueAt), now)} />
       {handIn.node}
       {neosiaConnect.dialog}
       {sipakamaseConnect.dialog}

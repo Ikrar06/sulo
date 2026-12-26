@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { firstPageOf, MENU, menuEntryOf, siblingPages, visibleMenu } from '@sulo/core/dashboard/ext-menu';
+import { firstPageOf, MENU, menuEntryOf, visibleMenu } from '@sulo/core/dashboard/ext-menu';
 import { NEOSIA_PAGES, PAGES } from '@sulo/core/dashboard/routes';
 import { isDarkSky, SKY_MOODS, skyMood } from '@sulo/core/dashboard/sky-mood';
 import { ext2Words } from '@sulo/core/i18n';
@@ -47,10 +47,6 @@ describe('menu', () => {
   it('leaves out what needs NEOSIA while it is off', () => {
     expect(visibleMenu(NEOSIA_PAGES)).toEqual(['hari-ini', 'tugas', 'kalender', 'kuliah', 'kabar']);
     expect(visibleMenu()).toEqual([...MENU]);
-    expect(siblingPages('kalender')).toEqual([]);
-    expect(siblingPages('pengaturan')).toEqual(['pengaturan', 'bantuan', 'tentang']);
-    expect(siblingPages('tugas')).toEqual([]);
-    expect(siblingPages('presensi')).toEqual([]);
   });
 });
 

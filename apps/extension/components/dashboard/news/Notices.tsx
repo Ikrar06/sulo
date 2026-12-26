@@ -7,9 +7,8 @@ import type { Locale } from '@sulo/core/i18n';
 import type { Ext2NewsWords } from '@sulo/core/i18n/ext2-news';
 import { UPDATE_CATEGORIES, type UpdateSettings } from '@sulo/core/radar/settings';
 import type { ReminderSettings } from '@sulo/core/reminders/settings';
+import { minuteClock } from '@sulo/core/view/you-page';
 
-/** "22.00" from minutes after midnight. */
-const clock = (minutes: number, locale: Locale) => [Math.floor(minutes / 60), minutes % 60].map((n) => String(n).padStart(2, '0')).join(locale === 'id' ? '.' : ':');
 const NOON = 12 * 60;
 
 type Quiet = ReminderSettings['quiet'];
@@ -23,7 +22,7 @@ export interface NoticesProps {
 }
 
 export function Notices({ w, locale, updates, quiet, onUpdates, onQuiet }: NoticesProps) {
-  const range = w.quiet.range(clock(quiet.startMin, locale), clock(quiet.endMin, locale));
+  const range = w.quiet.range(minuteClock(quiet.startMin, locale), minuteClock(quiet.endMin, locale));
   return (
     <aside className="news-side">
       <h2>{w.notices.title}</h2>

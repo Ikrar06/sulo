@@ -20,7 +20,7 @@ export function Logo({ height, line }: { height: number; line?: ReactNode }) {
   );
   return (
     <span className="flex min-w-0 items-center" style={{ gap: lined ? LINED.gap : height * GAP }}>
-      <Icon size={height} />
+      <AppIcon size={height} />
       {lined ? (
         <span className="flex min-w-0 flex-col gap-1">
           {mark}
@@ -34,7 +34,7 @@ export function Logo({ height, line }: { height: number; line?: ReactNode }) {
 }
 
 /** The app icon as drawn for large sizes. Gradients and shadows are found by id, so each one gets its own. */
-function Icon({ size }: { size: number }) {
+export function AppIcon({ size }: { size: number }) {
   const own = useId();
   const id = (part: string) => `${own}${part}`;
   const url = (part: string) => `url(#${id(part)})`;

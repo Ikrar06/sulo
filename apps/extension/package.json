@@ -37,8 +37,7 @@
     "calendar:build": "node scripts/calendar/build.ts",
     "calendar:status": "node scripts/calendar/set-status.ts",
     "calendar:publish": "node scripts/calendar/publish.ts",
-    "notify-icons": "node scripts/build-notify-icons.mjs",
-    "guide:shots": "node scripts/guide-shots.mjs"
+    "notify-icons": "node scripts/build-notify-icons.mjs"
   },
   "dependencies": {
     "@sulo/core": "workspace:*",

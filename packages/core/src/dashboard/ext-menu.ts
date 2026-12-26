@@ -26,15 +26,6 @@ export function firstPageOf(entry: MenuEntry): Page {
   return PAGES_OF[entry][0]!;
 }
 
-/** The pages of one entry that can be opened now; an entry with a single page has nothing to choose from. */
-export function siblingPages(page: Page, hidden?: ReadonlySet<Page>): Page[] {
-  const entry = menuEntryOf(page);
-  // Courses and attendance are one page now, under both hashes; so are the calendar and the timetable.
-  if (entry === 'kuliah' || entry === 'kalender') return [];
-  const pages = PAGES_OF[entry].filter((p) => !hidden?.has(p));
-  return pages.length > 1 ? pages : [];
-}
-
 /** The sidebar's entries: one whose pages are all hidden (Nilai without NEOSIA) is left out. */
 export function visibleMenu(hidden?: ReadonlySet<Page>): (typeof MENU)[number][] {
   return MENU.filter((entry) => PAGES_OF[entry].some((p) => !hidden?.has(p)));

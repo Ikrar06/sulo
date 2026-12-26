@@ -2,6 +2,6 @@
 
 import './kit.css';
 
-export function Switch({ on, onChange, label }: { on: boolean; onChange: (on: boolean) => void; label: string }) {
-  return <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)} className="kit-switch" />;
+export function Switch({ on, onChange, label, disabled = false }: { on: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }) {
+  return <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)} className="kit-switch" />;
 }

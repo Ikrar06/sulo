@@ -1,5 +1,5 @@
-// "Pantau tugas baru" as one switch row with its explanation, shared by the
-// settings, the setup's last step and "Yang baru di Sulo". The choice is
+// "Pantau tugas baru": its state for the settings (useWatch), and one switch row with
+// its explanation for the setup's last step. The choice is
 // stored by the service worker (message watch/set), which also moves the
 // alarm. `defaultOn`: the setup turns it on for a new install that has
 // never chosen, and the user can turn it off right there.
@@ -15,10 +15,8 @@ import { createWatchedStore } from '@/src/platform/store';
 
 const local = createWatchedStore(browser.storage.local, 'local');
 
-/** `settings`: inside the settings card titled "Pantau tugas baru": the switch names what it does, one short line under it. */
-export function WatchSwitch({ defaultOn = false, compact = false, settings = false }: { defaultOn?: boolean; compact?: boolean; settings?: boolean }) {
-  const { locale } = useI18n();
-  const w = watchWords(locale);
+/** The choice as stored, and whether the maintainer has stopped it. Null until it is read. */
+export function useWatch(defaultOn = false): { chosen: boolean; stopped: boolean; set: (enabled: boolean) => void } | null {
   const [state, setState] = useState<{ chosen: boolean; stopped: boolean } | null>(null);
 
   useEffect(() => {
@@ -37,19 +35,17 @@ export function WatchSwitch({ defaultOn = false, compact = false, settings = fal
     });
   }, [defaultOn]);
 
+  return state && { ...state, set: (enabled) => void browser.runtime.sendMessage({ type: 'watch/set', enabled }) };
+}
+
+export function WatchSwitch({ defaultOn = false, compact = false }: { defaultOn?: boolean; compact?: boolean }) {
+  const { locale } = useI18n();
+  const w = watchWords(locale);
+  const state = useWatch(defaultOn);
   if (state === null) return null;
-  if (settings)
-    return (
-      <div>
-        <SwitchRow checked={state.chosen} disabled={state.stopped} onChange={(enabled) => void browser.runtime.sendMessage({ type: 'watch/set', enabled })}>
-          {w.switchLabel}
-        </SwitchRow>
-        <p className="mt-1 max-w-[68ch] text-[12px] leading-normal text-muted-foreground">{state.stopped ? w.stopped : w.short}</p>
-      </div>
-    );
   return (
     <div>
-      <SwitchRow checked={state.chosen} disabled={state.stopped} onChange={(enabled) => void browser.runtime.sendMessage({ type: 'watch/set', enabled })}>
+      <SwitchRow checked={state.chosen} disabled={state.stopped} onChange={state.set}>
         {w.title}
       </SwitchRow>
       <p className="mt-1 max-w-[68ch] text-[12px] leading-normal text-muted-foreground">{state.stopped ? w.stopped : w.body}</p>

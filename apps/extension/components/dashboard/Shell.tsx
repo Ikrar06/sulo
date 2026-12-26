@@ -23,7 +23,7 @@ import {
 import { Logo } from '@/components/kit/Logo';
 import { HeaderSlotsContext, type HeaderSlots } from './header-tools';
 import { Sky, useDark } from './Sky';
-import { firstPageOf, menuEntryOf, siblingPages, visibleMenu, type MenuEntry } from '@sulo/core/dashboard/ext-menu';
+import { firstPageOf, menuEntryOf, visibleMenu, type MenuEntry } from '@sulo/core/dashboard/ext-menu';
 import { routeHash, type Page } from '@sulo/core/dashboard/routes';
 import { isDarkSky, skyMood } from '@sulo/core/dashboard/sky-mood';
 import { formatAgo } from '@sulo/core/format/time';
@@ -92,7 +92,6 @@ export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRe
   const skyTheme = isDarkSky(mood) ? 'dark' : 'light';
   const shape = page === 'ringkasan' ? 'today' : 'page';
   const entry = menuEntryOf(page);
-  const siblings = siblingPages(page, hiddenPages);
 
   const updatedAgo = lastSyncAt ? m.popup.updatedAgo(formatAgo(lastSyncAt, now, m)) : m.popup.neverUpdated;
   // The overview always says how old its data is; other pages only answer a click, and keep the age as the button's hint.
@@ -140,8 +139,8 @@ export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRe
         <header className="shell-header" data-theme={skyTheme}>
           <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div className={`min-w-0 ${shape === 'today' ? 'self-center' : ''}`}>
-              {/* The overview's title is what fills its sky; the page's name stays for screen readers. */}
-              <h1 className={shape === 'today' ? 'sr-only' : 'shell-title'}>{w.nav[entry]}</h1>
+              {/* The overview's title is what fills its sky; the page's name stays for screen readers. "Kamu" goes by the nickname. */}
+              <h1 className={shape === 'today' ? 'sr-only' : 'shell-title'}>{entry === 'kamu' && you ? you.name : w.nav[entry]}</h1>
               <div ref={setNote} className={`shell-note empty:hidden ${shape === 'today' ? '' : 'mt-2'}`} />
             </div>
             <div className={`flex flex-wrap items-center gap-2 ${shape === 'today' ? '' : 'mt-2.5'}`}>
@@ -164,15 +163,6 @@ export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRe
         </header>
         <div className="shell-sheet">
           <div className="shell-content">
-            {siblings.length > 0 && (
-              <nav aria-label={w.nav[entry]} className="shell-pills">
-                {siblings.map((p) => (
-                  <a key={p} href={routeHash(p)} aria-current={p === page ? 'page' : undefined} className={`shell-pill ${ring}`}>
-                    {w.siblings[p]}
-                  </a>
-                ))}
-              </nav>
-            )}
             <HeaderSlotsContext.Provider value={slots}>{children}</HeaderSlotsContext.Provider>
           </div>
         </div>

@@ -2,13 +2,13 @@
 // The page saves through core (tasks/own.ts, tasks/local-state.ts).
 
 import { useId, useMemo, useState, type ReactNode } from 'react';
-import '@/components/kit/kit.css';
+import { QuestionButtons, Window, WindowButtons } from '@/components/kit/Window';
 import { activeCourseIds } from '@sulo/core/courses/active-score';
 import { courseAlias } from '@sulo/core/courses/display-name';
 import { localParts, zonedToUnix } from '@sulo/core/reminders/zoned';
 import { cleanTitle, OWN_TITLE_MAX, type OwnTask, type OwnTaskInput } from '@sulo/core/tasks/own';
 import type { CourseRecord, UnixSeconds } from '@sulo/core/types';
-import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@sulo/ui/ui/alert-dialog';
+import { AlertDialogCancel, AlertDialogDescription } from '@sulo/ui/ui/alert-dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@sulo/ui/ui/select';
 import { timeZone } from '../data';
 import { useTaskWords } from './words';
@@ -30,18 +30,6 @@ function dueAt({ day, clock }: Due): UnixSeconds | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
   const [h, min] = (/^\d{2}:\d{2}$/.test(clock) ? clock : END_OF_DAY).split(':').map(Number) as [number, number];
   return zonedToUnix(day, h * 60 + min, timeZone);
-}
-
-/** `cancel` is the page's word for leaving; the window itself only lives while it is open, so its fields start fresh. */
-function Window({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  return (
-    <AlertDialog open onOpenChange={(open) => !open && onClose()}>
-      <AlertDialogContent className="max-w-[480px] p-[30px]">
-        <AlertDialogTitle className="text-[25px] leading-[30px] tracking-[-0.8px]">{title}</AlertDialogTitle>
-        {children}
-      </AlertDialogContent>
-    </AlertDialog>
-  );
 }
 
 function DueFields({ due, onChange, autoFocus = false }: { due: Due; onChange: (due: Due) => void; autoFocus?: boolean }) {
@@ -67,8 +55,7 @@ function DueFields({ due, onChange, autoFocus = false }: { due: Due; onChange: (
 
 function Buttons({ start, save, disabled, cancelLabel }: { start?: ReactNode; save: string; disabled: boolean; cancelLabel: string }) {
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5">
-      {start && <span className="mr-auto">{start}</span>}
+    <WindowButtons start={start}>
       <AlertDialogCancel asChild>
         <button type="button" className="kit-button" data-size="medium">
           {cancelLabel}
@@ -77,7 +64,7 @@ function Buttons({ start, save, disabled, cancelLabel }: { start?: ReactNode; sa
       <button type="submit" className="kit-button" data-kind="main" data-size="medium" disabled={disabled}>
         {save}
       </button>
-    </div>
+    </WindowButtons>
   );
 }
 
@@ -99,16 +86,8 @@ export function OwnTaskDialog({ editing, courses, cancelLabel, saveLabel, onClos
 
   if (asking)
     return (
-      <Window title={w.removeQuestion} onClose={onClose}>
-        <AlertDialogDescription className="mt-2 text-[15px] leading-[22px] text-muted-foreground">{w.removeHint}</AlertDialogDescription>
-        <div className="mt-6 flex justify-end gap-2.5">
-          <button type="button" autoFocus className="kit-button" data-size="medium" onClick={() => setAsking(false)}>
-            {cancelLabel}
-          </button>
-          <button type="button" className="kit-button" data-kind="danger" data-size="medium" onClick={onRemove}>
-            {w.remove}
-          </button>
-        </div>
+      <Window title={w.removeQuestion} text={w.removeHint} onClose={onClose}>
+        <QuestionButtons cancel={cancelLabel} confirm={w.remove} onCancel={() => setAsking(false)} onConfirm={onRemove} />
       </Window>
     );
   return (
