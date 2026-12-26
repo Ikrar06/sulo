@@ -113,3 +113,11 @@ it('counts attendance from the oldest meeting, and lists the newest first', () =
   expect(meetings.map((x) => [x.number, x.at])).toEqual([[3, 300], [2, 200], [1, 100]]);
   expect(attendancePieces([session('late', null), session('present', 100)]).pieces).toEqual(['late', 'present']);
 });
+
+it('does not count a meeting nothing is recorded for yet, but does count a status of SIKOLA it has no word for', () => {
+  const session = (statusText: string, at: number) => ({ status: statusText === 'Present' ? 'present' : 'unknown', statusText, at }) as SessionRow;
+  const { pieces, legend, meetings } = attendancePieces([session('Present', 100), session('Tugas luar', 200), session('?', 300), session('', 400)]);
+  expect(pieces).toEqual(['present', 'unknown']);
+  expect(legend).toEqual([{ status: 'present', n: 1 }, { status: 'unknown', n: 1 }]);
+  expect(meetings.map((x) => x.notYet)).toEqual([true, true, false, false]);
+});

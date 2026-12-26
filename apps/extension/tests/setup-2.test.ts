@@ -140,6 +140,11 @@ describe('the steps', () => {
     expect(page(list.map((c) => ({ ...c, activePin: false })))).toMatch(disabled);
   });
 
+  it('shows earlier semesters at once where this one has nothing', () => {
+    const old = { ...course(1, 'Statistika'), inProgress: false, activeScore: 0, activePin: null } as unknown as CourseRecord;
+    expect(html(createElement(Courses, { bar, courses: [old], saving: false, onToggle: noop, onNext: noop }))).toContain('role="checkbox"');
+  });
+
   it('a name can be left out', () => {
     const page = html(createElement(Name, { bar, nickname: '', year: null, now: NOW, timeZone: TZ, onBack: noop, onNext: noop, onSave: noop }));
     expect(page).not.toMatch(disabled);

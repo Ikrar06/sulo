@@ -127,21 +127,25 @@ export function courseGrades(items: readonly TaskItem[], courseId: CourseId): (T
 const LEGEND: readonly AttendanceStatus[] = ['present', 'late', 'excused', 'absent', 'unknown'];
 
 export interface AttendancePieces {
-  /** The oldest meeting first. */
+  /** What is recorded, the oldest meeting first. */
   pieces: AttendanceStatus[];
   legend: { status: AttendanceStatus; n: number }[];
   /** The newest first, each with its place in the semester. */
-  meetings: (SessionRow & { number: number })[];
+  meetings: (SessionRow & { number: number; notYet: boolean })[];
 }
+
+/** SIKOLA writes "?" where nothing is recorded yet, whatever its language; words it has for a status of its own stay. */
+const notYet = (s: SessionRow) => s.status === 'unknown' && !/\p{L}/u.test(s.statusText);
 
 export function attendancePieces(sessions: readonly SessionRow[]): AttendancePieces {
   // SIKOLA lists them in order; dates it wrote in a way Sulo cannot read keep their place.
   const known = sessions.every((s) => s.at !== null);
   const inOrder = known ? [...sessions].sort((a, b) => a.at! - b.at!) : [...sessions];
+  const pieces = inOrder.filter((s) => !notYet(s)).map((s) => s.status);
   return {
-    pieces: inOrder.map((s) => s.status),
-    legend: LEGEND.map((status) => ({ status, n: sessions.filter((s) => s.status === status).length })).filter((l) => l.n > 0),
-    meetings: inOrder.map((s, i) => ({ ...s, number: i + 1 })).reverse(),
+    pieces,
+    legend: LEGEND.map((status) => ({ status, n: pieces.filter((p) => p === status).length })).filter((l) => l.n > 0),
+    meetings: inOrder.map((s, i) => ({ ...s, number: i + 1, notYet: notYet(s) })).reverse(),
   };
 }
 

@@ -5,7 +5,7 @@ import { Tile } from '@/components/dashboard/courses/Tile';
 import { CheckIcon, ChevronDownIcon, SearchIcon } from '@/components/kit/icons';
 import { isCourseActive } from '@sulo/core/courses/active-score';
 import { assignCourseColors } from '@sulo/core/courses/colors';
-import { courseNameWithClass } from '@sulo/core/courses/display-name';
+import { courseAlias, courseNameWithClass } from '@sulo/core/courses/display-name';
 import { setupWords } from '@sulo/core/i18n/ext2-setup';
 import type { CourseId, CourseRecord } from '@sulo/core/types';
 import { courseChoice, type BarStands } from '@sulo/core/view/setup-page';
@@ -77,8 +77,11 @@ function List({ courses, onToggle }: ListProps) {
   const { locale } = useI18n();
   const w = setupWords(locale).courses;
   const [query, setQuery] = useState('');
-  // Unfolded where one of them is chosen, so the number on the button can be counted.
-  const [open, setOpen] = useState(() => courseChoice(courses, '').older.some(isCourseActive));
+  // Unfolded where one of them is chosen, so the number on the button can be counted, and where there is nothing else.
+  const [open, setOpen] = useState(() => {
+    const { now, older } = courseChoice(courses, '');
+    return now.length === 0 || older.some(isCourseActive);
+  });
   const colors = useMemo(() => assignCourseColors(courses), [courses]);
   const { now, older, olderCount, searchable } = courseChoice(courses, query);
   const searching = query.trim() !== '';
@@ -89,7 +92,7 @@ function List({ courses, onToggle }: ListProps) {
         const name = courseNameWithClass(course);
         return (
           <button key={course.id} type="button" role="checkbox" aria-checked={on} title={course.fullname} className="setup-course" data-rise="" onClick={() => onToggle(course.id, !on)}>
-            <Tile name={name} color={on ? (colors.get(course.id) ?? null) : null} />
+            <Tile name={courseAlias(course)} color={on ? (colors.get(course.id) ?? null) : null} />
             <span className="min-w-0 flex-1">{name}</span>
             <span className="setup-tick" aria-hidden="true">
               {on && <CheckIcon width={16} height={16} />}

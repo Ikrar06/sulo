@@ -209,7 +209,7 @@ export function AttendancePart({ sessions, taken, percent, url, today, loading, 
   const [all, setAll] = useState(false);
   const { pieces, legend, meetings } = attendancePieces(sessions ?? []);
   const fills = useFillOnce('bar', pieces.length > 0);
-  const count = sessions ? sessions.length : (taken ?? 0);
+  const count = sessions ? pieces.length : (taken ?? 0);
   const waiting = loading && sessions === null;
   return (
     <Part title={w.attendance(masked ? null : percent)} aside={count > 0 ? w.attendanceCount(count) : undefined}>
@@ -272,7 +272,7 @@ export function AttendancePart({ sessions, taken, percent, url, today, loading, 
                   {remark && <span className="course-item-line">{remark}</span>}
                 </span>
                 <span className="course-status" data-status={s.status}>
-                  {s.status === 'unknown' ? s.statusText || w.status.unknown : w.status[s.status]}
+                  {s.notYet ? w.status.notYet : s.status === 'unknown' ? s.statusText : w.status[s.status]}
                 </span>
               </li>
             );
