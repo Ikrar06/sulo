@@ -41,10 +41,11 @@ public fun firstScreen(account: AccountStatus, setup: SetupStatus): FirstScreen 
 public suspend fun useNewAccount(store: KeyValueStore, turn: StoreTurn, secrets: SecretKeeper): Boolean = turn.run {
     val pending = readPending(store)?.takeIf { it.userId > 0 }
     if (pending != null) {
-        // First, so a token of the earlier account never meets the new one.
-        secrets.forgetAll()
-        switchUser(store, pending.userId)
-        store.remove(listOf(ACCOUNT_PENDING_KEY, SIKOLA_TOKEN_KEY))
+        // Around it all, so a token of the earlier account never meets the new one.
+        secrets.forgetAll {
+            switchUser(store, pending.userId)
+            store.remove(listOf(ACCOUNT_PENDING_KEY, SIKOLA_TOKEN_KEY))
+        }
     }
     pending != null
 }
@@ -70,10 +71,8 @@ public suspend fun wipeAllData(store: KeyValueStore, clock: Clock, turn: StoreTu
     }
     host.stopSchedules()
     host.clearNotifications()
-    try {
-        // First: from here on a request still on its way can store no token and open no session.
-        secrets.forgetAll()
-    } finally {
+    // Until all of it is gone, no request can store a token or open a session, also one that starts only now.
+    secrets.forgetAll {
         try {
             host.forgetSessions()
         } finally {

@@ -9,6 +9,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 
 /** The data is deleted, or the account changed, at every moment SIKOLA is still answering. Nothing may come back. */
@@ -69,5 +73,48 @@ class LateAnswerTest {
         world.atRequest(1) { wipe() }
         world.web.open(WebSessionNeed.HAND_IN)
         assertEquals(emptyMap(), world.vault.data)
+    }
+
+    /** A reading that starts while the sessions are being deleted, when the first clearing of the vault is over. */
+    @Test
+    fun aReadingThatStartsDuringTheDeletionKeepsNothing() = runBlocking {
+        for (isFirst in listOf(true, false)) {
+            val world = TokenWorld()
+            if (isFirst) world.store.remove(listOf("global:currentUser"))
+            var during: TokenResultKind? = null
+            val host = object : WipeHost by Quiet {
+                override suspend fun forgetSessions() { during = world.tokens.obtain().kind }
+            }
+            wipeAllData(world.store, world.clock, turn, world.secrets, host)
+            assertNotEquals(TokenResultKind.SAVED, during, "first $isFirst")
+            assertEquals(emptyMap(), world.vault.data)
+        }
+    }
+
+    /** It began during the deletion and SIKOLA answered only when all was over. */
+    @Test
+    fun anAnswerAfterTheDeletionKeepsNothing() = runBlocking {
+        val world = TokenWorld()
+        world.store.remove(listOf("global:currentUser"))
+        val isWiped = CompletableDeferred<Unit>()
+        lateinit var reading: Deferred<TokenResult>
+        world.during = { isWiped.await() }
+        val host = object : WipeHost by Quiet {
+            override suspend fun forgetSessions() {
+                reading = async(start = CoroutineStart.UNDISPATCHED) { world.tokens.obtain() }
+            }
+        }
+        wipeAllData(world.store, world.clock, turn, world.secrets, host)
+        assertEquals(1, world.sent.size, "it was already asking")
+        isWiped.complete(Unit)
+        assertNotEquals(TokenResultKind.SAVED, reading.await().kind)
+        assertEquals(emptyMap(), world.vault.data)
+    }
+
+    @Test
+    fun afterADeletionANewSignInIsKept() = runBlocking {
+        val world = TokenWorld()
+        world.wipe()
+        assertEquals(TokenResultKind.SAVED, world.tokens.obtain().kind)
     }
 }
