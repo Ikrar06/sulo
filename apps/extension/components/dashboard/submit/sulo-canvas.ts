@@ -1,9 +1,11 @@
 // Sulo on the ticket of "Terkumpul": the timetable says how it stands and looks (core view/celebration.ts),
 // here that becomes a pose of the flame, drawn on the canvas that play.ts moves.
 
-import { LAND_MS, REST_MS, sulo, type SuloEye } from '@sulo/core/view/celebration';
+import { HEART, LAND_MS, REST_MS, sulo, type SuloEye } from '@sulo/core/view/celebration';
+import { embersPlace, paintEmbers } from '@/components/mascot/embers';
 import { drawFlame } from '@/components/mascot/flame';
 import { FOOT, REST, smooth, TALL, type Pose } from '@/components/mascot/pose';
+import { BOX } from '@/components/mascot/scene';
 import { loadSkins, skinsNow } from '@/components/mascot/skins';
 
 /** The canvas in the ticket's pixels, and where the foot stands in it; the same numbers are in submit.css. */
@@ -35,6 +37,13 @@ export function poseAt(ms: number): Pose {
     lookY: eyes.lookY * (happy > 0.5 ? 0.6 : 1),
   };
 }
+
+/** The side of its box on the ticket. The embers start from the body, a little under the middle of that. */
+const SIDE = BOX.size * DRAWN;
+export const EMBERS_PLACE = embersPlace(SIDE, 0, HEART - 0.08 * SIDE);
+/** Thrown off as it comes up again from the landing: flat, it would not hide where they start. */
+const THROWN_MS = LAND_MS + 80;
+export const drawLanding = (canvas: HTMLCanvasElement | null, ms: number, unit: number) => paintEmbers(canvas, SIDE, (ms - THROWN_MS) / 1000, unit);
 
 export const readySulo = loadSkins;
 

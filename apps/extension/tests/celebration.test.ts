@@ -21,8 +21,7 @@ describe('Terkumpul', () => {
       const s = c.sulo(ms);
       expect([s.y, s.tilt, s.pose.lean, s.pose.wave]).toEqual([expect.closeTo(0, 6), expect.closeTo(0, 6), expect.closeTo(0, 6), expect.closeTo(0, 6)]);
       expect(s.eyes).toMatchObject({ from: 'star', lid: 1 });
-      c.STARS.forEach((at, i) => expect(c.star(i, ms)).toMatchObject({ x: expect.closeTo(at.x, 6), y: expect.closeTo(at.y, 6), size: expect.closeTo(at.size, 6), shown: 1 }));
-      for (let i = 0; i < c.BURST; i++) expect(c.burst(i, ms)).toBeNull();
+      c.EMBERS_LEFT.forEach((at, i) => expect(c.emberLeft(i, ms)).toMatchObject({ x: expect.closeTo(at.x, 6), y: expect.closeTo(at.y, 6), size: expect.closeTo(at.size, 6), shown: 1 }));
     }
   });
 
@@ -92,14 +91,13 @@ describe('Terkumpul', () => {
 
   it('has everything to read where a click jumps to', () => {
     expect([c.tear(c.LAND_MS), c.skyShown(c.LAND_MS), c.ticketAbove(c.LAND_MS), c.world(c.LAND_MS)]).toEqual([1, 1, 0, 0]);
-    expect(Array.from({ length: c.BURST }, (_, i) => c.burst(i, c.LAND_MS + 300)).filter(Boolean).length).toBeGreaterThanOrEqual(16);
   });
 
   it('never jumps between two frames', () => {
     for (const [a, b] of pairs(0)) {
       expect(Math.abs(c.sulo(b).y - c.sulo(a).y)).toBeLessThan(20);
       expect(Math.abs(c.sulo(b).pose.stretch - c.sulo(a).pose.stretch)).toBeLessThan(0.09);
-      if (a > c.LAND_MS + 60) c.STARS.forEach((_, i) => expect(Math.hypot(c.star(i, b).x - c.star(i, a).x, c.star(i, b).y - c.star(i, a).y)).toBeLessThan(14));
+      if (a > c.LAND_MS + 60) c.EMBERS_LEFT.forEach((_, i) => expect(Math.hypot(c.emberLeft(i, b).x - c.emberLeft(i, a).x, c.emberLeft(i, b).y - c.emberLeft(i, a).y)).toBeLessThan(14));
       const [from, to] = [c.sulo(a).eyes, c.sulo(b).eyes];
       // Another form of eye only behind a lid that is all but closed.
       if (from.from !== to.from) expect(Math.min(from.lid * from.scale, to.lid * to.scale)).toBeLessThan(0.35);

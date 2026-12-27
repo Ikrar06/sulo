@@ -73,3 +73,39 @@ export function drawEmbers(c: Ctx, seconds: number, side: number) {
     c.restore();
   }
 }
+
+/**
+ * Draws them on a wide canvas of their own, which is there only while they fly. `side`: of Sulo's box in the
+ * canvas's pixels; `zoom`: how many pixels of the page one of those takes.
+ */
+export function paintEmbers(canvas: HTMLCanvasElement | null, side: number, seconds: number, zoom = 1) {
+  if (!canvas) return;
+  const flying = isBursting(seconds);
+  if (!flying && canvas.hidden) return;
+  canvas.hidden = !flying;
+  const scale = flying ? zoom * Math.min(2, window.devicePixelRatio || 1) : 0;
+  const width = Math.round(side * 2 * REACH.side * scale);
+  const height = Math.round(side * (REACH.top + REACH.bottom) * scale);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  const c = canvas.getContext('2d');
+  if (!c || !flying) return;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, width, height);
+  c.setTransform(scale, 0, 0, scale, side * REACH.side * scale, side * REACH.top * scale);
+  drawEmbers(c, seconds, side);
+}
+
+/** Where that canvas goes, the middle of the box at `x`, `y`. */
+export const embersPlace = (side: number, x: number, y: number) =>
+  ({
+    position: 'absolute',
+    top: y - side * REACH.top,
+    left: x - side * REACH.side,
+    width: side * 2 * REACH.side,
+    height: side * (REACH.top + REACH.bottom),
+    maxWidth: 'none',
+    pointerEvents: 'none',
+  }) as const;

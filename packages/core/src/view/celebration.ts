@@ -1,7 +1,7 @@
 // "Terkumpul" as places in time (2.0.0), the same telling as on the phones: the files come loose from
 // their window, crouch, and shoot up through the clouds. For a moment there is only a glint. Then the
 // ticket falls out of the sky and tears open, and from behind it Sulo peeps out, looks about, jumps up
-// and lands on it, stars bursting out, and after a while it comes to rest.
+// and lands on it, embers bursting out, and after a while it comes to rest.
 //
 // Every function takes the milliseconds since the start and answers for that moment alone, in drawn
 // pixels. The page samples them into keyframes; where less motion is asked for it stands at REST_MS.
@@ -90,8 +90,8 @@ export const tear = (ms: number) => easeOut(part(ms, TICKET_MS + 40, 280));
 
 // ---------- The files ----------
 
-export type StarTone = 'gold' | 'orange' | 'white';
-/** A flat star: its middle, size, degrees, and how much of it shows. */
+export type EmberTone = 'gold' | 'orange' | 'pale';
+/** An ember: its middle, size, degrees, and how much of it shows. */
 export interface Spark {
   x: number;
   y: number;
@@ -99,7 +99,7 @@ export interface Spark {
   turn: number;
   shown: number;
 }
-export const toneOf = (i: number): StarTone => (i % 4 === 1 ? 'white' : i % 4 === 2 ? 'orange' : 'gold');
+export const toneOf = (i: number): EmberTone => (i % 4 === 1 ? 'pale' : i % 4 === 2 ? 'orange' : 'gold');
 
 /** A file on its way: its middle, from the middle and the top of the window. */
 export interface Flier {
@@ -180,7 +180,7 @@ export function flyingFile(i: number, count: number, ms: number, height: number)
   };
 }
 
-/** Stars shaken loose from the files, which the world takes down with it. */
+/** Embers shaken loose from the files, which the world takes down with it. */
 export const SPARKS = 18;
 export function fileSpark(i: number, ms: number, height: number): Spark | null {
   const born = LEAP_MS + 10 + 27 * i;
@@ -191,7 +191,8 @@ export function fileSpark(i: number, ms: number, height: number): Spark | null {
     x: side * (10 + 34 * chance(i, 1) + 95 * age * (0.4 + chance(i, 2))),
     y: up(born, height) + 40 + 560 * age * (0.45 + age),
     size: (17 + 19 * chance(i, 3)) * (1 - 0.5 * age) * part(age, 0, 0.12),
-    turn: side * 320 * age,
+    // They trail their tip, leaning in towards the files.
+    turn: side * -16 * age,
     shown: 1 - part(age, 0.65, 0.35),
   };
 }
@@ -353,7 +354,7 @@ function eyesAt(ms: number): SuloEyes {
     return { ...EYES, from: 'star', to: 'star', lid: 1 - 0.95 * smooth(ALIVE_MS - 74, ALIVE_MS, ms), spin: 300 * turning, scale: (0.25 + 0.75 * overshoot(part(t, 40, 320), 2.2)) * (1.05 - 0.05 * wave(turning / 0.64)) };
   }
   if (ms >= SLEEP_MS) return { ...EYES, from: 'star', to: 'star', lid: 0.05 + 0.95 * smooth(SLEEP_MS, SLEEP_MS + 120, ms), spin: STAR_TILT };
-  // Its own eyes: down at the ticket, up at the stars, at you, and a hop.
+  // Its own eyes: down at the ticket, up at the embers, at you, and a hop.
   const at = ms - roundStart(ms);
   const blinks = [2150, 4650, 4860, 8200].reduce((sum, middle) => sum + bump(at, middle, 165), 0);
   const opening = 0.05 + 0.95 * smooth(0, 90, ms - ALIVE_MS);
@@ -368,24 +369,24 @@ function eyesAt(ms: number): SuloEyes {
   };
 }
 
-// ---------- Stars around it ----------
+// ---------- Embers around it ----------
 
 /** The middle of the body, from the middle of the ticket's edge. */
-const HEART = -98;
+export const HEART = -98;
 
 /** The six that stay: middle and size, from the middle of the ticket's edge. */
-export const STARS: readonly { x: number; y: number; size: number; tone: StarTone }[] = [
-  { x: -127.6, y: -139.9, size: 22, tone: 'gold' },
-  { x: -79.6, y: -193.9, size: 14, tone: 'white' },
-  { x: 126.4, y: -177.9, size: 26, tone: 'orange' },
-  { x: 154.4, y: -93.9, size: 14, tone: 'white' },
-  { x: -145.6, y: -63.9, size: 12, tone: 'orange' },
-  { x: 94.4, y: -219.9, size: 12, tone: 'gold' },
+export const EMBERS_LEFT: readonly { x: number; y: number; size: number; tone: EmberTone }[] = [
+  { x: -127.6, y: -139.9, size: 13, tone: 'gold' },
+  { x: -79.6, y: -193.9, size: 8, tone: 'pale' },
+  { x: 126.4, y: -177.9, size: 15, tone: 'orange' },
+  { x: 154.4, y: -93.9, size: 8, tone: 'pale' },
+  { x: -145.6, y: -63.9, size: 7, tone: 'orange' },
+  { x: 94.4, y: -219.9, size: 7, tone: 'gold' },
 ];
 
-/** Out of the body to its place, and then it floats and glitters there. */
-export function star(i: number, ms: number): Spark {
-  const { x, y, size } = STARS[i]!;
+/** Out of the body to its place, and then it floats and glows there. */
+export function emberLeft(i: number, ms: number): Spark {
+  const { x, y, size } = EMBERS_LEFT[i]!;
   const out = part(ms, LAND_MS + 50 + 35 * i, 480);
   const way = overshoot(out, 1.6);
   const s = ms / 1000 + i * 1.7;
@@ -395,25 +396,7 @@ export function star(i: number, ms: number): Spark {
     // Up in a bow rather than straight.
     y: HEART + (y - HEART) * way - 26 * arc(out) + 5 * wave(s / (2.7 + 0.35 * i)) * life,
     size: size * way * (1 + 0.16 * wave(s / (1.9 + 0.3 * i)) * life),
-    turn: (i % 2 === 0 ? 1 : -1) * (180 * (easeOut(out) - 1) + 14 * wave(s / 3.9) * life),
+    turn: 0,
     shown: part(out, 0, 0.2),
-  };
-}
-
-/** The burst at the landing: large stars near, small ones flung further; out fast, then falling a little as they go. */
-export const BURST = 26;
-export function burst(i: number, ms: number): Spark | null {
-  const far = i % 2 === 1;
-  const t = (ms - LAND_MS - 20 - 14 * i) / (1050 + 300 * chance(i, 11));
-  if (t <= 0 || t >= 1) return null;
-  const angle = (2 * Math.PI * i) / BURST + 0.4 * (chance(i, 12) - 0.5);
-  const way = (far ? 178 + 46 * chance(i, 13) : 118 + 30 * chance(i, 13)) * easeOut(part(t, 0, 0.62));
-  const fall = part(t, 0.5, 0.5);
-  return {
-    x: way * Math.cos(angle),
-    y: HEART + way * 0.9 * Math.sin(angle) + 34 * fall * fall,
-    size: (far ? 15 + 9 * chance(i, 14) : 27 + 12 * chance(i, 14)) * overshoot(part(t, 0, 0.25), 1.7) * (1 - 0.5 * fall),
-    turn: (far ? -1 : 1) * 200 * t,
-    shown: 1 - part(t, 0.68, 0.32),
   };
 }

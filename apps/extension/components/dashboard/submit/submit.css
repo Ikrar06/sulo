@@ -141,10 +141,11 @@
 .handed-fall { position: relative; width: 480px; }
 .handed-heart,
 .handed-middle { position: absolute; top: 0; left: 50%; }
-.handed-star { position: absolute; top: -1px; left: -1px; overflow: visible; fill: #ffb938; }
-.handed-star[data-tone="white"] { fill: #ffffff; }
-.handed-star[data-tone="orange"] { fill: #ff7331; }
-.handed-star:is([data-part="burst"], [data-part="spark"], [data-part="glint"]) { visibility: hidden; }
+.handed-bit { position: absolute; top: -1px; left: -1px; overflow: visible; fill: #ffb938; }
+.handed-bit[data-tone="white"] { fill: #ffffff; }
+.handed-bit[data-tone="pale"] { fill: #ffdc7a; }
+.handed-bit[data-tone="orange"] { fill: #ff7331; }
+.handed-bit:is([data-part="spark"], [data-part="glint"]) { visibility: hidden; }
 /* The room it is drawn in (sulo-canvas.ts, ROOM), its foot 10 px under the ticket's upper edge. */
 .handed-sulo { position: absolute; bottom: 100%; left: calc(50% - 150px); width: 300px; height: 290px; margin-bottom: -20px; transform-origin: 150px 280px; }
 

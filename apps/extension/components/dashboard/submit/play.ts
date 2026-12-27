@@ -1,8 +1,8 @@
 // Turns the pure timetable of "Terkumpul" (core view/celebration.ts) into Web Animations: each part is
 // sampled into keyframes once, and the browser plays them. Nothing here decides when anything happens.
 
-import { ALIVE_MS, BURST, burst, DEEP, FILE_SCALE, fileSpark, filesGone, fileTaken, flyingFile, glint, isBehind, LAND_MS, LEAP_MS, REST_MS, skyShown, SPARKS, star, STARS, STREAKS, sulo, tear, TICKET_MS, ticketAbove, ticketDip, ticketTilt, windowLeft, windStreak, world, type Spark } from '@sulo/core/view/celebration';
-import { drawSulo, readySulo } from './sulo-canvas';
+import { ALIVE_MS, DEEP, FILE_SCALE, fileSpark, filesGone, fileTaken, EMBERS_LEFT, emberLeft, flyingFile, glint, isBehind, LAND_MS, LEAP_MS, REST_MS, skyShown, SPARKS, STREAKS, sulo, tear, TICKET_MS, ticketAbove, ticketDip, ticketTilt, windowLeft, windStreak, world, type Spark } from '@sulo/core/view/celebration';
+import { drawLanding, drawSulo, readySulo } from './sulo-canvas';
 
 export interface Stage {
   root: HTMLElement;
@@ -48,8 +48,7 @@ function parts({ root, unit, height, width, files, from }: Stage): Part[] {
     { target: one('paper'), from: TICKET_MS - 400, until: ALIVE_MS, at: (ms) => ({ transform: `translateY(${n(ticketDip(ms))}px) rotate(${n(ticketTilt(ms))}deg)`, '--tear': n(tear(ms)) }) },
     { target: one('glint'), from: 1080, until: 1560, only: true, at: (ms) => ({ transform: `rotate(${n(glint(ms).turn)}deg) scale(${n(32 * glint(ms).shown)})` }) },
     { target: one('sulo'), fine: true, from: TICKET_MS, until: REST_MS, at: (ms) => { const s = sulo(ms); return { transform: `translateY(${n(Math.min(s.y, DEEP))}px) rotate(${n(s.tilt)}deg)`, zIndex: isBehind(ms) ? 0 : 2 }; } },
-    ...all('star').slice(0, STARS.length).map((target, i): Part => ({ target, from: LAND_MS, until: REST_MS, at: (ms) => spark(star(i, ms), 1) })),
-    ...all('burst').slice(0, BURST).map((target, i): Part => ({ target, from: LAND_MS, until: LAND_MS + 1800, only: true, at: (ms) => spark(burst(i, ms), 1) })),
+    ...all('left').slice(0, EMBERS_LEFT.length).map((target, i): Part => ({ target, from: LAND_MS, until: REST_MS, at: (ms) => spark(emberLeft(i, ms), 1) })),
     ...all('spark').slice(0, SPARKS).map((target, i): Part => ({ target, from: LEAP_MS, until: LEAP_MS + 1200, only: true, at: (ms) => spark(fileSpark(i, ms, height / unit), unit) })),
     ...all('wind').slice(0, STREAKS).map((target, i): Part => ({
       target,
@@ -99,6 +98,7 @@ export interface Playing {
 export function play(stage: Stage, still: boolean): Playing {
   const { root, unit } = stage;
   const canvas = root.querySelector<HTMLCanvasElement>('canvas[data-part="sulo"]')!;
+  const embers = root.querySelector<HTMLCanvasElement>('canvas[data-part="embers"]');
   let body: Animation | null = null;
   const running = parts(stage).flatMap(({ target, at, from, until, only, fine }) => {
     if (!target) return [];
@@ -118,6 +118,7 @@ export function play(stage: Stage, still: boolean): Playing {
     if (gone) return;
     const ms = still ? REST_MS : Math.min(REST_MS, Number((body as Animation | null)?.currentTime ?? 0));
     drawSulo(canvas, ms, unit);
+    drawLanding(embers, ms, unit);
     if (ms < REST_MS) frame = requestAnimationFrame(draw);
   };
   void readySulo().then(draw, () => undefined);

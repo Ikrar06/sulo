@@ -12,7 +12,7 @@ import type { TaskItem } from '@sulo/core/dashboard/tasks';
 import { formatClock } from '@sulo/core/format/time';
 import { submitWords } from '@sulo/core/i18n/ext2-submit';
 import type { UnixSeconds } from '@sulo/core/types';
-import { BURST, FLOCK_MAX, LAND_MS, SPARKS, STARS, STREAKS, toneOf } from '@sulo/core/view/celebration';
+import { EMBERS_LEFT, FLOCK_MAX, LAND_MS, SPARKS, STREAKS, toneOf } from '@sulo/core/view/celebration';
 import { endingOf, kindOf, sizeLabel } from '@sulo/core/view/hand-in';
 import { inSentence, momentLabel, spanLabel } from '@sulo/core/view/task-words';
 import { useI18n } from '@sulo/ui/i18n';
@@ -21,11 +21,15 @@ import { useTaskWords } from '../tasks/words';
 import { climbOf } from './climb';
 import type { Sent } from './HandInWindow';
 import { play, type Playing } from './play';
+import { EMBERS_PLACE } from './sulo-canvas';
 
 const STAR = 'M0 -1C.2 -.44 .44 -.2 1 0C.44 .2 .2 .44 0 1C-.2 .44 -.44 .2 -1 0C-.44 -.2 -.2 -.44 0 -1Z';
-const Star = ({ part, tone }: { part: string; tone: string }) => (
-  <svg className="handed-star" data-part={part} data-tone={tone} viewBox="-1 -1 2 2" width="2" height="2" aria-hidden="true">
-    <path d={STAR} />
+/** Round while it floats; thin, with its tail up, while it falls away from the files. */
+const EMBER = 'M0 -1A1 1 0 0 1 0 1A1 1 0 0 1 0 -1Z';
+const FALLING = 'M0 -1C.06 -.4 .32 .2 .32 .62A.32 .32 0 0 1 -.32 .62C-.32 .2 -.06 -.4 0 -1Z';
+const Bit = ({ part, tone, path }: { part: string; tone: string; path: string }) => (
+  <svg className="handed-bit" data-part={part} data-tone={tone} viewBox="-1 -1 2 2" width="2" height="2" aria-hidden="true">
+    <path d={path} />
   </svg>
 );
 const times = (count: number) => Array.from({ length: count }, (_, i) => i);
@@ -104,17 +108,17 @@ export default function HandedIn({ sent, mood, url, next, now, onClose }: Handed
         </div>
         {!still && times(STREAKS).map((i) => <span key={i} className="handed-wind" data-part="wind" />)}
         <span className="handed-glint">
-          <Star part="glint" tone="white" />
+          <Bit part="glint" tone="white" path={STAR} />
         </span>
       </div>
 
       <div className="handed-stage" style={{ zoom: unit }}>
         <div className="handed-fall" data-part="fall">
           <span className="handed-heart" aria-hidden="true">
-            {times(STARS.length).map((i) => (
-              <Star key={i} part="star" tone={STARS[i]!.tone} />
+            {times(EMBERS_LEFT.length).map((i) => (
+              <Bit key={i} part="left" tone={EMBERS_LEFT[i]!.tone} path={EMBER} />
             ))}
-            {!still && times(BURST).map((i) => <Star key={i} part="burst" tone={toneOf(i)} />)}
+            {!still && <canvas data-part="embers" style={EMBERS_PLACE} hidden />}
           </span>
           <canvas className="handed-sulo" data-part="sulo" aria-hidden="true" />
           <div className="handed-paper" data-part="paper">
@@ -155,7 +159,7 @@ export default function HandedIn({ sent, mood, url, next, now, onClose }: Handed
       </div>
 
       <div className="handed-over" aria-hidden="true">
-        <span className="handed-middle">{!still && times(SPARKS).map((i) => <Star key={i} part="spark" tone={toneOf(i)} />)}</span>
+        <span className="handed-middle">{!still && times(SPARKS).map((i) => <Bit key={i} part="spark" tone={toneOf(i)} path={FALLING} />)}</span>
         {times(flying).map((i) => (
           <span key={i} className="handed-file" data-part="file">
             <FileIcon name={files[i]!.name} />

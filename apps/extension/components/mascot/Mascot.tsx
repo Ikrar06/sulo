@@ -3,7 +3,7 @@
 import { useContext, useEffect, useRef, type CSSProperties } from 'react';
 import type { MascotMood } from '@sulo/core/dashboard/mascot-mood';
 import { MascotScopeContext } from '@sulo/ui/mascot/context';
-import { drawEmbers, isBursting, REACH } from './embers';
+import { embersPlace, paintEmbers } from './embers';
 import { Life, still as stillMoment, type Moment } from './life';
 import { BLEED, BOX, drawScene } from './scene';
 import { loadSkins, skinsNow } from './skins';
@@ -47,27 +47,6 @@ function paint(canvas: HTMLCanvasElement, size: number, moment: Moment, skins: S
   c.clearRect(0, 0, width, height);
   c.setTransform(unit, 0, 0, unit, size * BLEED.side * dpr - BOX.x * unit, size * BLEED.top * dpr - BOX.y * unit);
   drawScene(c, moment, skins, effects);
-}
-
-/** The embers have a wide canvas of their own, there only while they fly. */
-function paintEmbers(canvas: HTMLCanvasElement | null, size: number, seconds: number) {
-  if (!canvas) return;
-  const flying = isBursting(seconds);
-  if (!flying && canvas.hidden) return;
-  canvas.hidden = !flying;
-  const dpr = flying ? Math.min(2, window.devicePixelRatio || 1) : 0;
-  const width = Math.round(size * 2 * REACH.side * dpr);
-  const height = Math.round(size * (REACH.top + REACH.bottom) * dpr);
-  if (canvas.width !== width || canvas.height !== height) {
-    canvas.width = width;
-    canvas.height = height;
-  }
-  const c = canvas.getContext('2d');
-  if (!c || !flying) return;
-  c.setTransform(1, 0, 0, 1, 0, 0);
-  c.clearRect(0, 0, width, height);
-  c.setTransform(dpr, 0, 0, dpr, size * REACH.side * dpr, size * REACH.top * dpr);
-  drawEmbers(c, seconds, size);
 }
 
 export function Mascot({ mood, size, followCursor = false, motionless = false, effects = true, cheer = null, className }: MascotProps) {
@@ -178,18 +157,9 @@ export function Mascot({ mood, size, followCursor = false, motionless = false, e
     maxWidth: 'none',
     pointerEvents: 'none',
   };
-  const around: CSSProperties = {
-    position: 'absolute',
-    top: size * (0.5 - REACH.top),
-    left: size * (0.5 - REACH.side),
-    width: size * 2 * REACH.side,
-    height: size * (REACH.top + REACH.bottom),
-    maxWidth: 'none',
-    pointerEvents: 'none',
-  };
   return (
     <span className={className} style={box} data-mascot={mood} aria-hidden="true">
-      {effects && !still && <canvas ref={embers} style={around} hidden />}
+      {effects && !still && <canvas ref={embers} style={embersPlace(size, size / 2, size / 2)} hidden />}
       <canvas ref={canvas} style={drawing} />
     </span>
   );
