@@ -14,7 +14,7 @@ import { admitCapture, sha256Hex } from '@sulo/core/neosia/bridge';
 import { nextStep, sourcesDoneIn, type OpenResult } from '@sulo/core/neosia/checklist';
 import { classSuffix } from '@sulo/core/neosia/class-name';
 import { COURSE_MAP_KEY, neosiaKey } from '@sulo/core/neosia/course-map';
-import { recordGrades } from '@sulo/core/neosia/grades';
+import { recordNeosiaNews } from '@sulo/core/neosia/grades';
 import { NEOSIA_INVITE_KEY, readInvite, showInvite } from '@sulo/core/neosia/invite';
 import { distinctCourses, linkedMeetings } from '@sulo/core/neosia/linked';
 import { matchUrl } from '@sulo/core/neosia/match';
@@ -223,7 +223,8 @@ async function play(story: (typeof stories)[number]) {
       const result = await ingestCapture(store, now, verdict.capture);
       if (result.kind !== 'stored') continue;
       results.push([result.endpoint, result.changed, result.baseline]);
-      news += await recordGrades(store, now, result);
+      // Moved classes come to the Kotlin core with the 2.0.0 kinds of news; until then these hold the grades alone.
+      if (result.endpoint === 'getTranskripMahasiswa') news += await recordNeosiaNews(store, now, result);
     }
     const kept = Object.fromEntries(await Promise.all(['getTranskripMahasiswa', 'dashboard', 'belanja_krs'].map(async (id) => [id, (await store.get(snapshotKey(id as EndpointId))) ?? null])));
     out.push({ results, news, kept, log: (await store.get('u:5:changes')) ?? null });

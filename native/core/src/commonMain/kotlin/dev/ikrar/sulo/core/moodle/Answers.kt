@@ -1,5 +1,6 @@
 package dev.ikrar.sulo.core.moodle
 
+import dev.ikrar.sulo.core.text.trimSpace
 import dev.ikrar.sulo.core.json.asObject
 import dev.ikrar.sulo.core.json.asText
 import dev.ikrar.sulo.core.json.parseJson
@@ -47,6 +48,8 @@ internal data class CourseItem(
     val sectionId: Long,
     /** Null for what has no page of its own, such as a label. */
     val url: String?,
+    /** The name of its section, when that has one. */
+    val section: String? = null,
 )
 
 /** Without the message itself, which may hold a grade or a lecturer's comment. */
@@ -116,7 +119,10 @@ internal fun parseCourseState(result: CallResult): Parsed<CourseState> {
     val text = result.data.asText() ?: return Parsed(null, where, problems = listOf("(root): ${FieldReader.WRONG_TYPE}"))
     val inner = parseJson(text) ?: return Parsed(null, where, problems = listOf("(root): custom"))
     return parse(where, CallResult(inner, null)) {
-        CourseState(child("course").id("id"), list("section") { courseSection() }, list("cm") { courseItem() })
+        val course = child("course").id("id")
+        val sections = list("section") { courseSection() }
+        val titles = sections.associate { it.id to it.title.trimSpace() }
+        CourseState(course, sections, list("cm") { courseItem() }.map { it.copy(section = titles[it.sectionId]?.ifEmpty { null }) })
     }
 }
 

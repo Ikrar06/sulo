@@ -135,7 +135,7 @@ public fun linkedMeetings(
 }
 
 internal fun displayNameOf(meeting: ClassMeeting, course: CourseRecord?): String =
-    course?.let(::courseAlias) ?: toDisplayCase(meeting.shortName ?: meeting.name)
+    course?.let(::courseAlias) ?: toDisplayCase(meeting.shortName?.takeUnless { isCutOff(it, meeting.name) } ?: meeting.name)
 
 /** One per class: most meet more than once a week. */
 public fun distinctClasses(meetings: List<LinkedMeeting>): List<LinkedMeeting> = meetings.distinctBy { it.meeting.linkKey }
@@ -149,3 +149,9 @@ internal fun classLabel(className: String?, courseNames: List<String?>): String?
         .map { it.collapseSpace() }.firstOrNull { whole.startsWith(it, ignoreCase = true) }
     return whole.drop(doubled?.length ?: 0).trimStart { isSeparator(it) || it == '.' }.trimEnd(::isSeparator).ifEmpty { null }
 }
+
+private val gaps = Regex("""[\s.]+""")
+private fun plain(name: String) = name.lowercase().replace(gaps, " ").trim()
+
+/** The short name is only the start of the official one ("Kerja Lapang"); "PBO" is a name of its own. */
+private fun isCutOff(short: String, name: String): Boolean = plain(short) != plain(name) && plain(name).startsWith(plain(short))

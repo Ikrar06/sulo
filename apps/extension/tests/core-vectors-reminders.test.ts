@@ -51,7 +51,7 @@ const settings = (r: Random): ReminderSettings => ({
   morning: { enabled: r.chance(0.6), atMin: r.pick([420, 420, 360, 600, 1380]) },
   snoozeMorningMin: r.pick([420, 420, 600, 1380]),
 });
-const updates = (r: Random) => ({ materials: r.chance(0.8), deadlines: r.chance(0.8), grades: r.chance(0.8), forum: r.chance(0.8) });
+const updates = (r: Random) => ({ materials: r.chance(0.8), deadlines: r.chance(0.8), grades: r.chance(0.8), forum: r.chance(0.8), attendance: true, campus: true });
 const calendarSettings = (r: Random) => Object.fromEntries(Object.keys(DEFAULT_CALENDAR_NOTIFY).map((k) => [k, r.chance(0.85)])) as typeof DEFAULT_CALENDAR_NOTIFY;
 
 /** Moments where something changes: stage borders, the day's borders, quiet hours, the morning and its end. */

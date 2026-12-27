@@ -48,6 +48,7 @@ internal fun prefsFrom(stored: JsonElement?): Prefs {
         intakeYear = within(fields["angkatan"], 1990..2100),
         calendarNotices = chosen(fields["calendar"], STANDARD.calendarNotices),
         calendarGroups = chosen(fields["calendarFilter"], STANDARD.calendarGroups),
+        calendarClasses = flag("calendarClasses", STANDARD.calendarClasses),
         privacyMode = flag("privacyMode", STANDARD.privacyMode),
         creditsTarget = within(fields["sksTarget"], 100..200) ?: STANDARD.creditsTarget,
         mkpkLoad = mkpkFrom(fields["mkpkLoad"]),
@@ -82,7 +83,9 @@ private fun stagesFrom(value: JsonElement?): List<Int>? {
 
 private fun newsFrom(fields: JsonObject): NewsSettings? {
     fun flag(name: String) = fields[name].asBoolean()
-    return NewsSettings(flag("materials") ?: return null, flag("deadlines") ?: return null, flag("grades") ?: return null, flag("forum") ?: return null)
+    return NewsSettings(flag("materials") ?: return null, flag("deadlines") ?: return null, flag("grades") ?: return null, flag("forum") ?: return null,
+        // These two came with 2.0.0: without them, what was chosen for the others stays.
+        flag("attendance") ?: STANDARD.news.attendance, flag("campus") ?: STANDARD.news.campus)
 }
 
 /** Stored as one switch per name; a switch that is not there keeps its standard. */
@@ -108,12 +111,13 @@ internal fun Prefs.toJson(): JsonObject = buildJsonObject {
     put("locale", language?.stored() ?: JsonNull)
     put("dueFormat", dueFormat.stored())
     put("reminders", reminders.toJson())
-    put("updates", JsonObject(mapOf("materials" to news.materials, "deadlines" to news.deadlines, "grades" to news.grades, "forum" to news.forum).mapValues { JsonPrimitive(it.value) }))
+    put("updates", JsonObject(mapOf("materials" to news.materials, "deadlines" to news.deadlines, "grades" to news.grades, "forum" to news.forum, "attendance" to news.attendance, "campus" to news.campus).mapValues { JsonPrimitive(it.value) }))
     put("theme", theme.stored())
     put("nickname", nickname)
     put("angkatan", intakeYear)
     put("calendar", switches(calendarNotices))
     put("calendarFilter", switches(calendarGroups))
+    put("calendarClasses", calendarClasses)
     put("privacyMode", privacyMode)
     put("sksTarget", creditsTarget)
     put("mkpkLoad", mkpkJson(mkpkLoad))

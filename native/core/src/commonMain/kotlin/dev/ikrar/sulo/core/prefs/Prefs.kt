@@ -14,7 +14,15 @@ public enum class Animation { AUTO, FULL, LITE }
 public enum class MkpkLoad { TWENTY, TEN, NONE }
 
 /** Which news may notify. All of it is logged either way. */
-public data class NewsSettings(val materials: Boolean, val deadlines: Boolean, val grades: Boolean, val forum: Boolean)
+public data class NewsSettings(
+    val materials: Boolean,
+    val deadlines: Boolean,
+    val grades: Boolean,
+    val forum: Boolean,
+    val attendance: Boolean = true,
+    /** The academic calendar, NEOSIA classes and SIPAKAMASE activities. */
+    val campus: Boolean = true,
+)
 
 public data class QuietHours(val enabled: Boolean, val startMin: Int, val endMin: Int)
 public data class MorningSummary(val enabled: Boolean, val atMin: Int)
@@ -55,6 +63,8 @@ public data class Prefs(
     val calendarNotices: Set<CalendarNotice> = CalendarNotice.entries.toSet(),
     /** Classes would fill every weekday, and admissions matter to applicants only. */
     val calendarGroups: Set<CalendarGroup> = CalendarGroup.entries.toSet() - CalendarGroup.KULIAH - CalendarGroup.PENERIMAAN,
+    /** The classes on the 2.0.0 calendar; a key of its own, since [CalendarGroup.KULIAH] was off unless asked for. */
+    val calendarClasses: Boolean = true,
     /** Hides names, grades and credits on the screen. */
     val privacyMode: Boolean = false,
     val creditsTarget: Int = 144,

@@ -102,23 +102,23 @@ public class SikolaGate(
 
     internal suspend fun batch(calls: List<MoodleCall>, options: RequestOptions): GateOutcome {
         if (calls.isEmpty() || !calls.all { MoodleCalls.isAllowed(it.methodname) }) return refused(ClientRefusal.NOT_ALLOWLISTED)
-        closedReason()?.let { return refused(it) }
+        closedReason(options.source)?.let { return refused(it) }
         val outcome = post(calls, options, freshConnection = false)
         return if (outcome.kind == OutcomeKind.LOGIN_REQUIRED) settleLogin(outcome, options) else outcome
     }
 
     private suspend fun page(pathAndQuery: String, options: RequestOptions): GateOutcome {
         val url = allowedPageUrl(pathAndQuery) ?: return refused(ClientRefusal.NOT_ALLOWLISTED)
-        closedReason()?.let { return refused(it) }
+        closedReason(options.source)?.let { return refused(it) }
         val outcome = send(Outgoing(url, "GET", trigger = options.source.key), options, ::interpretPage)
         return if (outcome.kind == OutcomeKind.LOGIN_REQUIRED) settleLogin(outcome, options) else outcome
     }
 
-    internal suspend fun closedReason(): ClientRefusal? = when {
+    internal suspend fun closedReason(source: RequestSource): ClientRefusal? = when {
         host.updateRequired() -> ClientRefusal.UPDATE_REQUIRED
         !readRemoteConfig(store).enabled -> ClientRefusal.DISABLED_REMOTELY
         readSession(store).state == SessionState.EXPIRED -> ClientRefusal.SESSION_EXPIRED
-        isBackingOff(readBackoff(store), clock.nowSeconds()) -> ClientRefusal.BACKING_OFF
+        isHeld(readBackoff(store), clock.nowSeconds(), source.key) -> ClientRefusal.BACKING_OFF
         else -> null
     }
 

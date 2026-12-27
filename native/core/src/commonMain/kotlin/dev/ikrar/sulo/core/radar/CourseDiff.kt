@@ -31,7 +31,7 @@ internal fun diffCourse(previous: CourseSnapshot?, fresh: List<CourseItem>, user
 }
 
 private fun CourseItem.snapshot(firstSeenAt: Long) =
-    SnapshotItem(id, module, name, sectionId, isVisible, isOpenToUser, url, firstSeenAt, missCount = 0)
+    SnapshotItem(id, module, name, sectionId, section, isVisible, isOpenToUser, url, firstSeenAt, missCount = 0)
 
 private fun changesOf(before: SnapshotItem?, item: CourseItem, courseId: Long, since: Long): List<Change> {
     val here = Change(ChangeKind.ADDED, courseId, item.id, item.module, since = since)

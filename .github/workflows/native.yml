@@ -32,6 +32,8 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
+      - name: Tests of the core that reads SIKOLA, NEOSIA and SIPAKAMASE
+        run: ./gradlew -p core jvmTest
       - name: Core tests, app lint and release build
         run: ./gradlew :shared:testAndroidHostTest :android:lintRelease :android:assembleRelease
 

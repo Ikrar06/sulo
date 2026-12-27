@@ -1,6 +1,7 @@
 package dev.ikrar.sulo.core.request
 
 import dev.ikrar.sulo.core.model.BackoffState
+import dev.ikrar.sulo.core.model.RequestSource
 import dev.ikrar.sulo.core.net.roundHalfUp
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.platform.readJson
@@ -42,6 +43,20 @@ internal fun afterNetworkFailure(previous: BackoffState, now: Long, random: () -
 
 public fun isBackingOff(state: BackoffState, now: Long): Boolean =
     (state.failures > 0 || (state.network ?: 0) > 0) && now < state.nextAllowedAt
+
+/**
+ * Whether the wait holds a hand-in (owner's decision, 26 Dec 2026). A dropped connection is the student's own line, not
+ * SIKOLA in trouble, so a wait made of nothing but network errors does not. The first two network errors do not count
+ * as failures ([afterNetworkFailure]); one failure more than that came from SIKOLA itself, and holds.
+ */
+public fun holdsHandIn(state: BackoffState, now: Long): Boolean {
+    val network = state.network ?: 0
+    val isOnlyTheLine = network > 0 && state.failures == maxOf(0, network - Limits.NETWORK_BACKOFF_STEPS_MIN.size)
+    return isBackingOff(state, now) && !isOnlyTheLine
+}
+
+internal fun isHeld(state: BackoffState, now: Long, source: String): Boolean =
+    if (source == RequestSource.SUBMIT.key) holdsHandIn(state, now) else isBackingOff(state, now)
 
 public suspend fun readBackoff(store: KeyValueStore, key: String = BACKOFF_KEY): BackoffState =
     store.readJson<BackoffState>(key) ?: calm

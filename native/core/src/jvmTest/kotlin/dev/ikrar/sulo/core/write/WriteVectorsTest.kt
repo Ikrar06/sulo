@@ -6,8 +6,6 @@ import dev.ikrar.sulo.core.platform.FormField
 import dev.ikrar.sulo.core.platform.PickedFile
 import dev.ikrar.sulo.core.platform.coreJson
 import dev.ikrar.sulo.core.remote.RemoteConfig
-import dev.ikrar.sulo.core.request.BACKOFF_KEY
-import dev.ikrar.sulo.core.request.BUDGET_KEY
 import dev.ikrar.sulo.core.request.MoodleCall
 import dev.ikrar.sulo.core.support.bool
 import dev.ikrar.sulo.core.support.checkEach
@@ -127,14 +125,7 @@ class WriteVectorsTest {
             assertEquals(step["sent"].withoutNulls(), world.sentJson().withoutNulls())
             assertEquals(step["result"].withoutNulls(), result.withoutNulls())
         }
-        // Handing in has no quota any more (owner's decision, 26 Dec 2026), while these stories were recorded with one:
-        // until feat/extension-2.0.0 is merged and they are recorded again, their count for the day is left out.
-        // UserWritesTest holds what it must be now.
-        val handsIn = input["steps"].jsonArray.any { it["action"]["do"].text in setOf("prepare", "handIn") }
-        // An upload that runs out of its four minutes starts no backoff any more either.
-        val changed = listOfNotNull(BUDGET_KEY.takeIf { handsIn }, BACKOFF_KEY.takeIf { input["name"].text == "hand in: upload, timeout" })
-        fun compared(store: JsonElement) = JsonObject(store.jsonObject - changed.toSet()).withoutNulls()
-        assertEquals(compared(out), compared(world.dump()))
+        assertEquals(out.withoutNulls(), world.dump().withoutNulls())
     }
 
     @Test

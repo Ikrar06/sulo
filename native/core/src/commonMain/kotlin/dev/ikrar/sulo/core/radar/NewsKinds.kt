@@ -5,7 +5,7 @@ import dev.ikrar.sulo.core.model.ChangeKind
 import dev.ikrar.sulo.core.prefs.NewsSettings
 
 /** What the settings can turn off. */
-public enum class NewsCategory { MATERIALS, DEADLINES, GRADES, FORUM }
+public enum class NewsCategory { MATERIALS, DEADLINES, GRADES, FORUM, ATTENDANCE, CAMPUS }
 
 /** Null for news that is only logged. */
 public fun newsCategory(change: Change): NewsCategory? = when (change.kind) {
@@ -21,6 +21,8 @@ internal fun NewsSettings.allows(category: NewsCategory?): Boolean = when (categ
     NewsCategory.DEADLINES -> deadlines
     NewsCategory.GRADES -> grades
     NewsCategory.FORUM -> forum
+    NewsCategory.ATTENDANCE -> attendance
+    NewsCategory.CAMPUS -> campus
     null -> false
 }
 

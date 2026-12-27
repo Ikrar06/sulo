@@ -13,6 +13,8 @@ public data class SnapshotItem(
     val module: String,
     val name: String,
     val sectionId: Long,
+    /** The section's name as SIKOLA shows it, often its week. Kept since 2.0.0. */
+    val section: String? = null,
     val visible: Boolean,
     /** False when access restrictions hide it from this user. */
     val uservisible: Boolean,

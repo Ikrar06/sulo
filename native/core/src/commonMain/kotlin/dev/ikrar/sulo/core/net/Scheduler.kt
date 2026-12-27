@@ -1,6 +1,7 @@
 package dev.ikrar.sulo.core.net
 
 import dev.ikrar.sulo.core.model.ClientRefusal
+import dev.ikrar.sulo.core.model.RequestSource
 import dev.ikrar.sulo.core.platform.FileUpload
 import dev.ikrar.sulo.core.platform.HttpClient
 import dev.ikrar.sulo.core.platform.HttpReply
@@ -8,7 +9,7 @@ import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.request.Limits
-import dev.ikrar.sulo.core.request.isBackingOff
+import dev.ikrar.sulo.core.request.isHeld
 import dev.ikrar.sulo.core.request.parseRetryAfter
 import dev.ikrar.sulo.core.request.readBackoff
 import dev.ikrar.sulo.core.request.recordFailure
@@ -74,14 +75,16 @@ public class Scheduler(
         val address = Address.parse(outgoing.url)
         if (address == null || !isAllowedOn(domain, address, outgoing)) return refused(ClientRefusal.NOT_ALLOWLISTED)
         val now = clock.nowSeconds()
-        if (isBackingOff(readBackoff(store, domain.backoffKey), now)) return refused(ClientRefusal.BACKING_OFF)
+        if (isHeld(readBackoff(store, domain.backoffKey), now, outgoing.trigger)) return refused(ClientRefusal.BACKING_OFF)
         if (outgoing.reserve?.invoke() == false) return refused(ClientRefusal.BUDGET_EXHAUSTED)
 
         val reply = attempt(domain, outgoing)
         when {
-            // More time was given because the file is large: running out of it is no sign of trouble on SIKOLA.
-            reply.kind == HttpReplyKind.TIMEOUT && outgoing.timeoutMs != null -> Unit
+            // More time was given because the file is large: running out of it is the line, not trouble on SIKOLA.
+            reply.kind == HttpReplyKind.TIMEOUT && outgoing.timeoutMs != null -> recordNetworkFailure(store, clock, random, domain.backoffKey)
             reply.kind == HttpReplyKind.TIMEOUT -> recordFailure(store, clock, null, random, domain.backoffKey)
+            // A hand-in that lost its connection starts no wait: every try of it is a tap.
+            reply.kind == HttpReplyKind.NETWORK_ERROR && outgoing.trigger == RequestSource.SUBMIT.key -> Unit
             reply.kind == HttpReplyKind.NETWORK_ERROR -> recordNetworkFailure(store, clock, random, domain.backoffKey)
             isServerFailure(reply) -> {
                 val wait = parseRetryAfter(reply.header("retry-after"), now)

@@ -100,7 +100,7 @@ public class SikolaWriter(private val gate: SikolaGate) : MoodleWriter {
         val who = gate.batch(listOf(MoodleCalls.sessionTimeRemaining()), options)
         if (who.kind != OutcomeKind.OK) return who
         if (who.results.first().data.asObject()?.get("userid").asInteger() != user) return GateOutcome(OutcomeKind.ACCOUNT_MISMATCH)
-        gate.closedReason()?.let { return refused(it) }
+        gate.closedReason(options.source)?.let { return refused(it) }
         val sesskey = gate.host.sesskey()
         return if (sesskey.isNullOrEmpty()) refused(ClientRefusal.NO_SESSKEY) else task(sesskey)
     }

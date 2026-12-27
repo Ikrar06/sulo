@@ -69,7 +69,7 @@ inline fun <reified T> assertSame(expected: JsonElement, actual: T, what: String
     assertEquals(expected.plain(), Json.encodeToJsonElement(actual).plain(), what)
 
 /** The platform's own order of names, which the core is given. */
-val NAMES: Comparator<String> = Collator.getInstance(Locale.of("id")).let { order -> Comparator { a, b -> order.compare(a, b) } }
+val NAMES: Comparator<String> = Collator.getInstance(Locale.forLanguageTag("id")).let { order -> Comparator { a, b -> order.compare(a, b) } }
 
 class MemoryStore(initial: Map<String, String> = emptyMap()) : KeyValueStore {
     var data: Map<String, String> = initial
