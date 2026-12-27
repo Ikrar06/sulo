@@ -13,7 +13,6 @@
 @source "../components/WelcomeBack.tsx";
 @source "../../../packages/ui/src/ui/dropdown-menu.tsx";
 @source "../../../packages/ui/src/ui/alert-dialog.tsx";
-@source "../../../packages/ui/src/mascot";
 @source "../../../packages/ui/src/i18n.tsx";
 @source "../../../packages/ui/src/icons.tsx";
 /* The panel of development builds. */

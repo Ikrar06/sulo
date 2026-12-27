@@ -2,7 +2,8 @@
 // light and dark; only the word changes, with --wordmark. The flame mascot is not a logo: it greets,
 // and stands in empty pages and messages.
 
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import logo from './logo.webp';
 
 /** The icon's share of everything else: icon 10, gap 1.5, word 6. */
 const GAP = 0.15;
@@ -33,34 +34,9 @@ export function Logo({ height, line }: { height: number; line?: ReactNode }) {
   );
 }
 
-/** The app icon as drawn for large sizes. Gradients and shadows are found by id, so each one gets its own. */
+/** The app icon: the flame looking to the side, on its own dark ground (scripts/build-flame.mjs). */
 export function AppIcon({ size }: { size: number }) {
-  const own = useId();
-  const id = (part: string) => `${own}${part}`;
-  const url = (part: string) => `url(#${id(part)})`;
-  return (
-    <svg viewBox="0 0 1024 1024" width={size} height={size} fill="none" aria-hidden="true" focusable="false" className="shrink-0">
-      <g clipPath={url('round')}>
-      <path d="M1024 0H0V1024H1024V0Z" fill={url('fire')}/>
-      <path d="M1024 0H0V1024H1024V0Z" fill={url('glow')}/>
-      <path d="M1024 0H0V1024H1024V0Z" fill={url('ember')}/>
-      <path d="M512 816C721.868 816 892 685.267 892 524C892 362.733 721.868 232 512 232C302.132 232 132 362.733 132 524C132 685.267 302.132 816 512 816Z" fill={url('face')} filter={url('face-shadow')}/>
-      <path d="M450 468C450 429.34 418.66 398 380 398C341.34 398 310 429.34 310 468V580C310 618.66 341.34 650 380 650C418.66 650 450 618.66 450 580V468ZM714 468C714 429.34 682.66 398 644 398C605.34 398 574 429.34 574 468V580C574 618.66 605.34 650 644 650C682.66 650 714 618.66 714 580V468Z" fill={url('eyes')} filter={url('eyes-shadow')}/>
-      <path d="M380 403C415.899 403 445 432.101 445 468V580C445 615.899 415.899 645 380 645C344.101 645 315 615.899 315 580V468C315 432.101 344.101 403 380 403ZM644 403C679.899 403 709 432.101 709 468V580C709 615.899 679.899 645 644 645C608.101 645 579 615.899 579 580V468C579 432.101 608.101 403 644 403Z" strokeWidth="10" stroke={url('rim')}/>
-      </g>
-      <defs>
-      <filter id={id('face-shadow')} x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB"><feDropShadow dx="0" dy="20" stdDeviation="24" floodColor="#59050F" floodOpacity="0.4"/></filter>
-      <filter id={id('eyes-shadow')} x="0" y="0" width="1024" height="1024" filterUnits="userSpaceOnUse" colorInterpolationFilters="sRGB"><feDropShadow dx="0" dy="12" stdDeviation="12" floodOpacity="0.45"/></filter>
-      <linearGradient id={id('eyes')} x1="0" y1="398" x2="0" y2="650" gradientUnits="userSpaceOnUse"><stop stopColor="white" stopOpacity="0.96"/><stop offset="0.5" stopColor="white" stopOpacity="0.8"/><stop offset="1" stopColor="white" stopOpacity="0.55"/></linearGradient>
-      <linearGradient id={id('rim')} x1="0" y1="398" x2="0" y2="650" gradientUnits="userSpaceOnUse"><stop stopColor="white"/><stop offset="0.5" stopColor="white" stopOpacity="0.6"/><stop offset="1" stopColor="white" stopOpacity="0.7"/></linearGradient>
-      <linearGradient id={id('fire')} x1="800" y1="-20" x2="220" y2="1040" gradientUnits="userSpaceOnUse"><stop stopColor="#FFB414"/><stop offset="0.5" stopColor="#FF6A12"/><stop offset="1" stopColor="#EE1F3A"/></linearGradient>
-      <radialGradient id={id('glow')} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(820 80) scale(660)"><stop stopColor="#FFE95A" stopOpacity="0.95"/><stop offset="1" stopColor="#FFE95A" stopOpacity="0"/></radialGradient>
-      <radialGradient id={id('ember')} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(60 1000) scale(600)"><stop stopColor="#C8064A" stopOpacity="0.85"/><stop offset="1" stopColor="#C8064A" stopOpacity="0"/></radialGradient>
-      <linearGradient id={id('face')} x1="0" y1="300" x2="0" y2="840" gradientUnits="userSpaceOnUse"><stop stopColor="#3A2C48"/><stop offset="1" stopColor="#07060B"/></linearGradient>
-      <clipPath id={id('round')}><rect width="1024" height="1024" rx="236" fill="white"/></clipPath>
-      </defs>
-    </svg>
-  );
+  return <img src={logo} alt="" width={size} height={size} draggable={false} className="shrink-0" />;
 }
 
 /** SULO as outlines, not letters of a font. */

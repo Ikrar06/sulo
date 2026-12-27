@@ -11,7 +11,7 @@ import type { OnboardingStages } from '@sulo/core/onboarding/stages';
 import type { UnixSeconds } from '@sulo/core/types';
 import { readingParts, type BarStands, type PartStands, type ReadingEnd } from '@sulo/core/view/setup-page';
 import { useI18n } from '@sulo/ui/i18n';
-import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
+import { Mascot } from '@/components/mascot/Mascot';
 import { Panel } from './Frame';
 import { WhyButton } from './Intro';
 
@@ -99,7 +99,7 @@ export function Reading({ bar, stages, counts, failed, until, rest, timeZone, on
   const line = rest ? (rest.kind === 'day' ? words.rest.dayLine : over ? words.rest.over : words.rest.until(formatClock(rest.until, timeZone, m))) : failed ? `${words.failed.reasons[failed]}${until === null || over ? '' : ` ${words.failed.until(clockIn(until, timeZone, m, words.failed.at))}`}` : w.line;
   const lineOf: Record<PartStands, string> = { done: w.ready, now: w.now, later: w.later, waits: w.waits, failed: w.unread };
   return (
-    <Panel bar={bar} title={title} line={line} beside={<SuloMascot mood={rest ? 'sleepy' : failed ? 'sad' : 'busy'} size={92} effects={false} className="setup-beside" />}>
+    <Panel bar={bar} title={title} line={line} beside={<Mascot mood={rest ? 'sleepy' : failed ? 'sad' : 'busy'} size={92} effects={false} className="setup-beside" />}>
       <ul className="setup-parts" aria-live="polite">
         {readingParts(stages, end).map(({ part, stands }) => (
           <li key={part} data-stands={stands} data-rise="">

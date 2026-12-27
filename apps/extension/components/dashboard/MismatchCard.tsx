@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { QuestionButtons, Window } from '@/components/kit/Window';
 import { youWords } from '@sulo/core/i18n/ext2-you';
 import { useI18n } from '@sulo/ui/i18n';
-import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
+import { Mascot } from '@/components/mascot/Mascot';
 
 export function MismatchCard({ deferred, onUseNew, onDefer }: { deferred: boolean; onUseNew: () => void; onDefer: () => void }) {
   const words = youWords(useI18n().locale);
@@ -14,7 +14,7 @@ export function MismatchCard({ deferred, onUseNew, onDefer }: { deferred: boolea
   const [asking, setAsking] = useState(false);
   return (
     <div className="kit-empty">
-      <SuloMascot mood="stale" size={112} followCursor />
+      <Mascot mood="stale" size={112} followCursor />
       <h2>{deferred ? w.deferredTitle : w.title}</h2>
       <p>{deferred ? w.deferredText : w.text}</p>
       <div>

@@ -12,12 +12,10 @@ import type { TaskItem } from '@sulo/core/dashboard/tasks';
 import { formatClock } from '@sulo/core/format/time';
 import { submitWords } from '@sulo/core/i18n/ext2-submit';
 import type { UnixSeconds } from '@sulo/core/types';
-import { BURST, FLOCK_MAX, LAND_MS, REST_MS, SPARKS, STARS, STREAKS, sulo, toneOf } from '@sulo/core/view/celebration';
+import { BURST, FLOCK_MAX, LAND_MS, SPARKS, STARS, STREAKS, toneOf } from '@sulo/core/view/celebration';
 import { endingOf, kindOf, sizeLabel } from '@sulo/core/view/hand-in';
 import { momentLabel, spanLabel } from '@sulo/core/view/task-words';
 import { useI18n } from '@sulo/ui/i18n';
-import { GRADIENTS, VIEW_BOX } from '@sulo/ui/mascot/shape';
-import { bodyPaths } from '@sulo/ui/mascot/warp';
 import { timeZone } from '../data';
 import { useTaskWords } from '../tasks/words';
 import { climbOf } from './climb';
@@ -31,7 +29,6 @@ const Star = ({ part, tone }: { part: string; tone: string }) => (
   </svg>
 );
 const times = (count: number) => Array.from({ length: count }, (_, i) => i);
-const [BACK, FRONT] = GRADIENTS;
 /** The room it is drawn for; a smaller window draws all of it smaller. */
 const DRAWN = { width: 560, height: 720 };
 
@@ -82,7 +79,6 @@ export default function HandedIn({ sent, mood, url, next, now, onClose }: Handed
   const bytes = files.reduce((sum, f) => sum + f.size, 0);
   const size = sizeLabel(bytes, m.intl);
   const one = files.length === 1;
-  const body = bodyPaths(sulo(REST_MS).pose);
   return (
     <dialog
       ref={root}
@@ -120,23 +116,7 @@ export default function HandedIn({ sent, mood, url, next, now, onClose }: Handed
             ))}
             {!still && times(BURST).map((i) => <Star key={i} part="burst" tone={toneOf(i)} />)}
           </span>
-          <svg className="handed-sulo" data-part="sulo" viewBox={`${VIEW_BOX.x} ${VIEW_BOX.y} ${VIEW_BOX.width} ${VIEW_BOX.height}`} aria-hidden="true">
-            <defs>
-              {[BACK!, FRONT!].map((g, i) => (
-                <linearGradient key={i} id={`handed-g${i}`} x1={g.x1} y1={g.y1} x2={g.x2} y2={g.y2} gradientUnits="userSpaceOnUse">
-                  {g.stops.map((s) => (
-                    <stop key={s.offset} offset={s.offset} stopColor={s.color} />
-                  ))}
-                </linearGradient>
-              ))}
-            </defs>
-            <path data-part="back" d={body.back} fill="url(#handed-g0)" />
-            <path data-part="front" d={body.front} fill="url(#handed-g1)" />
-            <path data-part="face" className="handed-face" d={body.face} />
-            <g data-part="eyes" className="handed-eyes">
-              <path data-part="eyes-shape" d="" />
-            </g>
-          </svg>
+          <canvas className="handed-sulo" data-part="sulo" aria-hidden="true" />
           <div className="handed-paper" data-part="paper">
             <div className="handed-ticket">
               <h2 id="handed-title">{w.done}</h2>

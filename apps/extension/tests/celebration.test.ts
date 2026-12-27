@@ -1,14 +1,15 @@
 // "Terkumpul" in time (view/celebration.ts): what has to be there when, and that nothing jumps.
 import { describe, expect, it } from 'vitest';
 import * as c from '@sulo/core/view/celebration';
-import { warpPoint } from '@sulo/ui/mascot/warp';
+import { bend, FOOT } from '@/components/mascot/pose';
+import { DRAWN, poseAt } from '@/components/dashboard/submit/sulo-canvas';
 
 const HEIGHT = 900;
 /** 120 frames a second, to the end. */
 const frames = Array.from({ length: Math.ceil((c.REST_MS / 1000) * 120) }, (_, i) => (i * 1000) / 120);
 const pairs = (from: number) => frames.slice(1).map((b, i) => [frames[i]!, b] as const).filter(([a]) => a >= from);
 /** The mascot's tip and eyes from its foot, in drawn pixels. */
-const point = (ms: number, x: number, y: number) => (warpPoint({ x, y }, c.sulo(ms).pose).y - 512) * 0.36;
+const point = (ms: number, x: number, y: number) => (bend(x, y, poseAt(ms))[1] - FOOT.y) * DRAWN;
 
 describe('Terkumpul', () => {
   it('stands exactly as drawn at rest, and stays there', () => {
@@ -70,11 +71,11 @@ describe('Terkumpul', () => {
   });
 
   it('hides Sulo until the ticket is there, then its eyes come over the edge and look both ways', () => {
-    for (const ms of frames.filter((f) => f <= c.TICKET_MS)) expect(c.sulo(ms).y + point(ms, 334.2, 0)).toBeGreaterThan(0);
+    for (const ms of frames.filter((f) => f <= c.TICKET_MS)) expect(c.sulo(ms).y + point(ms, 566, 90)).toBeGreaterThan(0);
     const peeping = frames.filter((f) => f >= c.TICKET_MS + 300 && f <= c.TICKET_MS + 640);
     for (const ms of peeping) {
       expect(c.sulo(ms).y).toBeGreaterThan(0);
-      expect(c.sulo(ms).y + point(ms, 244.65, 451)).toBeLessThan(0);
+      expect(c.sulo(ms).y + point(ms, 500, 722)).toBeLessThan(0);
     }
     const looks = peeping.map((ms) => c.sulo(ms).eyes.lookX);
     expect(Math.min(...looks)).toBeLessThan(-0.8);

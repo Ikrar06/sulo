@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@sulo/ui/i18n';
 import { useToast } from '@sulo/ui/ui/toast';
 import { useDoneUndo } from '@sulo/ui/dashboard/done-undo';
-import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
+import { Mascot } from '@/components/mascot/Mascot';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@sulo/ui/ui/select';
 import { Bone } from '@/components/kit/Bone';
 import { GlassIcon } from '@/components/kit/GlassIcon';
@@ -289,7 +289,7 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
 
         {!loading && (shows === 'none_yet' || shows === 'all_clear' || shows === 'no_match') && (
           <div className={`tasks-empty ${arrived ?? ''}`} data-beside={linked !== null || undefined}>
-            {shows === 'none_yet' ? <GlassIcon name="task" size={104} /> : shows === 'no_match' ? <SearchIcon width={46} height={46} /> : <SuloMascot mood={done.justCleared ? 'celebrate' : 'happy'} size={104} followCursor effects />}
+            {shows === 'none_yet' ? <GlassIcon name="task" size={104} /> : shows === 'no_match' ? <SearchIcon width={46} height={46} /> : <Mascot mood="happy" size={104} followCursor cheer={done.justCleared ? 1 : null} />}
             <h2 className="mt-4 text-[26px] leading-8 tracking-[-0.8px]">{w.empty[shows].title}</h2>
             <p className="mt-2 max-w-[360px] text-[15.5px] leading-[22px] text-muted-foreground">{w.empty[shows].text}</p>
             {shows === 'no_match' && (

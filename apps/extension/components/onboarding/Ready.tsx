@@ -12,7 +12,7 @@ import { setupWords } from '@sulo/core/i18n/ext2-setup';
 import { youWords } from '@sulo/core/i18n/ext2-you';
 import { ACCOUNT_NAMES } from '@sulo/core/view/you-page';
 import { useI18n } from '@sulo/ui/i18n';
-import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
+import { Mascot } from '@/components/mascot/Mascot';
 import '@/components/dashboard/you/you.css';
 import { onSky } from './Frame';
 
@@ -39,7 +39,7 @@ export function Ready({ mood, name, line, accounts, children, onOpen }: { mood: 
   return (
     <div className="setup-ready" data-theme={onSky(mood)}>
       <div className="setup-lands">
-        <SuloMascot mood="happy" size={190} effects={false} reaction={landed ? { name: 'celebrate', key: 1 } : null} />
+        <Mascot mood="happy" size={190} cheer={landed ? 1 : null} />
       </div>
       <h1 id="setup-title" tabIndex={-1} data-rise="5">
         {w.title(name)}

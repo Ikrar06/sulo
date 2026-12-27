@@ -1,10 +1,8 @@
 // Turns the pure timetable of "Terkumpul" (core view/celebration.ts) into Web Animations: each part is
 // sampled into keyframes once, and the browser plays them. Nothing here decides when anything happens.
 
-import { ALIVE_MS, BURST, burst, DEEP, FILE_SCALE, fileSpark, filesGone, fileTaken, flyingFile, glint, isBehind, LAND_MS, LEAP_MS, REST_MS, skyShown, SPARKS, star, STARS, STREAKS, sulo, tear, TICKET_MS, ticketAbove, ticketDip, ticketTilt, windowLeft, windStreak, world, type Spark, type SuloEyes } from '@sulo/core/view/celebration';
-import { EYE, eyeOutline } from '@sulo/ui/mascot/eyes';
-import { EYE_CENTERS, GLANCE, mapOutline, outlineToPath, type Outline, type Pt } from '@sulo/ui/mascot/shape';
-import { bodyPaths, eyesTransform } from '@sulo/ui/mascot/warp';
+import { ALIVE_MS, BURST, burst, DEEP, FILE_SCALE, fileSpark, filesGone, fileTaken, flyingFile, glint, isBehind, LAND_MS, LEAP_MS, REST_MS, skyShown, SPARKS, star, STARS, STREAKS, sulo, tear, TICKET_MS, ticketAbove, ticketDip, ticketTilt, windowLeft, windStreak, world, type Spark } from '@sulo/core/view/celebration';
+import { drawSulo, readySulo } from './sulo-canvas';
 
 export interface Stage {
   root: HTMLElement;
@@ -21,31 +19,6 @@ const FRAME = 1000 / 60;
 const SLOW_FRAME = 1000 / 24;
 
 const n = (v: number) => Math.round(v * 1000) / 1000;
-
-/** The eyes in the frame's own units, as one path: their form, how far shut, turned and where they look. */
-function eyesPath(eyes: SuloEyes): string {
-  return EYE_CENTERS.map((center, i) => {
-    const side = i === 0 ? -1 : 1;
-    const from = eyeOutline(EYE[eyes.from], side);
-    const form = eyes.change === 0 || eyes.from === eyes.to ? from : between(from, eyeOutline(EYE[eyes.to], side), eyes.change);
-    // A star turns around its own middle, which is higher up than an eye's.
-    const middle = eyes.from === 'star' ? EYE.star.dy : 0;
-    const angle = (eyes.spin * -side * Math.PI) / 180;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    return outlineToPath(
-      mapOutline(form, (p) => {
-        const x = p.x * eyes.scale;
-        const y = (p.y - middle) * eyes.scale;
-        return { x: center.x + x * cos - y * sin + eyes.lookX * GLANCE.x, y: center.y + middle + (x * sin + y * cos) * eyes.lid + eyes.lookY * GLANCE.y };
-      }),
-    );
-  }).join('');
-}
-function between(a: Outline, b: Outline, t: number): Outline {
-  const mix = (p: Pt, q: Pt): Pt => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
-  return { start: mix(a.start, b.start), segs: a.segs.map((s, i) => [mix(s[0], b.segs[i]![0]), mix(s[1], b.segs[i]![1]), mix(s[2], b.segs[i]![2])] as const) };
-}
 
 type Values = Record<string, string | number>;
 interface Part {
@@ -73,9 +46,6 @@ function parts({ root, unit, height, width, files, from }: Stage): Part[] {
     { target: one('paper'), from: TICKET_MS - 400, until: ALIVE_MS, at: (ms) => ({ transform: `translateY(${n(ticketDip(ms))}px) rotate(${n(ticketTilt(ms))}deg)`, '--tear': n(tear(ms)) }) },
     { target: one('glint'), from: 1080, until: 1560, only: true, at: (ms) => ({ transform: `rotate(${n(glint(ms).turn)}deg) scale(${n(32 * glint(ms).shown)})` }) },
     { target: one('sulo'), from: TICKET_MS, until: REST_MS, at: (ms) => { const s = sulo(ms); return { transform: `translateY(${n(Math.min(s.y, DEEP))}px) rotate(${n(s.tilt)}deg)`, zIndex: isBehind(ms) ? 0 : 2 }; } },
-    { target: one('eyes'), from: TICKET_MS, until: REST_MS, at: (ms) => ({ transform: eyesTransform(sulo(ms).pose) }) },
-    { target: one('eyes-shape'), from: TICKET_MS, until: REST_MS, at: (ms) => ({ d: `path("${eyesPath(sulo(ms).eyes)}")` }) },
-    ...(['back', 'front', 'face'] as const).map((layer): Part => ({ target: one(layer), from: TICKET_MS, until: REST_MS, at: (ms) => ({ d: `path("${bodyPaths(sulo(ms).pose)[layer]}")` }) })),
     ...all('star').slice(0, STARS.length).map((target, i): Part => ({ target, from: LAND_MS, until: REST_MS, at: (ms) => spark(star(i, ms), 1) })),
     ...all('burst').slice(0, BURST).map((target, i): Part => ({ target, from: LAND_MS, until: LAND_MS + 1800, only: true, at: (ms) => spark(burst(i, ms), 1) })),
     ...all('spark').slice(0, SPARKS).map((target, i): Part => ({ target, from: LEAP_MS, until: LEAP_MS + 1200, only: true, at: (ms) => spark(fileSpark(i, ms, height / unit), unit) })),
@@ -125,17 +95,41 @@ export interface Playing {
 
 /** Runs the whole of it, or, `still`, stands at once as it ends. */
 export function play(stage: Stage, still: boolean): Playing {
+  const { root, unit } = stage;
+  const canvas = root.querySelector<HTMLCanvasElement>('canvas[data-part="sulo"]')!;
+  let body: Animation | null = null;
   const running = parts(stage).flatMap(({ target, at, from, until, only }) => {
     if (!target) return [];
     const show = (ms: number): Values => (only ? { ...at(ms), visibility: 'visible' } : at(ms));
     if (still) return only ? [] : [target.animate([show(REST_MS), show(REST_MS)], { duration: 1, fill: 'both' })];
     const times = timesOf(from, until);
-    return [target.animate(times.map((ms) => ({ ...show(ms), offset: (ms - from) / (until - from) })), { delay: from, duration: until - from, fill: only ? 'none' : 'both' })];
+    const animation = target.animate(times.map((ms) => ({ ...show(ms), offset: (ms - from) / (until - from) })), { delay: from, duration: until - from, fill: only ? 'none' : 'both' });
+    if (target === canvas) body = animation;
+    return [animation];
   });
+
+  // Its body is drawn, not a keyframe, so it reads the time of the animation that carries it: a jump to the end takes both along.
+  let frame = 0;
+  let gone = false;
+  let last = -SLOW_FRAME;
+  const draw = () => {
+    if (gone) return;
+    const ms = still ? REST_MS : Math.min(REST_MS, Number((body as Animation | null)?.currentTime ?? 0));
+    if (ms < ALIVE_MS || ms >= REST_MS || Math.abs(ms - last) >= SLOW_FRAME) {
+      last = ms;
+      drawSulo(canvas, ms, unit);
+    }
+    if (ms < REST_MS) frame = requestAnimationFrame(draw);
+  };
+  void readySulo().then(draw, () => undefined);
   return {
     skip: () => {
       for (const a of running) if (Number(a.currentTime ?? 0) < LAND_MS) a.currentTime = LAND_MS;
     },
-    stop: () => running.forEach((a) => a.cancel()),
+    stop: () => {
+      gone = true;
+      cancelAnimationFrame(frame);
+      running.forEach((a) => a.cancel());
+    },
   };
 }

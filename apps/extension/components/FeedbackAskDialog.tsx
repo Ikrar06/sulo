@@ -10,7 +10,7 @@ import { CHROME_STORE_URL, FEEDBACK_ASK_URL, isShownLink } from '@sulo/core/link
 import type { KeyValueStore } from '@sulo/core/types';
 import { useI18n } from '@sulo/ui/i18n';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@sulo/ui/ui/alert-dialog';
-import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
+import { Mascot } from '@/components/mascot/Mascot';
 import './kit/kit.css';
 
 /** The page's own entrance is over before the dialog opens (ms). */
@@ -56,7 +56,7 @@ export function FeedbackAskDialog({ store, now, onboarded, problem }: { store: K
     <AlertDialog open={open} onOpenChange={(o) => !o && answer('later')}>
       <AlertDialogContent className="max-w-[460px] p-[30px]">
         <div className="kit-peek" aria-hidden="true">
-          <SuloMascot mood="happy" size={104} motion="off" />
+          <Mascot mood="happy" size={104} motionless />
         </div>
         <AlertDialogTitle className="text-[25px] leading-[30px] tracking-[-0.8px]">{youWords(locale).ask.title}</AlertDialogTitle>
         <AlertDialogDescription className="mt-2 text-[15px] leading-[22px] text-muted-foreground">{ask.text ? (locale === 'en' ? ask.text.en : ask.text.id) : youWords(locale).ask.text}</AlertDialogDescription>

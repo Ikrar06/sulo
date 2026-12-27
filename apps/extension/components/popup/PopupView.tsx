@@ -37,8 +37,8 @@ import type { PopupView as View, TaskRow } from '@sulo/core/view/popup-view';
 import { todayLead } from '@sulo/core/view/today-lead';
 import { goodMomentToAsk } from '@sulo/core/view/you-page';
 import { useI18n } from '@sulo/ui/i18n';
-import type { Mood } from '@sulo/ui/mascot/moods';
-import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
+import type { MascotMood } from '@sulo/core/dashboard/mascot-mood';
+import { Mascot } from '@/components/mascot/Mascot';
 import { HeadMenu } from './Menus';
 import { MarkRead, PopupNews } from './News';
 import { POPUP_SKY } from './sky';
@@ -158,7 +158,7 @@ export function PopupView(props: PopupViewProps) {
   };
   // How old the data is stands in the head already.
   const trouble = view.banner && troubleOf(view.banner, null, now, timeZone, locale, m);
-  const still = props.mascotStill ? ('off' as const) : undefined;
+  const still = props.mascotStill === true;
 
   const dashboard = (
     <button type="button" className="kit-button" onClick={() => props.onOpenDashboard('')}>
@@ -509,10 +509,10 @@ function Hero({ hero, attendance, className = '' }: { hero: PopupHero; attendanc
   );
 }
 
-function Message({ mood, still, title, text, celebrate = 0, children }: { mood: Mood; still?: 'off'; title: string; text: string | null; celebrate?: number; children?: ReactNode }) {
+function Message({ mood, still, title, text, celebrate = 0, children }: { mood: MascotMood; still: boolean; title: string; text: string | null; celebrate?: number; children?: ReactNode }) {
   return (
     <main className="popup-message">
-      <SuloMascot mood={mood} size={124} motion={still} effects={false} reaction={celebrate > 0 ? { name: 'allClear', key: celebrate } : null} />
+      <Mascot mood={mood} size={124} motionless={still} cheer={celebrate > 0 ? celebrate : null} />
       <h2 style={{ '--letters': Array.from(title).length } as CSSProperties}>{title}</h2>
       {text && <p>{text}</p>}
       {children && <div className="popup-message-more">{children}</div>}

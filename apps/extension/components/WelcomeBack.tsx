@@ -10,7 +10,7 @@ import type { PopupView } from '@sulo/core/view/popup-view';
 import { forgetBack, readBack, welcomeState, type Back, type WelcomeAct } from '@sulo/core/view/welcome-back';
 import { useI18n } from '@sulo/ui/i18n';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@sulo/ui/ui/alert-dialog';
-import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
+import { Mascot } from '@/components/mascot/Mascot';
 import { CloseIcon } from './kit/icons';
 import './kit/kit.css';
 
@@ -76,7 +76,7 @@ export function WelcomeBack({ store, user, view, now, timeZone, onRefresh, onGo 
     <AlertDialog open onOpenChange={(open) => !open && close()}>
       <AlertDialogContent className="max-w-[400px] p-[30px] text-center">
         <div className="kit-peek" aria-hidden="true">
-          <SuloMascot mood={state.kind === 'found' && state.all > 0 ? 'happy' : state.kind === 'stopped' ? 'sleepy' : 'neutral'} size={104} />
+          <Mascot mood={state.kind === 'found' && state.all > 0 ? 'happy' : state.kind === 'stopped' ? 'sleepy' : 'neutral'} size={104} />
         </div>
         {act !== 'start' && (
           <button type="button" className="kit-button absolute top-3 right-3" data-kind="plain" data-size="small" data-round="" aria-label={w.close} title={w.close} onClick={close}>

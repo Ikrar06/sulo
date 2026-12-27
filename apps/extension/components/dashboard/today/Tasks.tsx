@@ -17,7 +17,7 @@ import { submitWords } from '@sulo/core/i18n/ext2-submit';
 import type { UnixSeconds } from '@sulo/core/types';
 import { DOTS_MAX, dueLabel, FULL_DAY, fullestDay } from '@sulo/core/view/today-parts';
 import type { useDoneUndo } from '@sulo/ui/dashboard/done-undo';
-import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
+import { Mascot } from '@/components/mascot/Mascot';
 import { CalendarHoverButton, FADES_FOR_CALENDAR } from '../CalendarHoverButton';
 import { useToday } from './words';
 
@@ -62,7 +62,7 @@ export function Tasks({ d, now, timeZone, today, groups, open, never, named, day
       <Days days={days} today={today} d={d} />
       {rows.length === 0 && named ? null : rows.length === 0 ? (
         <div className="flex flex-col items-center px-4 pt-7 pb-3 text-center">
-          <SuloMascot mood={done.justCleared ? 'celebrate' : 'happy'} size={96} followCursor effects />
+          <Mascot mood="happy" size={96} followCursor cheer={done.justCleared ? 1 : null} />
           <p className="mt-3 text-[16.5px] leading-5 font-semibold">{never ? w.tasks.neverTitle : w.tasks.emptyTitle}</p>
           <p className="mt-1 text-[14.5px] leading-[18px] text-muted-foreground">{never ? w.tasks.neverText : w.tasks.emptyText}</p>
         </div>

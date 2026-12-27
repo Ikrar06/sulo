@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { browser } from 'wxt/browser';
 import { I18nProvider, useI18n } from '@sulo/ui/i18n';
-import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
+import { Mascot } from '@/components/mascot/Mascot';
 import '@/components/kit/kit.css';
 import { NEOSIA_PAGES, parseRoute, routeHash, SENSITIVE_PAGES, type Page, type Route } from '@sulo/core/dashboard/routes';
 import { PrivacyProvider } from '@sulo/ui/private';
@@ -223,7 +223,7 @@ function NotConnected({ onSetup }: { onSetup: () => void }) {
   const w = youWords(useI18n().locale).notConnected;
   return (
     <div className="kit-empty">
-      <SuloMascot mood="neutral" size={112} followCursor />
+      <Mascot mood="neutral" size={112} followCursor />
       <h2>{w.title}</h2>
       <p>{w.text}</p>
       <div>

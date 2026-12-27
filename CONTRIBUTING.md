@@ -36,17 +36,9 @@ To try the extension, open `chrome://extensions`, turn on Developer mode, choose
 
 `pnpm build` and `pnpm zip:tester` also run `apps/extension/scripts/check-no-dev-code.mjs`, which fails if development-only code (the fixture recorder or the reminder simulator) ends up in the build.
 
-### Notification icons
+### Mascot, logo and icons of the extension
 
-Notifications cannot use SVG, so `apps/extension/public/notify/*.png` are built from the static mascots with `rsvg-convert` (librsvg) and committed, like the extension icons. Rebuild them only when the mascot changes (`node apps/extension/scripts/build-mascot.mjs`, then `pnpm notify-icons`). Installing `rsvg-convert`:
-
-| System | Command |
-|---|---|
-| macOS (Homebrew) | `brew install librsvg` |
-| Debian, Ubuntu | `sudo apt install librsvg2-bin` |
-| Fedora | `sudo dnf install librsvg2-tools` |
-| Windows (MSYS2) | `pacman -S mingw-w64-x86_64-librsvg` |
-| Windows (Chocolatey) | `choco install rsvg-convert` |
+Sulo is drawn on a canvas by `apps/extension/components/mascot/`. Its colours, the logo and the toolbar icons are pictures made from `apps/extension/scripts/mascot/` with Chromium; rebuild them only when the drawing changes: `node apps/extension/scripts/build-flame.mjs`. Notifications draw their own pictures from the same files (`apps/extension/lib/notice-picture.ts`).
 
 ## Project rules
 

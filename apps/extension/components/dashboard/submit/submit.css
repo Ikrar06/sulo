@@ -144,10 +144,8 @@
 .handed-star[data-tone="white"] { fill: #ffffff; }
 .handed-star[data-tone="orange"] { fill: #ff7331; }
 .handed-star:is([data-part="burst"], [data-part="spark"], [data-part="glint"]) { visibility: hidden; }
-/* 0.36 of the brand's frame, its foot on the ticket's upper edge. */
-.handed-sulo { position: absolute; bottom: 100%; left: calc(50% - 102.6px); width: 212.4px; height: 216px; margin-bottom: -10px; overflow: visible; transform-origin: 102.6px 205.9px; }
-.handed-face { fill: #0b0b10; }
-.handed-eyes { fill: #ffffff; transform-box: view-box; transform-origin: 244.65px 406.07px; }
+/* The room it is drawn in (sulo-canvas.ts, ROOM), its foot 10 px under the ticket's upper edge. */
+.handed-sulo { position: absolute; bottom: 100%; left: calc(50% - 150px); width: 300px; height: 290px; margin-bottom: -20px; transform-origin: 150px 280px; }
 
 .handed-paper { position: relative; z-index: 1; transform-origin: 50% 0; filter: drop-shadow(0 24px 30px rgb(10 24 54 / 0.32)); }
 .handed-ticket {
