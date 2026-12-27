@@ -38,7 +38,6 @@
     "calendar:build": "pnpm --filter @sulo/extension calendar:build",
     "calendar:status": "pnpm --filter @sulo/extension calendar:status",
     "calendar:publish": "pnpm --filter @sulo/extension calendar:publish",
-    "notify-icons": "pnpm --filter @sulo/extension notify-icons",
     "guide:shots": "pnpm --filter @sulo/extension guide:shots",
     "shots:audit": "node scripts/shots.mjs",
     "shots:mockup": "node scripts/mockup.mjs",

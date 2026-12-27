@@ -1,6 +1,7 @@
 import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
+import { dummyCampus, type DummyCampus } from './vite/dummy-campus';
 import { stripLocalPaths } from './vite/strip-local-paths';
 import { NEOSIA_HOST_PERMISSIONS } from '../../packages/core/src/neosia/allowlist';
 import { SIPAKAMASE_HOST_PERMISSION } from '../../packages/core/src/sipakamase/allowlist';
@@ -15,6 +16,10 @@ const ICONS = {
 // Entry points that exist only in development builds.
 const DEV_ONLY_ENTRYPOINTS = new Set(['recorder', 'preview']);
 
+/** Read once, and only for `--mode dummy`. */
+let campus: DummyCampus | null = null;
+const dummyFor = (mode: string) => (mode === 'dummy' ? (campus ??= dummyCampus(process.env)) : null);
+
 // Permissions are deliberately minimal. Adding one needs an issue and the
 // maintainer's explicit approval first.
 export default defineConfig({
@@ -24,10 +29,17 @@ export default defineConfig({
   alias: { '@sulo/core': fileURLToPath(new URL('../../packages/core/src', import.meta.url)), '@sulo/ui': fileURLToPath(new URL('../../packages/ui/src', import.meta.url)) },
   outDir: '../../.output',
   zip: { name: 'sulo' },
-  vite: () => ({
-    plugins: [tailwindcss(), stripLocalPaths()],
+  vite: ({ mode }) => ({
+    plugins: [...(dummyFor(mode) ? [dummyFor(mode)!.plugin] : []), tailwindcss(), stripLocalPaths()],
   }),
   hooks: {
+    // The dummy build's manifest, with a name that cannot be taken for the real one.
+    'build:manifestGenerated': (wxt, manifest) => {
+      const dummy = dummyFor(wxt.config.mode);
+      if (!dummy) return;
+      Object.assign(manifest, JSON.parse(dummy.rewrite(JSON.stringify(manifest))), { name: 'Sulo Uji (server dummy)', short_name: 'Sulo Uji' });
+      if (manifest.action) manifest.action.default_title = 'Sulo Uji';
+    },
     // Dev-only pages exist only in development builds. The "tester" build
     // (pnpm zip:tester) keeps the dev info panel in the popup (request counts
     // per source) but, like production, leaves the recorder and preview out.

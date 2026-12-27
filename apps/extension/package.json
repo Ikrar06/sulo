@@ -22,6 +22,7 @@
     "social:card": "node scripts/social-card.mjs",
     "design:shots": "node scripts/design-shots.mjs",
     "check:fit": "node scripts/check-fit.mjs",
+    "zip:dummy": "wxt zip --mode dummy && node scripts/check-dummy.mjs ../../.output/chrome-mv3-dummy && node scripts/check-no-dev-code.mjs ../../.output/chrome-mv3-dummy && node scripts/check-leaks.mjs ../../.output/chrome-mv3-dummy",
     "zip:tester": "wxt zip --mode tester && node scripts/check-no-dev-code.mjs ../../.output/chrome-mv3-tester && node scripts/check-leaks.mjs ../../.output/chrome-mv3-tester && node scripts/check-neosia-main.mjs ../../.output/chrome-mv3-tester && node scripts/check-leaks.mjs --zip ../../.output/sulo-{version}-chrome-tester.zip",
     "typecheck": "wxt prepare && tsc --noEmit",
     "lint": "node scripts/lint-ui.mjs && node scripts/check-leaks.mjs",
@@ -35,8 +36,7 @@
     "privacy:public": "node scripts/build-public-privacy.ts",
     "calendar:build": "node scripts/calendar/build.ts",
     "calendar:status": "node scripts/calendar/set-status.ts",
-    "calendar:publish": "node scripts/calendar/publish.ts",
-    "notify-icons": "node scripts/build-notify-icons.mjs"
+    "calendar:publish": "node scripts/calendar/publish.ts"
   },
   "dependencies": {
     "@sulo/core": "workspace:*",
