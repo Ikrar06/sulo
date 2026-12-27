@@ -544,9 +544,7 @@ function DateLine({ what, countdown, onOpen }: { what: string; countdown: Countd
     <button type="button" className="popup-date" aria-label={popupWords(locale).dates(`${what}, ${when}`)} onClick={onOpen}>
       <CalendarIcon width={17} height={17} />
       <span className="shrink-0 font-semibold tabular-nums">{when}</span>
-      <span className="truncate text-muted-foreground" title={what}>
-        {what}
-      </span>
+      <MiddleText className="text-muted-foreground">{what}</MiddleText>
     </button>
   );
 }

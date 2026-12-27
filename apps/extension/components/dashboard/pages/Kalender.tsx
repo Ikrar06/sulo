@@ -8,6 +8,7 @@ import { useI18n } from '@sulo/ui/i18n';
 import { Popover, PopoverContent, PopoverTrigger } from '@sulo/ui/ui/popover';
 import { GlassIcon } from '@/components/kit/GlassIcon';
 import { CalendarPlusIcon, ChevronLeftIcon, ChevronRightIcon } from '@/components/kit/icons';
+import { MiddleText } from '@/components/kit/MiddleText';
 import { useArrived } from '@/components/kit/motion';
 import { Segments } from '@/components/kit/Segments';
 import { formatDateKey } from '@sulo/core/calendar/countdown';
@@ -312,7 +313,9 @@ export function KalenderPage({ d, data, actions, route }: PageProps) {
                               <span>{formatDateKey(row.day, m.intl, row.day.slice(0, 7) === month ? { weekday: 'short' } : { month: 'short' })}</span>
                             </span>
                             <span className="min-w-0 flex-1">
-                              <span className="cal-name truncate">{row.kind === 'task' ? row.task.name : row.event.judul}</span>
+                              <span className="cal-name">
+                                <MiddleText>{row.kind === 'task' ? row.task.name : row.event.judul}</MiddleText>
+                              </span>
                               <span className="cal-line">
                                 {row.kind === 'task'
                                   ? w.dueAt(shared.minuteClock(localParts(row.task.dueAt, timeZone).minuteOfDay))

@@ -198,7 +198,7 @@ const id: Ext2SubmitWords = {
   cutOffEarlier: 'Kiriman tadi terputus. Cek dulu di SIKOLA supaya tidak terkirim dua kali.',
   done: 'Terkumpul',
   received: (clock) => `SIKOLA menerimanya pukul ${clock}`,
-  next: 'Tugas berikutnya',
+  next: 'Berikutnya',
   see: 'Lihat di SIKOLA',
   finish: 'Selesai',
 };
@@ -310,7 +310,7 @@ const en: Ext2SubmitWords = {
   cutOffEarlier: 'The last upload was cut off. Check on SIKOLA first, so it is not sent twice.',
   done: 'Handed in',
   received: (clock) => `SIKOLA received it at ${clock}`,
-  next: 'Next task',
+  next: 'Up next:',
   see: 'View on SIKOLA',
   finish: 'Done',
 };
