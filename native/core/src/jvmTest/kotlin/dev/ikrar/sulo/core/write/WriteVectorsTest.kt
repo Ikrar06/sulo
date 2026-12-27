@@ -24,11 +24,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.put
 
 class WriteVectorsTest {
     private val write = coreVectors("write")
@@ -36,12 +33,6 @@ class WriteVectorsTest {
 
     private fun fields(value: JsonElement) = value.jsonArray.map { FormField(it[0].text, it[1].text) }
     private fun file(name: String, size: Long) = PickedFile(name, "", size, reference = "r")
-
-    private fun form(value: JsonElement) = SubmissionForm(
-        value["cmid"].long, value["lastModified"].long, value["draftItemId"].long, value["fileCount"].long,
-        value["maxFiles"].long.let { if (it < 0) Long.MAX_VALUE else it }, value["maxBytes"].longOrNull,
-        value["accepted"].jsonArray.map { it.text }, value["uploadRepoId"].long, value["contextId"].long, value["clientId"].text,
-    )
 
     @Test
     fun switches() = write.checkEach("switches") { input, out ->
@@ -140,20 +131,3 @@ class WriteVectorsTest {
         }
     }
 }
-
-internal fun written(result: PrepareResult): JsonElement = buildJsonObject {
-    put("kind", result.kind.name.lowercase())
-    result.why?.let { put("why", it) }
-    result.form?.let { form ->
-        put("form", coreJson.parseToJsonElement(formJson(form)))
-        put("facts", buildJsonObject {
-            put("graded", result.isGraded)
-            put("late", result.isLate)
-        })
-    }
-}
-
-private fun formJson(form: SubmissionForm): String =
-    """{"cmid":${form.cmId},"lastModified":${form.lastModified},"draftItemId":${form.draftItemId},"fileCount":${form.fileCount},""" +
-        """"maxFiles":${form.maxFiles},"maxBytes":${form.maxBytes},"accepted":[${form.accepted.joinToString(",") { "\"$it\"" }}],""" +
-        """"uploadRepoId":${form.uploadRepoId},"contextId":${form.contextId},"clientId":"${form.clientId}"}"""

@@ -3,10 +3,10 @@ package dev.ikrar.sulo.core.write
 import dev.ikrar.sulo.core.net.SerialQueue
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.prefs.readPrefs
-import dev.ikrar.sulo.core.platform.PickedFile
 import dev.ikrar.sulo.core.request.MoodleWriter
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.time.Clock
+import dev.ikrar.sulo.core.token.WebSession
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
@@ -20,11 +20,13 @@ public class UserWrites(
     private val clock: Clock,
     /** The same one as in SikolaReads. */
     private val turn: StoreTurn,
+    /** For handing in after the web session ended. Null: only with the session there is. */
+    webSession: WebSession? = null,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     private val queue = SerialQueue(dispatcher)
     private val calendar = OwnCalendar(writer, store)
-    private val handIn = HandIn(writer, store, clock)
+    private val handIns = OwnHandIns(writer, store, clock, webSession)
 
     /** After the undo time of a done mark is over, or when the user takes the mark away. */
     public suspend fun markCompletion(eventId: Long, isDone: Boolean): WriteResult =
@@ -36,17 +38,35 @@ public class UserWrites(
     public suspend fun updateCalendar(edit: OwnTaskEdit): WriteResult =
         action(WriteResult.FAILED) { calendar.update(readPrefs(store).ownToSikolaCalendar, edit) }
 
-    public suspend fun prepareHandIn(cmId: Long): PrepareResult =
-        action(PrepareResult(PrepareKind.FAILED, why = THREW)) { handIn.prepare(cmId) }
+    /** Reads the assignment's form and how it stands, for the confirmation. */
+    public suspend fun prepareHandIn(cmId: Long): Preparation =
+        action(Preparation(problem = HandInProblem.FAILED)) { handIns.prepare(cmId) }
 
-    /** Only after the student saw the file's name and size and confirmed. */
-    public suspend fun handIn(cmId: Long, file: PickedFile): HandInResult =
-        action(HandInResult(HandInKind.FAILED, why = THREW)) { handIn.submit(cmId, file) }
+    /**
+     * Only after the user saw each file's name and size, and the names of those that go, and confirmed. [prepared] is
+     * what the confirmation was made from; null reads the form again. [onStep] is told from the core's own thread.
+     */
+    public suspend fun handIn(cmId: Long, order: HandInOrder, prepared: PreparedForm? = null, onStep: (HandInStep) -> Unit = {}): HandInAnswer =
+        action(HandInAnswer.Problem(HandInProblem.FAILED)) { handIns.send(cmId, order, prepared, onStep) }
 
-    /** True when an earlier hand-in was cut off before SIKOLA answered. Not queued, so it answers during one too. */
-    public suspend fun wasInterrupted(cmId: Long): Boolean = handIn.wasInterrupted(cmId)
+    /** Hands in the draft that is on SIKOLA. [agreed]: the statement the user ticked, word for word. */
+    public suspend fun finishDraft(cmId: Long, agreed: String = ""): HandInAnswer =
+        action(HandInAnswer.Problem(HandInProblem.FAILED)) { handIns.finishDraft(cmId, agreed) }
 
-    public suspend fun forgetInterrupted(cmId: Long): Unit = queue.run { handIn.forgetInterrupted(cmId) }
+    /** "Look again" after a [HandInAnswer.CutOff]. Never sends anything. */
+    public suspend fun checkHandIn(cmId: Long, sent: List<StoredFile>, gone: List<String> = emptyList()): HandInAnswer =
+        action(HandInAnswer.CutOff(sent, gone)) { handIns.check(cmId, sent, gone) }
+
+    /** Takes back all that is handed in. Only after the user confirmed exactly that. */
+    public suspend fun withdraw(cmId: Long): WithdrawAnswer = action(WithdrawAnswer.FAILED) { handIns.withdraw(cmId) }
+
+    /** "Look again" after [WithdrawAnswer.CUT_OFF]. Never sends anything. */
+    public suspend fun checkWithdrawn(cmId: Long): WithdrawAnswer = action(WithdrawAnswer.CUT_OFF) { handIns.checkWithdrawn(cmId) }
+
+    /** True when nobody saw how an earlier hand-in ended. Not queued, so it answers during one too. */
+    public suspend fun wasInterrupted(cmId: Long): Boolean = handIns.wasInterrupted(cmId)
+
+    public suspend fun forgetInterrupted(cmId: Long): Unit = queue.run { handIns.forgetInterrupted(cmId) }
 
     /** A storage or key error of the platform ends the action, not the app. */
     private suspend fun <T> action(ifItThrows: T, task: suspend () -> T): T = queue.run {
@@ -55,9 +75,5 @@ public class UserWrites(
         } catch (_: Exception) {
             ifItThrows
         }
-    }
-
-    private companion object {
-        const val THREW = "threw"
     }
 }

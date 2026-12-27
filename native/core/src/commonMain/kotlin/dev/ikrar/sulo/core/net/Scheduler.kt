@@ -87,6 +87,7 @@ public class Scheduler(
         val reply = attempt(domain, outgoing)
         when {
             // More time was given because the file is large: running out of it is the line, not trouble on SIKOLA.
+            reply.kind == HttpReplyKind.FILE_UNREADABLE -> Unit
             reply.kind == HttpReplyKind.TIMEOUT && outgoing.timeoutMs != null -> recordNetworkFailure(store, clock, random, domain.backoffKey)
             reply.kind == HttpReplyKind.TIMEOUT -> recordFailure(store, clock, null, random, domain.backoffKey)
             // A hand-in that lost its connection starts no wait: every try of it is a tap.

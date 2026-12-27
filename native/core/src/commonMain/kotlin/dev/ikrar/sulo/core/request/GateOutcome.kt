@@ -39,10 +39,10 @@ public enum class OutcomeKind(public val key: String) {
     /** SIKOLA refused the write with [GateOutcome.errorcode]; nothing changed. */
     WRITE_ERROR("write_error"),
 
-    /** The submission form's page. */
+    /** One of the assignment's own pages. */
     PAGE("page"),
 
-    /** The answer to an upload. */
+    /** The answer of the file manager. */
     JSON("json"),
 
     /** SIKOLA moved on after the save. Whether the file is there is seen by reading the form again. */
@@ -50,6 +50,9 @@ public enum class OutcomeKind(public val key: String) {
 
     /** SIKOLA showed the form again: it was not saved. */
     FORM_AGAIN("form_again"),
+
+    /** The picked file could not be opened: nothing was sent. */
+    FILE_UNREADABLE("file_unreadable"),
 }
 
 /** The answer to one call of a batch: its data, or Moodle's error code. */

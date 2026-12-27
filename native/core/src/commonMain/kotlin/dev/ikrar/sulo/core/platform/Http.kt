@@ -58,6 +58,9 @@ public enum class HttpReplyKind {
 
     /** No answer in time: SIKOLA may have received it. */
     TIMEOUT,
+
+    /** The picked file cannot be opened (any more): nothing was sent. */
+    FILE_UNREADABLE,
 }
 
 public data class HttpReply(

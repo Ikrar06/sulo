@@ -1,0 +1,133 @@
+package dev.ikrar.sulo.core.write
+
+import dev.ikrar.sulo.core.model.SessionState
+import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.remote.readRemoteConfig
+import dev.ikrar.sulo.core.request.MoodleWriter
+import dev.ikrar.sulo.core.request.quietly
+import dev.ikrar.sulo.core.request.readSession
+import dev.ikrar.sulo.core.storage.UserKeys
+import dev.ikrar.sulo.core.storage.currentUser
+import dev.ikrar.sulo.core.storage.readUser
+import dev.ikrar.sulo.core.tasks.gradedCmIds
+import dev.ikrar.sulo.core.time.Clock
+import dev.ikrar.sulo.core.token.WebSession
+import dev.ikrar.sulo.core.token.WebSessionKind
+import dev.ikrar.sulo.core.token.WebSessionNeed
+import dev.ikrar.sulo.core.write.HandInAnswer.CutOff
+import dev.ikrar.sulo.core.write.HandInAnswer.Problem
+
+/**
+ * Handing in for whoever is signed in now, and only to their own assignments. Leaves a mark (ids only) while the end
+ * of a send is unknown, and makes a web session from the token when the old one is over.
+ */
+internal class OwnHandIns(
+    private val writer: MoodleWriter,
+    private val store: KeyValueStore,
+    private val clock: Clock,
+    private val webSession: WebSession?,
+) {
+    suspend fun prepare(cmId: Long): Preparation {
+        val user = ownerOf(cmId) ?: return Preparation(problem = HandInProblem.FAILED)
+        val read = looking({ Preparation(problem = it) }, { it.problem == HandInProblem.FAILED }) { HandIn(writer, user, cmId).prepare() }
+        val (isGraded, isLate) = factsOf(user, cmId)
+        return read.copy(isGraded = isGraded, isLate = isLate)
+    }
+
+    suspend fun send(cmId: Long, order: HandInOrder, prepared: PreparedForm?, onStep: (HandInStep) -> Unit): HandInAnswer {
+        val user = ownerOf(cmId) ?: return Problem(HandInProblem.FAILED)
+        if (order.drop.isNotEmpty() && !mayChange(user, cmId)) return Problem(HandInProblem.CLOSED)
+        shut()?.let { return Problem(it) }
+        return marked(user, cmId, { it is CutOff }) { mark -> HandIn(writer, user, cmId).send(order, prepared, onStep, mark) }
+    }
+
+    suspend fun finishDraft(cmId: Long, agreed: String): HandInAnswer {
+        val user = ownerOf(cmId) ?: return Problem(HandInProblem.FAILED)
+        shut()?.let { return Problem(it) }
+        return marked(user, cmId, { it is CutOff }) { mark ->
+            mark()
+            unlessBroken(CutOff()) { HandIn(writer, user, cmId).finishDraft(agreed) }
+        }
+    }
+
+    /** Only reads. Once SIKOLA has answered, the mark of the earlier send goes. */
+    suspend fun check(cmId: Long, sent: List<StoredFile>, gone: List<String>): HandInAnswer {
+        val user = ownerOf(cmId) ?: return CutOff(sent, gone)
+        val answer = looking({ if (it == HandInProblem.SIGN_IN) Problem(it) else CutOff(sent, gone) }, { it is CutOff }) { HandIn(writer, user, cmId).verdict(sent, gone) }
+        if (answer !is CutOff && answer != Problem(HandInProblem.SIGN_IN)) forgetInterrupted(cmId)
+        return answer
+    }
+
+    suspend fun withdraw(cmId: Long): WithdrawAnswer {
+        val user = ownerOf(cmId) ?: return WithdrawAnswer.FAILED
+        if (!mayChange(user, cmId)) return WithdrawAnswer.CLOSED
+        shut()?.let { return withdrawAnswer(it, WithdrawAnswer.FAILED) }
+        return marked(user, cmId, { it == WithdrawAnswer.CUT_OFF }) { mark -> Withdraw(writer, user, cmId).run(mark) }
+    }
+
+    /** Only asks whether an earlier try took it back. */
+    suspend fun checkWithdrawn(cmId: Long): WithdrawAnswer {
+        val user = ownerOf(cmId) ?: return WithdrawAnswer.CUT_OFF
+        val answer = looking({ withdrawAnswer(it, WithdrawAnswer.CUT_OFF) }, { it == WithdrawAnswer.CUT_OFF }) { Withdraw(writer, user, cmId).check() }
+        if (answer != WithdrawAnswer.CUT_OFF && answer != WithdrawAnswer.SIGN_IN) forgetInterrupted(cmId)
+        return answer
+    }
+
+    suspend fun wasInterrupted(cmId: Long): Boolean {
+        val user = currentUser(store) ?: return false
+        return readUser(store, user, UserKeys.sikolaWrites).submitting?.cmid == cmId
+    }
+
+    suspend fun forgetInterrupted(cmId: Long) {
+        val user = currentUser(store) ?: return
+        if (wasInterrupted(cmId)) updateWrites(store, user) { it.copy(submitting = null) }
+    }
+
+    /** The active account, when this is one of its own assignments. Any other activity is never opened. */
+    private suspend fun ownerOf(cmId: Long): Long? {
+        val user = currentUser(store) ?: return null
+        return user.takeIf { readUser(store, user, UserKeys.tasks).any { it.cmId == cmId && cmId > 0 && it.module == "assign" } }
+    }
+
+    /** Graded, and past its due time, from what Sulo keeps. */
+    private suspend fun factsOf(user: Long, cmId: Long): Pair<Boolean, Boolean> {
+        val due = readUser(store, user, UserKeys.tasks).firstOrNull { it.cmId == cmId }?.dueAt
+        val graded = gradedCmIds(readUser(store, user, UserKeys.changes), readUser(store, user, UserKeys.taskGrades))
+        return (cmId in graded) to (due != null && due < clock.nowSeconds())
+    }
+
+    private suspend fun mayChange(user: Long, cmId: Long): Boolean = factsOf(user, cmId).let { (isGraded, isLate) -> !isGraded && !isLate }
+
+    private fun withdrawAnswer(problem: HandInProblem, otherwise: WithdrawAnswer) =
+        if (problem == HandInProblem.SIGN_IN) WithdrawAnswer.SIGN_IN else otherwise
+
+    /** Null when there is a web session to go on with, made from the token if need be. */
+    private suspend fun shut(): HandInProblem? {
+        // With the switch off nothing goes to SIKOLA, a sign-in key least of all; the gate says so itself.
+        if (webSession == null || !writeAllowed(readRemoteConfig(store), WriteFeature.SUBMIT)) return null
+        return when (webSession.open(WebSessionNeed.HAND_IN).kind) {
+            WebSessionKind.ALIVE, WebSessionKind.OPENED -> null
+            WebSessionKind.SIGN_IN -> HandInProblem.SIGN_IN
+            WebSessionKind.LATER -> HandInProblem.FAILED
+        }
+    }
+
+    /** For what only reads: when SIKOLA turns out to have ended the session, it is done once more with a new one. */
+    private suspend fun <T> looking(ifShut: (HandInProblem) -> T, hasFailed: (T) -> Boolean, read: suspend () -> T): T {
+        shut()?.let { return ifShut(it) }
+        val first = read()
+        if (webSession == null || !hasFailed(first) || readSession(store).state != SessionState.EXPIRED) return first
+        return shut()?.let(ifShut) ?: read()
+    }
+
+    /** The mark is left from the first change on, and stays while nobody knows how it ended. */
+    private suspend fun <T> marked(user: Long, cmId: Long, isUnknown: (T) -> Boolean, run: suspend (mark: suspend () -> Unit) -> T): T {
+        var isLeft = false
+        val answer = run {
+            isLeft = true
+            updateWrites(store, user) { it.copy(submitting = Submitting(cmId, clock.nowSeconds())) }
+        }
+        if (isLeft && !isUnknown(answer)) quietly { updateWrites(store, user) { it.copy(submitting = null) } }
+        return answer
+    }
+}

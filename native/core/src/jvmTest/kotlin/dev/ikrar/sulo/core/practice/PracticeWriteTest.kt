@@ -7,11 +7,11 @@ import dev.ikrar.sulo.core.request.MoodleCalls
 import dev.ikrar.sulo.core.support.get
 import dev.ikrar.sulo.core.support.text
 import dev.ikrar.sulo.core.tasks.OwnTask
-import dev.ikrar.sulo.core.write.FileCheck
-import dev.ikrar.sulo.core.write.HandInKind
-import dev.ikrar.sulo.core.write.HandInResult
+import dev.ikrar.sulo.core.write.HandInAnswer
+import dev.ikrar.sulo.core.write.HandInOrder
+import dev.ikrar.sulo.core.write.HandInProblem
 import dev.ikrar.sulo.core.write.OwnTaskEdit
-import dev.ikrar.sulo.core.write.PrepareKind
+import dev.ikrar.sulo.core.write.WithdrawAnswer
 import dev.ikrar.sulo.core.write.WriteResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -30,10 +30,10 @@ class PracticeWriteTest {
         phone.allowWrites(me, *cmIds)
     }
 
-    private suspend fun handIn(phone: Phone, cmId: Long, name: String = "laporan akhir é.pdf"): HandInResult {
+    private suspend fun handIn(phone: Phone, cmId: Long, vararg names: String = arrayOf("laporan akhir é.pdf"), drop: List<String> = emptyList()): HandInAnswer {
         phone.session.files = mapOf("r" to bytes)
         phone.clock.ahead += 900
-        return phone.writes.handIn(cmId, PickedFile(name, "application/pdf", bytes.size.toLong(), "r"))
+        return phone.writes.handIn(cmId, HandInOrder(names.map { PickedFile(it, "application/pdf", bytes.size.toLong(), "r") }, drop))
     }
 
     @Test
@@ -43,21 +43,26 @@ class PracticeWriteTest {
         val text = newTask(admin, "jenis" to "teks")
         signedIn(phone, cmId, five, text)
         val ready = phone.writes.prepareHandIn(cmId)
-        println("prepare: ${ready.kind} ${ready.why} ${ready.form?.copy(clientId = "x")}")
-        assertEquals(PrepareKind.READY, ready.kind)
-        assertEquals(PrepareKind.UNSUPPORTED, phone.writes.prepareHandIn(text).kind)
+        println("prepare: ${ready.problem} ${ready.prepared?.form?.copy(clientId = "x")}")
+        assertEquals(null, ready.problem)
+        assertEquals(HandInProblem.UNSUPPORTED, phone.writes.prepareHandIn(text).problem)
 
-        assertEquals(HandInResult(HandInKind.SUBMITTED), handIn(phone, cmId))
+        assertEquals(HandInAnswer.HandedIn, handIn(phone, cmId))
         val proof = proof(admin, cmId)
         println("proof: $proof")
         assertEquals("submitted", proof["status"].text)
         assertEquals(listOf(sha1(bytes)), proof["berkas"].jsonArray.map { it["sidik"].text })
         println("second file into a one-file task: ${handIn(phone, cmId, "lain.pdf")}")
 
-        assertEquals(HandInKind.SUBMITTED, handIn(phone, five).kind)
-        assertEquals(HandInKind.EXISTS, handIn(phone, five).kind)
-        assertEquals(HandInKind.SUBMITTED, handIn(phone, five, "kedua.pdf").kind)
-        assertEquals(2, proof(admin, five)["berkas"].jsonArray.size)
+        assertEquals(HandInAnswer.HandedIn, handIn(phone, five))
+        assertEquals(HandInAnswer.Problem(HandInProblem.EXISTS, listOf(0)), handIn(phone, five))
+        assertEquals(HandInAnswer.HandedIn, handIn(phone, five, "kedua.pdf", "ketiga.pdf"))
+        assertEquals(3, proof(admin, five)["berkas"].jsonArray.size)
+        assertEquals(HandInAnswer.HandedIn, handIn(phone, five, "ganti.pdf", drop = listOf("kedua.pdf")))
+        assertEquals(3, proof(admin, five)["berkas"].jsonArray.size)
+        phone.clock.ahead += 900
+        println("taken back: ${phone.writes.withdraw(five).also { assertEquals(WithdrawAnswer.WITHDRAWN, it) }}")
+        assertEquals(HandInAnswer.HandedIn, handIn(phone, five))
         println("another kind: ${handIn(phone, five, "program.exe")}")
     }
 

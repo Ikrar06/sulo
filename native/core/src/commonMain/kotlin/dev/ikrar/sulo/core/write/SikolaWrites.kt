@@ -13,7 +13,7 @@ public data class SikolaWrites(
     val noCompletion: List<Long>,
     /** Added task id to the id of the SIKOLA calendar event made for it. */
     val calendar: Map<String, Long>,
-    /** Set while a file is being handed in. Still there on a later opening means the app was closed halfway. */
+    /** Set from the first change of a submission until its end is known. Still there later: nobody saw how it ended. */
     val submitting: Submitting? = null,
 )
 

@@ -17,6 +17,7 @@ import dev.ikrar.sulo.core.support.MemoryStore
 import dev.ikrar.sulo.core.support.bool
 import dev.ikrar.sulo.core.support.get
 import dev.ikrar.sulo.core.support.long
+import dev.ikrar.sulo.core.support.longOrNull
 import dev.ikrar.sulo.core.support.text
 import dev.ikrar.sulo.core.support.textOrNull
 import dev.ikrar.sulo.core.tasks.OwnTask
@@ -39,12 +40,14 @@ class WriteWorld(private val setup: JsonElement) : HttpClient, GateHost {
     private val clock = TestClock()
     private var answers = ArrayDeque<HttpReply>()
     val sent = mutableListOf<HttpRequest>()
+    val told = mutableListOf<JsonElement>()
+    private var prepared: PreparedForm? = null
 
     private val gate = SikolaGate(
         Scheduler(this, store, clock, { 1.0 }, dispatcher = Dispatchers.Unconfined), store, clock, this,
         GateSettings(confirmsLogin = setup["confirm"].bool), dispatcher = Dispatchers.Unconfined,
     )
-    private val writes = UserWrites(SikolaWriter(gate), store, clock, StoreTurn(), Dispatchers.Unconfined)
+    val writes = UserWrites(SikolaWriter(gate), store, clock, StoreTurn(), dispatcher = Dispatchers.Unconfined)
 
     override suspend fun send(request: HttpRequest): HttpReply {
         sent += request
@@ -59,6 +62,7 @@ class WriteWorld(private val setup: JsonElement) : HttpClient, GateHost {
     fun act(action: JsonElement, given: JsonElement): JsonElement {
         answers = ArrayDeque(given.jsonArray.map(::reply))
         sent.clear()
+        told.clear()
         return runBlocking { run(action) }.also { clock.now += 900 }
     }
 
@@ -66,19 +70,25 @@ class WriteWorld(private val setup: JsonElement) : HttpClient, GateHost {
         "completion" -> written(writes.markCompletion(action["eventId"].long, action["done"].bool))
         "news" -> written(writes.markNewsRead(action["id"].text))
         "calendar" -> written(writes.updateCalendar(OwnTaskEdit(ownTask(action["before"]), ownTask(action["after"]))))
-        "prepare" -> written(writes.prepareHandIn(action["cmid"].long))
-        else -> {
-            val file = PickedFile(action["name"].text, action["type"].text, action["size"].long, "r")
-            val result = writes.handIn(action["cmid"].long, file)
-            buildJsonObject {
-                put("kind", result.kind.name.lowercase())
-                result.check?.let { put("check", it.name.lowercase()) }
-                result.why?.let { put("why", it) }
-            }
+        else -> handIn(action, action["cmid"].long)
+    }
+
+    private suspend fun handIn(action: JsonElement, cmId: Long): JsonElement = when (action["do"].text) {
+        "prepare" -> writes.prepareHandIn(cmId).also { prepared = it.prepared }.let(::written)
+        "handIn" -> {
+            val files = action["files"].jsonArray.map { PickedFile(it["name"].text, it["type"].text, it["size"].long, "r") }
+            val order = HandInOrder(files, action["drop"].jsonArray.map { it.text }, action["keep"].bool, action["agreed"].text)
+            written(writes.handIn(cmId, order, prepared.takeIf { action["prepared"].bool }) { told += written(it) })
         }
+        "finish" -> written(writes.finishDraft(cmId, action["agreed"].text))
+        "check" -> written(writes.checkHandIn(cmId, action["sent"].jsonArray.map { StoredFile(it["name"].text, it["size"].longOrNull) }, action["gone"].jsonArray.map { it.text }))
+        "withdraw" -> written(writes.withdraw(cmId))
+        "lookWithdrawn" -> written(writes.checkWithdrawn(cmId))
+        else -> error("unknown action")
     }
 
     private fun ownTask(value: JsonElement): OwnTask? = if (value is JsonNull) null else coreJson.decodeFromString(value.toString())
+    private fun written(result: WithdrawAnswer): JsonElement = JsonPrimitive(result.name.lowercase())
     private fun written(result: WriteResult): JsonElement = JsonPrimitive(result.name.lowercase())
 
     fun sentJson(): JsonElement = JsonArray(

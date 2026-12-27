@@ -13,17 +13,16 @@ import dev.ikrar.sulo.core.net.parseForm
 import dev.ikrar.sulo.core.platform.FileUpload
 import dev.ikrar.sulo.core.platform.FormField
 import dev.ikrar.sulo.core.platform.HttpReply
-import dev.ikrar.sulo.core.platform.PickedFile
 import dev.ikrar.sulo.core.remote.readRemoteConfig
 import dev.ikrar.sulo.core.storage.currentUser
+import dev.ikrar.sulo.core.write.DROP_PATH
 import dev.ikrar.sulo.core.write.SESSKEY_FORM_MARKER
+import dev.ikrar.sulo.core.write.SubmitStep
 import dev.ikrar.sulo.core.write.UPLOAD_FILE_FIELD
 import dev.ikrar.sulo.core.write.UPLOAD_PATH
 import dev.ikrar.sulo.core.write.WriteFeature
 import dev.ikrar.sulo.core.write.checkWrite
-import dev.ikrar.sulo.core.write.editSubmissionPath
-import dev.ikrar.sulo.core.write.isSubmissionSave
-import dev.ikrar.sulo.core.write.isSubmissionUpload
+import dev.ikrar.sulo.core.write.isAllowed
 import dev.ikrar.sulo.core.write.writeAllowed
 import dev.ikrar.sulo.core.write.writeBody
 import dev.ikrar.sulo.core.write.writeOfBody
@@ -37,10 +36,8 @@ import kotlinx.serialization.json.JsonPrimitive
 public interface MoodleWriter {
     public suspend fun callWrite(call: MoodleCall, user: Long): GateOutcome
 
-    // Handing in a file, one request each: the form, the file into the form's draft, the form saved.
-    public suspend fun readSubmissionForm(cmId: Long, user: Long): GateOutcome
-    public suspend fun uploadSubmission(fields: List<FormField>, file: PickedFile, user: Long): GateOutcome
-    public suspend fun saveSubmission(cmId: Long, body: String, user: Long): GateOutcome
+    /** One request of a hand-in. */
+    public suspend fun submitStep(step: SubmitStep, user: Long): GateOutcome
 }
 
 /** Uses the gate's queue, budget and backoff, so a write waits its turn like any other request. Handing in has no quota. */
@@ -58,48 +55,51 @@ public class SikolaWriter(private val gate: SikolaGate) : MoodleWriter {
         }
     }
 
-    override suspend fun readSubmissionForm(cmId: Long, user: Long): GateOutcome = submission("form", cmId > 0, user) {
-        send(Outgoing(Limits.SIKOLA_ORIGIN + editSubmissionPath(cmId), "GET", trigger = submit.source.key), submit) { reply ->
+    override suspend fun submitStep(step: SubmitStep, user: Long): GateOutcome = gate.logged("submit:${step.logName}") {
+        val feature = WriteFeature.SUBMIT.takeIf { isAllowed(step, user) }
+        val outcome = guarded(feature, user, submit, asksWho = step !is SubmitStep.Read) { sesskey -> sendStep(step, sesskey) }
+        if (outcome.kind == OutcomeKind.INVALID_SESSKEY) badResponse("invalid sesskey") else outcome
+    }
+
+    private suspend fun sendStep(step: SubmitStep, sesskey: String): GateOutcome = when (step) {
+        is SubmitStep.Read -> send(Outgoing(Limits.SIKOLA_ORIGIN + step.page.path(step.cmId), "GET", trigger = submit.source.key), submit) { reply ->
             val page = interpretPage(reply)
             if (page.kind == OutcomeKind.OK) GateOutcome(OutcomeKind.PAGE, html = page.html) else page
         }
+        is SubmitStep.Upload -> {
+            val file = step.file.copy(type = step.file.type.ifEmpty { "application/octet-stream" })
+            val upload = FileUpload(UPLOAD_FILE_FIELD, file, step.fields.map { it.filled(sesskey) })
+            send(post(UPLOAD_PATH, submit, upload = upload).copy(timeoutMs = Limits.UPLOAD_TIMEOUT_MS), submit) { readJson(it, "upload") }
+        }
+        is SubmitStep.Drop -> send(form(DROP_PATH, step.body, sesskey), submit) { readJson(it, "drop") }
+        is SubmitStep.Save -> send(form(ASSIGN_PAGE, step.body, sesskey), submit, ::readSaved)
+        is SubmitStep.HandIn -> send(form(ASSIGN_PAGE, step.body, sesskey), submit, ::readSaved)
+        is SubmitStep.Withdraw -> send(form(ASSIGN_PAGE, step.body, sesskey), submit, ::readSaved)
     }
 
-    override suspend fun uploadSubmission(fields: List<FormField>, file: PickedFile, user: Long): GateOutcome =
-        submission("upload", isSubmissionUpload(fields, file), user) { sesskey ->
-            val upload = FileUpload(UPLOAD_FILE_FIELD, file.copy(type = file.type.ifEmpty { "application/octet-stream" }), fields.map { it.filled(sesskey) })
-            send(post(UPLOAD_PATH, submit, upload = upload).copy(timeoutMs = Limits.UPLOAD_TIMEOUT_MS), submit, ::readUpload)
-        }
-
-    override suspend fun saveSubmission(cmId: Long, body: String, user: Long): GateOutcome =
-        submission("save", isSubmissionSave(cmId, body), user) { sesskey ->
-            val form = formBody(parseForm(body).map { it.filled(sesskey) })
-            send(post(ASSIGN_PAGE, submit, contentType = "application/x-www-form-urlencoded", body = form), submit) { reply ->
-                when {
-                    reply.isRedirect -> GateOutcome(OutcomeKind.REDIRECTED)
-                    reply.isSuccess -> GateOutcome(OutcomeKind.FORM_AGAIN)
-                    else -> httpError(reply.status)
-                }
-            }
-        }
-
-    private suspend fun submission(step: String, isAllowed: Boolean, user: Long, task: suspend (String) -> GateOutcome): GateOutcome =
-        gate.logged("submit:$step") {
-            val outcome = guarded(if (isAllowed) WriteFeature.SUBMIT else null, user, submit, task)
-            if (outcome.kind == OutcomeKind.INVALID_SESSKEY) badResponse("invalid sesskey") else outcome
-        }
+    private fun form(path: String, body: String, sesskey: String) =
+        post(path, submit, contentType = "application/x-www-form-urlencoded", body = formBody(parseForm(body).map { it.filled(sesskey) }))
 
     /**
      * In order: Sulo builds this write, its switch is on, no other account is waiting, and SIKOLA itself names the
-     * same account in a request of its own. Then the checks every request passes.
+     * same account in a request of its own ([asksWho]; not for a page that is only read). Then the checks every
+     * request passes.
      */
-    private suspend fun guarded(feature: WriteFeature?, user: Long, options: RequestOptions, task: suspend (sesskey: String) -> GateOutcome): GateOutcome {
+    private suspend fun guarded(
+        feature: WriteFeature?,
+        user: Long,
+        options: RequestOptions,
+        asksWho: Boolean = true,
+        task: suspend (sesskey: String) -> GateOutcome,
+    ): GateOutcome {
         if (feature == null) return refused(ClientRefusal.NOT_ALLOWLISTED)
         if (!writeAllowed(readRemoteConfig(gate.store), feature)) return refused(ClientRefusal.DISABLED_REMOTELY)
         if (isAccountPending(gate.store) || currentUser(gate.store) != user) return GateOutcome(OutcomeKind.ACCOUNT_MISMATCH)
-        val who = gate.batch(listOf(MoodleCalls.sessionTimeRemaining()), options)
-        if (who.kind != OutcomeKind.OK) return who
-        if (who.results.first().data.asObject()?.get("userid").asInteger() != user) return GateOutcome(OutcomeKind.ACCOUNT_MISMATCH)
+        if (asksWho) {
+            val who = gate.batch(listOf(MoodleCalls.sessionTimeRemaining()), options)
+            if (who.kind != OutcomeKind.OK) return who
+            if (who.results.first().data.asObject()?.get("userid").asInteger() != user) return GateOutcome(OutcomeKind.ACCOUNT_MISMATCH)
+        }
         gate.closedReason(options.source)?.let { return refused(it) }
         val sesskey = gate.host.sesskey()
         return if (sesskey.isNullOrEmpty()) refused(ClientRefusal.NO_SESSKEY) else task(sesskey)
@@ -130,8 +130,25 @@ private fun readWrite(reply: HttpReply, call: MoodleCall): GateOutcome {
     return if (result.isOk) GateOutcome(OutcomeKind.OK, data = result.data) else GateOutcome(OutcomeKind.WRITE_ERROR, errorcode = result.errorcode)
 }
 
-private fun readUpload(reply: HttpReply): GateOutcome = when {
-    reply.isRedirect -> loginRequired("upload_redirect")
+private val SubmitStep.logName: String
+    get() = when (this) {
+        is SubmitStep.Read -> page.key
+        is SubmitStep.Upload -> "upload"
+        is SubmitStep.Save -> "save"
+        is SubmitStep.HandIn -> "handIn"
+        is SubmitStep.Drop -> "drop"
+        is SubmitStep.Withdraw -> "withdraw"
+    }
+
+/** What the file manager's own addresses answer. */
+private fun readJson(reply: HttpReply, what: String): GateOutcome = when {
+    reply.isRedirect -> loginRequired("${what}_redirect")
     !reply.isSuccess -> httpError(reply.status)
-    else -> parseJson(reply.body)?.let { GateOutcome(OutcomeKind.JSON, data = it) } ?: badResponse("upload answer not json")
+    else -> parseJson(reply.body)?.let { GateOutcome(OutcomeKind.JSON, data = it) } ?: badResponse("$what answer not json")
+}
+
+private fun readSaved(reply: HttpReply): GateOutcome = when {
+    reply.isRedirect -> GateOutcome(OutcomeKind.REDIRECTED)
+    reply.isSuccess -> GateOutcome(OutcomeKind.FORM_AGAIN)
+    else -> httpError(reply.status)
 }
