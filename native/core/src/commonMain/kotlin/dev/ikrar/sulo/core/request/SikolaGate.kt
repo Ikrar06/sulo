@@ -61,6 +61,8 @@ public class GateSettings(
     public val confirmsLogin: Boolean = true,
     public val noSessionUpdate: Boolean = Limits.SEND_NOSESSIONUPDATE,
     public val loopGuardPosts: Int = Limits.LOOP_GUARD_POSTS,
+    /** From here on the app says that it checks less often today; null when it never does. */
+    public val saverPosts: Int? = Limits.SOFT_DAILY_POSTS,
 )
 
 /**

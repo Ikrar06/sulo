@@ -123,6 +123,7 @@ public class SikolaToken internal constructor(
 
     private suspend fun batch(keys: TokenKeys, calls: List<MoodleCall>, options: RequestOptions): GateOutcome {
         val outcome = ask(keys, BATCH_FUNCTION, batchFields(calls), options, calls.size) { interpretTokenBatch(it, calls) }
+        if (outcome.kind == OutcomeKind.OK && readTokenNote(store).serviceOffAt != null) noteToken(store) { it.copy(serviceOffAt = null) }
         return if (outcome.doubtsToken) settle(outcome, keys, options) else outcome
     }
 
@@ -165,7 +166,11 @@ public class SikolaToken internal constructor(
                 noteToken(store) { it.copy(endedAt = now) }
                 GateOutcome(OutcomeKind.TOKEN_ENDED, detail = why)
             }
-            ACCESS_EXCEPTION -> GateOutcome(OutcomeKind.SERVICE_OFF, detail = why)
+            ACCESS_EXCEPTION -> {
+                val now = gate.clock.nowSeconds()
+                noteToken(store) { it.copy(serviceOffAt = now) }
+                GateOutcome(OutcomeKind.SERVICE_OFF, detail = why)
+            }
             else -> GateOutcome(OutcomeKind.TOKEN_UNCONFIRMED, detail = why)
         }
     }

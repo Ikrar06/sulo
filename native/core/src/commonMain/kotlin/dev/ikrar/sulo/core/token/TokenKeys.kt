@@ -1,8 +1,10 @@
 package dev.ikrar.sulo.core.token
 
+import dev.ikrar.sulo.core.model.SessionState
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.platform.readJson
 import dev.ikrar.sulo.core.platform.writeJson
+import dev.ikrar.sulo.core.request.readSession
 import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.secret.md5Hex
 import kotlin.io.encoding.Base64
@@ -20,9 +22,18 @@ public data class TokenNote(
     val failedAt: Long? = null,
     /** The last request for a sign-in key (WebSession.kt). */
     val webKeyAt: Long? = null,
-)
+    /** SIKOLA's app service was found off; null again with the next answer. */
+    val serviceOffAt: Long? = null,
+) {
+    /** The token can be used, as far as Sulo knows. */
+    val reads: Boolean get() = since != null && endedAt == null && serviceOffAt == null
+}
 
 public suspend fun readTokenNote(store: KeyValueStore): TokenNote = store.readJson<TokenNote>(SIKOLA_TOKEN_KEY) ?: TokenNote()
+
+/** Nothing reads SIKOLA any more: the web session is over and there is no token either. Only then "Masuk lagi" is right. */
+public suspend fun needsSignIn(store: KeyValueStore): Boolean =
+    readSession(store).state == SessionState.EXPIRED && !readTokenNote(store).reads
 
 internal suspend fun noteToken(store: KeyValueStore, change: (TokenNote) -> TokenNote): Unit =
     store.writeJson(SIKOLA_TOKEN_KEY, change(readTokenNote(store)))

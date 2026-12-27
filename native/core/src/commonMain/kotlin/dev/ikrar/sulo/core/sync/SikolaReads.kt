@@ -1,5 +1,7 @@
 package dev.ikrar.sulo.core.sync
 
+import dev.ikrar.sulo.core.check.CheckCause
+import dev.ikrar.sulo.core.check.CheckRun
 import dev.ikrar.sulo.core.courses.activeCourseIds
 import dev.ikrar.sulo.core.model.SessionState
 import dev.ikrar.sulo.core.model.SyncOutcome
@@ -8,6 +10,7 @@ import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.presensi.AttendanceOutcome
 import dev.ikrar.sulo.core.presensi.AttendanceResult
 import dev.ikrar.sulo.core.presensi.AttendanceService
+import dev.ikrar.sulo.core.request.GateSettings
 import dev.ikrar.sulo.core.request.MoodleClient
 import dev.ikrar.sulo.core.request.readSession
 import dev.ikrar.sulo.core.storage.StoreTurn
@@ -20,6 +23,7 @@ import dev.ikrar.sulo.core.tasks.GradeResult
 import dev.ikrar.sulo.core.tasks.GradeService
 import dev.ikrar.sulo.core.tasks.SweepResult
 import dev.ikrar.sulo.core.time.Clock
+import dev.ikrar.sulo.core.token.SikolaToken
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 
@@ -37,15 +41,27 @@ public class SikolaReads(
     /** Something no other sync has, for the lock between processes. */
     newId: () -> String,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    settings: GateSettings = GateSettings(),
+    /** Null in what reads with the web session alone. */
+    private val tokens: SikolaToken? = null,
 ) {
     private val syncs = SingleFlight(store, clock, newId, dispatcher)
     private val pages = SerialQueue(dispatcher)
-    private val grades = GradeService(client, store, clock, turn)
-    private val tools = SyncTools(client, store, clock, turn, grades, random) { task -> pages.run(task) }
+    private val grades = GradeService(client, store, clock, turn, settings)
+    private val tools = SyncTools(client, store, clock, turn, grades, random, settings) { task -> pages.run(task) }
 
     /** While one runs, everybody gets its answer; then [listener] hears nothing. */
     public suspend fun sync(request: SyncRequest, listener: SyncListener? = null): SyncOutcome =
         syncs.run { SyncRun(tools, request, listener).run() }
+
+    /**
+     * What the phone does by itself and on a pull: every followed course, with the token. Without a usable token it is
+     * an ordinary [sync] with the web session. nextCheckSeconds says when the next one comes.
+     */
+    public suspend fun check(cause: CheckCause, wantsCourseList: Boolean = false, listener: SyncListener? = null): SyncOutcome = syncs.run {
+        tokens?.let { CheckRun(tools, it, cause, wantsCourseList, listener).run() }
+            ?: SyncRun(tools, SyncRequest(cause.withSession, wantsCourseList = wantsCourseList), listener).run()
+    }
 
     /** All courses, when the attendance screen opens, or by the user's own refresh ([isForced]). */
     public suspend fun refreshAttendance(isForced: Boolean): AttendanceOutcome = attendance { it.refreshRecap(isForced) }

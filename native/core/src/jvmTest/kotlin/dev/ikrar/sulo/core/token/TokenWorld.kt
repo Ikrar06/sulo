@@ -22,7 +22,10 @@ import dev.ikrar.sulo.core.support.MemoryVault
 import java.util.Base64
 import kotlin.test.assertFalse
 import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
 
 const val TOKEN = "JEBAKANtoken00000000000000000001"
 const val NEXT_TOKEN = "JEBAKANtoken00000000000000000002"
@@ -54,6 +57,11 @@ class TokenWorld(site: String = Limits.SIKOLA_ORIGIN) : HttpClient, GateHost {
     var signedSite = site
     var asPage = false
     var broken: (HttpRequest) -> HttpReply? = { null }
+
+    /** What each function answers, as JSON, or "!code"; null for a stand-in that only counts. */
+    var answers: ((String, JsonObject) -> String)? = null
+    val asked = mutableListOf<Pair<String, JsonObject>>()
+    var servedAt: (() -> String)? = null
 
     /** Something that happens while SIKOLA is answering. */
     var during: suspend (HttpRequest) -> Unit = {}
@@ -112,10 +120,27 @@ class TokenWorld(site: String = Limits.SIKOLA_ORIGIN) : HttpClient, GateHost {
                 else -> json("""{"key":"$WEB_KEY","autologinurl":"${Limits.SIKOLA_ORIGIN}/admin/tool/mobile/autologin.php","warnings":[]}""")
             }
             else -> {
+                answers?.let { return batch(fields.filter { it.name.endsWith("[function]") }.map { it.value }, fields.filter { it.name.endsWith("[arguments]") }.map { it.value }, it) }
                 val asked = fields.count { it.name.endsWith("[function]") }
                 json(List(asked) { """{"error":false,"data":${JsonPrimitive("""{"n":$it}""")}}""" }.joinToString(",", """{"responses":[""", "]}"))
             }
         }
+    }
+
+    /** As Moodle does it: one after the other, and nothing after the first that fails. */
+    private fun batch(functions: List<String>, arguments: List<String>, answer: (String, JsonObject) -> String): HttpReply {
+        val parts = mutableListOf<String>()
+        for ((function, given) in functions.zip(arguments)) {
+            val args = Json.parseToJsonElement(given).jsonObject
+            asked += function to args
+            val data = answer(function, args)
+            val isError = data.startsWith("!")
+            val body = if (isError) """{"exception":"x","errorcode":"${data.drop(1)}","message":"JEBAKAN pesan"}""" else data
+            parts += if (isError) """{"error":true,"exception":${JsonPrimitive(body)}}""" else """{"error":false,"data":${JsonPrimitive(body)}}"""
+            if (isError) break
+        }
+        val reply = json(parts.joinToString(",", """{"responses":[""", "]}"))
+        return servedAt?.let { reply.copy(headers = reply.headers + ("Date" to it())) } ?: reply
     }
 
     private fun toLogin() = HttpReply(HttpReplyKind.ANSWER, 303, mapOf("Location" to "${Limits.SIKOLA_ORIGIN}/login/index.php"))

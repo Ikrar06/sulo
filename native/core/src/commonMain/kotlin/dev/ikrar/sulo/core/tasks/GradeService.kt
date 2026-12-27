@@ -10,6 +10,7 @@ import dev.ikrar.sulo.core.model.RequestSource
 import dev.ikrar.sulo.core.model.SessionState
 import dev.ikrar.sulo.core.model.Task
 import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.request.GateSettings
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.request.MoodleClient
 import dev.ikrar.sulo.core.request.OutcomeKind
@@ -74,7 +75,7 @@ public data class SweepResult(/** Course reports read. */ val read: Int, val mar
  * The student's own grades, one page of SIKOLA for a whole course. Answers stay on this device as long as their task
  * is there, and never go into a notification, a copied list, a calendar file or a report.
  */
-internal class GradeService(private val client: MoodleClient, private val store: KeyValueStore, private val clock: Clock, private val turn: StoreTurn) {
+internal class GradeService(private val client: MoodleClient, private val store: KeyValueStore, private val clock: Clock, private val turn: StoreTurn, private val settings: GateSettings = GateSettings()) {
 
     /** Every assignment of a course: the kept read while it is new (unless [isAgain]), else its grade report. */
     suspend fun courseGrades(courseId: Long, isAgain: Boolean): GradeOutcome {
@@ -102,7 +103,8 @@ internal class GradeService(private val client: MoodleClient, private val store:
         return keepReport(userId, courseId, report, now)
     }
 
-    private suspend fun keepReport(userId: Long, courseId: Long, report: Map<Long, ReportItem>, now: Long): GradeOutcome {
+    /** The grades of one course, from its page or from the token. */
+    suspend fun keepReport(userId: Long, courseId: Long, report: Map<Long, ReportItem>, now: Long): GradeOutcome {
         val ours = turn.run {
             val before = gradableTasks(userId, now).filter { it.courseId == courseId }
             before + addFromReport(userId, courseId, report, now)
@@ -152,7 +154,7 @@ internal class GradeService(private val client: MoodleClient, private val store:
         val now = clock.nowSeconds()
         val last = readUser(store, userId, UserKeys.gradeSweep).at
         if (last != null && now - last < SWEEP_GAP_SEC) return NOTHING
-        val room = remainingQuota(readBudget(store, clock)).posts - DAY_SPARE
+        val room = remainingQuota(readBudget(store, clock), settings).posts - DAY_SPARE
         val due = if (room <= 0) emptyList() else dueCourses(userId, now, freshSec).take(room)
         if (due.isEmpty()) return NOTHING
         writeUserIfCurrent(store, userId, UserKeys.gradeSweep, GradeSweepNote(now))

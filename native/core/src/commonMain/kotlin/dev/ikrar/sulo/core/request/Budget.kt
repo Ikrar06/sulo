@@ -19,8 +19,8 @@ private fun isPaused(state: BudgetState, now: Long): Boolean = state.pausedUntil
 
 public data class Quota(val posts: Int, val calls: Int)
 
-public fun remainingQuota(state: BudgetState): Quota =
-    Quota(maxOf(0, Limits.DAILY_BUDGET - state.used), maxOf(0, Limits.DAILY_CALL_BUDGET - (state.calls ?: 0)))
+public fun remainingQuota(state: BudgetState, settings: GateSettings = GateSettings()): Quota =
+    Quota(maxOf(0, settings.dailyBudget - state.used), maxOf(0, settings.dailyCallBudget - (state.calls ?: 0)))
 
 /** Today's count by the device's own calendar. What another day left behind counts as nothing. */
 public suspend fun readBudget(store: KeyValueStore, clock: Clock): BudgetState {

@@ -20,6 +20,15 @@ public object NativeLimits {
     /** After a new token could not be had, automatic reads leave it alone this long. */
     public const val TOKEN_RETRY_GAP_SEC: Int = 60 * 60
 
+    /** Two quick openings or pulls in a row need no second look. */
+    public const val CHECK_GAP_SEC: Int = 120
+
+    /** Everything is compared again this often, whatever the marks of change say. */
+    public const val FULL_CHECK_GAP_SEC: Int = 12 * 60 * 60
+
+    /** Functions in one request. More than this could take SIKOLA longer than the phone waits. */
+    public const val CALLS_PER_REQUEST: Int = 24
+
     public fun gateSettings(): GateSettings =
-        GateSettings(dailyBudget = DAILY_BUDGET, dailyCallBudget = DAILY_CALL_BUDGET, loopGuardPosts = LOOP_GUARD_POSTS)
+        GateSettings(dailyBudget = DAILY_BUDGET, dailyCallBudget = DAILY_CALL_BUDGET, loopGuardPosts = LOOP_GUARD_POSTS, saverPosts = null)
 }

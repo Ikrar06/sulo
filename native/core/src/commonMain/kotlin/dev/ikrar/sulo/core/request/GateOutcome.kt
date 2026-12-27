@@ -75,6 +75,8 @@ public class GateOutcome internal constructor(
     /** OK for a write, and JSON. */
     internal val data: JsonElement? = null,
     public val errorcode: String? = null,
+    /** OK for a batch with the token: SIKOLA's own time when it answered. The phone's clock may be wrong. */
+    internal val servedAt: Long? = null,
 ) {
     /** One line for the technical log. */
     internal val logLine: String

@@ -5,6 +5,7 @@ import dev.ikrar.sulo.core.json.asBoolean
 import dev.ikrar.sulo.core.json.asObject
 import dev.ikrar.sulo.core.json.asText
 import dev.ikrar.sulo.core.json.parseJson
+import dev.ikrar.sulo.core.net.httpDate
 import dev.ikrar.sulo.core.platform.FormField
 import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.request.CallResult
@@ -56,7 +57,7 @@ internal fun interpretTokenBatch(reply: HttpReply, calls: List<MoodleCall>): Gat
     // Moodle stops at the first error: what comes after it did not run.
     val stopped = results.size < calls.size && results.isNotEmpty() && !results.last().isOk
     if (!stopped && results.size != calls.size) return badResponse("length mismatch")
-    return GateOutcome(OutcomeKind.OK, results = results + List(calls.size - results.size) { CallResult(null, NOT_RUN) })
+    return GateOutcome(OutcomeKind.OK, results = results + List(calls.size - results.size) { CallResult(null, NOT_RUN) }, servedAt = reply.header("date")?.let(::httpDate))
 }
 
 private fun readResult(item: JsonElement): CallResult? {

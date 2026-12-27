@@ -62,6 +62,8 @@ internal class Applied(
     val tasks: List<Task> get() = nextTasks ?: previousTasks
     val isCourseListBroken: Boolean get() = MoodleCalls.COURSES in broken
 
+    fun alsoBroken(more: List<String>) = Applied(stopped, userId, previousTasks, nextTasks, courses, courseListFetched, broken + more)
+
     fun outcome(now: Long): SyncOutcome = when {
         stopped != null -> stopped
         broken.isNotEmpty() -> brokenAt(broken.joinToString(", "))
@@ -86,22 +88,27 @@ internal class SyncAnswers(private val store: KeyValueStore, private val clock: 
         switchUser(store, userId)
         writeSession(store, clock, SessionState.OK, userId)
 
+        val kept = keep(userId, results[1], if (plan.withCourseList) results.subList(2, 4) else null, now)
+        // A plan made for this account. A first sync has none, and its courses follow in a batch of their own.
+        if (knownUser != userId || plan.radar == null) return kept
+        val radar = RadarAnswers(plan.radar, results.drop(plan.radarStart), Limits.SIKOLA_ORIGIN, kept.previousTasks, kept.nextTasks)
+        return kept.alsoBroken(readRadar(radar, now))
+    }
+
+    /** The calendar, and [lists] when the course list was asked for: all courses, then those in progress. */
+    suspend fun keep(userId: Long, calendar: CallResult, lists: List<CallResult>?, now: Long): Applied {
         val previousTasks = readUser(store, userId, UserKeys.tasks)
-        val nextTasks = keepCalendar(userId, previousTasks, results[1], now)
+        val nextTasks = keepCalendar(userId, previousTasks, calendar, now)
         val upcoming = upcomingCourseIds(nextTasks ?: previousTasks, now)
         val previousCourses = readUser(store, userId, UserKeys.courses)
-        val fresh = if (plan.withCourseList) readCourseList(results, previousCourses, upcoming, now) else null
+        val fresh = lists?.let { readCourseList(it, previousCourses, upcoming, now) }
         val courses = fresh ?: previousCourses.map { it.scored(it.id in upcoming, now) }
         if (fresh != null) suggestReview(userId, fresh)
         writeUser(store, userId, UserKeys.courses, courses)
 
         val broken = mutableListOf<String>()
         if (nextTasks == null) broken += MoodleCalls.CALENDAR
-        if (plan.withCourseList && fresh == null) broken += MoodleCalls.COURSES
-        // A plan made for this account. A first sync has none, and its courses follow in a batch of their own.
-        if (knownUser == userId && plan.radar != null) {
-            broken += readRadar(RadarAnswers(plan.radar, results.drop(plan.radarStart), Limits.SIKOLA_ORIGIN, previousTasks, nextTasks), now)
-        }
+        if (lists != null && fresh == null) broken += MoodleCalls.COURSES
         return Applied(null, userId, previousTasks, nextTasks, courses, fresh != null, broken)
     }
 
@@ -124,9 +131,9 @@ internal class SyncAnswers(private val store: KeyValueStore, private val clock: 
         return tasks
     }
 
-    private fun readCourseList(results: List<CallResult>, previous: List<CourseRecord>, upcoming: Set<Long>, now: Long): List<CourseRecord>? {
-        val all = parseCourses(results[2]).data ?: return null
-        val inProgress = parseCourses(results[3]).data ?: return null
+    private fun readCourseList(lists: List<CallResult>, previous: List<CourseRecord>, upcoming: Set<Long>, now: Long): List<CourseRecord>? {
+        val all = parseCourses(lists[0]).data ?: return null
+        val inProgress = parseCourses(lists[1]).data ?: return null
         return buildCourses(all, inProgress.map { it.id }.toSet(), upcoming, previous, now)
     }
 

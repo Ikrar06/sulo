@@ -25,6 +25,7 @@ import dev.ikrar.sulo.core.radar.RadarMode
 import dev.ikrar.sulo.core.radar.RadarPlan
 import dev.ikrar.sulo.core.radar.planRadar
 import dev.ikrar.sulo.core.request.GateOutcome
+import dev.ikrar.sulo.core.request.GateSettings
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.request.MoodleCalls
 import dev.ikrar.sulo.core.request.MoodleClient
@@ -63,6 +64,7 @@ internal class SyncTools(
     val turn: StoreTurn,
     val grades: GradeService,
     val random: () -> Double,
+    val settings: GateSettings = GateSettings(),
     val alone: suspend (suspend () -> Unit) -> Unit = { it() },
 )
 
@@ -125,7 +127,7 @@ internal class SyncRun(private val tools: SyncTools, private val request: SyncRe
         val listAt = known?.let { readUser(store, it, UserKeys.sync).lastCourseListAt }
         val isListDue = listAt == null || request.wantsCourseList || now - listAt >= Limits.COURSE_LIST_MIN_GAP_H * 3600
         val radar = known?.let { radarPlan(it, mode, isLight) }
-        val plan = planBatch(now, isListDue && mode != RadarMode.SAVER, listAt == null, radar, remainingQuota(budget))
+        val plan = planBatch(now, isListDue && mode != RadarMode.SAVER, listAt == null, radar, remainingQuota(budget, tools.settings))
 
         val options = RequestOptions(request.trigger.source, plan.withCourseList, keepSession = isLight)
         val answer = tools.client.callBatchOnceMore(plan.calls, options)
@@ -165,7 +167,7 @@ internal class SyncRun(private val tools: SyncTools, private val request: SyncRe
         val radar = readUser(store, userId, UserKeys.radar)
         val inTurns = if (mode == RadarMode.FULL) RadarMode.NORMAL else mode
         val wished = planRadar(userId, activeCourseIds(applied.courses), radar, tasks, inTurns, alwaysNews = false, now)
-        val plan = planBatch(now, isCourseListDue = false, isCourseListMissing = false, wished, remainingQuota(readBudget(store, clock))).radar ?: return true
+        val plan = planBatch(now, isCourseListDue = false, isCourseListMissing = false, wished, remainingQuota(readBudget(store, clock), tools.settings)).radar ?: return true
         if (plan.calls.isEmpty()) return noted(userId, planned = 0, if (mode == RadarMode.SAVER) "saver" else "nothing_to_check")
 
         val answer = tools.client.callBatchOnceMore(listOf(MoodleCalls.sessionTimeRemaining()) + plan.calls, RequestOptions(request.trigger.source))
@@ -188,7 +190,7 @@ internal class SyncRun(private val tools: SyncTools, private val request: SyncRe
     /** The attendance recap once a day, and the grade reports that are due. Neither can fail the sync. */
     private suspend fun readPages(applied: Applied, isFirst: Boolean) {
         val isOk = try {
-            recap(applied, isFirst)
+            tools.recap(applied, isFirst)
         } catch (_: Exception) {
             false
         }
@@ -200,14 +202,16 @@ internal class SyncRun(private val tools: SyncTools, private val request: SyncRe
         }
     }
 
-    private suspend fun recap(applied: Applied, isFirst: Boolean): Boolean {
-        val last = readAttendance(store, applied.userId).recap?.fetchedAt
-        if (last != null && now - last < ATTENDANCE_CACHE_SEC) return true
-        val service = AttendanceService(tools.client, store, clock, tools.turn, applied.userId, activeCourseIds(applied.courses))
-        // Looking for the activity may cost one request in a first sync; later the radar finds it.
-        val outcome = service.refreshRecap(isForced = false, maxProbes = if (isFirst) 1 else 0)
-        return outcome.status == AttendanceResult.OK || outcome.status == AttendanceResult.FRESH || outcome.status == AttendanceResult.NO_ATTENDANCE
-    }
+}
+
+/** The attendance recap, once a day. */
+internal suspend fun SyncTools.recap(applied: Applied, isFirst: Boolean): Boolean {
+    val last = readAttendance(store, applied.userId).recap?.fetchedAt
+    if (last != null && clock.nowSeconds() - last < ATTENDANCE_CACHE_SEC) return true
+    val service = AttendanceService(client, store, clock, turn, applied.userId, activeCourseIds(applied.courses))
+    // Looking for the activity may cost one request in a first sync; later the radar finds it.
+    val outcome = service.refreshRecap(isForced = false, maxProbes = if (isFirst) 1 else 0)
+    return outcome.status == AttendanceResult.OK || outcome.status == AttendanceResult.FRESH || outcome.status == AttendanceResult.NO_ATTENDANCE
 }
 
 internal fun transportOutcome(answer: GateOutcome): SyncOutcome = when (answer.kind) {
@@ -216,6 +220,6 @@ internal fun transportOutcome(answer: GateOutcome): SyncOutcome = when (answer.k
     OutcomeKind.INVALID_SESSKEY -> SyncOutcome(SyncResult.INVALID_SESSKEY)
     // Only when nothing reached the network. A slow SIKOLA is not the user's connection.
     OutcomeKind.NETWORK_ERROR -> SyncOutcome(SyncResult.OFFLINE)
-    OutcomeKind.TIMEOUT, OutcomeKind.HTTP_ERROR, OutcomeKind.SESSION_UNCONFIRMED -> SyncOutcome(SyncResult.SERVER_ERROR)
+    OutcomeKind.TIMEOUT, OutcomeKind.HTTP_ERROR, OutcomeKind.SESSION_UNCONFIRMED, OutcomeKind.TOKEN_UNCONFIRMED -> SyncOutcome(SyncResult.SERVER_ERROR)
     else -> brokenAt("transport")
 }

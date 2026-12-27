@@ -11,6 +11,7 @@ import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.platform.readJson
 import dev.ikrar.sulo.core.remote.RemoteConfig
 import dev.ikrar.sulo.core.remote.readRemoteConfig
+import dev.ikrar.sulo.core.request.GateSettings
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.request.readBudget
 import dev.ikrar.sulo.core.request.readSession
@@ -22,6 +23,7 @@ import dev.ikrar.sulo.core.sync.isSyncRunning
 import dev.ikrar.sulo.core.time.Clock
 import dev.ikrar.sulo.core.time.isStale
 import dev.ikrar.sulo.core.time.localDateKey
+import dev.ikrar.sulo.core.token.needsSignIn
 
 /** The one thing the app says about its state, the first that is true. The last data stays on screen under all of them. */
 public enum class StatusLine {
@@ -58,6 +60,7 @@ public data class StatusInput(
     /** What the device says of its own connection. */
     val isOnline: Boolean,
     val areNotificationsAllowed: Boolean,
+    val settings: GateSettings = GateSettings(),
 )
 
 public fun statusLine(input: StatusInput): StatusLine? {
@@ -70,8 +73,8 @@ public fun statusLine(input: StatusInput): StatusLine? {
         input.isSyncing -> StatusLine.SYNCING
         outcome == SyncResult.PARSER_BROKEN -> StatusLine.PARSER_BROKEN
         outcome == SyncResult.SIKOLA_ACTION_NEEDED -> StatusLine.SIKOLA_ACTION
-        isToday && isSpent(input.budget) -> StatusLine.DAY_LIMIT
-        isToday && input.budget.used >= Limits.SOFT_DAILY_POSTS -> StatusLine.SAVER
+        isToday && isSpent(input) -> StatusLine.DAY_LIMIT
+        isToday && input.settings.saverPosts.let { it != null && input.budget.used >= it } -> StatusLine.SAVER
         // Never synced is no old data: the setup is on screen then.
         hasSynced(input.lastSyncAt) && isStale(input.lastSyncAt, input.now) -> StatusLine.STALE
         !input.areNotificationsAllowed -> StatusLine.NOTIFICATIONS_OFF
@@ -79,19 +82,26 @@ public fun statusLine(input: StatusInput): StatusLine? {
     }
 }
 
-private fun isSpent(budget: BudgetState): Boolean =
-    budget.used >= Limits.DAILY_BUDGET || (budget.calls ?: 0) >= Limits.DAILY_CALL_BUDGET
+private fun isSpent(input: StatusInput): Boolean =
+    input.budget.used >= input.settings.dailyBudget || (input.budget.calls ?: 0) >= input.settings.dailyCallBudget
 
 private fun hasSynced(lastSyncAt: Long?): Boolean = lastSyncAt != null && lastSyncAt != 0L
 
 /** The line for what is stored now. Null while another account waits for an answer: that screen shows nothing of this one. */
-public suspend fun readStatusLine(store: KeyValueStore, clock: Clock, isOnline: Boolean, areNotificationsAllowed: Boolean): StatusLine? {
+public suspend fun readStatusLine(
+    store: KeyValueStore,
+    clock: Clock,
+    isOnline: Boolean,
+    areNotificationsAllowed: Boolean,
+    settings: GateSettings = GateSettings(),
+): StatusLine? {
     if (readPending(store) != null) return null
     val now = clock.nowSeconds()
     return statusLine(
         StatusInput(
             config = readRemoteConfig(store),
-            session = readSession(store).state,
+            // A web session that ended is no news while the token still reads.
+            session = readSession(store).state.takeIf { it != SessionState.EXPIRED || needsSignIn(store) } ?: SessionState.OK,
             lastOutcome = store.readJson<SyncStatus>(SYNC_STATUS_KEY)?.lastOutcome,
             budget = readBudget(store, clock),
             lastSyncAt = currentUser(store)?.let { readUser(store, it, UserKeys.sync).lastSyncAt },
@@ -100,6 +110,7 @@ public suspend fun readStatusLine(store: KeyValueStore, clock: Clock, isOnline: 
             isSyncing = isSyncRunning(store, now),
             isOnline = isOnline,
             areNotificationsAllowed = areNotificationsAllowed,
+            settings = settings,
         ),
     )
 }

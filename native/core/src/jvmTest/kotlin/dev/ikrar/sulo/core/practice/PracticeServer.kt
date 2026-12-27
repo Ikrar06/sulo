@@ -173,9 +173,10 @@ class PracticeSession(private var account: String, private val agent: String = "
         return HttpReply(HttpReplyKind.ANSWER, got.statusCode(), headers, campus(got.body()))
     }
 
-    /** The practice address in an answer, plain or inside JSON, read as the campus one. */
-    private fun campus(text: String): String = text.replace(base, Limits.SIKOLA_ORIGIN)
-        .replace(base.replace("/", "\\/"), Limits.SIKOLA_ORIGIN.replace("/", "\\/"))
+    /** The practice address in an answer read as the campus one: plain, as JSON, and as JSON inside JSON, which is how a batch with the token answers. */
+    private fun campus(text: String): String = listOf("/", "\\/", "\\\\\\/").fold(text) { all, slash ->
+        all.replace(base.replace("/", slash), Limits.SIKOLA_ORIGIN.replace("/", slash))
+    }
 
     private fun multipart(upload: FileUpload, boundary: String): ByteArray = ByteArrayOutputStream().apply {
         fun line(text: String) = write("$text\r\n".toByteArray())

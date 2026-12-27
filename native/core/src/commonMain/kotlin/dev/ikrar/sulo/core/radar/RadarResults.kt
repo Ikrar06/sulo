@@ -7,6 +7,8 @@ import dev.ikrar.sulo.core.model.RadarNews
 import dev.ikrar.sulo.core.model.RadarRun
 import dev.ikrar.sulo.core.model.Task
 import dev.ikrar.sulo.core.moodle.CourseItem
+import dev.ikrar.sulo.core.moodle.CourseState
+import dev.ikrar.sulo.core.moodle.Parsed
 import dev.ikrar.sulo.core.moodle.PopupNotification
 import dev.ikrar.sulo.core.moodle.parseCourseState
 import dev.ikrar.sulo.core.moodle.parseNotifications
@@ -55,6 +57,9 @@ internal class RadarAnswers(
     val origin: String,
     val previousTasks: List<Task>,
     val nextTasks: List<Task>?,
+    /** The function that gave the structures, and how its answer is read. */
+    val function: String = MoodleCalls.COURSE_STATE,
+    val readCourse: (CallResult) -> Parsed<CourseState> = ::parseCourseState,
 )
 
 /** Turns a batch's answers into news, snapshots and the radar's own notes. */
@@ -64,7 +69,7 @@ internal suspend fun applyRadar(store: KeyValueStore, answers: RadarAnswers, now
     val taskChanges = answers.nextTasks?.let { diffTasks(answers.previousTasks, it, isBaseline = !radar.calendarBaseline) }.orEmpty()
 
     val news = if (answers.plan.withNotifications) readNews(answers, radar.notificationsLastId) else NewsPass(RadarNews.SKIPPED)
-    val courses = CoursePass(readUser(store, userId, UserKeys.snapshots), radar.courseAccess.orEmpty(), radar.stateCheckedAt)
+    val courses = CoursePass(readUser(store, userId, UserKeys.snapshots), radar.courseAccess.orEmpty(), radar.stateCheckedAt, answers.readCourse)
     val first = if (answers.plan.withNotifications) 1 else 0
     answers.plan.courseIds.forEachIndexed { index, id -> courses.read(userId, id, answers.results.getOrNull(first + index), now) }
 
@@ -88,7 +93,7 @@ internal suspend fun applyRadar(store: KeyValueStore, answers: RadarAnswers, now
         lastRun = RadarRun(now, answers.plan.courseIds.size, courses.stored, courses.errors, news.status),
     )
     writeUser(store, userId, UserKeys.radar, next)
-    val broken = listOfNotNull(MoodleCalls.NOTIFICATIONS.takeIf { news.status == RadarNews.BROKEN }, MoodleCalls.COURSE_STATE.takeIf { courses.isBroken })
+    val broken = listOfNotNull(MoodleCalls.NOTIFICATIONS.takeIf { news.status == RadarNews.BROKEN }, answers.function.takeIf { courses.isBroken })
     return RadarOutcome(broken, answers.plan.courseIds.let { it.isNotEmpty() && courses.otherFailures == it.size })
 }
 
@@ -110,6 +115,7 @@ private class CoursePass(
     var snapshots: Map<String, CourseSnapshot>,
     var access: Map<String, CourseAccess>,
     var checkedAt: Map<String, Long>,
+    private val readCourse: (CallResult) -> Parsed<CourseState>,
 ) {
     val changes = mutableListOf<Change>()
     val errors = mutableMapOf<String, Int>()
@@ -123,7 +129,7 @@ private class CoursePass(
         if (result?.errorcode == NOT_RUN) return count(NOT_RUN)
         val key = courseId.toString()
         checkedAt = checkedAt + (key to now)
-        val state = parseCourseState(result ?: return count("missing"))
+        val state = readCourse(result ?: return count("missing"))
         val items = state.data?.items
         if (items != null) {
             val diff = diffCourse(snapshots[key], items, userId, courseId, now)

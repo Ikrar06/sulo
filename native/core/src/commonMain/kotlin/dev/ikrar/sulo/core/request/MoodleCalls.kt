@@ -3,7 +3,9 @@ package dev.ikrar.sulo.core.request
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
 
 /** One Moodle function with its arguments. */
 public class MoodleCall internal constructor(public val methodname: String, internal val args: JsonObject)
@@ -21,10 +23,15 @@ public object MoodleCalls {
     /** Names the account a token belongs to. Of the answer only the number is read. */
     internal const val SITE_INFO: String = "core_webservice_get_site_info"
 
+    // Only for the token (2.0.0).
+    internal const val UPDATES: String = "core_course_get_updates_since"
+    internal const val CONTENTS: String = "core_course_get_contents"
+    internal const val GRADE_ITEMS: String = "gradereport_user_get_grade_items"
+
     private val allowed = setOf(SESSION, CALENDAR, COURSE_STATE, NOTIFICATIONS, COURSES)
 
     /** SESSION and COURSE_STATE exist only for the web session. */
-    private val allowedByToken = setOf(SITE_INFO, CALENDAR, NOTIFICATIONS, COURSES)
+    private val allowedByToken = setOf(SITE_INFO, CALENDAR, NOTIFICATIONS, COURSES, UPDATES, CONTENTS, GRADE_ITEMS)
 
     public fun isAllowed(methodname: String): Boolean = methodname in allowed
 
@@ -45,6 +52,38 @@ public object MoodleCalls {
 
     public fun courseState(courseId: Long): MoodleCall =
         MoodleCall(COURSE_STATE, JsonObject(mapOf("courseid" to JsonPrimitive(courseId))))
+
+    /** Which activities of a course moved since then, by number only. */
+    public fun updatesSince(courseId: Long, since: Long): MoodleCall = MoodleCall(
+        UPDATES,
+        buildJsonObject {
+            put("courseid", courseId)
+            put("since", since)
+        },
+    )
+
+    /** A course's sections and activities, without the list of files in them. */
+    public fun courseContents(courseId: Long): MoodleCall = MoodleCall(
+        CONTENTS,
+        buildJsonObject {
+            put("courseid", courseId)
+            putJsonArray("options") {
+                addJsonObject {
+                    put("name", "excludecontents")
+                    put("value", true)
+                }
+            }
+        },
+    )
+
+    /** The student's own grades in one course. Asked with their own number: without it SIKOLA would want everyone's. */
+    public fun gradeItems(courseId: Long, userId: Long): MoodleCall = MoodleCall(
+        GRADE_ITEMS,
+        buildJsonObject {
+            put("courseid", courseId)
+            put("userid", userId)
+        },
+    )
 
     public fun popupNotifications(userId: Long, limit: Int = Limits.NOTIFICATIONS_LIMIT): MoodleCall = MoodleCall(
         NOTIFICATIONS,

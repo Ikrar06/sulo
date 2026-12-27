@@ -168,7 +168,7 @@ internal fun parseCourses(result: CallResult): Parsed<List<EnrolledCourse>> = pa
     courses
 }
 
-private fun <T : Any> parse(where: String, result: CallResult, read: FieldReader.() -> T): Parsed<T> {
+internal fun <T : Any> parse(where: String, result: CallResult, read: FieldReader.() -> T): Parsed<T> {
     result.errorcode?.let { return Parsed(null, where, errorcode = it) }
     val fields = result.data.asObject()
         ?: return Parsed(null, where, problems = listOf("(root): ${FieldReader.WRONG_TYPE}"))

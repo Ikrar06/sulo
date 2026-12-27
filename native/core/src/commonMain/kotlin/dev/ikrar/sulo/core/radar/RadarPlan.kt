@@ -50,14 +50,19 @@ private fun notificationsDue(radar: RadarMeta, now: Long): Boolean {
 internal fun coursesDueSoon(tasks: List<Task>, now: Long): Set<Long> =
     tasks.filter { it.missingSince == null && it.dueAt != null && it.dueAt in now..now + SOON_DAYS * DAY }.map { it.courseId }.toSet()
 
+/** SIKOLA said not long ago that this user may not open the course. */
+internal fun isLeftAlone(radar: RadarMeta, courseId: Long, now: Long): Boolean {
+    val access = radar.courseAccess?.get(courseId.toString()) ?: return false
+    val skipH = if (access.failures >= ACCESS_FLAG_AFTER) ACCESS_SKIP_WEEK_H else ACCESS_SKIP_H
+    return now - access.lastFailedAt < skipH * HOUR
+}
+
 /** The courses to look at: those with a deadline soon first, then the ones not looked at for longest. */
 internal fun pickCourses(active: Set<Long>, radar: RadarMeta, soon: Set<Long>, mode: RadarMode, now: Long): List<Long> {
     if (mode == RadarMode.SAVER) return emptyList()
     fun checkedAt(id: Long) = radar.stateCheckedAt[id.toString()]
     fun isDue(id: Long): Boolean {
-        val access = radar.courseAccess?.get(id.toString())
-        val skipH = if ((access?.failures ?: 0) >= ACCESS_FLAG_AFTER) ACCESS_SKIP_WEEK_H else ACCESS_SKIP_H
-        if (access != null && now - access.lastFailedAt < skipH * HOUR) return false
+        if (isLeftAlone(radar, id, now)) return false
         val at = checkedAt(id)
         return mode == RadarMode.FULL || at == null || now - at >= STATE_MIN_GAP_H * HOUR
     }

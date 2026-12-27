@@ -70,6 +70,11 @@ internal class FieldReader(private val fields: JsonObject, private val path: Str
 
     fun numberIfAny(name: String): Double? = if (has(name) && fields[name] !is JsonNull) number(name) else null
 
+    fun integerIfAny(name: String): Long? = if (has(name)) integerOrNull(name) else null
+
+    /** False when it is absent or null: Moodle leaves out what does not apply. */
+    fun flagIfAny(name: String): Boolean = has(name) && fields[name] !is JsonNull && boolean(name)
+
     /** When it is missing, that is the one problem to note, not everything that should have been in it. */
     fun child(name: String): FieldReader = fields[name].asObject()?.let { FieldReader(it, at(name), problems) }
         ?: FieldReader(NOTHING, at(name), mutableListOf()).also { problem(name) }
