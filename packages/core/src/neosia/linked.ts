@@ -13,7 +13,7 @@ export interface LinkedMeeting extends ClassMeeting {
   key: string;
   course: CourseRecord | null;
   how: 'code' | 'manual' | null;
-  /** The course's display name in Sulo, else NEOSIA's short (or official) name in display case. */
+  /** The course's display name in Sulo, else NEOSIA's short name in display case, or the official one where the short one is only its start. */
   displayName: string;
   /** What the NEOSIA class name adds to the course name ("B", "Kls. Informatika"), or null. */
   classLabel: string | null;
@@ -23,13 +23,18 @@ export interface LinkedMeeting extends ClassMeeting {
   color: number | null;
 }
 
+const plain = (name: string) => name.toLowerCase().replace(/[\s.]+/g, ' ').trim();
+
+/** The short name is only the start of the official one ("Kerja Lapang"); "PBO" is a name of its own. */
+export const isCutOff = (short: string, name: string): boolean => plain(short) !== plain(name) && plain(name).startsWith(plain(short));
+
 export function linkedMeetings(meetings: readonly ClassMeeting[], courses: readonly CourseRecord[], map: CourseMap): LinkedMeeting[] {
   const active = activeCourseIds(courses);
   const colors = assignCourseColors(courses.filter((c) => active.has(c.id)));
   return meetings.map((m) => {
     const link = linkCourse(m, courses, map);
     const key = neosiaKey(m);
-    const displayName = link ? courseAlias(link.course) : toDisplayCase(m.shortName ?? m.name);
+    const displayName = link ? courseAlias(link.course) : toDisplayCase(m.shortName === null || isCutOff(m.shortName, m.name) ? m.name : m.shortName);
     return {
       ...m,
       key,

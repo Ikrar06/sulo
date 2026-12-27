@@ -1,4 +1,4 @@
-// Synthetic demo data for pnpm guide:shots and pnpm store:shots
+// Synthetic demo data for pnpm store:shots
 // (fixtures/guide/demo-seed.json, built from entrypoints/preview/fixtures.ts:
 // no real account, name, student number or email). Every timestamp is moved
 // so "now" is the moment the script runs, keeping overdue/today/this week true.

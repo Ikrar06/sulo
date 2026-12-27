@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getTaskState, setDone, setNote, type TaskStateMap } from '@sulo/core/tasks/local-state';
 import type { Task } from '@sulo/core/types';
-import { changeAfterHandIn, filesTogether, forgetRecord, keepRecord, recordOf } from '@sulo/core/view/hand-in-record';
+import { changeAfterHandIn, filesTogether, forgetRecord, keepRecord, keepSeen, recordOf } from '@sulo/core/view/hand-in-record';
 import { taskWords } from '@sulo/core/i18n/ext2-tasks';
 import { groupOf } from '@sulo/core/view/task-list';
 import { statusWord } from '@sulo/core/view/task-words';
@@ -19,6 +19,18 @@ describe('what became of a hand-in', () => {
     expect(statusWord(item(sent, AT, 'submitted'), w)).toBe('Terkumpul');
     expect(groupOf(item(sent, AT, 'submitted') as never, new Set(), AT, 'UTC')).toBe('handedIn');
     expect(statusWord(item({}, AT, 'submitted'), w)).toBe('Mungkin terkumpul');
+  });
+
+  it('is sure of what SIKOLA itself says, and keeps what was known already', () => {
+    const gone = { eventId: ID, missingSince: AT };
+    const seen = keepSeen({}, gone);
+    expect(statusWord(item(seen, AT, 'submitted'), w)).toBe('Terkumpul');
+    expect(recordOf(item(seen, AT, 'submitted'))).toEqual({ at: null, draft: false, elsewhere: false, files: [] });
+    const sent = keepRecord({}, ID, { at: AT, draft: false, elsewhere: false, files: [pdf] });
+    expect(keepSeen(sent, gone)).toBe(sent);
+    expect(keepSeen(sent, { ...gone, missingSince: null })).toBe(sent);
+    // A draft that was handed in there.
+    expect(recordOf(item(keepSeen(keepRecord({}, ID, { at: AT, draft: true, elsewhere: false, files: [pdf] }), gone), AT, 'submitted'))?.draft).toBe(false);
   });
 
   it('gives way to SIKOLA: a task that is back is waiting again', () => {

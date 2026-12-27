@@ -83,8 +83,8 @@ export const NEOSIA_CONSENT: ConsentText = {
   ],
   offTitle: { id: 'Mematikan dan menghapus', en: 'Turning it off' },
   off: {
-    id: 'Kapan saja, lewat Pengaturan lalu "Putuskan dan hapus data". Semua data NEOSIA terhapus dan izinnya dicabut.',
-    en: 'Any time, in Settings with "Disconnect and delete data". All NEOSIA data is deleted and the permission is removed.',
+    id: 'Kapan saja di halaman Kamu: pilih NEOSIA, lalu "Putuskan NEOSIA". Semua data NEOSIA terhapus dan izinnya dicabut.',
+    en: 'Any time on the You page: choose NEOSIA, then "Disconnect NEOSIA". All NEOSIA data is deleted and the permission is removed.',
   },
   unofficial: {
     id: 'Sulo bukan aplikasi resmi dan tidak berafiliasi dengan Universitas Hasanuddin.',
@@ -123,8 +123,8 @@ export const SIPAKAMASE_CONSENT: ConsentText = {
   ],
   offTitle: { id: 'Memutuskan', en: 'Disconnecting' },
   off: {
-    id: 'Kapan saja, lewat Pengaturan lalu "Putuskan". Semua data Sipakamase langsung terhapus dan izinnya dicabut.',
-    en: 'Any time, in Settings with "Disconnect". All Sipakamase data is deleted at once and the permission is removed.',
+    id: 'Kapan saja di halaman Kamu, dengan "Putuskan". Semua data Sipakamase langsung terhapus dan izinnya dicabut.',
+    en: 'Any time on the You page, with "Disconnect". All Sipakamase data is deleted at once and the permission is removed.',
   },
   unofficial: NEOSIA_CONSENT.unofficial,
 };
@@ -280,8 +280,8 @@ export const PRIVACY_SECTIONS: Section[] = [
       {
         kind: 'p',
         text: {
-          id: 'Mati secara bawaan. Kalau kamu menyalakan "Hubungkan NEOSIA" di Pengaturan, Sulo lebih dulu menampilkan layar persetujuan dengan isi di bawah ini, lalu Chrome menanyakan izinnya.',
-          en: 'Off by default. If you turn on "Connect NEOSIA" in Settings, Sulo first shows a consent screen with the text below, then Chrome asks for its permission.',
+          id: 'Mati secara bawaan. Kalau kamu menekan "Hubungkan" untuk NEOSIA di halaman Kamu, Sulo lebih dulu menampilkan layar persetujuan dengan isi di bawah ini, lalu Chrome menanyakan izinnya.',
+          en: 'Off by default. If you press "Connect" for NEOSIA on the You page, Sulo first shows a consent screen with the text below, then Chrome asks for its permission.',
         },
       },
       { kind: 'p', text: NEOSIA_CONSENT.how },
@@ -311,8 +311,8 @@ export const PRIVACY_SECTIONS: Section[] = [
             en: 'Grades and GPA never appear in notifications, exports, copied lists, calendar files or bug report info. A new-grade notification names the course only.',
           },
           {
-            id: 'Mode privasi (Pengaturan, atau ikon mata di dashboard) menyamarkan nama, nilai, IPK, IPS, SKS, dan persentase presensi di layar.',
-            en: 'Privacy mode (in Settings, or the eye icon in the dashboard) masks names, grades, GPA, semester GPA, credits and attendance percentages on screen.',
+            id: 'Mode privasi (di halaman Kamu, bagian Privasi dan data) menyamarkan nama, nilai, IPK, IPS, SKS, dan persentase presensi di layar.',
+            en: 'Privacy mode (on the You page, under Privacy and data) masks names, grades, GPA, semester GPA, credits and attendance percentages on screen.',
           },
           {
             id: 'Tidak ada otomatisasi: Sulo tidak mengisi KRS, survei, atau presensi, dan tidak memantau kuota kelas.',
@@ -328,8 +328,8 @@ export const PRIVACY_SECTIONS: Section[] = [
       {
         kind: 'p',
         text: {
-          id: 'Mati secara bawaan. Kalau kamu menekan "Hubungkan" di Pengaturan, Sulo lebih dulu menampilkan layar persetujuan dengan isi di bawah ini; di ekstensi, Chrome lalu menanyakan izinnya.',
-          en: 'Off by default. If you press "Connect" in Settings, Sulo first shows a consent screen with the text below; in the extension, Chrome then asks for its permission.',
+          id: 'Mati secara bawaan. Kalau kamu menekan "Hubungkan" di halaman Kamu, Sulo lebih dulu menampilkan layar persetujuan dengan isi di bawah ini; di ekstensi, Chrome lalu menanyakan izinnya.',
+          en: 'Off by default. If you press "Connect" on the You page, Sulo first shows a consent screen with the text below; in the extension, Chrome then asks for its permission.',
         },
       },
       { kind: 'p', text: SIPAKAMASE_CONSENT.how },
@@ -377,8 +377,8 @@ export const PRIVACY_SECTIONS: Section[] = [
         kind: 'ul',
         items: [
           { id: 'Mencopot ekstensi dari browser menghapus semua datanya. Ini sudah berlaku sekarang.', en: 'Removing the extension from your browser deletes all of its data. This works today.' },
-          { id: '"Hapus semua data" di Pengaturan (bagian "Hapus data") menghapus semua yang Sulo simpan di browser ini (tugas, mata kuliah, pengingat, kabar terbaru, dan pengaturan) tanpa mencopot ekstensi. Data di SIKOLA tidak tersentuh.', en: '"Delete all data" in Settings (under "Delete data") deletes everything Sulo keeps in this browser (tasks, courses, reminders, latest updates and settings) without removing the extension. Nothing on SIKOLA is touched.' },
-          { id: '"Putuskan dan hapus data" di kartu NEOSIA (Pengaturan) menghapus semua data NEOSIA dan mencabut izinnya. "Hapus semua data" juga mematikan modul NEOSIA.', en: '"Disconnect and delete data" on the NEOSIA card (Settings) deletes all NEOSIA data and removes its permissions. "Delete all data" also turns the NEOSIA module off.' },
+          { id: '"Hapus semua data" di halaman Kamu (bagian Privasi dan data) menghapus semua yang Sulo simpan di browser ini (tugas, mata kuliah, pengingat, kabar terbaru, dan pengaturan) tanpa mencopot ekstensi. Data di SIKOLA tidak tersentuh.', en: '"Delete all data" on the You page (under Privacy and data) deletes everything Sulo keeps in this browser (tasks, courses, reminders, latest updates and settings) without removing the extension. Nothing on SIKOLA is touched.' },
+          { id: '"Putuskan NEOSIA" di halaman Kamu menghapus semua data NEOSIA dan mencabut izinnya. "Hapus semua data" juga mematikan modul NEOSIA.', en: '"Disconnect NEOSIA" on the You page deletes all NEOSIA data and removes its permissions. "Delete all data" also turns the NEOSIA module off.' },
         ],
       },
     ],

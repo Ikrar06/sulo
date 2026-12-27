@@ -30,3 +30,12 @@ export function splitForMiddle(text: string, tail = TAIL): { head: string; tail:
   while (cut < chars.length && /\s/.test(chars[cut]!)) cut++;
   return { head: chars.slice(0, cut).join(''), tail: chars.slice(cut).join('') };
 }
+
+/**
+ * For a box of a dozen letters: what the name is about stays readable, and of the end only a short mark that
+ * tells two of them apart ("Laporan prak… 3", "Kuis… B").
+ */
+export function splitForBox(text: string): { head: string; tail: string } {
+  const mark = /^(.{10,}\S)\s+(\S{1,3})$/u.exec(text.trim());
+  return mark ? { head: mark[1]!, tail: ` ${mark[2]!}` } : { head: text, tail: '' };
+}

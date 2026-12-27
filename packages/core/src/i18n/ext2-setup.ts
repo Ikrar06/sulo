@@ -1,6 +1,6 @@
 // Words of the first use, 2.0.0 (view/setup-page.ts): from the introduction to "Semua siap", and what the
 // same page is opened for later. The phone says the same (native/shared EntryTexts.kt), but for what is
-// different in a browser. Replaces ext-onboarding.ts, whose "Hanya membaca" is no longer true.
+// different in a browser.
 
 import type { SyncStage } from '../sync/run-sync';
 import type { Locale } from './index';

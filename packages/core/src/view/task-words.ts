@@ -79,7 +79,7 @@ export function taskFigures(item: TaskItem, now: UnixSeconds, timeZone: string, 
   const status: Figure = ['status', statusWord(item, w)];
   const record = recordOf(item);
   const day = (at: UnixSeconds) => date(at, timeZone, m, { day: 'numeric', month: 'long' });
-  if (item.status === 'submitted' && record) {
+  if (item.status === 'submitted' && record && record.at !== null) {
     const rows: Figure[] = [['handedIn', day(record.at)]];
     if (due !== null) rows.push(['due', day(due)]);
     if (item.graded) rows.push(status);

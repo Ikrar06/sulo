@@ -1,5 +1,5 @@
 {
- "note": "Synthetic demo data for pnpm guide:shots, built from entrypoints/preview/fixtures.ts (no real account). Times are shifted to the moment the script runs.",
+ "note": "Synthetic demo data for pnpm store:shots, built from entrypoints/preview/fixtures.ts (no real account). Times are shifted to the moment the script runs.",
  "generatedAt": 1794779795,
  "storage": {
   "global:currentUser": 1,

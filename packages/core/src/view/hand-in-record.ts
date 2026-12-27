@@ -1,5 +1,5 @@
-// What Sulo saw become of a task handed in from the extension (2.0.0): SIKOLA said "submitted", or it keeps the
-// files as a draft. It stands beside the student's own notes in `taskState`, so it goes wherever they go: with the
+// What Sulo saw become of a task (2.0.0): SIKOLA said "submitted", after a hand-in from the extension or on the
+// task's own page, or it keeps the files as a draft. It stands beside the student's own notes in `taskState`, so it goes wherever they go: with the
 // task, with the account, and never to SIKOLA. Pure.
 
 import type { TaskItem } from '../dashboard/tasks';
@@ -12,7 +12,8 @@ export interface KeptFile {
 }
 
 export interface HandInRecord {
-  at: UnixSeconds;
+  /** null: handed in on SIKOLA itself, so Sulo knows neither when nor which files. */
+  at: UnixSeconds | null;
   /** On SIKOLA, but not handed in yet. */
   draft: boolean;
   /** Only SIKOLA itself can hand the draft in (a group that has to do it together). */
@@ -41,6 +42,12 @@ export function keepRecord(map: TaskStateMap, eventId: number, { files: added, .
   const before = (getTaskState(map, eventId) as WithRecord).handIn;
   const files = before?.draft ? filesTogether(before.files, added) : [...added];
   return write(map, eventId, { ...now, files: files.slice(0, FILES_MAX).map(({ name, size }) => ({ name, size })) });
+}
+
+/** SIKOLA's own page says "submitted" of a task that is gone from its list; what Sulo already knows of it stays. */
+export function keepSeen(map: TaskStateMap, task: Pick<Task, 'eventId' | 'missingSince'>): TaskStateMap {
+  const known = (getTaskState(map, task.eventId) as WithRecord).handIn;
+  return task.missingSince === null || (known && !known.draft) ? map : write(map, task.eventId, { at: null, draft: false, elsewhere: false, files: [] });
 }
 
 /** The draft is not on SIKOLA any more. */

@@ -3,7 +3,7 @@ import { firstPageOf, MENU, menuEntryOf, visibleMenu } from '@sulo/core/dashboar
 import { NEOSIA_PAGES, PAGES } from '@sulo/core/dashboard/routes';
 import { isDarkSky, SKY_MOODS, skyMood } from '@sulo/core/dashboard/sky-mood';
 import { ext2Words } from '@sulo/core/i18n';
-import { splitForMiddle } from '@sulo/core/view/middle';
+import { splitForBox, splitForMiddle } from '@sulo/core/view/middle';
 import { youOf } from '@sulo/core/view/you';
 
 const TZ = 'Asia/Makassar';
@@ -87,5 +87,14 @@ describe('the line under a title', () => {
     expect(ext2Words('id').note.tasks(12, '5 menit lalu')).toBe('12 belum selesai, diperbarui 5 menit lalu');
     expect(ext2Words('id').note.news(0, '5 menit lalu')).toBe('Diperbarui 5 menit lalu');
     expect(ext2Words('en').note.news(3, null)).toBe('3 new, not updated yet');
+  });
+});
+
+describe('a name in a narrow box', () => {
+  it('keeps its beginning, and a short mark at the end that tells two apart', () => {
+    expect(splitForBox('Laporan praktikum kelompok 3')).toEqual({ head: 'Laporan praktikum kelompok', tail: ' 3' });
+    expect(splitForBox('Tugas besar B')).toEqual({ head: 'Tugas besar', tail: ' B' });
+    expect(splitForBox('Refleksi etika profesi')).toEqual({ head: 'Refleksi etika profesi', tail: '' });
+    expect(splitForBox('Kuis 4')).toEqual({ head: 'Kuis 4', tail: '' });
   });
 });

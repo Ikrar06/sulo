@@ -24,7 +24,7 @@ The name "Sulo" when used as the name of a browser extension, Android app or stu
 
 ## Fonts
 
-The bundled fonts, Inter and Plus Jakarta Sans, are licensed under the SIL Open Font License 1.1. The licenses are in `apps/extension/assets/fonts/inter/OFL.txt` and `apps/extension/assets/fonts/plus-jakarta-sans/OFL.txt`.
+The bundled fonts, Instrument Sans, Inter and Plus Jakarta Sans, are licensed under the SIL Open Font License 1.1. The licenses are beside them, in `apps/extension/assets/fonts/*/OFL.txt`.
 
 ## University identity
 

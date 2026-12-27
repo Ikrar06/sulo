@@ -54,6 +54,8 @@ export interface Prefs {
   calendar: CalendarNotifySettings;
   /** Which groups the calendar page shows (its chips are legend and filter). */
   calendarFilter: GroupFilter;
+  /** The classes on the 2.0.0 calendar; a key of its own, since `calendarFilter.kuliah` was off unless asked for. */
+  calendarClasses: boolean;
   /** Masks names, grades, GPA and credits on screen (M7); local to this browser. */
   privacyMode: boolean;
   /** Credits to graduate, the scale of the overview's credits bar (NEOSIA, 100 to 200). */
@@ -90,6 +92,7 @@ export const DEFAULT_PREFS: Prefs = {
   angkatan: null,
   calendar: DEFAULT_CALENDAR_NOTIFY,
   calendarFilter: DEFAULT_GROUP_FILTER,
+  calendarClasses: true,
   privacyMode: false,
   sksTarget: 144,
   mkpkLoad: null,
@@ -113,6 +116,7 @@ const prefsSchema = z.object({
   angkatan: z.number().int().min(1990).max(2100).nullable().catch(null),
   calendar: calendarNotifySchema,
   calendarFilter: groupFilterSchema,
+  calendarClasses: z.boolean().catch(true),
   privacyMode: z.boolean().catch(false),
   sksTarget: z.number().int().min(100).max(200).catch(144),
   mkpkLoad: z.union([z.literal(20), z.literal(10), z.literal('none')]).nullable().catch(null),

@@ -110,9 +110,9 @@ export function KalenderPage({ d, data, actions, route }: PageProps) {
     [calendar, items, meetings, sessions, now, d.tugas.own],
   );
   const days = useMemo(() => calendarDays(facts), [facts]);
-  const [classesOn, setClassesOn] = useState(true);
+  const classesOn = prefs.calendarClasses;
   const kinds = useMemo(() => kindsShown(prefs.calendarFilter, neosiaOn && classesOn), [prefs.calendarFilter, neosiaOn, classesOn]);
-  const toggle = (kind: CalendarKind) => (kind === 'kuliah' ? setClassesOn(!classesOn) : void actions.setPrefs({ calendarFilter: withKind(prefs.calendarFilter, kind, !kinds.has(kind)) }));
+  const toggle = (kind: CalendarKind) => (kind === 'kuliah' ? void actions.setPrefs({ calendarClasses: !classesOn }) : void actions.setPrefs({ calendarFilter: withKind(prefs.calendarFilter, kind, !kinds.has(kind)) }));
 
   const loading = user !== null && data.view.syncing && data.view.lastSyncAt === null;
   const arrived = useArrived(loading);

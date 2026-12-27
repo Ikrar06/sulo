@@ -1,5 +1,6 @@
 // The week: seven columns, the deadlines on top, the classes at their hours, and the minute it is now.
 
+import { MiddleText } from '@/components/kit/MiddleText';
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { formatDateKey } from '@sulo/core/calendar/countdown';
 import { routeHash } from '@sulo/core/dashboard/routes';
@@ -63,7 +64,7 @@ export function Week({ view, minute }: { view: WeekView; /** Of today. */ minute
                   (r) =>
                     r.kind === 'task' && (
                       <a key={r.id} href={routeHash('tugas', r.task.eventId)} className="cal-pill" data-kind="tugas" title={`${r.task.name}, ${minuteClock(r.minute)}`}>
-                        {r.task.name}
+                        <MiddleText box>{r.task.name}</MiddleText>
                       </a>
                     ),
                 )}

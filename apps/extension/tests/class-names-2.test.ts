@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Snapshots } from '@sulo/core/neosia/store';
-import { isCutOff, weeklyClasses } from '@sulo/core/view/class-names';
+import { isCutOff } from '@sulo/core/neosia/linked';
+import { weeklyClasses } from '@sulo/core/view/class-names';
 
 const snapshots = (nama_resmi: string, nama_singkat: string | null): Snapshots =>
   ({

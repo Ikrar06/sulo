@@ -1,4 +1,4 @@
-// Synthetic NEOSIA snapshots for pnpm guide:shots and the M7 screenshots:
+// Synthetic NEOSIA snapshots for pnpm store:shots and the M7 screenshots:
 // projected data only (the shape lib/neosia/allowlist.ts keeps), with made-up
 // names and the demo courses' codes from fixtures/guide/demo-seed.json, so
 // linking by code shows. Dates follow "now": the KRS window opens in 5 days.

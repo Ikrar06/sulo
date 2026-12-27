@@ -12,6 +12,7 @@ import {
   type RegisteredScript,
   type ScriptingApi,
 } from '@sulo/core/neosia/module';
+import { readPrefs } from '@sulo/core/prefs';
 import { memoryStore } from './helpers';
 
 const NOW = 1_794_000_000;
@@ -107,6 +108,14 @@ describe('turning the module off', () => {
     expect(b.calls).toContain('removePermissions');
     expect(Object.keys(store.dump()).sort()).toEqual([NEOSIA_MODULE_KEY, 'global:prefs', 'u:1:tasks']);
     expect(await readModuleState(store)).toEqual({ enabled: false, changedAt: NOW });
+  });
+
+  it('takes along what came of it elsewhere, and nothing else', async () => {
+    const entry = (kind: string) => ({ id: kind, at: 1, change: { kind }, notify: true, seen: false, opens: 0 });
+    const store = memoryStore({ 'u:1:changes': [entry('neosia_grade'), entry('forum')], 'u:1:tasks': [entry('neosia_grade')], 'global:prefs': { sksTarget: 150, mkpkLoad: 20, nickname: 'Ikrar' } });
+    await disableModule(fakeBrowser().deps(store));
+    expect(store.dump()).toMatchObject({ 'u:1:changes': [entry('forum')], 'u:1:tasks': [entry('neosia_grade')] });
+    expect(await readPrefs(store)).toMatchObject({ sksTarget: 144, mkpkLoad: null, nickname: 'Ikrar' });
   });
 
   it('"Hapus semua data" turns the module off before clearing storage', async () => {

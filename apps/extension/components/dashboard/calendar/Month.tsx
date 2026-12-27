@@ -1,6 +1,7 @@
 // The month: a line per week, deadlines and holidays by name, classes as a number, exams as a bar over
 // their days. A day is a button; the panel beside the month says the rest. Arrow keys walk through the days.
 
+import { MiddleText } from '@/components/kit/MiddleText';
 import { useRef, type KeyboardEvent } from 'react';
 import { addDays } from '@sulo/core/calendar/dates';
 import { formatDateKey } from '@sulo/core/calendar/countdown';
@@ -35,7 +36,7 @@ export function Month({ weeks, chosen, onChoose }: { weeks: readonly MonthWeek[]
         {bar && <span className="cal-day-under" />}
         {shown.map((n) => (
           <span key={n.key} className="cal-pill" data-kind={n.kind}>
-            {n.text}
+            <MiddleText box>{n.text}</MiddleText>
           </span>
         ))}
         {names.length > room && <span className="cal-day-count">{w.moreTasks(names.length - room)}</span>}

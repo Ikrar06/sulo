@@ -56,7 +56,7 @@ async function setup(view: string, o: Parameters<typeof fakeAssignment>[0] = {},
     },
   };
   const deps = { client, store, clock: { now: () => now, localDate: () => '2026-12-27', localHour: () => 12 } };
-  return { asked, read: () => taskDetailsForCurrent(deps, HAND_CMID), kept: async () => (await readUser(store, 7, 'taskDetails'))[String(HAND_CMID)], later: (s: number) => void (now += s) };
+  return { asked, read: () => taskDetailsForCurrent(deps, HAND_CMID), kept: async () => (await readUser(store, 7, 'taskDetails'))[String(HAND_CMID)], state: () => readUser(store, 7, 'taskState'), later: (s: number) => void (now += s) };
 }
 
 describe('a task that is opened', () => {
@@ -88,6 +88,14 @@ describe('a task that is opened', () => {
     const map = detailsOutdated({ [String(HAND_CMID)]: (await t.kept())! }, HAND_CMID);
     expect(map[String(HAND_CMID)]).toMatchObject({ until: 0, rules: { maxFiles: 3 } });
     expect(detailsOutdated(map, 999)).toBe(map);
+  });
+  it('learns from the page that it was handed in there', async () => {
+    const table = (code: string) => `<table class="submissionstatustable"><tr><td class="submissionstatus${code}">apa pun</td></tr></table>`;
+    for (const [view, missing, known] of [[table('submitted'), true, true], [table('draft'), true, false], ['', true, false], [table('submitted'), false, false]] as const) {
+      const t = await setup(view, {}, { missing });
+      await t.read();
+      expect(Boolean((await t.state())['1'])).toBe(known);
+    }
   });
   it('forgets the limits once SIKOLA offers no form any more', async () => {
     const o = { view: button };

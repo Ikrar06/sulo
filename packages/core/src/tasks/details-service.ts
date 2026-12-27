@@ -12,8 +12,8 @@ import { readSession } from '../moodle/session';
 import { currentUser, readUser, writeUserIfCurrent } from '../storage';
 import type { Clock, KeyValueStore, UnixSeconds, UserId } from '../types';
 import { rulesOf, type HandInRules } from '../view/hand-in';
-import { waitsAfterHandIn } from '../view/hand-in-record';
-import { readEditPage } from '../write/hand-in-pages';
+import { keepSeen, waitsAfterHandIn } from '../view/hand-in-record';
+import { readEditPage, readStatusPage } from '../write/hand-in-pages';
 import { parseTaskPage, type TaskPage } from './details';
 import { assignViewPath } from './grade';
 import { ownPage } from './grade-service';
@@ -75,6 +75,12 @@ export async function taskDetailsForCurrent(deps: TaskDetailsDeps, cmid: number)
     const page = await ownPage(deps, user, assignViewPath(cmid), now);
     if (!('html' in page)) return failed(page.status === 'failed' ? page.reason : page.status);
     const { opens, ...written } = parseTaskPage(page.html);
+    // The same page says for sure what the list only suggests by leaving the task out.
+    if (readStatusPage(page.html)?.code === 'submitted') {
+      const state = await readUser(deps.store, user, 'taskState');
+      const next = keepSeen(state, task);
+      if (next !== state) await writeUserIfCurrent(deps.store, user, 'taskState', next);
+    }
     // Handed in already, it can still be changed on SIKOLA until it is due.
     const changeable = task.missingSince === null || waitsAfterHandIn(task, now);
     const limits = opens === 'form' && changeable ? await limitsOf(deps, user, cmid) : { rules: null, elsewhere: opens === 'timed' };

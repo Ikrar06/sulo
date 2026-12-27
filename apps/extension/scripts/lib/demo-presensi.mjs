@@ -1,4 +1,4 @@
-// Synthetic attendance for pnpm guide:shots (the demo account's courses,
+// Synthetic attendance for pnpm store:shots (the demo account's courses,
 // made-up numbers and sessions; no real data).
 
 export function demoPresensi(now = Math.floor(Date.now() / 1000)) {

@@ -63,7 +63,7 @@ The "Buy me a coffee" button (Trakteer), social media links and "Send feedback" 
 
 ## NEOSIA module (optional)
 
-Off by default. If you turn on "Connect NEOSIA" in Settings, Sulo first shows a consent screen with the text below, then Chrome asks for its permission.
+Off by default. If you press "Connect" for NEOSIA on the You page, Sulo first shows a consent screen with the text below, then Chrome asks for its permission.
 
 Sulo only reads NEOSIA pages open in your browser, because you opened them or pressed a button for it in Sulo. Sulo never contacts NEOSIA.
 
@@ -88,18 +88,18 @@ What is dropped before it leaves the NEOSIA page
 
 Turning it off
 
-Any time, in Settings with "Disconnect and delete data". All NEOSIA data is deleted and the permission is removed.
+Any time on the You page: choose NEOSIA, then "Disconnect NEOSIA". All NEOSIA data is deleted and the permission is removed.
 
 - Its permissions are optional: "scripting" and access to the neosia.unhas.ac.id pages. Both are asked for only when you turn the module on, and removed when it is turned off. Sulo does not ask for access to the NEOSIA API address. If you remove one in Chrome's settings, the module turns itself off and its data is deleted.
 - Sulo never sends a request to NEOSIA. Two small scripts on NEOSIA pages read the responses the NEOSIA app already asked for, pick out the fields that may be kept right there on the page, and drop the rest. The full responses are never stored, logged or sent.
 - The survey link, your personal data page in NEOSIA and the withdrawal page are never read. The NEOSIA sign-in token is never read.
 - Grades and GPA never appear in notifications, exports, copied lists, calendar files or bug report info. A new-grade notification names the course only.
-- Privacy mode (in Settings, or the eye icon in the dashboard) masks names, grades, GPA, semester GPA, credits and attendance percentages on screen.
+- Privacy mode (on the You page, under Privacy and data) masks names, grades, GPA, semester GPA, credits and attendance percentages on screen.
 - No automation: Sulo never fills in KRS, surveys or attendance, and never watches class capacity.
 
 ## Sipakamase module (optional)
 
-Off by default. If you press "Connect" in Settings, Sulo first shows a consent screen with the text below; in the extension, Chrome then asks for its permission.
+Off by default. If you press "Connect" on the You page, Sulo first shows a consent screen with the text below; in the extension, Chrome then asks for its permission.
 
 Sulo reads your MKPK activities, the credits already converted and the courses you passed, so you see your progress in one place. You sign in on Sipakamase’s own page. Sulo never sees your password.
 
@@ -118,7 +118,7 @@ What is never read
 
 Disconnecting
 
-Any time, in Settings with "Disconnect". All Sipakamase data is deleted at once and the permission is removed.
+Any time on the You page, with "Disconnect". All Sipakamase data is deleted at once and the permission is removed.
 
 - What is kept, on this device only: per activity its semester, basis, kind, name, status, whether it has a companion and a score, its converted credits; passed MKPK courses with their credits and whether they reached NEOSIA; the codes and kinds of the courses in your KRS.
 - Sulo asks for five fixed addresses only, with GET, without parameters, and never follows a link from its pages. Addresses that change data (deleting an activity, converting, claiming, signing out) are refused before they are sent.
@@ -130,8 +130,8 @@ Any time, in Settings with "Disconnect". All Sipakamase data is deleted at once 
 ## Deleting your data
 
 - Removing the extension from your browser deletes all of its data. This works today.
-- "Delete all data" in Settings (under "Delete data") deletes everything Sulo keeps in this browser (tasks, courses, reminders, latest updates and settings) without removing the extension. Nothing on SIKOLA is touched.
-- "Disconnect and delete data" on the NEOSIA card (Settings) deletes all NEOSIA data and removes its permissions. "Delete all data" also turns the NEOSIA module off.
+- "Delete all data" on the You page (under Privacy and data) deletes everything Sulo keeps in this browser (tasks, courses, reminders, latest updates and settings) without removing the extension. Nothing on SIKOLA is touched.
+- "Disconnect NEOSIA" on the You page deletes all NEOSIA data and removes its permissions. "Delete all data" also turns the NEOSIA module off.
 
 ## Changes to this policy
 
