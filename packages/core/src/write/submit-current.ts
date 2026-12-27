@@ -48,6 +48,12 @@ async function factsOf(deps: SubmitDeps, user: UserId, cmid: number): Promise<Su
   return { graded: gradedCmIds(changes, grades).has(cmid), late: due !== null && due < deps.clock.now() };
 }
 
+/** A file is replaced or removed only before the deadline and before a grade (owner decision, 27 Dec 2026). */
+async function mayDrop(deps: SubmitDeps, user: UserId, cmid: number): Promise<boolean> {
+  const { graded, late } = await factsOf(deps, user, cmid);
+  return !graded && !late;
+}
+
 export async function prepareForCurrent(deps: SubmitDeps, cmid: number): Promise<PrepareResult> {
   const user = await ownAssignment(deps.store, cmid);
   if (user === null) return { kind: 'failed', why: 'not_a_task' };
@@ -121,6 +127,7 @@ export async function sendStepForCurrent(deps: SubmitDeps, cmid: number, step: S
   const user = await ownAssignment(deps.store, cmid);
   if (user === null || (step.kind !== 'upload' && step.cmid !== cmid)) return { kind: 'refused', reason: 'NOT_ALLOWLISTED' };
   const options = { source: 'manual' as const, expectUser: user };
+  if (step.kind === 'drop' && !(await mayDrop(deps, user, cmid))) return { kind: 'refused', reason: 'NOT_ALLOWLISTED' };
   if (step.kind !== 'upload') return deps.writer.submitStep(step, options);
   const bytes = decodeFile(step.file.base64);
   if (bytes === null) return { kind: 'refused', reason: 'NOT_ALLOWLISTED' };
@@ -148,7 +155,9 @@ async function marked(deps: SubmitDeps, cmid: number, run: (user: UserId, mark: 
 }
 
 export const handInForCurrent = (deps: SubmitDeps, cmid: number, order: HandInOrder, prepared: PreparedForm | null, onStep: (step: HandInStep) => void): Promise<HandInAnswer> =>
-  marked(deps, cmid, (user, mark) => handInFiles(deps.writer, user, cmid, order, prepared, { onStep, beforeSave: mark }));
+  marked(deps, cmid, async (user, mark) =>
+    order.drop?.length && !(await mayDrop(deps, user, cmid)) ? { kind: 'problem', problem: 'closed' } : handInFiles(deps.writer, user, cmid, order, prepared, { onStep, beforeSave: mark }),
+  );
 
 export const finishDraftForCurrent = (deps: SubmitDeps, cmid: number, agreed: string): Promise<HandInAnswer> =>
   marked(deps, cmid, async (user, mark) => {
@@ -157,10 +166,10 @@ export const finishDraftForCurrent = (deps: SubmitDeps, cmid: number, agreed: st
   });
 
 /** "Cek lagi": only reads. Once SIKOLA has answered, the mark of the earlier send goes. */
-export async function checkHandInForCurrent(deps: SubmitDeps, cmid: number, sent: StoredFile[]): Promise<HandInAnswer> {
+export async function checkHandInForCurrent(deps: SubmitDeps, cmid: number, sent: StoredFile[], gone: readonly string[] = []): Promise<HandInAnswer> {
   const user = await ownAssignment(deps.store, cmid);
-  if (user === null) return { kind: 'cut_off', sent };
-  const answer = await checkHandIn(deps.writer, user, cmid, sent);
+  if (user === null) return { kind: 'cut_off', sent, ...(gone.length > 0 ? { gone: [...gone] } : {}) };
+  const answer = await checkHandIn(deps.writer, user, cmid, sent, gone);
   if (answer.kind !== 'cut_off') await clearSubmitInterrupted(deps.store, cmid);
   return answer;
 }

@@ -52,7 +52,7 @@ describe('what became of a hand-in', () => {
     const now = AT - 10;
     expect(changeAfterHandIn(it, 3, now)).toBe('add');
     expect(changeAfterHandIn(it, null, now)).toBe('add');
-    // Full: Sulo removes no file, so only SIKOLA can make room.
+    // Full: nothing can be added, only replaced.
     expect(changeAfterHandIn(it, 1, now)).toBe('change');
     // Handed in on SIKOLA itself: how many there are is not known, but there is one.
     expect(changeAfterHandIn({ ...it, state: getTaskState({}, ID) }, 1, now)).toBe('change');

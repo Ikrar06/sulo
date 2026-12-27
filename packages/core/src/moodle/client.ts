@@ -21,7 +21,7 @@ import { DAILY_BUDGET, DAILY_CALL_BUDGET, SEND_NOSESSIONUPDATE, UPLOAD_TIMEOUT_M
 import { batchResponseSchema, topLevelErrorSchema } from './schemas';
 import { readSession, writeSession } from './session';
 import { SESSKEY_FORM_MARKER, checkWrite, writeAllowed, type WriteFeature } from './write-calls';
-import { ASSIGN_VIEW, UPLOAD_PATH, checkSubmitStep, editSubmissionPath, readPath, type SubmitStep } from '../write/submission-form';
+import { ASSIGN_VIEW, DROP_PATH, UPLOAD_PATH, checkSubmitStep, editSubmissionPath, readPath, type SubmitStep } from '../write/submission-form';
 import { readPending } from '../account/pending';
 import { currentUser } from '../storage';
 
@@ -342,6 +342,19 @@ function withFormSesskey(args: Record<string, unknown>, sesskey: string): Record
 /** The sesskey in place of the marker, in the extension; the phone's native side does it there. */
 const fillSesskey = (deps: ResolvedDeps, value: string, sesskey: string): string => (deps.nativeFormSesskey || value !== SESSKEY_FORM_MARKER ? value : sesskey);
 
+/** What the file manager's own addresses answer. */
+async function jsonAnswer(deps: ResolvedDeps, sent: Awaited<ReturnType<typeof send>>, what: string, options: RequestOptions): Promise<SubmitOutcome> {
+  if (sent.kind !== 'response') return sent;
+  const r = sent.response;
+  if (isRedirect(r)) return settleLogin(deps, { kind: 'login_required', why: `${what}_redirect` }, options);
+  if (!r.ok) return { kind: 'http_error', status: r.status };
+  try {
+    return { kind: 'json', data: await r.json() };
+  } catch {
+    return { kind: 'bad_response', detail: `${what} answer not json` };
+  }
+}
+
 async function executeSubmitStep(deps: ResolvedDeps, step: SubmitStep, options: WriteOptions): Promise<SubmitOutcome> {
   if (options.source !== 'manual' || !checkSubmitStep(step)) return refused('NOT_ALLOWLISTED');
   const blocked = await (step.kind === 'read' ? ownGate : writerGate)(deps, 'submit', options);
@@ -364,21 +377,14 @@ async function executeSubmitStep(deps: ResolvedDeps, step: SubmitStep, options: 
     const body = new FormData();
     body.append('repo_upload_file', new Blob([step.file.bytes as Uint8Array<ArrayBuffer>], { type: step.file.type || 'application/octet-stream' }), step.file.name);
     for (const [k, v] of step.fields) body.append(k, fillSesskey(deps, v, sesskey));
-    const sent = await send(deps, UPLOAD_PATH, { method: 'POST', body }, submit, 0, UPLOAD_TIMEOUT_MS);
-    if (sent.kind !== 'response') return sent;
-    const r = sent.response;
-    if (isRedirect(r)) return settleLogin(deps, { kind: 'login_required', why: 'upload_redirect' }, submit);
-    if (!r.ok) return { kind: 'http_error', status: r.status };
-    try {
-      return { kind: 'json', data: await r.json() };
-    } catch {
-      return { kind: 'bad_response', detail: 'upload answer not json' };
-    }
+    return jsonAnswer(deps, await send(deps, UPLOAD_PATH, { method: 'POST', body }, submit, 0, UPLOAD_TIMEOUT_MS), 'upload', submit);
   }
 
   const form = new URLSearchParams(step.body);
   form.set('sesskey', fillSesskey(deps, form.get('sesskey') ?? '', sesskey));
-  const sent = await send(deps, ASSIGN_VIEW, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() }, submit, 0);
+  const init = { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: form.toString() };
+  if (step.kind === 'drop') return jsonAnswer(deps, await send(deps, DROP_PATH, init, submit, 0), 'drop', submit);
+  const sent = await send(deps, ASSIGN_VIEW, init, submit, 0);
   if (sent.kind !== 'response') return sent;
   if (isRedirect(sent.response)) return { kind: 'redirected' };
   return sent.response.ok ? { kind: 'form_again' } : { kind: 'http_error', status: sent.response.status };

@@ -51,6 +51,9 @@ export interface PanelActions {
   onAddFile: (() => void) | null;
   /** SIKOLA still lets what is handed in be changed. */
   changeable: boolean;
+  /** What can be done about one file that is handed in; null where nothing can. */
+  onReplaceFile: ((file: KeptFile) => void) | null;
+  onRemoveFile: ((file: KeptFile) => void) | null;
   handIn: HandInGate;
   /** Asks SIKOLA what the lecturer wrote, unless that is known. */
   onDetails: (cmid: number) => Promise<TaskDetailsOutcome>;
@@ -135,8 +138,9 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, det
               </button>
             )}
             <a className="kit-button" href={task.url} target="_blank" rel="noopener noreferrer">
-              <EditIcon width={18} height={18} />
-              {w.changeOnSikola}
+              {/* The files below can be changed right here. */}
+              {actions.onReplaceFile ? <ExternalIcon /> : <EditIcon width={18} height={18} />}
+              {actions.onReplaceFile ? w.openOnSikola : w.changeOnSikola}
             </a>
           </>
         ) : (
@@ -186,13 +190,13 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, det
           <CutOff cmid={cmid} url={task.url} gate={actions.handIn} />
         </>
       )}
-      {actions.onAddFile && cmid !== null && <CutOff cmid={cmid} url={task.url} gate={actions.handIn} />}
+      {actions.changeable && cmid !== null && <CutOff cmid={cmid} url={task.url} gate={actions.handIn} />}
 
       {!own && cmid !== null && task.module === 'assign' && <Brief cmid={cmid} url={task.url} details={details} w={w} read={actions.onDetails} />}
 
       {kept && kept.files.length > 0 && (
         <div className="mt-7">
-          <Files title={kept.draft ? w.filesDraft : w.filesHandedIn} files={kept.files} />
+          <Files title={kept.draft ? w.filesDraft : w.filesHandedIn} files={kept.files} onReplace={actions.onReplaceFile} onRemove={kept.files.length > 1 ? actions.onRemoveFile : null} />
         </div>
       )}
 
@@ -255,8 +259,9 @@ function Part({ title, aside, children }: { title: string; aside?: ReactNode; ch
 }
 
 /** What SIKOLA has from here, as it was sent. */
-function Files({ title, files }: { title: string; files: readonly KeptFile[] }) {
-  const { m } = useTaskWords();
+function Files({ title, files, onReplace, onRemove }: { title: string; files: readonly KeptFile[]; onReplace: PanelActions['onReplaceFile']; onRemove: PanelActions['onRemoveFile'] }) {
+  const { m, locale } = useTaskWords();
+  const s = submitWords(locale);
   return (
     <Part title={title}>
       <ul className="hand-files">
@@ -269,6 +274,16 @@ function Files({ title, files }: { title: string; files: readonly KeptFile[] }) 
               </span>
               <span className="mt-0.5 block text-[14px] leading-[17px] text-muted-foreground">{[kindOf(endingOf(f.name)), sizeLabel(f.size, m.intl)].filter(Boolean).join(', ')}</span>
             </span>
+            {onReplace && (
+              <button type="button" className="hand-change" aria-label={s.replaceOf(f.name)} onClick={() => onReplace(f)}>
+                {s.replace}
+              </button>
+            )}
+            {onRemove && (
+              <button type="button" className="hand-change" aria-label={s.removeHandedIn(f.name)} onClick={() => onRemove(f)}>
+                {s.remove}
+              </button>
+            )}
           </li>
         ))}
       </ul>

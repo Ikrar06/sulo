@@ -2,7 +2,8 @@
 // uploads the chosen files one after another, saves the form once, hands the draft in where the lecturer uses
 // drafts, and then asks SIKOLA how it stands. Same order and same rules as the phone (Submission.kt,
 // SubmissionStatus.kt). "Handed in" is only ever said when SIKOLA's own status is "submitted" and every file
-// sent is in its list. Nothing here removes a file, tries a write again by itself, or runs without a tap.
+// sent is in its list. A file leaves the submission only when the student chose to replace or remove that very one
+// (owner decision, 27 Dec 2026), and at least one file always stays. Nothing here tries a write again by itself, or runs without a tap.
 //
 // The 1.2.0 phone app keeps its own way (submit.ts), which this leaves as it was.
 
@@ -10,7 +11,7 @@ import type { MoodleWriter, SubmitOutcome } from '../moodle/client';
 import type { UserId } from '../types';
 import type { HandInProblem } from '../view/hand-in';
 import { readConfirmPage, readEditPage, readStatusPage, type EditRead, type StatusRead, type StoredFile } from './hand-in-pages';
-import { checkFile, handInBody, readUploadAnswer, saveBody, uploadFields, type ReadPage, type SubmissionForm } from './submission-form';
+import { checkFile, dropBody, handInBody, readUploadAnswer, saveBody, uploadFields, wasDropped, type ReadPage, type SubmissionForm } from './submission-form';
 
 export type { StoredFile } from './hand-in-pages';
 
@@ -43,7 +44,10 @@ export interface FileToSend {
 }
 
 export interface HandInOrder {
+  /** May be empty where a file is removed. */
   files: readonly FileToSend[];
+  /** Files of the submission that go: replaced by `files`, or removed. */
+  drop?: readonly string[];
   /** Only a draft was asked for. */
   keep: boolean;
   /** The statement the student ticked, word for word; empty when none was shown. */
@@ -59,7 +63,7 @@ export type HandInAnswer =
   /** `which`: the files it is about, by their places. */
   | { kind: 'problem'; problem: HandInProblem; which?: number[] }
   /** Nobody saw the end of it. `sent`: what to look for on SIKOLA (checkHandIn). */
-  | { kind: 'cut_off'; sent: StoredFile[] };
+  | { kind: 'cut_off'; sent: StoredFile[]; /** What must not be there any more. */ gone?: string[] };
 
 /** The most files in one go, as on the phone (SULO_MAX_FILES) and SIKOLA's own usual limit. */
 export const HAND_IN_MAX_FILES = 20;
@@ -114,17 +118,20 @@ const allThere = (sent: readonly StoredFile[], there: readonly StoredFile[] | nu
  * How it stands now, held to the same two conditions however the send ended (the phone's verdictOf). `sent` is
  * empty where the files are known to be there. Only reads.
  */
-async function verdict(writer: Writer, user: UserId, cmid: number, sent: StoredFile[]): Promise<HandInAnswer> {
+async function verdict(writer: Writer, user: UserId, cmid: number, sent: StoredFile[], gone: readonly string[] = []): Promise<HandInAnswer> {
+  const cutOff: HandInAnswer = { kind: 'cut_off', sent, ...(gone.length > 0 ? { gone: [...gone] } : {}) };
   let seen = true;
-  if (sent.length > 0) {
+  if (sent.length > 0 || gone.length > 0) {
     const edit = await readEdit(writer, user, cmid);
     if (edit.kind === 'form' && edit.files !== null) {
-      if (!allThere(sent, edit.files)) return problem('not_saved');
-    } else if (edit.kind === 'failed' && !edit.gone) return { kind: 'cut_off', sent };
+      // A new file may have the name of the one it took the place of.
+      const still = edit.files.some((f) => gone.includes(f.name) && !sent.some((s) => s.name === f.name));
+      if (still || !allThere(sent, edit.files)) return problem('not_saved');
+    } else if (edit.kind === 'failed' && !edit.gone) return cutOff;
     else seen = false;
   }
   const status = await readStatus(writer, user, cmid);
-  if (status === null) return { kind: 'cut_off', sent };
+  if (status === null) return cutOff;
   // The form went away in the meantime, so the files in it cannot be counted.
   if (!seen) return problem('unconfirmed');
   if (status.code === 'submitted') return { kind: 'handed_in' };
@@ -149,8 +156,8 @@ export async function finishDraft(writer: Writer, user: UserId, cmid: number, ag
 }
 
 /** After a send whose end nobody saw: only looks. */
-export async function checkHandIn(writer: Writer, user: UserId, cmid: number, sent: StoredFile[]): Promise<HandInAnswer> {
-  return verdict(writer, user, cmid, sent);
+export async function checkHandIn(writer: Writer, user: UserId, cmid: number, sent: StoredFile[], gone: readonly string[] = []): Promise<HandInAnswer> {
+  return verdict(writer, user, cmid, sent, gone);
 }
 
 /**
@@ -175,18 +182,30 @@ export async function handInFiles(
     if (edit.kind !== 'form') return problem(edit.kind);
     from = edit;
   }
-  const { form, files: there, statement } = from;
+  const { files: there, statement } = from;
+  const drop = order.drop ?? [];
+  // Each of them once, by the name SIKOLA lists; and never the last file with nothing in its place.
+  if (drop.some((name, i) => drop.indexOf(name) !== i || !there?.some((f) => f.name === name))) return problem('gone');
+  const form = { ...from.form, fileCount: from.form.fileCount - drop.length };
+  if (form.fileCount + order.files.length < 1) return problem('failed');
   if (statement !== '' && statement !== order.agreed) return problem('failed');
 
   // SIKOLA leaves out files beyond its number without a word, so what does not fit never goes.
-  if (order.files.length === 0) return problem('failed');
-  if (form.fileCount >= form.maxFiles) return problem('full');
+  if (order.files.length === 0 && drop.length === 0) return problem('failed');
+  if (order.files.length > 0 && form.fileCount >= form.maxFiles) return problem('full');
   if (form.fileCount + order.files.length > form.maxFiles) return problem('too_many');
   const checks = order.files.map((f) => checkFile(form, f));
   const bad = checks.find((c) => c !== 'ok');
   if (bad) return problem(bad === 'too_many' ? 'full' : bad, checks.flatMap((c, i) => (c === bad ? [i] : [])));
-  const taken = order.files.flatMap((f, i) => (there?.some((t) => t.name === f.name) ? [i] : []));
+  const taken = order.files.flatMap((f, i) => (there?.some((t) => t.name === f.name && !drop.includes(t.name)) ? [i] : []));
   if (taken.length > 0) return problem('exists', taken);
+
+  // Only the form's draft so far: a send that breaks off here leaves the submission whole. SIKOLA has to say that
+  // the file is out, because it leaves out what is beyond its number without a word, the new file included.
+  for (const name of drop) {
+    const out = await writer.submitStep({ kind: 'drop', cmid, body: dropBody(form, name) }, options);
+    if (out.kind !== 'json' || !wasDropped(out.data)) return problem('failed');
+  }
 
   const sent: StoredFile[] = [];
   for (const [i, file] of order.files.entries()) {
@@ -211,8 +230,10 @@ export async function handInFiles(
   // Whatever came back is not believed. A redirect does not say where it went, an answer that got lost may have been
   // a save, and even the form shown again may be: a browser repeats a POST whose connection broke, and SIKOLA
   // refuses the second one.
-  const after = await verdict(writer, user, cmid, sent);
+  const after = await verdict(writer, user, cmid, sent, drop);
+  // Same name and same size as the file it replaces: the list cannot tell them apart, so only SIKOLA's yes to the save does.
+  if (after.kind === 'handed_in' && saved.kind !== 'redirected' && sent.some((s) => drop.includes(s.name) && there!.some((t) => t.name === s.name && t.size === s.size))) return problem('unconfirmed');
   // The connection broke and the look came at once: SIKOLA may still be busy saving, so "not there" is not final yet.
-  if ((saved.kind === 'network_error' || saved.kind === 'timeout') && after.kind === 'problem' && after.problem === 'not_saved') return { kind: 'cut_off', sent };
+  if ((saved.kind === 'network_error' || saved.kind === 'timeout') && after.kind === 'problem' && after.problem === 'not_saved') return { kind: 'cut_off', sent, ...(drop.length > 0 ? { gone: [...drop] } : {}) };
   return after.kind === 'draft' && !after.elsewhere && !order.keep ? finishDraft(writer, user, cmid, order.agreed) : after;
 }

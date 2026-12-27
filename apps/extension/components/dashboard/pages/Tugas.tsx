@@ -187,6 +187,20 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
             }
           : null,
       changeable: after !== null,
+      onReplaceFile:
+        after !== null
+          ? (file) => {
+              stay(item);
+              handIn.replace(item, file);
+            }
+          : null,
+      onRemoveFile:
+        after !== null
+          ? (file) => {
+              stay(item);
+              handIn.remove(item, file);
+            }
+          : null,
       handIn: handIn.gate,
       onDetails: async (cmid) => ((await actions.send({ type: 'task/details', cmid })) as TaskDetailsOutcome | null) ?? { status: 'failed', reason: 'NO_ANSWER' },
     };

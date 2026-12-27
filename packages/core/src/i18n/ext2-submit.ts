@@ -9,6 +9,24 @@ export interface Ext2SubmitWords {
   pickHint: (limits: string) => string;
   /** While files are held over the page. */
   drop: (count: number) => string;
+  /** Changing what is handed in already. */
+  replace: string;
+  replaceOf: (name: string) => string;
+  remove: string;
+  removeHandedIn: (name: string) => string;
+  confirmReplace: string;
+  confirmRemove: string;
+  removeNow: string;
+  removing: string;
+  makingSureRemoved: string;
+  removed: string;
+  inPlaceOf: string;
+  othersStay: (count: number) => string;
+  notRemoved: string;
+  notSureRemoved: string;
+  /** After a failure: what is handed in is as it was. */
+  unchanged: string;
+  cutOffChange: string;
   dropFor: (task: string, course: string) => string;
   dropCalm: string;
   dropHere: string;
@@ -97,6 +115,22 @@ const theseId = (count: number) => (count > 1 ? `${count} file ini` : 'File ini'
 const id: Ext2SubmitWords = {
   pick: 'Pilih file dan kumpulkan',
   pickHint: (limits) => `Batas dari dosen: ${limits}.`,
+  replace: 'Ganti',
+  replaceOf: (name) => `Ganti ${name}`,
+  remove: 'Hapus',
+  removeHandedIn: (name) => `Hapus ${name} dari SIKOLA`,
+  confirmReplace: 'Ganti dengan file ini?',
+  confirmRemove: 'Hapus file ini dari SIKOLA?',
+  removeNow: 'Hapus file',
+  removing: 'Menghapus di SIKOLA',
+  makingSureRemoved: 'Memastikan sudah terhapus',
+  removed: 'File dihapus dari SIKOLA',
+  inPlaceOf: 'Menggantikan',
+  othersStay: (count) => `${count} file lain tetap terkumpul`,
+  notRemoved: 'Belum terhapus',
+  notSureRemoved: 'Belum pasti terhapus',
+  unchanged: 'File di SIKOLA belum berubah, jadi aman dicoba lagi.',
+  cutOffChange: 'Koneksinya terputus. Cek dulu file mana yang ada di SIKOLA.',
   drop: (count) => (count > 1 ? `Lepas ${count} file di sini` : 'Lepas filenya di sini'),
   dropFor: (task, course) => `Untuk ${task}, ${course}`,
   dropCalm: 'Belum langsung terkirim. Kamu periksa dulu.',
@@ -163,6 +197,7 @@ const id: Ext2SubmitWords = {
     full: () => 'Tugas ini sudah penuh',
     too_many: () => 'Filenya terlalu banyak',
     exists: () => 'Sudah ada file dengan nama ini',
+    gone: () => 'File ini tidak ada lagi di SIKOLA',
     not_saved: () => 'SIKOLA belum menyimpannya',
     closed: () => 'Tugas ini sudah ditutup',
     unsupported: () => 'Tugas ini dikumpulkan di SIKOLA',
@@ -183,6 +218,7 @@ const id: Ext2SubmitWords = {
     full: () => 'Hapus file lama di SIKOLA kalau mau mengganti.',
     too_many: ({ room, bySulo }) => (bySulo ? `Sekali kirim paling banyak ${room} file. Sisanya bisa menyusul.` : `Tugas ini masih bisa menerima ${room} file.`),
     exists: () => 'Ganti dulu namanya, lalu kirim lagi.',
+    gone: () => 'Daftar filenya sudah berubah. Cek dulu di SIKOLA, ya.',
     not_saved: () => 'Cek dulu filenya di SIKOLA, ya.',
     closed: () => 'Filemu belum terkirim. Coba hubungi dosenmu.',
     unsupported: () => 'Ada isian yang belum bisa diisi dari Sulo.',
@@ -208,6 +244,22 @@ const be = (count: number) => (count > 1 ? 'are' : 'is');
 const en: Ext2SubmitWords = {
   pick: 'Choose files and hand in',
   pickHint: (limits) => `Your lecturer’s limits: ${limits}.`,
+  replace: 'Replace',
+  replaceOf: (name) => `Replace ${name}`,
+  remove: 'Remove',
+  removeHandedIn: (name) => `Remove ${name} from SIKOLA`,
+  confirmReplace: 'Replace it with this file?',
+  confirmRemove: 'Remove this file from SIKOLA?',
+  removeNow: 'Remove file',
+  removing: 'Removing it on SIKOLA',
+  makingSureRemoved: 'Confirming with SIKOLA',
+  removed: 'File removed from SIKOLA',
+  inPlaceOf: 'In place of',
+  othersStay: (count) => (count === 1 ? 'Your other file stays handed in' : `Your other ${count} files stay handed in`),
+  notRemoved: 'Not removed yet',
+  notSureRemoved: 'Not sure it was removed',
+  unchanged: 'Your files on SIKOLA have not changed, so it is safe to try again.',
+  cutOffChange: 'The connection dropped. Check which files are on SIKOLA first.',
   drop: (count) => (count > 1 ? `Drop ${count} files here` : 'Drop the file here'),
   dropFor: (task, course) => `For ${task}, ${course}`,
   dropCalm: 'Nothing is sent yet. You check it first.',
@@ -275,6 +327,7 @@ const en: Ext2SubmitWords = {
     full: () => 'This task is full',
     too_many: () => 'Too many files',
     exists: () => 'A file with this name is already there',
+    gone: () => 'This file is no longer on SIKOLA',
     not_saved: () => 'SIKOLA has not saved it',
     closed: () => 'This task is closed',
     unsupported: () => 'This task is handed in on SIKOLA',
@@ -295,6 +348,7 @@ const en: Ext2SubmitWords = {
     full: () => 'Remove an old file on SIKOLA if you want to replace it.',
     too_many: ({ room, bySulo }) => (bySulo ? `At most ${room} files at a time. The rest can follow.` : room === 1 ? 'This task has room for one more file.' : `This task has room for ${room} more files.`),
     exists: () => 'Rename it first, then send it again.',
+    gone: () => 'The list has changed. Please check it on SIKOLA first.',
     not_saved: () => 'Please check the file on SIKOLA first.',
     closed: () => 'Your file was not sent. Try asking your lecturer.',
     unsupported: () => 'It has fields Sulo cannot fill in yet.',

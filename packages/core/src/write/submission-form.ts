@@ -18,6 +18,8 @@ export const ASSIGN_VIEW = '/mod/assign/view.php';
 /** The statement a lecturer can ask for: sent only when the student ticked it in Sulo, under its own words. */
 export const STATEMENT_FIELD = 'submissionstatement';
 export const UPLOAD_PATH = '/repository/repository_ajax.php?action=upload';
+/** Only ever the draft area of the student's own form (owner decision, 27 Dec 2026). */
+export const DROP_PATH = '/repository/draftfiles_ajax.php?action=delete';
 
 /** The form's fields Sulo knows; any other named field makes the form unsupported. */
 const KNOWN_FIELDS = new Set(['lastmodified', 'id', 'userid', 'action', 'sesskey', '_qf__mod_assign_submission_form', 'mform_isexpanded_id_submissionheader', 'files_filemanager', 'submitbutton', 'cancel']);
@@ -191,6 +193,23 @@ export function handInBody(cmid: number, submitLabel: string, agreed = false): s
   return body.toString();
 }
 
+/**
+ * One file taken out of the form's draft area, as SIKOLA's own file manager does it. What is handed in stays as it
+ * is until the form is saved.
+ */
+export function dropBody(form: Pick<SubmissionForm, 'clientId' | 'draftItemId'>, fileName: string): string {
+  return new URLSearchParams([
+    ['sesskey', SESSKEY_FORM_MARKER],
+    ['client_id', form.clientId],
+    ['filepath', '/'],
+    ['itemid', String(form.draftItemId)],
+    ['filename', fileName],
+  ]).toString();
+}
+
+/** SIKOLA names the folder it took the file out of; plain `false` means that nothing was taken out. */
+export const wasDropped = (json: unknown): boolean => typeof json === 'object' && json !== null && (json as { filepath?: unknown }).filepath === '/';
+
 export type UploadAnswer = { kind: 'ok'; file: string } | { kind: 'exists' } | { kind: 'error'; code: string };
 
 /** The upload's JSON answer: the stored name, a same-name file already there, or SIKOLA's error. */
@@ -228,7 +247,9 @@ export type SubmitStep =
   /** One of the assignment's own pages, only looked at (write/hand-in.ts; the 2.0.0 extension). */
   | { kind: 'read'; page: ReadPage; cmid: number }
   /** A saved draft handed in for grading (owner decision, 24 and 26 Dec 2026): the tap that sent the files, or one of its own. */
-  | { kind: 'handIn'; cmid: number; body: string; agreed?: true };
+  | { kind: 'handIn'; cmid: number; body: string; agreed?: true }
+  /** A file the student chose to replace or remove leaves the form's draft (owner decision, 27 Dec 2026). */
+  | { kind: 'drop'; cmid: number; body: string };
 
 /** The form, how the submission stands, and what SIKOLA asks before a draft is handed in. */
 export type ReadPage = 'form' | 'status' | 'confirm';
@@ -237,6 +258,7 @@ export const readPath = (page: ReadPage, cmid: number): string => `${ASSIGN_VIEW
 
 const UPLOAD_KEYS = 'title,author,license,itemid,repo_id,p,page,env,sesskey,client_id,maxbytes,areamaxbytes,ctx_id,savepath';
 const SAVE_KEYS = 'lastmodified,id,action,sesskey,_qf__mod_assign_submission_form,mform_isexpanded_id_submissionheader,files_filemanager,submitbutton';
+const DROP_KEYS = 'sesskey,client_id,filepath,itemid,filename';
 const HAND_IN_KEYS = 'id,action,sesskey,_qf__mod_assign_confirm_submission_form,submitbutton';
 /** The statement goes along exactly when the step says the student agreed to it. */
 const withStatement = (keys: string, agreed: boolean): string => (agreed ? keys.replace(/submitbutton$/, `${STATEMENT_FIELD},submitbutton`) : keys);
@@ -259,6 +281,20 @@ export function checkSubmitStep(step: SubmitStep): boolean {
   }
   if (step.kind === 'read') return Number.isInteger(step.cmid) && step.cmid > 0 && Object.hasOwn(READ_QUERY, step.page);
   const body = new URLSearchParams(step.body);
+  if (step.kind === 'drop') {
+    return (
+      [...body.keys()].join(',') === DROP_KEYS &&
+      Number.isInteger(step.cmid) &&
+      step.cmid > 0 &&
+      body.get('sesskey') === SESSKEY_FORM_MARKER &&
+      /^[0-9a-f]{6,40}$/.test(body.get('client_id') ?? '') &&
+      body.get('filepath') === '/' &&
+      positive(body.get('itemid') ?? undefined) !== null &&
+      // "." is the folder itself, with everything in it.
+      !/^\.+$/.test(body.get('filename') ?? '') &&
+      FILE_NAME.test(body.get('filename') ?? '')
+    );
+  }
   const agreed = step.agreed === true;
   if (agreed && body.get(STATEMENT_FIELD) !== '1') return false;
   if (step.kind === 'handIn') {

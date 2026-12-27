@@ -32,7 +32,7 @@ export interface Sent {
 }
 
 /** A problem nothing in this window solves: only SIKOLA itself. */
-const ELSEWHERE: ReadonlySet<HandInProblem> = new Set(['full', 'closed', 'unsupported', 'not_saved', 'cut_off', 'unconfirmed', 'handed_in']);
+const ELSEWHERE: ReadonlySet<HandInProblem> = new Set(['full', 'gone', 'closed', 'unsupported', 'not_saved', 'cut_off', 'unconfirmed', 'handed_in']);
 /** There is no file to talk about any more. */
 const NO_FILE: ReadonlySet<HandInProblem> = new Set(['closed', 'unsupported', 'handed_in']);
 const ABOUT_NAMES: ReadonlySet<HandInProblem> = new Set(['bad_name', 'exists', 'same_name']);
@@ -45,6 +45,8 @@ export interface HandInWindowProps {
   files: readonly NamedFile[];
   /** On SIKOLA already, as a draft: then nothing is chosen, only handed in. */
   draft: readonly KeptFile[] | null;
+  /** Handed in already: `files` takes its place, or without any it is removed. */
+  drop: KeptFile | null;
   onFiles: (files: NamedFile[]) => void;
   /** Opens the browser's own file picker; `place` is the file to take the place of, null for one more. */
   onPick: (place: number | null) => void;
@@ -60,13 +62,14 @@ export interface HandInWindowProps {
   onClose: () => void;
 }
 
-export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, onSending, onSent, onDraft, onUseDraft, onGone, onClose }: HandInWindowProps) {
+export function HandInWindow({ item, now, gate, files, draft, drop, onFiles, onPick, onSending, onSent, onDraft, onUseDraft, onGone, onClose }: HandInWindowProps) {
   const { m, locale } = useI18n();
   const w = submitWords(locale);
   const { task } = item;
   const cmid = task.cmId!;
   const saved = draft !== null;
-  const shown: readonly KeptFile[] = draft ?? files;
+  const removing = drop !== null && files.length === 0;
+  const shown: readonly KeptFile[] = draft ?? (removing ? [drop] : files);
   const [phase, setPhase] = useState<Phase>({ kind: 'look' });
   const [ready, setReady] = useState<Ready | null>(null);
   /** Whether `ready` still holds: a form is used up by one send. */
@@ -88,7 +91,7 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
   // Only what this window has read itself: limits kept from earlier may have changed since.
   const rules = ready?.rules ?? null;
   // What SIKOLA has kept is past its limits already.
-  const obstacle = saved ? null : obstacleOf(files, rules, gate);
+  const obstacle = saved || removing ? null : obstacleOf(files, rules, gate);
   // SIKOLA is asked once the files are such that they could go, and not again for another choice of files.
   const asks = phase.kind === 'look' && !fresh && obstacle === null;
   useEffect(() => {
@@ -100,6 +103,12 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
       if (saved && (r.kind === 'ready' ? r.rules.fileCount === 0 : r.problem === 'handed_in')) {
         onGone();
         return setPhase(r.kind === 'ready' ? { kind: 'problem', problem: 'not_saved' } : r);
+      }
+      if (drop && r.kind === 'ready') {
+        const there = r.there?.length ?? 0;
+        // Changed on SIKOLA in the meantime; and the last file is never taken away.
+        if (!r.there?.some((f) => f.name === drop.name) || (removing && there < 2)) return setPhase({ kind: 'problem', problem: 'gone' });
+        r = { ...r, rules: { ...r.rules, fileCount: r.rules.fileCount - 1 } };
       }
       if (r.kind === 'ready') {
         setReady(r);
@@ -116,7 +125,7 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
     if (!live.current) return;
     if (r.kind === 'problem') return setPhase(r);
     const box = panel.current;
-    onSent({ at: r.at, files: shown, before: saved ? null : (ready?.there ?? null), from: box && { panel: box.getBoundingClientRect(), icons: [...box.querySelectorAll('.hand-file img')].map((i) => i.getBoundingClientRect()) } });
+    onSent({ at: r.at, files, before: saved ? null : (ready?.there ?? null), from: box && { panel: box.getBoundingClientRect(), icons: [...box.querySelectorAll('.hand-file img')].map((i) => i.getBoundingClientRect()) } });
   };
   const watch = (keep: boolean): Watch => ({
     onStep: (step) => live.current && setPhase({ kind: 'sending', step, keep }),
@@ -126,7 +135,7 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
     setFresh(false);
     setPhase({ kind: 'sending', step: null, keep });
     onSending();
-    void gate.send(cmid, files, { keep, agreed: agreedTo }, watch(keep)).then(answered);
+    void gate.send(cmid, files, { keep, agreed: agreedTo, drop: drop ? [drop.name] : [] }, watch(keep)).then(answered);
   };
   const finish = () => {
     setFresh(false);
@@ -134,10 +143,10 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
     onSending();
     void gate.finish(cmid, agreedTo, watch(false)).then(answered);
   };
-  const checkAgain = (sent: NonNullable<Trouble['sent']>) => {
+  const checkAgain = ({ sent = [], gone }: Pick<Trouble, 'sent' | 'gone'>) => {
     setPhase({ kind: 'sending', step: { step: 'makingSure' }, keep: kept, asking: true });
     onSending();
-    void gate.check(cmid, sent, watch(kept)).then((r) => {
+    void gate.check(cmid, { sent, gone }, watch(kept)).then((r) => {
       // SIKOLA has answered that they never arrived, so they may be sent after all.
       if (r.kind === 'problem' && r.problem === 'not_saved') return live.current && setPhase({ kind: 'look' });
       answered(r);
@@ -165,7 +174,7 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
   const statement = confirms ? (ready?.rules.statement ?? '') : finishable ? (trouble?.statement ?? '') : '';
   const agreed = statement === '' || agreedTo === statement;
   const removable = many && !saved && (confirms || problem === 'too_many');
-  const renamable = (confirms && !saved) || (problem !== null && ABOUT_NAMES.has(problem));
+  const renamable = (confirms && !saved && !removing) || (problem !== null && ABOUT_NAMES.has(problem));
   const left = rules ? roomIn(rules, gate) : gate.maxFiles;
   const names = files.map((f) => f.name);
 
@@ -182,11 +191,15 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
       </Frame>
     );
 
-  const title = sending ? (sending.asking ? w.title.cut_off(shown.length) : sending.keep ? w.keeping : w.sending) : problem === 'draft' && kept ? w.draftKept : problem ? w.title[problem](which.length) : saved ? w.confirmDraft : w.confirm(files.length);
+  const title = sending ? (sending.asking ? (removing ? w.notSureRemoved : w.title.cut_off(shown.length)) : removing ? w.removing : sending.keep ? w.keeping : w.sending) : problem === 'draft' && kept ? w.draftKept : problem ? (removing && problem === 'failed' ? w.notRemoved : removing && problem === 'cut_off' ? w.notSureRemoved : w.title[problem](which.length)) : saved ? w.confirmDraft : removing ? w.confirmRemove : drop ? w.confirmReplace : w.confirm(files.length);
   const hint = sending
     ? w.stay
     : problem === 'failed' && waits !== null
     ? w.waits(clockIn(waits, timeZone, m, w.waitsAt))
+    : drop && problem === 'failed'
+    ? w.unchanged
+    : drop && problem === 'cut_off'
+    ? w.cutOffChange
     : problem === 'draft' && trouble?.elsewhere
     ? w.draftWaits
     : problem && w.hint[problem]({ count: shown.length, size: sizeLabel(problem === 'over_sulo' ? gate.maxBytes : (rules?.maxBytes ?? gate.maxBytes), m.intl), kinds: w.kinds(kindsOf(rules?.accepted ?? [])), room: left, bySulo: !rules || rules.maxFiles === null || rules.maxFiles - rules.fileCount > gate.maxFiles });
@@ -221,7 +234,7 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
                         <CloseIcon width={18} height={18} />
                       </button>
                     )}
-                    {confirms && !many && !saved && (
+                    {confirms && !many && !saved && !removing && (
                       <button type="button" className="hand-change" onClick={() => onPick(i)}>
                         {w.change}
                       </button>
@@ -236,7 +249,7 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
           })}
         </ul>
       )}
-      {confirms && !saved && gate.maxFiles > 1 && files.length < left && (
+      {confirms && !saved && !drop && gate.maxFiles > 1 && files.length < left && (
         <div className="mt-2 flex items-center justify-between gap-3">
           <button type="button" className="hand-add" onClick={() => onPick(null)}>
             <PlusIcon width={18} height={18} />
@@ -261,16 +274,24 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
       )}
       {confirms && ready && (
         <div className="hand-facts kit-arrived">
-          <Fact icon={<UploadIcon width={20} height={20} />}>
-            {w.into} <strong>{task.name}</strong>, {item.courseName}
-          </Fact>
-          {ready.late || (task.dueAt !== null && task.dueAt <= now) ? (
+          {!removing && (
+            <Fact icon={<UploadIcon width={20} height={20} />}>
+              {w.into} <strong>{task.name}</strong>, {item.courseName}
+            </Fact>
+          )}
+          {drop && !removing && (
+            <Fact icon={<EditIcon width={20} height={20} />}>
+              {w.inPlaceOf} <strong>{drop.name}</strong>
+            </Fact>
+          )}
+          {removing && <Fact icon={<CheckIcon width={20} height={20} />}>{w.othersStay(ready.rules.fileCount)}</Fact>}
+          {removing ? null : ready.late || (task.dueAt !== null && task.dueAt <= now) ? (
             <Fact tone="late" icon={<ClockIcon width={20} height={20} />}>{w.late}</Fact>
           ) : (
             task.dueAt !== null && <Fact icon={<ClockIcon width={20} height={20} />}>{w.onTime(spanLabel(task.dueAt - now, m))}</Fact>
           )}
-          {!saved && <Fact icon={<InfoIcon width={20} height={20} />}>{w.fits}</Fact>}
-          {!saved && ready.rules.fileCount > 0 && <Fact icon={<PlusIcon width={20} height={20} />}>{w.beside(ready.rules.fileCount)}</Fact>}
+          {!saved && !removing && <Fact icon={<InfoIcon width={20} height={20} />}>{w.fits}</Fact>}
+          {!saved && !drop && ready.rules.fileCount > 0 && <Fact icon={<PlusIcon width={20} height={20} />}>{w.beside(ready.rules.fileCount)}</Fact>}
           {ready.graded && <Fact tone="soon" icon={<InfoIcon width={20} height={20} />}>{w.graded}</Fact>}
           {(ready.rules.drafts || saved) && <Fact tone="soon" icon={<LockIcon width={20} height={20} />}>{w.locks}</Fact>}
           {ready.rules.drafts === null && !saved && <Fact icon={<LockIcon width={20} height={20} />}>{w.mayLock}</Fact>}
@@ -287,7 +308,7 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
         {checking || sending ? (
           <span className="hand-busy" role="status">
             <span className="hand-ring" />
-            {checking ? w.checking : stepWords(sending!, shown.length, w)}
+            {checking ? w.checking : removing ? (sending!.step?.step === 'makingSure' ? w.makingSureRemoved : w.removing) : stepWords(sending!, shown.length, w)}
           </span>
         ) : (
           way()
@@ -316,7 +337,7 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
             </button>
           )}
           <button {...main} disabled={!agreed} onClick={() => (saved ? finish() : send(false))}>
-            {w.send}
+            {removing ? w.removeNow : w.send}
           </button>
         </>
       );
@@ -337,7 +358,7 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
       ) : (
         <>
           {sikola(w.check)}
-          <button {...main} onClick={() => checkAgain(trouble.sent!)}>
+          <button {...main} onClick={() => checkAgain(trouble)}>
             {w.checkAgain}
           </button>
         </>

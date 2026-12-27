@@ -12,7 +12,7 @@ import { CURRENT_USER_KEY, userKey } from '@sulo/core/storage';
 import type { BackoffState, Task, UserId } from '@sulo/core/types';
 import { readConfirmPage, readEditPage, readStatusPage } from '@sulo/core/write/hand-in-pages';
 import type { HandInAnswer, HandInStep, PreparedForm } from '@sulo/core/write/hand-in';
-import { checkSubmitStep, handInBody, saveBody, type SubmitStep } from '@sulo/core/write/submission-form';
+import { checkSubmitStep, dropBody, handInBody, saveBody, type SubmitStep } from '@sulo/core/write/submission-form';
 import { checkHandInForCurrent, finishDraftForCurrent, handInForCurrent, prepareHandInForCurrent, sendStepForCurrent, submitInterrupted, type StepMessage } from '@sulo/core/write/submit-current';
 import { messageSchema } from '@/lib/messages';
 import { fakeAssignment, HAND_CMID, STATEMENT, type FakeOptions } from './fake-assignment';
@@ -48,16 +48,16 @@ function setup(options: FakeOptions = {}, config: unknown = ON) {
     steps,
     paused: async () => (await readBudget(store, clock)).pausedUntil,
     read: async () => (await prepareHandInForCurrent(deps, HAND_CMID)).read,
-    send: (names: string[], o: { keep?: boolean; agreed?: string; prepared?: PreparedForm | null; size?: number } = {}): Promise<HandInAnswer> =>
+    send: (names: string[], o: { keep?: boolean; agreed?: string; prepared?: PreparedForm | null; size?: number; drop?: string[] } = {}): Promise<HandInAnswer> =>
       handInForCurrent(
         deps,
         HAND_CMID,
-        { files: names.map((name, i) => ({ name, type: '', size: o.size ?? i + 3, read: async () => new Uint8Array(o.size ?? i + 3).fill(65) })), keep: o.keep ?? false, agreed: o.agreed ?? '' },
+        { files: names.map((name, i) => ({ name, type: '', size: o.size ?? i + 3, read: async () => new Uint8Array(o.size ?? i + 3).fill(65) })), keep: o.keep ?? false, agreed: o.agreed ?? '', drop: o.drop },
         o.prepared ?? null,
         (s) => steps.push(s),
       ),
     finish: (agreed = '') => finishDraftForCurrent(deps, HAND_CMID, agreed),
-    check: (sent: { name: string; size: number | null }[]) => checkHandInForCurrent(deps, HAND_CMID, sent),
+    check: (sent: { name: string; size: number | null }[], gone?: string[]) => checkHandInForCurrent(deps, HAND_CMID, sent, gone),
     mark: () => submitInterrupted(store, HAND_CMID),
   };
 }
@@ -122,6 +122,86 @@ describe('the lecturer\'s statement', () => {
     const s = setup({ statement: true, drafts: true, status: 'draft', files: [{ name: 'lama.pdf', size: 9 }] });
     expect(await s.read()).toMatchObject({ drafts: true, statement: STATEMENT });
     expect(await s.send(['a.pdf'], { agreed: STATEMENT })).toEqual({ kind: 'handed_in' });
+  });
+});
+
+describe('changing what is handed in', () => {
+  const lama = { name: 'lama.pdf', size: 9 };
+  const dua = { name: 'dua.pdf', size: 8 };
+  const handedIn = (files = [lama, dua], o: FakeOptions = {}) => setup({ status: 'submitted', files, ...o });
+
+  it('replaces the very file chosen, also where only one fits, saved once', async () => {
+    const s = handedIn([lama], { maxFiles: 1 });
+    expect(await s.send(['baru.pdf'], { drop: ['lama.pdf'], prepared: preparedOf(await s.read()) })).toEqual({ kind: 'handed_in' });
+    expect(s.sikola.state).toMatchObject({ status: 'submitted', files: [{ name: 'baru.pdf', size: 3 }] });
+    expect(s.sikola.log).toEqual(['status', 'form', 'who', 'drop', 'who', 'upload', 'who', 'save', 'form', 'status']);
+  });
+  it('takes a new version under the same name', async () => {
+    const s = handedIn();
+    expect(await s.send(['lama.pdf'], { drop: ['lama.pdf'] })).toEqual({ kind: 'handed_in' });
+    expect(s.sikola.state.files).toEqual([dua, { name: 'lama.pdf', size: 3 }]);
+  });
+  it('removes one and leaves the others, but never the last', async () => {
+    const s = handedIn();
+    expect(await s.send([], { drop: ['lama.pdf'] })).toEqual({ kind: 'handed_in' });
+    expect(s.sikola.state.files).toEqual([dua]);
+    const before = s.sikola.log.length;
+    expect(await s.send([], { drop: ['dua.pdf'] })).toEqual({ kind: 'problem', problem: 'failed' });
+    expect(await s.send([])).toEqual({ kind: 'problem', problem: 'failed' });
+    expect(await s.send([], { drop: ['lama.pdf'] })).toEqual({ kind: 'problem', problem: 'gone' });
+    expect(s.sikola.log.slice(before)).toEqual(['form', 'form', 'form']);
+    expect(s.sikola.state.files).toEqual([dua]);
+  });
+  it('changes nothing when it breaks off, or SIKOLA does not let the old file go', async () => {
+    for (const [step, fault] of [['drop', 'never'], ['drop', 'lost'], ['drop', 'no'], ['drop', '500'], ['upload', 'never'], ['upload', 'lost']] as const) {
+      const s = handedIn([lama], { maxFiles: 1 });
+      s.sikola.faults.set(step, fault);
+      expect(await s.send(['baru.pdf'], { drop: ['lama.pdf'] })).toEqual({ kind: 'problem', problem: 'failed' });
+      expect(s.sikola.log).not.toContain('save');
+      expect(s.sikola.state).toMatchObject({ status: 'submitted', files: [lama] });
+      expect(await s.mark()).toBe(false);
+    }
+  });
+  it('finds out by looking when the save is cut off', async () => {
+    const lost = handedIn();
+    lost.sikola.faults.set('save', 'lost');
+    expect(await lost.send([], { drop: ['lama.pdf'] })).toEqual({ kind: 'handed_in' });
+    const never = handedIn();
+    never.sikola.faults.set('save', 'never');
+    expect(await never.send([], { drop: ['lama.pdf'] })).toEqual({ kind: 'cut_off', sent: [], gone: ['lama.pdf'] });
+    expect(await never.mark()).toBe(true);
+    expect(await never.check([], ['lama.pdf'])).toEqual({ kind: 'problem', problem: 'not_saved' });
+    expect(never.sikola.log.filter((l) => l === 'save')).toHaveLength(1);
+    // The same name and size as before: the list alone proves nothing.
+    const same = handedIn([{ name: 'lama.pdf', size: 3 }]);
+    same.sikola.faults.set('save', 'never');
+    expect(await same.send(['lama.pdf'], { drop: ['lama.pdf'] })).toEqual({ kind: 'problem', problem: 'unconfirmed' });
+  });
+  it('is over at the deadline and once there is a grade, in the page and in the worker', async () => {
+    const step = { kind: 'drop', cmid: HAND_CMID, body: dropBody({ clientId: '5f2a9c0d1e3b4', draftItemId: 555001 }, 'lama.pdf') } as const;
+    const late = handedIn();
+    await late.store.set(userKey(USER, 'tasks'), [{ ...task(HAND_CMID), dueAt: START - 5 }]);
+    const graded = handedIn();
+    await graded.store.set(userKey(USER, 'taskGrades'), { [HAND_CMID]: { grade: { kind: 'graded', value: 80, max: 100 }, fetchedAt: START } });
+    for (const s of [late, graded]) {
+      expect(await s.send([], { drop: ['lama.pdf'] })).toEqual({ kind: 'problem', problem: 'closed' });
+      expect(await sendStepForCurrent({ writer: s.client, store: s.store, clock: s.deps.clock }, HAND_CMID, step)).toMatchObject({ kind: 'refused' });
+      expect(s.sikola.log).toEqual([]);
+    }
+    const locked = handedIn([lama, dua], { drafts: true });
+    expect(await locked.send([], { drop: ['lama.pdf'] })).toMatchObject({ kind: 'problem' });
+    expect(locked.sikola.state.files).toEqual([lama, dua]);
+  });
+  it('lets only the file manager\'s own request through', () => {
+    const body = dropBody({ clientId: '5f2a9c0d1e3b4', draftItemId: 555001 }, 'Laporan & data (1).pdf');
+    const ok = (b: string, cmid = HAND_CMID) => checkSubmitStep({ kind: 'drop', cmid, body: b });
+    const swap = (key: string, value: string) => { const b = new URLSearchParams(body); b.set(key, value); return b.toString(); };
+    expect(ok(body)).toBe(true);
+    // "." is the whole folder.
+    for (const [key, value] of [['filename', '.'], ['filename', '..'], ['filename', ''], ['filename', 'a/b.pdf'], ['filepath', '/x/'], ['itemid', '0'], ['sesskey', 'SESSKEY001'], ['client_id', 'x']] as const) expect(ok(swap(key, value)), `${key} ${value}`).toBe(false);
+    expect(ok(`${body}&selected=x`)).toBe(false);
+    expect(ok(`${body}&filename=b.pdf`)).toBe(false);
+    expect(ok(body, 0)).toBe(false);
   });
 });
 

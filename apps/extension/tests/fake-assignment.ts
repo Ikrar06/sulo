@@ -28,7 +28,7 @@ export function fakeAssignment(o: FakeOptions = {}) {
   const areas = new Map<string, { name: string; size: number }[]>();
   let nextArea = 555001;
   /** What goes wrong, by the log's name for the request: thrown once, before or after SIKOLA did its part. */
-  const faults = new Map<string, 'lost' | 'never' | 'twice' | 'login' | '500'>();
+  const faults = new Map<string, 'lost' | 'never' | 'twice' | 'login' | '500' | 'no'>();
 
   const html = (body: string, status = 200) => new Response(`<!DOCTYPE html><html><body>${body}</body></html>`, { status, headers: { 'content-type': 'text/html; charset=utf-8' } });
   const redirect = () => new Response(null, { status: 303, headers: { location: `${ORIGIN}/mod/assign/view.php?id=${HAND_CMID}&action=view` } });
@@ -90,6 +90,15 @@ export function fakeAssignment(o: FakeOptions = {}) {
     return Response.json({ url: 'x', id: Number(body.get('itemid')), file: name });
   }
 
+  /** repository/draftfiles_ajax.php, action=delete: only the draft area; `false` when there is no such file. */
+  function drop(body: URLSearchParams) {
+    const area = areas.get(body.get('itemid') ?? '');
+    const at = area?.findIndex((f) => f.name === body.get('filename')) ?? -1;
+    if (body.get('sesskey') !== 'SESSKEY001' || body.get('filepath') !== '/' || at < 0) return Response.json(false);
+    area!.splice(at, 1);
+    return Response.json({ filepath: '/' });
+  }
+
   const fetch: FetchLike = async (input, init) => {
     const url = new URL(String(input));
     if (url.pathname === '/lib/ajax/service.php') {
@@ -98,14 +107,15 @@ export function fakeAssignment(o: FakeOptions = {}) {
     }
     const action = url.searchParams.get('action');
     const body = init?.body;
-    const name = url.pathname.includes('repository_ajax') ? 'upload' : init?.method === 'POST' ? (new URLSearchParams(String(body)).get('action') === 'confirmsubmit' ? 'handIn' : 'save') : action === 'editsubmission' ? 'form' : action === 'submit' ? 'confirm' : 'status';
+    const name = url.pathname.includes('draftfiles_ajax') ? 'drop' : url.pathname.includes('repository_ajax') ? 'upload' : init?.method === 'POST' ? (new URLSearchParams(String(body)).get('action') === 'confirmsubmit' ? 'handIn' : 'save') : action === 'editsubmission' ? 'form' : action === 'submit' ? 'confirm' : 'status';
     log.push(name);
     const fault = faults.get(name);
     faults.delete(name);
     if (fault === 'never') throw new TypeError('network');
     if (fault === 'login') return new Response(null, { status: 303, headers: { location: `${ORIGIN}/login/index.php` } });
     if (fault === '500') return html('', 500);
-    const answer = name === 'upload' ? upload(body as FormData) : name === 'form' ? form() : name === 'confirm' ? confirm() : name === 'status' ? status() : post(new URLSearchParams(String(body)));
+    if (fault === 'no') return Response.json(false);
+    const answer = name === 'drop' ? drop(new URLSearchParams(String(body))) : name === 'upload' ? upload(body as FormData) : name === 'form' ? form() : name === 'confirm' ? confirm() : name === 'status' ? status() : post(new URLSearchParams(String(body)));
     if (fault === 'twice') return post(new URLSearchParams(String(body)));
     if (fault === 'lost') throw new TypeError('network');
     return answer;

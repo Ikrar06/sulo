@@ -52,6 +52,8 @@ export type HandInProblem =
   | 'full'
   | 'too_many'
   | 'exists'
+  /** The file to replace or remove is not in the submission (any more). */
+  | 'gone'
   | 'not_saved'
   | 'closed'
   | 'unsupported'

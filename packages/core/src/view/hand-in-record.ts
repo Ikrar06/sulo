@@ -52,7 +52,7 @@ export const waitsAfterHandIn = ({ missingSince, pastWindow, dueAt }: Pick<Task,
 
 /**
  * What can still be done about a task that is handed in: `add` where there is room for one more file, `change`
- * where only SIKOLA can (Sulo removes no file there), null where nothing can. `maxFiles` undefined: SIKOLA offers no
+ * where there is none, but a file can still be replaced, null where nothing can. `maxFiles` undefined: SIKOLA offers no
  * form, or Sulo has not seen it.
  */
 export function changeAfterHandIn(item: Pick<TaskItem, 'state' | 'status' | 'task' | 'graded' | 'gradeRead' | 'personalDue'>, maxFiles: number | null | undefined, now: UnixSeconds): 'add' | 'change' | null {

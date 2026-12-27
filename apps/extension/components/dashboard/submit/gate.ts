@@ -36,6 +36,8 @@ export interface Trouble {
   elsewhere?: boolean;
   /** With `cut_off`: what `check` looks for. */
   sent?: StoredFile[];
+  /** With `cut_off`: what must not be there any more. */
+  gone?: string[];
   /** With `failed` and `cut_off`: SIKOLA is left alone until then, so asking again before would send nothing. */
   until?: UnixSeconds;
 }
@@ -56,11 +58,11 @@ export interface HandInGate extends Carrier {
   known: (cmid: number) => HandInRules | null;
   read: (cmid: number, watch: Watch) => Promise<Reading>;
   /** `keep`: leave it a draft. `agreed`: the statement the student ticked, word for word. */
-  send: (cmid: number, files: readonly NamedFile[], order: { keep: boolean; agreed: string }, watch: Watch) => Promise<Sending>;
+  send: (cmid: number, files: readonly NamedFile[], order: { keep: boolean; agreed: string; /** The files of the submission that go. */ drop?: readonly string[] }, watch: Watch) => Promise<Sending>;
   /** Hands in what is a draft already. */
   finish: (cmid: number, agreed: string, watch: Watch) => Promise<Sending>;
   /** After a send whose end nobody saw: only asks SIKOLA how it stands. */
-  check: (cmid: number, sent: StoredFile[], watch: Watch) => Promise<Sending>;
+  check: (cmid: number, left: { sent: StoredFile[]; gone?: string[] }, watch: Watch) => Promise<Sending>;
   /** A send that never came back: told until dismissed. */
   interrupted: (cmid: number) => Promise<boolean>;
   dismissInterrupted: (cmid: number) => Promise<void>;
@@ -82,7 +84,7 @@ const told = (answer: HandInAnswer): Sending => {
     case 'draft':
       return { kind: 'problem', problem: 'draft', statement: answer.statement, elsewhere: answer.elsewhere };
     case 'cut_off':
-      return { kind: 'problem', problem: 'cut_off', sent: answer.sent };
+      return { kind: 'problem', problem: 'cut_off', sent: answer.sent, gone: answer.gone };
     case 'problem':
       return answer;
   }
@@ -137,18 +139,19 @@ export function sikolaGate(send: DashboardActions['send'], known: HandInGate['kn
       reading.set(cmid, under);
       return under;
     },
-    send: async (cmid, files, { keep, agreed }, watch) => {
+    send: async (cmid, files, { keep, agreed, drop }, watch) => {
       const form = prepared.get(cmid) ?? null;
       prepared.delete(cmid);
       const order = {
         files: files.map(({ name, file }) => ({ name, type: file.type, size: file.size, read: async () => new Uint8Array(await file.arrayBuffer()) })),
         keep,
         agreed,
+        drop,
       };
       return withWait(told(await handInForCurrent(depsFor(cmid, watch), cmid, order, form, watch.onStep)));
     },
     finish: async (cmid, agreed, watch) => withWait(told(await finishDraftForCurrent(depsFor(cmid, watch), cmid, agreed))),
-    check: async (cmid, sent, watch) => withWait(told(await checkHandInForCurrent(depsFor(cmid, watch), cmid, sent))),
+    check: async (cmid, { sent, gone }, watch) => withWait(told(await checkHandInForCurrent(depsFor(cmid, watch), cmid, sent, gone))),
     interrupted: (cmid) => submitInterrupted(local, cmid),
     dismissInterrupted: (cmid) => clearSubmitInterrupted(local, cmid),
   };
