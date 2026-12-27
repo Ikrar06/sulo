@@ -49,7 +49,7 @@ export function LayarLaptop({ data, bahasa, halaman = 'ringkasan', rincian = nul
     <I18nProvider locale={bahasa}>
       <PrivacyProvider value={false}>
         <ToastProvider viewportClassName="bottom-6 db-toasts">
-          <DashboardShell page={halaman} d={d} unseen={data.view.updatesUnseen} lastSyncAt={data.view.lastSyncAt} now={data.now} syncing={false} onRefresh={BISA_DIPERBARUI.has(halaman) || halaman === 'mata-kuliah' ? async () => true : null} showUpdated={BISA_DIPERBARUI.has(halaman)} onOpenPrivacy={noop} hiddenPages={data.neosia.module.enabled ? new Set() : NEOSIA_PAGES} privacy={null}>
+          <DashboardShell page={halaman} d={d} unseen={data.view.updatesUnseen} lastSyncAt={data.view.lastSyncAt} now={data.now} syncing={false} onRefresh={BISA_DIPERBARUI.has(halaman) || halaman === 'mata-kuliah' ? async () => true : null} showUpdated={BISA_DIPERBARUI.has(halaman)} onOpenPrivacy={noop} hiddenPages={data.neosia.module.enabled ? new Set() : NEOSIA_PAGES}>
             <div className="ext-page-in">
               <Halaman d={d} data={{ ...data, coursesSeen: {}, notices: NO_NOTICES }} actions={actions as never} route={{ page: halaman, detail: rincian }} />
             </div>
