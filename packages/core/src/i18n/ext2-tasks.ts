@@ -32,6 +32,8 @@ export interface Ext2TaskWords {
   filesDraft: string;
   filesHandedIn: string;
   openOnSikola: string;
+  /** Handed in, and SIKOLA still lets it be changed. */
+  changeOnSikola: string;
   addToCalendar: string;
   google: string;
   googleHint: string;
@@ -149,6 +151,7 @@ const id: Ext2TaskWords = {
   filesDraft: 'Masih draf di SIKOLA',
   filesHandedIn: 'File yang kamu kumpulkan',
   openOnSikola: 'Buka di SIKOLA',
+  changeOnSikola: 'Ubah di SIKOLA',
   addToCalendar: 'Tambah ke kalender',
   google: 'Google Kalender',
   googleHint: 'Dibuka di tab baru',
@@ -265,6 +268,7 @@ const en: Ext2TaskWords = {
   filesDraft: 'Still a draft on SIKOLA',
   filesHandedIn: 'The files you handed in',
   openOnSikola: 'Open on SIKOLA',
+  changeOnSikola: 'Change on SIKOLA',
   addToCalendar: 'Add to calendar',
   google: 'Google Calendar',
   googleHint: 'Opens in a new tab',

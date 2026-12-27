@@ -43,7 +43,7 @@ export function NilaiPage({ data, actions, route }: PageProps) {
     const key = localParts(at, timeZone).dateKey;
     return formatDateKey(key, m.intl, { day: 'numeric', month: 'long', ...(key.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) });
   };
-  const update = () => void actions.send({ type: 'neosia/refresh', page: page.at === null ? 'all' : 'khs' });
+  const update = () => void actions.send({ type: 'neosia/refresh', page: 'all' });
   const mkpk = <Mkpk data={data} actions={actions} route={route} w={w} />;
 
   if (page.at === null || (page.semesters.length === 0 && page.loose.length === 0)) {

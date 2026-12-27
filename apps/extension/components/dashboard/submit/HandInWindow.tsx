@@ -25,6 +25,8 @@ type Phase = { kind: 'look' } | { kind: 'checking' } | { kind: 'sending'; step: 
 export interface Sent {
   at: UnixSeconds;
   files: readonly KeptFile[];
+  /** What was in the submission before them, as far as SIKOLA showed it. */
+  before: readonly KeptFile[] | null;
   /** Where the window and the files' pictures stood, for what flies out of it. */
   from: { panel: DOMRect; icons: DOMRect[] } | null;
 }
@@ -114,7 +116,7 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
     if (!live.current) return;
     if (r.kind === 'problem') return setPhase(r);
     const box = panel.current;
-    onSent({ at: r.at, files: shown, from: box && { panel: box.getBoundingClientRect(), icons: [...box.querySelectorAll('.hand-file img')].map((i) => i.getBoundingClientRect()) } });
+    onSent({ at: r.at, files: shown, before: saved ? null : (ready?.there ?? null), from: box && { panel: box.getBoundingClientRect(), icons: [...box.querySelectorAll('.hand-file img')].map((i) => i.getBoundingClientRect()) } });
   };
   const watch = (keep: boolean): Watch => ({
     onStep: (step) => live.current && setPhase({ kind: 'sending', step, keep }),

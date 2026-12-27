@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getTaskState, setDone, setNote, type TaskStateMap } from '@sulo/core/tasks/local-state';
 import type { Task } from '@sulo/core/types';
-import { forgetRecord, keepRecord, recordOf } from '@sulo/core/view/hand-in-record';
+import { changeAfterHandIn, filesTogether, forgetRecord, keepRecord, recordOf } from '@sulo/core/view/hand-in-record';
 import { taskWords } from '@sulo/core/i18n/ext2-tasks';
 import { groupOf } from '@sulo/core/view/task-list';
 import { statusWord } from '@sulo/core/view/task-words';
@@ -44,5 +44,24 @@ describe('what became of a hand-in', () => {
     expect(recordOf(item(forgetRecord(map, ID), null, 'pending'))).toBeNull();
     const empty = {};
     expect(forgetRecord(empty, ID)).toBe(empty);
+  });
+
+  it('can be changed until it is due, unless it was graded', () => {
+    const sent = keepRecord({}, ID, { at: AT, draft: false, elsewhere: false, files: [pdf] });
+    const it = { ...item(sent, AT - 50, 'submitted'), gradeRead: null, personalDue: false };
+    const now = AT - 10;
+    expect(changeAfterHandIn(it, 3, now)).toBe('add');
+    expect(changeAfterHandIn(it, null, now)).toBe('add');
+    // Full: Sulo removes no file, so only SIKOLA can make room.
+    expect(changeAfterHandIn(it, 1, now)).toBe('change');
+    // Handed in on SIKOLA itself: how many there are is not known, but there is one.
+    expect(changeAfterHandIn({ ...it, state: getTaskState({}, ID) }, 1, now)).toBe('change');
+    expect(changeAfterHandIn({ ...it, state: getTaskState({}, ID) }, 2, now)).toBe('add');
+    expect(changeAfterHandIn(it, undefined, now)).toBeNull();
+    expect(changeAfterHandIn(it, 3, AT)).toBeNull();
+    expect(changeAfterHandIn({ ...it, graded: true }, 3, now)).toBeNull();
+    expect(changeAfterHandIn({ ...it, task: { ...it.task, missingSince: null }, status: 'pending' }, 3, now)).toBeNull();
+    expect(changeAfterHandIn({ ...it, task: { ...it.task, pastWindow: true } }, 3, now)).toBeNull();
+    expect(filesTogether([pdf], [zip, { ...pdf, size: 1 }])).toEqual([zip, { ...pdf, size: 1 }]);
   });
 });

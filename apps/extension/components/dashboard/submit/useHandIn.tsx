@@ -8,7 +8,8 @@ import { skyMood, type SkyMood } from '@sulo/core/dashboard/sky-mood';
 import type { TaskItem } from '@sulo/core/dashboard/tasks';
 import { writeAllowed } from '@sulo/core/moodle/write-calls';
 import { readRemoteConfig } from '@sulo/core/remote/remote-config';
-import { forgetRecord, keepRecord, recordOf, type KeptFile } from '@sulo/core/view/hand-in-record';
+import { changeAfterHandIn, filesTogether, forgetRecord, keepRecord, recordOf, type KeptFile } from '@sulo/core/view/hand-in-record';
+import { detailsOutdated } from '@sulo/core/tasks/details-service';
 import { isOwnTask } from '@sulo/core/tasks/own';
 import type { TaskStateMap } from '@sulo/core/tasks/local-state';
 import { isSubmittableModule } from '@sulo/core/write/submit-current';
@@ -25,6 +26,8 @@ const loadDemo = import.meta.env.MODE === 'production' ? null : () => import('./
 export interface HandIn {
   /** Whether Sulo can hand this one in right now. */
   takes: (item: TaskItem) => boolean;
+  /** What can still be done about one that is handed in: one more file from here, or a change on SIKOLA. */
+  after: (item: TaskItem) => 'add' | 'change' | null;
   /** Opens the browser's file picker. */
   pick: (item: TaskItem) => void;
   /** Files dropped on it. */
@@ -91,7 +94,9 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
   };
 
   const record = (change: (map: TaskStateMap) => TaskStateMap) => void updateUser('taskState', (map) => change(map) as typeof map);
-  const takes = ({ task, status }: TaskItem) => (on || demo !== null) && status === 'pending' && !isOwnTask(task) && task.cmId !== null && isSubmittableModule(task.module) && !details?.[String(task.cmId)]?.elsewhere;
+  const can = ({ task }: TaskItem) => (on || demo !== null) && !isOwnTask(task) && task.cmId !== null && isSubmittableModule(task.module) && !details?.[String(task.cmId)]?.elsewhere;
+  const takes = (item: TaskItem) => item.status === 'pending' && can(item);
+  const after = (item: TaskItem) => (can(item) ? changeAfterHandIn(item, gate.known(item.task.cmId!)?.maxFiles, now) : null);
 
   const node = (
     <>
@@ -119,8 +124,12 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
             setReceipt({ item: open.item, sent, mood, next: next(open.item) });
             setOpen(null);
             // The page behind it follows at once, the way a sync would find it.
-            record((map) => keepRecord(map, open.item.task.eventId, { at: sent.at, draft: false, elsewhere: false, files: [...sent.files] }));
-            void updateUser('tasks', (tasks) => tasks.map((t) => (t.eventId === open.item.task.eventId ? { ...t, missingSince: sent.at } : t)));
+            const was = recordOf(open.item);
+            const before = sent.before ?? (was && !was.draft ? was.files : []);
+            record((map) => keepRecord(map, open.item.task.eventId, { at: sent.at, draft: false, elsewhere: false, files: filesTogether(before, sent.files) }));
+            void updateUser('tasks', (tasks) => tasks.map((t) => (t.eventId === open.item.task.eventId ? { ...t, missingSince: t.missingSince ?? sent.at } : t)));
+            // Whether it can still be changed is SIKOLA's to say.
+            void updateUser('taskDetails', (map) => detailsOutdated(map, open.item.task.cmId!));
           }}
           onClose={() => setOpen(null)}
         />
@@ -134,6 +143,7 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
   );
   return {
     takes,
+    after,
     finishOf: (item) => {
       const kept = recordOf(item);
       return takes(item) && kept?.draft && !kept.elsewhere ? () => setOpen({ item, files: [], draft: kept.files }) : null;

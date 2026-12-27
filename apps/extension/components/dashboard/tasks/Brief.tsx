@@ -21,6 +21,8 @@ export interface BriefProps {
 
 export function Brief({ cmid, url, details, w, read }: BriefProps) {
   const [missed, setMissed] = useState(false);
+  /** Handed in while it was open: how it stands on SIKOLA is another matter now. */
+  const outdated = details?.until === 0;
   useEffect(() => {
     let live = true;
     const timer = setTimeout(() => void read(cmid).then((r) => live && setMissed(r.status !== 'ok')), SETTLE_MS);
@@ -30,7 +32,7 @@ export function Brief({ cmid, url, details, w, read }: BriefProps) {
     };
     // Once for each task that is opened; the service keeps what is fresh.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cmid]);
+  }, [cmid, outdated]);
 
   return (
     <section className="tasks-brief" aria-label={w.brief} aria-busy={(!details && !missed) || undefined}>

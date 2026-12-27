@@ -155,6 +155,7 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
     const { task } = item;
     const id = task.eventId;
     const finish = handIn.finishOf(item);
+    const after = handIn.after(item);
     return {
       onDone: (on) => mark(item, on),
       onSnooze: (until) => snooze(item, until),
@@ -178,6 +179,14 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
             finish();
           }
         : null,
+      onAddFile:
+        after === 'add'
+          ? () => {
+              stay(item);
+              handIn.pick(item);
+            }
+          : null,
+      changeable: after !== null,
       handIn: handIn.gate,
       onDetails: async (cmid) => ((await actions.send({ type: 'task/details', cmid })) as TaskDetailsOutcome | null) ?? { status: 'failed', reason: 'NO_ANSWER' },
     };

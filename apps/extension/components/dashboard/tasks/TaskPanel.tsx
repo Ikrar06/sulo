@@ -47,6 +47,10 @@ export interface PanelActions {
   onHandIn: (() => void) | null;
   /** Hands in the draft SIKOLA keeps; null where there is none, or only SIKOLA can. */
   onFinishDraft: (() => void) | null;
+  /** Handed in and not due yet: one more file goes beside the others; null where there is no room, or no way. */
+  onAddFile: (() => void) | null;
+  /** SIKOLA still lets what is handed in be changed. */
+  changeable: boolean;
   handIn: HandInGate;
   /** Asks SIKOLA what the lecturer wrote, unless that is known. */
   onDetails: (cmid: number) => Promise<TaskDetailsOutcome>;
@@ -122,6 +126,19 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, det
             <UploadIcon width={18} height={18} />
             {submitWords(locale).pick}
           </button>
+        ) : actions.onAddFile || actions.changeable ? (
+          <>
+            {actions.onAddFile && (
+              <button type="button" className="kit-button" onClick={actions.onAddFile}>
+                <PlusIcon width={18} height={18} />
+                {submitWords(locale).add}
+              </button>
+            )}
+            <a className="kit-button" href={task.url} target="_blank" rel="noopener noreferrer">
+              <EditIcon width={18} height={18} />
+              {w.changeOnSikola}
+            </a>
+          </>
         ) : (
           <a className="kit-button" data-kind={status === 'pending' ? 'main' : undefined} href={task.url} target="_blank" rel="noopener noreferrer">
             <ExternalIcon />
@@ -169,6 +186,7 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, det
           <CutOff cmid={cmid} url={task.url} gate={actions.handIn} />
         </>
       )}
+      {actions.onAddFile && cmid !== null && <CutOff cmid={cmid} url={task.url} gate={actions.handIn} />}
 
       {!own && cmid !== null && task.module === 'assign' && <Brief cmid={cmid} url={task.url} details={details} w={w} read={actions.onDetails} />}
 

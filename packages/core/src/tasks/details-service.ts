@@ -12,6 +12,7 @@ import { readSession } from '../moodle/session';
 import { currentUser, readUser, writeUserIfCurrent } from '../storage';
 import type { Clock, KeyValueStore, UnixSeconds, UserId } from '../types';
 import { rulesOf, type HandInRules } from '../view/hand-in';
+import { waitsAfterHandIn } from '../view/hand-in-record';
 import { readEditPage } from '../write/hand-in-pages';
 import { parseTaskPage, type TaskPage } from './details';
 import { assignViewPath } from './grade';
@@ -32,6 +33,9 @@ export interface TaskDetails extends Pick<TaskPage, 'text' | 'files' | 'pictures
   /** Handed in on SIKOLA only: text to type, a time limit, or fields Sulo does not know. */
   elsewhere: boolean;
 }
+
+/** What is kept is asked for again the next time, or at once in a task that is open: it was handed in since. */
+export const detailsOutdated = (map: TaskDetailsMap, cmid: number): TaskDetailsMap => (map[String(cmid)] ? { ...map, [String(cmid)]: { ...map[String(cmid)]!, until: 0 } } : map);
 
 /** Keyed by the assignment's cmid. */
 export type TaskDetailsMap = Record<string, TaskDetails>;
@@ -71,13 +75,15 @@ export async function taskDetailsForCurrent(deps: TaskDetailsDeps, cmid: number)
     const page = await ownPage(deps, user, assignViewPath(cmid), now);
     if (!('html' in page)) return failed(page.status === 'failed' ? page.reason : page.status);
     const { opens, ...written } = parseTaskPage(page.html);
-    const limits = opens === 'form' && task.missingSince === null ? await limitsOf(deps, user, cmid) : { rules: null, elsewhere: opens === 'timed' };
+    // Handed in already, it can still be changed on SIKOLA until it is due.
+    const changeable = task.missingSince === null || waitsAfterHandIn(task, now);
+    const limits = opens === 'form' && changeable ? await limitsOf(deps, user, cmid) : { rules: null, elsewhere: opens === 'timed' };
     const details: TaskDetails = {
       ...written,
       at: now,
       until: now + (limits === null ? DETAILS_RETRY_SEC : DETAILS_FRESH_SEC),
-      rules: limits?.rules ?? kept?.rules ?? null,
-      elsewhere: limits?.elsewhere ?? kept?.elsewhere ?? false,
+      rules: limits === null ? (kept?.rules ?? null) : limits.rules,
+      elsewhere: limits === null ? (kept?.elsewhere ?? false) : limits.elsewhere,
     };
     const [all, tasks] = await Promise.all([readUser(deps.store, user, 'taskDetails'), readUser(deps.store, user, 'tasks')]);
     const known = new Set(tasks.map((t) => String(t.cmId)));

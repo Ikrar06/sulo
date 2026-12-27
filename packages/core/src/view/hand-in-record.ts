@@ -4,7 +4,7 @@
 
 import type { TaskItem } from '../dashboard/tasks';
 import { getTaskState, type TaskStateMap } from '../tasks/local-state';
-import type { TaskLocalState, UnixSeconds } from '../types';
+import type { Task, TaskLocalState, UnixSeconds } from '../types';
 
 export interface KeptFile {
   name: string;
@@ -39,9 +39,28 @@ const write = (map: TaskStateMap, eventId: number, handIn: HandInRecord | null):
 /** `added`: what was sent just now, beside a draft that was there. */
 export function keepRecord(map: TaskStateMap, eventId: number, { files: added, ...now }: HandInRecord): TaskStateMap {
   const before = (getTaskState(map, eventId) as WithRecord).handIn;
-  const files = before?.draft ? [...before.files.filter((f) => !added.some((a) => a.name === f.name)), ...added] : [...added];
+  const files = before?.draft ? filesTogether(before.files, added) : [...added];
   return write(map, eventId, { ...now, files: files.slice(0, FILES_MAX).map(({ name, size }) => ({ name, size })) });
 }
 
 /** The draft is not on SIKOLA any more. */
 export const forgetRecord = (map: TaskStateMap, eventId: number): TaskStateMap => ((getTaskState(map, eventId) as WithRecord).handIn ? write(map, eventId, null) : map);
+
+/** Handed in, and not due yet: SIKOLA may still let the files be changed. */
+export const waitsAfterHandIn = ({ missingSince, pastWindow, dueAt }: Pick<Task, 'missingSince' | 'pastWindow' | 'dueAt'>, now: UnixSeconds): boolean =>
+  missingSince !== null && !pastWindow && dueAt !== null && dueAt > now;
+
+/**
+ * What can still be done about a task that is handed in: `add` where there is room for one more file, `change`
+ * where only SIKOLA can (Sulo removes no file there), null where nothing can. `maxFiles` undefined: SIKOLA offers no
+ * form, or Sulo has not seen it.
+ */
+export function changeAfterHandIn(item: Pick<TaskItem, 'state' | 'status' | 'task' | 'graded' | 'gradeRead' | 'personalDue'>, maxFiles: number | null | undefined, now: UnixSeconds): 'add' | 'change' | null {
+  if (maxFiles === undefined || item.status === 'inactive' || item.personalDue || item.graded || item.gradeRead !== null || !waitsAfterHandIn(item.task, now)) return null;
+  // Handed in on SIKOLA itself: at least one file is there.
+  const there = Math.max(1, recordOf(item)?.files.length ?? 1);
+  return maxFiles === null || there < maxFiles ? 'add' : 'change';
+}
+
+/** Everything that is there after `added` went beside `before`. */
+export const filesTogether = (before: readonly KeptFile[], added: readonly KeptFile[]): KeptFile[] => [...before.filter((f) => !added.some((a) => a.name === f.name)), ...added];

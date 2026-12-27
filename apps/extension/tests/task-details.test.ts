@@ -3,7 +3,7 @@ import type { MoodleClient, MoodleWriter, PageOutcome, SubmitOutcome } from '@su
 import { SESSION_KEY } from '@sulo/core/moodle/session';
 import { CURRENT_USER_KEY, userKey } from '@sulo/core/storage';
 import { parseTaskPage } from '@sulo/core/tasks/details';
-import { DETAILS_FRESH_SEC, DETAILS_RETRY_SEC, taskDetailsForCurrent } from '@sulo/core/tasks/details-service';
+import { DETAILS_FRESH_SEC, DETAILS_RETRY_SEC, detailsOutdated, taskDetailsForCurrent } from '@sulo/core/tasks/details-service';
 import { readUser } from '@sulo/core/storage';
 import { fakeAssignment, HAND_CMID } from './fake-assignment';
 import { memoryStore } from './helpers';
@@ -41,14 +41,14 @@ describe('what a lecturer wrote', () => {
 const NOW = Date.UTC(2026, 11, 27, 4, 0) / 1000;
 const task = { eventId: 1, cmId: HAND_CMID, courseId: 1, name: 'Tugas Biasa', module: 'assign', dueAt: NOW + 86_400, url: `${HOST}/mod/assign/view.php?id=${HAND_CMID}`, overdue: false, firstSeenAt: 0, lastSeenAt: 0, missingSince: null };
 
-async function setup(view: string, o: Parameters<typeof fakeAssignment>[0] = {}, extra: { form?: SubmitOutcome; user?: number; missing?: boolean } = {}) {
-  const store = memoryStore({ [CURRENT_USER_KEY]: 7, [userKey(7, 'tasks')]: [{ ...task, missingSince: extra.missing ? NOW : null }], [SESSION_KEY]: { state: 'OK', userId: 7, checkedAt: NOW } });
+async function setup(view: string, o: Parameters<typeof fakeAssignment>[0] = {}, extra: { form?: SubmitOutcome; user?: number; missing?: boolean; past?: boolean; page?: () => string } = {}) {
+  const store = memoryStore({ [CURRENT_USER_KEY]: 7, [userKey(7, 'tasks')]: [{ ...task, missingSince: extra.missing ? NOW : null, dueAt: extra.past ? NOW - 10 : task.dueAt }], [SESSION_KEY]: { state: 'OK', userId: 7, checkedAt: NOW } });
   const asked: string[] = [];
   const sikola = fakeAssignment(o);
   let now = NOW;
   const client: MoodleClient & Pick<MoodleWriter, 'submitStep'> = {
     callBatch: async () => ({ kind: 'network_error' }),
-    fetchPage: async (path): Promise<PageOutcome> => (asked.push(path), { kind: 'ok', html: `<div data-userid="${extra.user ?? 7}"></div>${view}` }),
+    fetchPage: async (path): Promise<PageOutcome> => (asked.push(path), { kind: 'ok', html: `<div data-userid="${extra.user ?? 7}"></div>${extra.page?.() ?? view}` }),
     submitStep: async (step) => {
       asked.push(step.kind === 'read' ? step.page : step.kind);
       if (extra.form) return extra.form;
@@ -74,11 +74,30 @@ describe('a task that is opened', () => {
   });
   it('never opens the form of a timed task, a closed one, or one that is not open any more', async () => {
     for (const [view, missing, elsewhere] of [[timed, false, true], ['', false, false], [button, true, false]] as const) {
-      const t = await setup(view, {}, { missing });
+      const t = await setup(view, {}, { missing, past: missing });
       await t.read();
       expect(t.asked).toHaveLength(1);
       expect(await t.kept()).toMatchObject({ rules: null, elsewhere });
     }
+  });
+  it('looks at the form of one handed in before it is due, and again once it was sent from here', async () => {
+    const t = await setup(button, {}, { missing: true });
+    await t.read();
+    expect(t.asked).toHaveLength(2);
+    expect(await t.kept()).toMatchObject({ rules: { maxFiles: 3 } });
+    const map = detailsOutdated({ [String(HAND_CMID)]: (await t.kept())! }, HAND_CMID);
+    expect(map[String(HAND_CMID)]).toMatchObject({ until: 0, rules: { maxFiles: 3 } });
+    expect(detailsOutdated(map, 999)).toBe(map);
+  });
+  it('forgets the limits once SIKOLA offers no form any more', async () => {
+    const o = { view: button };
+    const t = await setup('', {}, { missing: true, page: () => o.view });
+    await t.read();
+    expect((await t.kept())?.rules).not.toBeNull();
+    o.view = '';
+    t.later(DETAILS_FRESH_SEC);
+    await t.read();
+    expect((await t.kept())?.rules).toBeNull();
   });
   it('sends a task with text to type to SIKOLA', async () => {
     const t = await setup(button, { extra: '<textarea name="onlinetext_editor[text]"></textarea>' });

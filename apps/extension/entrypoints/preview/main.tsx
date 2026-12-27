@@ -251,7 +251,7 @@ function Handed() {
   const [ready, setReady] = useState(false);
   useEffect(() => void loadClimb(mood).then(() => setReady(true)), [mood]);
   const file = { name: 'Laporan Praktikum Basis Data.pdf', size: 1_240_000 };
-  return ready ? <HandedIn sent={{ at: NOW, files: [file], from: null }} mood={mood} url="#" next={null} now={NOW} onClose={() => location.reload()} /> : null;
+  return ready ? <HandedIn sent={{ at: NOW, files: [file], before: null, from: null }} mood={mood} url="#" next={null} now={NOW} onClose={() => location.reload()} /> : null;
 }
 
 /** Every expression at screenshot size. */
