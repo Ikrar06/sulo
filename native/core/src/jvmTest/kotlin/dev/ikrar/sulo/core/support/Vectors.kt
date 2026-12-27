@@ -1,6 +1,9 @@
 package dev.ikrar.sulo.core.support
 
 import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.secret.Secret
+import dev.ikrar.sulo.core.secret.SecretSlot
+import dev.ikrar.sulo.core.secret.SecretVault
 import java.io.File
 import java.text.Collator
 import java.util.Locale
@@ -70,6 +73,19 @@ inline fun <reified T> assertSame(expected: JsonElement, actual: T, what: String
 
 /** The platform's own order of names, which the core is given. */
 val NAMES: Comparator<String> = Collator.getInstance(Locale.forLanguageTag("id")).let { order -> Comparator { a, b -> order.compare(a, b) } }
+
+class MemoryVault : SecretVault {
+    var data: Map<SecretSlot, Secret> = emptyMap()
+        private set
+
+    override suspend fun read(slot: SecretSlot): Secret? = data[slot]
+    override suspend fun write(slot: SecretSlot, secret: Secret) {
+        data = data + (slot to secret)
+    }
+    override suspend fun remove(slots: List<SecretSlot>) {
+        data = data - slots.toSet()
+    }
+}
 
 class MemoryStore(initial: Map<String, String> = emptyMap()) : KeyValueStore {
     var data: Map<String, String> = initial

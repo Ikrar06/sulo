@@ -3,12 +3,27 @@ package dev.ikrar.sulo.core.platform
 /** How the platform's own cache may take part. */
 public enum class CachePolicy { DEFAULT, REVALIDATE, NO_STORE }
 
-/** One request, complete: the platform sends it as it is and adds only its cookies and Sulo's own User-Agent. */
+/** The name Sulo gives itself. Its own name is always there and always first. */
+public enum class UserAgent {
+    SULO,
+
+    /** Only for the key that turns the user's token into a web session: Moodle gives it to no other name (owner's decision, 25 Dec 2026). */
+    MOODLE_COMPATIBLE,
+}
+
+/** The User-Agent header, written only here. [device] is "Android" or "iPhone". */
+public fun userAgentHeader(agent: UserAgent, version: String, device: String): String = when (agent) {
+    UserAgent.SULO -> "Sulo/$version ($device)"
+    UserAgent.MOODLE_COMPATIBLE -> "Sulo/$version (kompatibel MoodleMobile)"
+}
+
+/** One request, complete: the platform sends it as it is and adds only its cookies and the User-Agent [agent] names. */
 public data class HttpRequest(
     val url: String,
     val method: String,
     val contentType: String?,
     val body: String?,
+    /** False: no cookie goes along, and none from the answer is kept. */
     val sendsCookies: Boolean,
     /** False: a redirect comes back as the answer. For SIKOLA it means the session is gone. */
     val followsRedirects: Boolean,
@@ -19,12 +34,18 @@ public data class HttpRequest(
     val freshConnection: Boolean,
     /** Sent as multipart/form-data instead of [body]. */
     val upload: FileUpload? = null,
-)
+    val agent: UserAgent = UserAgent.SULO,
+) {
+    /** The address and the body can carry session keys, tokens and passwords, so neither is ever printed. */
+    override fun toString(): String = "HttpRequest($method ${url.substringBefore('?')})"
+}
 
 /** A file the user picked. The core never holds its bytes: [reference] is what the platform opens to read them. */
 public data class PickedFile(val name: String, val type: String, val size: Long, val reference: String)
 
-public data class FormField(val name: String, val value: String)
+public data class FormField(val name: String, val value: String) {
+    override fun toString(): String = "FormField($name)"
+}
 
 /** The file goes first, under [fileField], then the fields in order. */
 public data class FileUpload(val fileField: String, val file: PickedFile, val fields: List<FormField>)
@@ -49,6 +70,9 @@ public data class HttpReply(
 
     public val isSuccess: Boolean get() = kind == HttpReplyKind.ANSWER && status in 200..299
     public val isRedirect: Boolean get() = kind == HttpReplyKind.ANSWER && status in 300..399
+
+    /** Never the headers (cookies) or the body (tokens, the student's own data). */
+    override fun toString(): String = "HttpReply($kind $status)"
 }
 
 /**

@@ -60,6 +60,7 @@ public class GateSettings(
     /** The phone never ends a session on one answer. False only to compare with the extension. */
     public val confirmsLogin: Boolean = true,
     public val noSessionUpdate: Boolean = Limits.SEND_NOSESSIONUPDATE,
+    public val loopGuardPosts: Int = Limits.LOOP_GUARD_POSTS,
 )
 
 /**
@@ -70,10 +71,10 @@ public class GateSettings(
 public class SikolaGate(
     private val scheduler: Scheduler,
     internal val store: KeyValueStore,
-    private val clock: Clock,
+    internal val clock: Clock,
     internal val host: GateHost,
     internal val settings: GateSettings = GateSettings(),
-    private val sessionAge: SessionAgeLogger? = null,
+    internal val sessionAge: SessionAgeLogger? = null,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : MoodleClient {
     private val queue = SerialQueue(dispatcher)
@@ -84,20 +85,23 @@ public class SikolaGate(
     override suspend fun fetchPage(pathAndQuery: String, options: RequestOptions): GateOutcome =
         logged("page") { page(pathAndQuery, options) }
 
-    internal suspend fun logged(name: String, task: suspend () -> GateOutcome): GateOutcome = queue.run {
+    /** [tellsSession]: the outcome says something about the web session. An answer to the token does not. */
+    internal suspend fun logged(name: String, tellsSession: Boolean = true, task: suspend () -> GateOutcome): GateOutcome = queue.run {
         val outcome = task()
         writeDown(name, outcome)
-        quietly {
-            when (outcome.kind) {
-                OutcomeKind.OK, OutcomeKind.PAGE, OutcomeKind.JSON -> sessionAge?.success(clock.nowSeconds())
-                OutcomeKind.LOGIN_REQUIRED -> sessionAge?.expired(clock.nowSeconds())
-                else -> Unit
-            }
-        }
+        if (tellsSession) tellSession(outcome)
         outcome
     }
 
-    private suspend fun writeDown(name: String, outcome: GateOutcome): Unit =
+    internal suspend fun tellSession(outcome: GateOutcome): Unit = quietly {
+        when (outcome.kind) {
+            OutcomeKind.OK, OutcomeKind.PAGE, OutcomeKind.JSON -> sessionAge?.success(clock.nowSeconds())
+            OutcomeKind.LOGIN_REQUIRED -> sessionAge?.expired(clock.nowSeconds())
+            else -> Unit
+        }
+    }
+
+    internal suspend fun writeDown(name: String, outcome: GateOutcome): Unit =
         quietly { recordTech(store, TechLogEntry(clock.nowSeconds(), name, outcome.logLine)) }
 
     internal suspend fun batch(calls: List<MoodleCall>, options: RequestOptions): GateOutcome {
@@ -107,17 +111,18 @@ public class SikolaGate(
         return if (outcome.kind == OutcomeKind.LOGIN_REQUIRED) settleLogin(outcome, options) else outcome
     }
 
-    private suspend fun page(pathAndQuery: String, options: RequestOptions): GateOutcome {
+    internal suspend fun page(pathAndQuery: String, options: RequestOptions): GateOutcome {
         val url = allowedPageUrl(pathAndQuery) ?: return refused(ClientRefusal.NOT_ALLOWLISTED)
         closedReason(options.source)?.let { return refused(it) }
         val outcome = send(Outgoing(url, "GET", trigger = options.source.key), options, ::interpretPage)
         return if (outcome.kind == OutcomeKind.LOGIN_REQUIRED) settleLogin(outcome, options) else outcome
     }
 
-    internal suspend fun closedReason(source: RequestSource): ClientRefusal? = when {
+    /** [needsSession]: false for what is signed with the token, which works on after the web session ended. */
+    internal suspend fun closedReason(source: RequestSource, needsSession: Boolean = true): ClientRefusal? = when {
         host.updateRequired() -> ClientRefusal.UPDATE_REQUIRED
         !readRemoteConfig(store).enabled -> ClientRefusal.DISABLED_REMOTELY
-        readSession(store).state == SessionState.EXPIRED -> ClientRefusal.SESSION_EXPIRED
+        needsSession && readSession(store).state == SessionState.EXPIRED -> ClientRefusal.SESSION_EXPIRED
         isHeld(readBackoff(store), clock.nowSeconds(), source.key) -> ClientRefusal.BACKING_OFF
         else -> null
     }
@@ -138,7 +143,7 @@ public class SikolaGate(
     }
 
     internal suspend fun send(outgoing: Outgoing, options: RequestOptions, read: (HttpReply) -> GateOutcome): GateOutcome {
-        val wanted = Reservation(options.source, outgoing.calls, options.withCourseList, settings.dailyBudget, settings.dailyCallBudget)
+        val wanted = Reservation(options.source, outgoing.calls, options.withCourseList, settings.dailyBudget, settings.dailyCallBudget, settings.loopGuardPosts)
         val result = scheduler.request(Domain.SIKOLA, outgoing.copy(reserve = { reserveRequest(store, clock, wanted) }))
         val reply = result.reply ?: return refused(result.refusal ?: ClientRefusal.NOT_ALLOWLISTED)
         return when {
@@ -171,7 +176,7 @@ public class SikolaGate(
 }
 
 /** For what must never turn a finished request into a failure: logs, and telling the app. */
-private suspend fun quietly(task: suspend () -> Unit) {
+internal suspend fun quietly(task: suspend () -> Unit) {
     try {
         task()
     } catch (_: Exception) {

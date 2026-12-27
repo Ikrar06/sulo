@@ -3,11 +3,14 @@ package dev.ikrar.sulo.core.account
 import dev.ikrar.sulo.core.model.TaskLocalState
 import dev.ikrar.sulo.core.platform.writeJson
 import dev.ikrar.sulo.core.request.TestClock
+import dev.ikrar.sulo.core.secret.Secret
+import dev.ikrar.sulo.core.secret.SecretSlot
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.UserEdits
 import dev.ikrar.sulo.core.storage.UserKeys
 import dev.ikrar.sulo.core.storage.readUser
 import dev.ikrar.sulo.core.support.MemoryStore
+import dev.ikrar.sulo.core.support.MemoryVault
 import dev.ikrar.sulo.core.sync.SYNC_LOCK_KEY
 import dev.ikrar.sulo.core.sync.SyncLock
 import kotlin.test.Test
@@ -23,6 +26,7 @@ class AccountStateTest {
     private val store = MemoryStore()
     private val clock = TestClock()
     private val turn = StoreTurn()
+    private val vault = MemoryVault()
     private val edits = UserEdits(store, turn)
     private val steps = mutableListOf<String>()
 
@@ -37,16 +41,20 @@ class AccountStateTest {
         store.set("global:currentUser", "7")
         store.set("u:7:tasks", "[]")
         store.writeJson(SYNC_LOCK_KEY, SyncLock("a", clock.now + 100))
+        vault.write(SecretSlot.SIKOLA_TOKEN, Secret("7:JEBAKAN:"))
         launch { delay(700); store.set("u:7:courses", "[]"); store.remove(listOf(SYNC_LOCK_KEY)) }
-        wipeAllData(store, clock, turn, Host())
+        wipeAllData(store, clock, turn, vault, Host())
         assertEquals(listOf("schedules, lock false", "notifications", "sessions"), steps)
+        assertEquals(emptyMap(), vault.data)
         assertEquals(emptyMap(), store.data.toMap())
     }
 
     @Test
     fun aBrokenLogoutStillDeletesTheData() = runBlocking {
         store.set("global:currentUser", "7")
-        assertTrue(runCatching { wipeAllData(store, clock, turn, Host(breaks = true)) }.isFailure)
+        vault.write(SecretSlot.SIKOLA_TOKEN, Secret("7:JEBAKAN:"))
+        assertTrue(runCatching { wipeAllData(store, clock, turn, vault, Host(breaks = true)) }.isFailure)
+        assertEquals(emptyMap(), vault.data)
         assertEquals(emptyMap(), store.data.toMap())
     }
 
@@ -66,11 +74,13 @@ class AccountStateTest {
         store.set("global:currentUser", "7")
         store.set(ACCOUNT_PENDING_KEY, """{"userId":8}""")
         assertFalse(edits.news { error("not asked") })
-        assertFalse(useNewAccount(store, turn), "a broken note never deletes data")
+        assertFalse(useNewAccount(store, turn, vault), "a broken note never deletes data")
         assertEquals("7", store.get("global:currentUser"))
+        vault.write(SecretSlot.SIKOLA_TOKEN, Secret("7:JEBAKAN:"))
         markPending(store, 8, clock.now)
-        assertTrue(useNewAccount(store, turn))
+        assertTrue(useNewAccount(store, turn, vault))
         assertEquals("8", store.get("global:currentUser"))
-        assertFalse(useNewAccount(store, turn))
+        assertEquals(emptyMap(), vault.data)
+        assertFalse(useNewAccount(store, turn, vault))
     }
 }

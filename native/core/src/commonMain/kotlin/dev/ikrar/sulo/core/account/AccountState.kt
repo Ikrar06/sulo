@@ -2,10 +2,13 @@ package dev.ikrar.sulo.core.account
 
 import dev.ikrar.sulo.core.model.SessionState
 import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.secret.SecretVault
+import dev.ikrar.sulo.core.secret.forgetSecrets
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.switchUser
 import dev.ikrar.sulo.core.sync.isSyncRunning
 import dev.ikrar.sulo.core.time.Clock
+import dev.ikrar.sulo.core.token.SIKOLA_TOKEN_KEY
 import kotlinx.coroutines.delay
 
 public enum class AccountStatus { NONE, CONNECTED, EXPIRED, MISMATCH }
@@ -36,11 +39,13 @@ public fun firstScreen(account: AccountStatus, setup: SetupStatus): FirstScreen 
  * "Pakai akun ini": the earlier account's data is deleted now, because the user said so. True when there was another
  * account; then the app takes its notifications down and opens the setup.
  */
-public suspend fun useNewAccount(store: KeyValueStore, turn: StoreTurn): Boolean = turn.run {
+public suspend fun useNewAccount(store: KeyValueStore, turn: StoreTurn, vault: SecretVault): Boolean = turn.run {
     val pending = readPending(store)?.takeIf { it.userId > 0 }
     if (pending != null) {
+        // First, so a token of the earlier account never meets the new one.
+        forgetSecrets(vault)
         switchUser(store, pending.userId)
-        store.remove(listOf(ACCOUNT_PENDING_KEY))
+        store.remove(listOf(ACCOUNT_PENDING_KEY, SIKOLA_TOKEN_KEY))
     }
     pending != null
 }
@@ -58,7 +63,7 @@ public interface WipeHost {
 }
 
 /** Deletes everything Sulo keeps. A sync that still runs is waited for, or it would write its data back. */
-public suspend fun wipeAllData(store: KeyValueStore, clock: Clock, turn: StoreTurn, host: WipeHost) {
+public suspend fun wipeAllData(store: KeyValueStore, clock: Clock, turn: StoreTurn, vault: SecretVault, host: WipeHost) {
     var waited = 0
     while (waited < WIPE_WAIT_MS && isSyncRunning(store, clock.nowSeconds())) {
         delay(WIPE_POLL_MS)
@@ -69,6 +74,10 @@ public suspend fun wipeAllData(store: KeyValueStore, clock: Clock, turn: StoreTu
     try {
         host.forgetSessions()
     } finally {
-        turn.run { store.remove(store.keys("")) }
+        try {
+            forgetSecrets(vault)
+        } finally {
+            turn.run { store.remove(store.keys("")) }
+        }
     }
 }

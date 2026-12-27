@@ -18,9 +18,19 @@ public object MoodleCalls {
     internal const val NOTIFICATIONS: String = "message_popup_get_popup_notifications"
     internal const val COURSES: String = "core_course_get_enrolled_courses_by_timeline_classification"
 
+    /** Names the account a token belongs to. Of the answer only the number is read. */
+    internal const val SITE_INFO: String = "core_webservice_get_site_info"
+
     private val allowed = setOf(SESSION, CALENDAR, COURSE_STATE, NOTIFICATIONS, COURSES)
 
+    /** SESSION and COURSE_STATE exist only for the web session. */
+    private val allowedByToken = setOf(SITE_INFO, CALENDAR, NOTIFICATIONS, COURSES)
+
     public fun isAllowed(methodname: String): Boolean = methodname in allowed
+
+    public fun isAllowedByToken(methodname: String): Boolean = methodname in allowedByToken
+
+    internal fun siteInfo(): MoodleCall = MoodleCall(SITE_INFO, JsonObject(emptyMap()))
 
     public fun sessionTimeRemaining(): MoodleCall = MoodleCall(SESSION, JsonObject(emptyMap()))
 

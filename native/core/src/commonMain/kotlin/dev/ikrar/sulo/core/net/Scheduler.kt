@@ -8,6 +8,7 @@ import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.platform.UserAgent
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.request.isHeld
 import dev.ikrar.sulo.core.request.parseRetryAfter
@@ -34,7 +35,12 @@ internal data class Outgoing(
     val timeoutMs: Int? = null,
     /** Takes the request from the daily budget just before it is sent; false refuses it. */
     val reserve: (suspend () -> Boolean)? = null,
-)
+    /** A request signed with the token goes without the web session's cookies. */
+    val withoutCookies: Boolean = false,
+    val agent: UserAgent = UserAgent.SULO,
+) {
+    override fun toString(): String = "Outgoing($method ${url.substringBefore('?')})"
+}
 
 /** Exactly one of the two is set. A 429 or 5xx comes back as a reply too; [HttpReply.status] tells. */
 internal data class NetResult(val refusal: ClientRefusal?, val reply: HttpReply?)
@@ -110,12 +116,13 @@ public class Scheduler(
                 method = outgoing.method,
                 contentType = outgoing.contentType,
                 body = outgoing.body,
-                sendsCookies = domain.sendsCookies,
+                sendsCookies = domain.sendsCookies && !outgoing.withoutCookies,
                 followsRedirects = domain.followsRedirects,
                 cache = domain.cache,
                 timeoutMs = outgoing.timeoutMs ?: Limits.REQUEST_TIMEOUT_MS,
                 freshConnection = outgoing.freshConnection,
                 upload = outgoing.upload,
+                agent = outgoing.agent,
             ),
         )
     } catch (_: Exception) {

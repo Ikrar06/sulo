@@ -20,6 +20,17 @@ public enum class OutcomeKind(public val key: String) {
     HTTP_ERROR("http_error"),
     BAD_RESPONSE("bad_response"),
 
+    // The token only.
+
+    /** The token is over for sure and is gone from the vault. */
+    TOKEN_ENDED("token_ended"),
+
+    /** SIKOLA refused the token once, but not when asked again. It stays. */
+    TOKEN_UNCONFIRMED("token_unconfirmed"),
+
+    /** SIKOLA keeps refusing every token: its app service is off. The token stays, because it works again later. */
+    SERVICE_OFF("service_off"),
+
     // Writes only.
 
     /** Another account is signed in to SIKOLA, or one waits for the user's answer: nothing was written. */

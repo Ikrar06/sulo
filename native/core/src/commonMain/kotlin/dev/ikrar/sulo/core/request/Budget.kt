@@ -35,6 +35,7 @@ internal data class Reservation(
     val withCourseList: Boolean = false,
     val dailyBudget: Int = Limits.DAILY_BUDGET,
     val dailyCallBudget: Int = Limits.DAILY_CALL_BUDGET,
+    val loopGuardPosts: Int = Limits.LOOP_GUARD_POSTS,
 )
 
 /**
@@ -60,7 +61,7 @@ internal suspend fun reserveRequest(store: KeyValueStore, clock: Clock, wanted: 
     // Grade pages have limits of their own, so one sync can read every course without tripping the loop guard.
     val guarded = wanted.source != RequestSource.ASSIGN
     val recent = current.recent.orEmpty().filter { now - it < Limits.LOOP_GUARD_WINDOW_SEC }
-    if (guarded && recent.size >= Limits.LOOP_GUARD_POSTS) {
+    if (guarded && recent.size >= wanted.loopGuardPosts) {
         store.writeJson(BUDGET_KEY, current.copy(recent = recent, pausedUntil = now + Limits.LOOP_GUARD_PAUSE_SEC))
         return false
     }

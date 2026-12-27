@@ -5,6 +5,8 @@ import dev.ikrar.sulo.core.platform.HttpClient
 import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
+import dev.ikrar.sulo.core.platform.UserAgent
+import dev.ikrar.sulo.core.platform.userAgentHeader
 import dev.ikrar.sulo.core.presensi.ScanLink
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.request.sesskeyInHtml
@@ -51,10 +53,25 @@ class PracticeSession(private var account: String, private val agent: String = "
     var sesskey: String = ""
         private set
 
+    val site: String get() = base
+
+    /** As if the web session had ended on this phone only: nothing on the server is touched. */
+    fun dropCookies() {
+        cookies = emptyMap()
+        sesskey = ""
+    }
+
+    fun use(newSesskey: String) {
+        sesskey = newSesskey
+    }
+
+    private fun nameFor(kind: UserAgent): String = if (kind == UserAgent.SULO) agent else userAgentHeader(kind, "2.0.0", "uji inti")
+
     private fun newClient(): JavaClient =
         JavaClient.newBuilder().followRedirects(JavaClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(10)).version(JavaClient.Version.HTTP_1_1).build()
 
-    fun signIn(student: String = account): PracticeSession {
+    /** [opensDashboard]: false leaves the token's page to be the first one after signing in, as the app does. */
+    fun signIn(student: String = account, opensDashboard: Boolean = true): PracticeSession {
         account = student
         cookies = emptyMap()
         val form = plain("GET", "$base/login/index.php").body()
@@ -64,7 +81,7 @@ class PracticeSession(private var account: String, private val agent: String = "
         val body = fields.joinToString("&") { "${it.first}=${URLEncoder.encode(it.second, Charsets.UTF_8)}" }
         val answer = plain("POST", "$base/login/index.php", "application/x-www-form-urlencoded", body.toByteArray())
         check(answer.statusCode() == 303) { "$account could not sign in (${answer.statusCode()})" }
-        sesskey = checkNotNull(sesskeyInHtml(plain("GET", "$base/my/").body())) { "$account is not signed in" }
+        if (opensDashboard) sesskey = checkNotNull(sesskeyInHtml(plain("GET", "$base/my/").body())) { "$account is not signed in" }
         return this
     }
 
@@ -116,13 +133,13 @@ class PracticeSession(private var account: String, private val agent: String = "
     private fun plain(method: String, url: String, type: String? = null, body: ByteArray? = null): JavaResponse<String> =
         exchange(shared, method, url, type, body, Duration.ofSeconds(150))
 
-    private fun exchange(client: JavaClient, method: String, url: String, type: String?, body: ByteArray?, timeout: Duration): JavaResponse<String> {
+    private fun exchange(client: JavaClient, method: String, url: String, type: String?, body: ByteArray?, timeout: Duration, withCookies: Boolean = true, name: String = agent): JavaResponse<String> {
         val publisher = body?.let(JavaRequest.BodyPublishers::ofByteArray) ?: JavaRequest.BodyPublishers.noBody()
-        val request = JavaRequest.newBuilder(URI(url)).method(method, publisher).timeout(timeout).header("User-Agent", agent)
+        val request = JavaRequest.newBuilder(URI(url)).method(method, publisher).timeout(timeout).header("User-Agent", name)
         type?.let { request.header("Content-Type", it) }
-        if (cookies.isNotEmpty()) request.header("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
+        if (withCookies && cookies.isNotEmpty()) request.header("Cookie", cookies.entries.joinToString("; ") { "${it.key}=${it.value}" })
         val answer = client.send(request.build(), JavaResponse.BodyHandlers.ofString())
-        answer.headers().allValues("set-cookie").map { it.substringBefore(';') }.forEach { pair ->
+        if (withCookies) answer.headers().allValues("set-cookie").map { it.substringBefore(';') }.forEach { pair ->
             cookies = cookies + (pair.substringBefore('=') to pair.substringAfter('='))
         }
         return answer
@@ -130,7 +147,7 @@ class PracticeSession(private var account: String, private val agent: String = "
 
     override suspend fun send(request: HttpRequest): HttpReply = withContext(Dispatchers.IO) {
         require(request.url.startsWith("${Limits.SIKOLA_ORIGIN}/")) { "not SIKOLA" }
-        require(request.sendsCookies && !request.followsRedirects)
+        require(!request.followsRedirects)
         most.accumulateAndGet(active.incrementAndGet(), ::maxOf)
         requests = requests + "${request.method} ${request.url.removePrefix(Limits.SIKOLA_ORIGIN).substringBefore("sesskey=")}"
         try {
@@ -151,7 +168,7 @@ class PracticeSession(private var account: String, private val agent: String = "
         val type = if (upload != null) "multipart/form-data; boundary=$boundary" else request.contentType
         val client = if (request.freshConnection) newClient() else shared
         val url = base + request.url.removePrefix(Limits.SIKOLA_ORIGIN)
-        val got = exchange(client, request.method, url, type, body, Duration.ofMillis(request.timeoutMs.toLong()))
+        val got = exchange(client, request.method, url, type, body, Duration.ofMillis(request.timeoutMs.toLong()), request.sendsCookies, nameFor(request.agent))
         val headers = got.headers().map().mapValues { campus(it.value.first()) }
         return HttpReply(HttpReplyKind.ANSWER, got.statusCode(), headers, campus(got.body()))
     }

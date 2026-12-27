@@ -66,6 +66,9 @@ public enum class ClientRefusal {
     BACKING_OFF,
     SESSION_EXPIRED,
     NO_SESSKEY,
+
+    /** No token of this account is stored. */
+    NO_TOKEN,
     DISABLED_REMOTELY,
     UPDATE_REQUIRED,
     NOT_ALLOWLISTED,
