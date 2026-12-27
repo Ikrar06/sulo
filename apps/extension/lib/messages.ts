@@ -70,6 +70,8 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('task/grade'), cmid: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),
   /** A task was opened: what its lecturer wrote and accepts (tasks/details-service.ts). */
   z.object({ type: z.literal('task/details'), cmid: cmidSchema }),
+  /** The download button of one file (materials/file.ts), only from the user. */
+  z.object({ type: z.literal('material/file'), cmid: cmidSchema }),
   /** "Lihat nilai" on one course (the history lists): its grade report, one page for all its assignments. */
   z.object({ type: z.literal('course/grades'), courseId: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),
   /** The Tugas page opened: the followed courses' grade reports not read in a day, a few at a time. */

@@ -195,6 +195,8 @@ export interface SnapshotItem {
   module: string;
   name: string;
   sectionId: number;
+  /** The section's name as SIKOLA shows it, often its week. Kept since 2.0.0. */
+  section?: string;
   visible: boolean;
   /** False when access restrictions hide it from this user. */
   uservisible: boolean;

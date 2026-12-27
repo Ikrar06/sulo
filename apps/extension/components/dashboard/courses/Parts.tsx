@@ -1,7 +1,7 @@
 // What stands under a course's name: materials and tasks on the left, attendance on the right.
 
-import { useState, type ReactNode } from 'react';
-import { ExternalIcon } from '@/components/kit/icons';
+import { useEffect, useState, type ReactNode } from 'react';
+import { CheckIcon, DownloadIcon, ExternalIcon } from '@/components/kit/icons';
 import { Bone } from '@/components/kit/Bone';
 import { FileIcon } from '@/components/kit/FileIcon';
 import { MiddleText } from '@/components/kit/MiddleText';
@@ -13,6 +13,7 @@ import type { Messages } from '@sulo/core/i18n';
 import type { Ext2CourseWords } from '@sulo/core/i18n/ext2-courses';
 import type { Ext2GradeWords } from '@sulo/core/i18n/ext2-grades';
 import type { Ext2TaskWords } from '@sulo/core/i18n/ext2-tasks';
+import type { MaterialOutcome } from '@sulo/core/materials/file';
 import { remarkText, sessionTimeText } from '@sulo/core/presensi/display';
 import type { SessionRow } from '@sulo/core/presensi/types';
 import type { UnixSeconds } from '@sulo/core/types';
@@ -42,7 +43,7 @@ export function Part({ title, aside, children }: { title: string; aside?: ReactN
 const FIRST = 4;
 
 /** `items` null: Sulo has not read this course's contents yet. */
-export function Materials({ items, w }: { items: Material[] | null; w: Ext2CourseWords }) {
+export function Materials({ items, w, onDownload }: { items: Material[] | null; w: Ext2CourseWords; onDownload: (item: Material) => Promise<MaterialOutcome['status']> }) {
   const [all, setAll] = useState(false);
   if (items === null || items.length === 0)
     return (
@@ -55,21 +56,7 @@ export function Materials({ items, w }: { items: Material[] | null; w: Ext2Cours
     <Part title={w.materials} aside={w.materialsCount(items.length)}>
       <ul>
         {shown.map((item) => (
-          <li key={item.cmId}>
-            <a href={item.url} target="_blank" rel="noopener noreferrer" className="course-material">
-              <FileIcon name={item.file} />
-              <span className="min-w-0 flex-1">
-                <MiddleText className="course-item-name">{item.name}</MiddleText>
-                <span className="course-item-line">
-                  {item.fresh ? w.freshKind(w.kind[item.kind]) : w.kind[item.kind]}
-                  <span className="sr-only">, {w.opensSikola}</span>
-                </span>
-              </span>
-              <span className="course-out">
-                <ExternalIcon width={18} height={18} />
-              </span>
-            </a>
-          </li>
+          <MaterialRow key={item.cmId} item={item} w={w} onDownload={onDownload} />
         ))}
       </ul>
       {items.length > FIRST && (
@@ -78,6 +65,62 @@ export function Materials({ items, w }: { items: Material[] | null; w: Ext2Cours
         </button>
       )}
     </Part>
+  );
+}
+
+/** How long it says that the browser took over. */
+const TAKEN_MS = 4000;
+
+function MaterialRow({ item, w, onDownload }: { item: Material; w: Ext2CourseWords; onDownload: (item: Material) => Promise<MaterialOutcome['status']> }) {
+  const [state, setState] = useState<'idle' | 'finding' | 'taken' | 'failed'>('idle');
+  useEffect(() => {
+    if (state !== 'taken' && state !== 'failed') return;
+    const timer = setTimeout(() => setState('idle'), TAKEN_MS);
+    return () => clearTimeout(timer);
+  }, [state]);
+  const download = async () => {
+    if (state === 'finding') return;
+    setState('finding');
+    const found = await onDownload(item);
+    setState(found === 'ok' ? 'taken' : found === 'failed' ? 'failed' : 'idle');
+  };
+  const kind = item.fresh ? w.freshKind(w.kind[item.kind]) : w.kind[item.kind];
+  const said = { idle: item.section ? `${kind}, ${item.section}` : kind, finding: w.finding, taken: w.downloading, failed: w.downloadFailed }[state];
+  return (
+    <li className="flex items-center gap-2.5">
+      <a href={item.url} target="_blank" rel="noopener noreferrer" className="course-material">
+        <FileIcon name={item.file} />
+        <span className="min-w-0 flex-1">
+          <MiddleText className="course-item-name">{item.name}</MiddleText>
+          <span className="course-item-line truncate">
+            {said}
+            {state === 'idle' && <span className="sr-only">, {w.opensSikola}</span>}
+          </span>
+        </span>
+        {!item.isFile && (
+          <span className="course-out">
+            <ExternalIcon width={18} height={18} />
+          </span>
+        )}
+      </a>
+      {item.isFile && (
+        <button type="button" className="course-out course-save" data-state={state} aria-label={w.download(item.name)} title={w.download(item.name)} aria-disabled={state === 'finding' || undefined} onClick={() => void download()}>
+          {state === 'finding' ? (
+            <svg className="course-ring" viewBox="0 0 24 24" width={20} height={20} fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2.5" opacity="0.2" />
+              <path d="M12 3a9 9 0 0 1 9 9" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
+            </svg>
+          ) : state === 'taken' ? (
+            <CheckIcon width={18} height={18} />
+          ) : (
+            <DownloadIcon width={18} height={18} />
+          )}
+        </button>
+      )}
+      <span role="status" className="sr-only">
+        {state === 'idle' ? '' : said}
+      </span>
+    </li>
   );
 }
 

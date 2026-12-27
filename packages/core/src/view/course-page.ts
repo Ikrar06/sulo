@@ -75,6 +75,10 @@ export interface Material {
   url: string;
   /** Put there in the last seven days, seen by a check after the first one. */
   fresh: boolean;
+  /** The section it stands in, often its week; empty until the next check. */
+  section: string;
+  /** One file, which can be downloaded. */
+  isFile: boolean;
   /** When Sulo first saw it. */
   since: UnixSeconds;
 }
@@ -94,7 +98,7 @@ export function materialsOf(snapshot: CourseSnapshot | undefined, now: UnixSecon
     .map((i) => {
       const kind = i.module === 'resource' ? fileKindOf(i.name) : MATERIALS[i.module]!;
       const name = i.module === 'resource' && kind !== 'other' ? i.name.replace(/\.[^.]+$/, '') || i.name : i.name;
-      return { cmId: i.cmId, file: i.module === 'resource' ? i.name : '', name, kind, url: materialUrl(i), fresh: i.firstSeenAt > first && now - i.firstSeenAt < FRESH_DAYS * DAY_S, since: i.firstSeenAt };
+      return { cmId: i.cmId, file: i.module === 'resource' ? i.name : '', name, kind, url: materialUrl(i), section: i.section ?? '', isFile: i.module === 'resource', fresh: i.firstSeenAt > first && now - i.firstSeenAt < FRESH_DAYS * DAY_S, since: i.firstSeenAt };
     });
 }
 

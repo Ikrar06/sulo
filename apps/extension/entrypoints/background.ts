@@ -11,6 +11,7 @@ import {
   type StatusResponse,
 } from '@/lib/messages';
 import { readBudget } from '@sulo/core/moodle/budget';
+import { materialFileForCurrent } from '@sulo/core/materials/file';
 import { createMoodleClient } from '@sulo/core/moodle/client';
 import { markNotificationReadOnSikola } from '@sulo/core/write/notification-read';
 import { completionToSikola } from '@sulo/core/write/completion';
@@ -577,6 +578,8 @@ export default defineBackground(() => {
         return taskGradeForCurrent({ client, store: local, clock }, message.cmid, message.again);
       case 'task/details':
         return taskDetailsForCurrent({ client, store: local, clock }, message.cmid);
+      case 'material/file':
+        return materialFileForCurrent({ client, store: local }, message.cmid);
       case 'course/grades':
         return courseGradesForCurrent({ client, store: local, clock }, message.courseId, message.again);
       case 'grades/sweep':

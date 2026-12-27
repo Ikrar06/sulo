@@ -5,6 +5,7 @@
 // hours, a course's meetings only once that course is looked at, and Perbarui asks again (a cooldown
 // of two minutes). Everything else here comes from what the checks have stored.
 
+import type { MaterialOutcome } from '@sulo/core/materials/file';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@sulo/ui/i18n';
 import { useDoneUndo } from '@sulo/ui/dashboard/done-undo';
@@ -238,7 +239,16 @@ export function KuliahPage({ d, data, actions, route, refreshMore }: PageProps) 
         <div className="course-columns">
           {pickedFollowed && (
             <div>
-              <Materials items={materialsOf(user.snapshots[String(course.id)], now)} w={w} />
+              <Materials
+                key={course.id}
+                items={materialsOf(user.snapshots[String(course.id)], now)}
+                w={w}
+                onDownload={async (item) => {
+                  const found = (await actions.send({ type: 'material/file', cmid: item.cmId })) as MaterialOutcome | null;
+                  if (found?.status === 'ok' || found?.status === 'unknown') actions.openTab(found.status === 'ok' ? found.url : item.url);
+                  return found?.status ?? 'failed';
+                }}
+              />
               <Tasks
                 tasks={courseTasks(items, course.id)}
                 now={now}

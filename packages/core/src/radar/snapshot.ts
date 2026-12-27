@@ -11,11 +11,13 @@ type CourseState = FunctionData<'core_courseformat_get_state'>;
 export type FreshItem = Omit<SnapshotItem, 'firstSeenAt' | 'missCount'>;
 
 export function itemsFromState(state: CourseState): FreshItem[] {
+  const titles = new Map(state.section.map((s) => [s.id, (s.title ?? s.rawtitle ?? '').trim()]));
   return state.cm.map((cm) => ({
     cmId: cm.id,
     module: cm.module,
     name: cm.name,
     sectionId: cm.sectionid,
+    ...(titles.get(cm.sectionid) ? { section: titles.get(cm.sectionid)! } : {}),
     visible: cm.visible,
     uservisible: cm.uservisible,
     url: cm.url ?? null,

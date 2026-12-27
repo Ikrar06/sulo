@@ -15,6 +15,7 @@ import { holdsHandIn, isBackingOff, readBackoff } from './backoff';
 import { reserveRequest } from './budget';
 import { calls, isAllowedFunction, isAllowedPage, type MoodleCall } from './calls';
 import { ATTENDANCE_PATH, isReadOnlyAttendanceUrl } from '../presensi/urls';
+import { isReadOnlyResourceUrl, RESOURCE_PATH } from '../materials/file';
 import { ASSIGN_PATH, isReadOnlyAssignUrl } from '../tasks/grade';
 import { COURSE_REPORT_PATH, isReadOnlyCourseReportUrl } from '../tasks/course-grades';
 import { DAILY_BUDGET, DAILY_CALL_BUDGET, SEND_NOSESSIONUPDATE, UPLOAD_TIMEOUT_MS } from './limits';
@@ -400,6 +401,8 @@ async function executePage(deps: ResolvedDeps, pathAndQuery: string, options: Re
   if (url.pathname === ASSIGN_PATH && !isReadOnlyAssignUrl(`${url.pathname}${url.search}`)) return refused('NOT_ALLOWLISTED');
   // A course's grade report: the student's own, by course id only (never a userid or another report).
   if (url.pathname === COURSE_REPORT_PATH && !isReadOnlyCourseReportUrl(`${url.pathname}${url.search}`)) return refused('NOT_ALLOWLISTED');
+  // A file: the page about it, by id only.
+  if (url.pathname === RESOURCE_PATH && !isReadOnlyResourceUrl(`${url.pathname}${url.search}`)) return refused('NOT_ALLOWLISTED');
   const gate = await checkGates(deps);
   if (gate) return gate;
 

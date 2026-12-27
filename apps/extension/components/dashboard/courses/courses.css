@@ -48,7 +48,7 @@ a.courses-row:hover { background: var(--surface); }
 @media (min-width: 1100px) {
   a.courses-row[aria-current] { background: var(--row-on); }
 }
-:root:not([data-input="mouse"]) :is(.courses-row, .courses-others, .course-material, .course-task-main, .course-more, .course-swatch):focus-visible { box-shadow: 0 0 0 2px var(--focus); }
+:root:not([data-input="mouse"]) :is(.courses-row, .courses-others, .course-material, .course-save, .course-task-main, .course-more, .course-swatch):focus-visible { box-shadow: 0 0 0 2px var(--focus); }
 .courses-name { font-size: 16.5px; font-weight: 600; line-height: 20px; letter-spacing: -0.3px; }
 .courses-line { display: block; color: var(--muted); font-size: 14px; line-height: 18px; }
 .courses-fresh { flex-shrink: 0; padding: 2px 8px; border-radius: 9999px; background: var(--blue-tint); color: var(--blue-tint-text); font-size: 13px; font-weight: 600; line-height: 16px; }
@@ -121,9 +121,16 @@ a.courses-row:hover { background: var(--surface); }
 .course-nothing { padding: 4px 0; font-size: 15px; line-height: 20px; }
 .course-nothing > p + p { color: var(--muted); font-size: 14px; }
 
-.course-material { display: flex; min-height: 57px; align-items: center; gap: 11px; border-radius: 14px; outline: none; }
+.course-material { display: flex; min-width: 0; flex: 1; min-height: 57px; align-items: center; gap: 11px; border-radius: 14px; outline: none; }
 .course-out { display: flex; width: 38px; height: 38px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; background: var(--surface); transition: background-color 150ms; }
-.course-material:hover .course-out { background: var(--surface-raised); }
+.course-material:hover .course-out, .course-save:hover { background: var(--surface-raised); }
+.course-save { cursor: pointer; outline: none; transition: background-color 150ms, scale 150ms ease-out; }
+.course-save:active:not([aria-disabled]) { scale: 0.96; }
+.course-save[data-state="taken"] { background: var(--blue-tint); color: var(--blue-tint-text); }
+.course-ring { animation: course-ring 800ms linear infinite; }
+@keyframes course-ring { to { rotate: 360deg; } }
+/* Still, it reads as a slow breath instead of a turn. */
+@media (prefers-reduced-motion: reduce) { .course-ring { animation: kit-arrive 900ms ease-in-out infinite alternate; } }
 .course-more { display: inline-flex; min-height: 32px; align-items: center; margin-top: 4px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 600; outline: none; }
 .course-more:hover { color: var(--text); }
 

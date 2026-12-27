@@ -36,6 +36,8 @@ export const ALLOWED_PAGES = [
   '/grade/report/overview/index.php',
   // One course's own grade report, for "Lihat nilai" (1.1.0, tasks/course-grades.ts): its id only.
   '/grade/report/user/index.php',
+  // The page about one file, for its download button (2.0.0, materials/file.ts): its id only.
+  '/mod/resource/view.php',
 ] as const;
 
 export function isAllowedPage(pathname: string): boolean {

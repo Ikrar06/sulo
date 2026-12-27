@@ -36,6 +36,11 @@ export interface Ext2CourseWords {
   noMaterials: { title: string; text: string };
   materialsUnread: string;
   opensSikola: string;
+  download: (name: string) => string;
+  finding: string;
+  /** Under the name for a moment: the browser has it from here. */
+  downloading: string;
+  downloadFailed: string;
   showMore: (n: number) => string;
   showLess: string;
 
@@ -108,6 +113,10 @@ const id: Ext2CourseWords = {
   noMaterials: { title: 'Belum ada materi', text: 'Muncul setelah dosen mengunggahnya.' },
   materialsUnread: 'Muncul setelah Sulo membacanya dari SIKOLA.',
   opensSikola: 'dibuka di SIKOLA',
+  download: (name) => `Unduh ${name}`,
+  finding: 'Menyiapkan unduhan',
+  downloading: 'Diunduh oleh browsermu',
+  downloadFailed: 'Belum bisa diunduh, coba lagi',
   showMore: (n) => `${n} lainnya`,
   showLess: 'Lebih sedikit',
 
@@ -182,6 +191,10 @@ const en: Ext2CourseWords = {
   noMaterials: { title: 'No materials yet', text: 'They show up once your lecturer uploads them.' },
   materialsUnread: 'They show up once Sulo has read them from SIKOLA.',
   opensSikola: 'opens on SIKOLA',
+  download: (name) => `Download ${name}`,
+  finding: 'Preparing the download',
+  downloading: 'Downloading in your browser',
+  downloadFailed: 'Not downloaded, try again',
   showMore: (n) => `${n} more`,
   showLess: 'Show fewer',
 
