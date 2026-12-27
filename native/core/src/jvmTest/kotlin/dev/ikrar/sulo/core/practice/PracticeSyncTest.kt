@@ -11,6 +11,7 @@ import dev.ikrar.sulo.core.model.SyncTrigger
 import dev.ikrar.sulo.core.model.Task
 import dev.ikrar.sulo.core.presensi.readAttendance
 import dev.ikrar.sulo.core.request.onSesskeyReceived
+import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.storage.UserKey
 import dev.ikrar.sulo.core.storage.UserKeys
 import dev.ikrar.sulo.core.storage.currentUser
@@ -100,7 +101,7 @@ class PracticeSyncTest {
         phone.session.signIn("mahasiswa5")
         assertEquals(SyncResult.ACCOUNT_MISMATCH, phone.sync().status)
         assertEquals(outcome.userId, readPending(phone.store)?.userId)
-        assertTrue(useNewAccount(phone.store, phone.turn, MemoryVault()))
+        assertTrue(useNewAccount(phone.store, phone.turn, SecretKeeper(MemoryVault())))
         phone.fine()
         assertTrue(phone.store.data.keys.none { it.startsWith("u:$first:") }, "the earlier account is gone")
     }

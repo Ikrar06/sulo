@@ -2,10 +2,13 @@ package dev.ikrar.sulo.core.practice
 
 import dev.ikrar.sulo.core.request.MoodleCalls
 import dev.ikrar.sulo.core.request.OutcomeKind
+import dev.ikrar.sulo.core.secret.Secret
+import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.support.MemoryVault
 import dev.ikrar.sulo.core.token.SikolaToken
 import dev.ikrar.sulo.core.token.TokenResultKind
 import dev.ikrar.sulo.core.token.WebSession
+import dev.ikrar.sulo.core.token.WebSessionHost
 import dev.ikrar.sulo.core.token.WebSessionKind
 import dev.ikrar.sulo.core.token.WebSessionNeed
 import java.security.SecureRandom
@@ -22,7 +25,7 @@ class PracticeTokenTest {
         val session = PracticeSession("mahasiswa6").signIn(opensDashboard = false)
         val phone = Phone(session)
         val vault = MemoryVault()
-        val tokens = SikolaToken(phone.gate, vault, { ByteArray(it).also(SecureRandom()::nextBytes) }, session.site)
+        val tokens = SikolaToken(phone.gate, SecretKeeper(vault), { ByteArray(it).also(SecureRandom()::nextBytes) }, session.site)
         val got = tokens.obtain()
         assertEquals(TokenResultKind.SAVED, got.kind, got.why)
         assertTrue(got.makesWebSessions, "the first page after signing in gives the private token")
@@ -37,7 +40,10 @@ class PracticeTokenTest {
         assertEquals(listOf(null, null, null), read.results.map { it.errorcode })
 
         phone.store.set("global:session", """{"state":"EXPIRED","userId":${got.userId},"checkedAt":1,"expiredAt":1}""")
-        val opened = WebSession(tokens) { session.use(it.reveal()) }.open(WebSessionNeed.ATTENDANCE)
+        val opened = WebSession(tokens, object : WebSessionHost {
+        override suspend fun onSessionOpened(sesskey: Secret) { session.use(sesskey.reveal()) }
+        override suspend fun onSessionDiscarded() { session.dropCookies() }
+    }).open(WebSessionNeed.ATTENDANCE)
         println("web session: ${opened.kind} ${opened.why.orEmpty()}")
         assertTrue(opened.kind == WebSessionKind.OPENED || "autologinkeygenerationlockout" in opened.why.orEmpty(), opened.why)
         if (opened.kind == WebSessionKind.OPENED) {

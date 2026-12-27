@@ -24,7 +24,7 @@ import dev.ikrar.sulo.core.request.loginRequired
 import dev.ikrar.sulo.core.request.quietly
 import dev.ikrar.sulo.core.request.refused
 import dev.ikrar.sulo.core.secret.SecretSlot
-import dev.ikrar.sulo.core.secret.SecretVault
+import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.secret.SecureRandomSource
 import dev.ikrar.sulo.core.storage.currentUser
 
@@ -59,12 +59,12 @@ private const val PASSPORT_BYTES = 16
  */
 public class SikolaToken internal constructor(
     internal val gate: SikolaGate,
-    private val vault: SecretVault,
+    internal val secrets: SecretKeeper,
     private val random: SecureRandomSource,
     /** Part of SIKOLA's signature. Another value exists only in the tests against the practice server. */
     private val site: String,
 ) {
-    public constructor(gate: SikolaGate, vault: SecretVault, random: SecureRandomSource) : this(gate, vault, random, Limits.SIKOLA_ORIGIN)
+    public constructor(gate: SikolaGate, secrets: SecretKeeper, random: SecureRandomSource) : this(gate, secrets, random, Limits.SIKOLA_ORIGIN)
 
     private val store get() = gate.store
 
@@ -106,14 +106,14 @@ public class SikolaToken internal constructor(
         return keys.takeIf { currentUser(store).let { user -> user == null || user == keys.user } }
     }
 
-    private suspend fun stored(): TokenKeys? = try {
-        TokenKeys.unpack(vault.read(SecretSlot.SIKOLA_TOKEN))
-    } catch (_: Exception) {
-        // A vault that cannot be opened is one without a token: the user signs in again.
-        null
-    }
+    private suspend fun stored(): TokenKeys? = TokenKeys.unpack(secrets.read(SecretSlot.SIKOLA_TOKEN))
 
-    internal suspend fun save(keys: TokenKeys): Unit = vault.write(SecretSlot.SIKOLA_TOKEN, keys.packed())
+    /** SIKOLA no longer takes the private token. The token itself still reads. */
+    internal suspend fun dropPrivateToken(keys: TokenKeys, since: Long): Unit = quietly {
+        secrets.ifKept(since) { vault ->
+            if (stored()?.token?.isSameAs(keys.token) == true) vault.write(SecretSlot.SIKOLA_TOKEN, TokenKeys(keys.user, keys.token, null).packed())
+        }
+    }
 
     private suspend fun mayRenew(source: RequestSource): Boolean {
         if (isAccountPending(store)) return false
@@ -150,13 +150,17 @@ public class SikolaToken internal constructor(
      * "accessexception" again means the whole service is off and the token must stay.
      */
     internal suspend fun settle(first: GateOutcome, keys: TokenKeys, options: RequestOptions): GateOutcome {
+        val since = secrets.generation()
         gate.host.waitBeforeConfirming()
         val again = ask(keys, MoodleCalls.SITE_INFO, emptyList(), options, freshConnection = true)
         gate.writeDown("confirm:token", again)
         val why = "${first.errorcode}>${again.errorcode ?: again.kind.key}"
         return when (again.errorcode) {
             INVALID_TOKEN -> {
-                quietly { vault.remove(listOf(SecretSlot.SIKOLA_TOKEN)) }
+                quietly {
+                    // Only this one: a newer token is not the one SIKOLA refused.
+                    if (stored()?.token?.isSameAs(keys.token) == true) secrets.ifKept(since) { it.remove(listOf(SecretSlot.SIKOLA_TOKEN)) }
+                }
                 val now = gate.clock.nowSeconds()
                 noteToken(store) { it.copy(endedAt = now) }
                 GateOutcome(OutcomeKind.TOKEN_ENDED, detail = why)
@@ -172,6 +176,7 @@ public class SikolaToken internal constructor(
             return refused(it) to TokenResult(kind, why = it.name)
         }
         if (isAccountPending(store)) return GateOutcome(OutcomeKind.ACCOUNT_MISMATCH) to TokenResult(TokenResultKind.OTHER_ACCOUNT)
+        val since = secrets.generation()
         val expected = currentUser(store)
         val passport = random.bytes(PASSPORT_BYTES).joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
         var given: GivenToken? = null
@@ -192,25 +197,28 @@ public class SikolaToken internal constructor(
             val outcome = if (answer.kind == OutcomeKind.LOGIN_REQUIRED) gate.settleLogin(answer, options) else answer
             return outcome to if (outcome.kind == OutcomeKind.LOGIN_REQUIRED) TokenResult(TokenResultKind.SIGN_IN) else failed(outcome)
         }
-        return keep(got, expected, options)
+        return keep(got, expected, since, options)
     }
 
     /** Asks whose token it is, and stores it only when that is the account in use. */
-    private suspend fun keep(got: GivenToken, expected: Long?, options: RequestOptions): Pair<GateOutcome, TokenResult> {
+    private suspend fun keep(got: GivenToken, expected: Long?, since: Long, options: RequestOptions): Pair<GateOutcome, TokenResult> {
         val who = ask(TokenKeys(0, got.token, null), MoodleCalls.SITE_INFO, emptyList(), options)
         if (who.kind != OutcomeKind.OK) return who to failed(who)
         val user = who.data.asObject()?.get("userid").asInteger()?.takeIf { it > 0 }
             ?: return badResponse("site info").let { it to failed(it) }
-        // The account can have changed while SIKOLA was answering.
-        val isOther = (expected != null && user != expected) || currentUser(store) != expected || isAccountPending(store)
-        if (isOther) return GateOutcome(OutcomeKind.ACCOUNT_MISMATCH) to TokenResult(TokenResultKind.OTHER_ACCOUNT)
         val before = stored()?.takeIf { it.user == user && it.token.isSameAs(got.token) }
         val keys = TokenKeys(user, got.token, got.privateToken ?: before?.privateToken)
-        try {
-            save(keys)
+        val isSaved = try {
+            secrets.ifKept(since) { vault ->
+                // The account can have changed while SIKOLA was answering.
+                val isOurs = (expected == null || user == expected) && currentUser(store) == expected && !isAccountPending(store)
+                if (isOurs) vault.write(SecretSlot.SIKOLA_TOKEN, keys.packed())
+                isOurs
+            }
         } catch (_: Exception) {
             return badResponse("vault").let { it to failed(it) }
         }
+        if (isSaved != true) return GateOutcome(OutcomeKind.ACCOUNT_MISMATCH) to TokenResult(TokenResultKind.OTHER_ACCOUNT)
         val now = gate.clock.nowSeconds()
         noteToken(store) { TokenNote(since = if (before != null) it.since ?: now else now, webKeyAt = it.webKeyAt) }
         return GateOutcome(OutcomeKind.OK) to TokenResult(TokenResultKind.SAVED, user, keys.privateToken != null)

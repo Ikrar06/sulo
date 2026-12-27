@@ -12,6 +12,7 @@ import dev.ikrar.sulo.core.request.GateHost
 import dev.ikrar.sulo.core.request.SikolaGate
 import dev.ikrar.sulo.core.request.TestClock
 import dev.ikrar.sulo.core.request.reply
+import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.support.MemoryStore
 import dev.ikrar.sulo.core.support.MemoryVault
@@ -72,7 +73,7 @@ private class Student : HttpClient, GateHost {
         "course" -> written(sikola.courseGrades(step["id"].long, step["again"].bool), isTask = false)
         "sweep" -> sikola.sweepGrades().let { JsonObject(mapOf("read" to JsonPrimitive(it.read), "markedDone" to JsonPrimitive(it.markedDone))) }
         "put" -> JsonNull.also { store.set(step["key"].text, step["value"].toString()) }
-        else -> JsonPrimitive(useNewAccount(store, turn, MemoryVault()))
+        else -> JsonPrimitive(useNewAccount(store, turn, SecretKeeper(MemoryVault())))
     }
 
     private fun request(step: JsonElement) = SyncRequest(

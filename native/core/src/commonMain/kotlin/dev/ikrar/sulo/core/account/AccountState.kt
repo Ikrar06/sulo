@@ -2,8 +2,7 @@ package dev.ikrar.sulo.core.account
 
 import dev.ikrar.sulo.core.model.SessionState
 import dev.ikrar.sulo.core.platform.KeyValueStore
-import dev.ikrar.sulo.core.secret.SecretVault
-import dev.ikrar.sulo.core.secret.forgetSecrets
+import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.switchUser
 import dev.ikrar.sulo.core.sync.isSyncRunning
@@ -39,11 +38,11 @@ public fun firstScreen(account: AccountStatus, setup: SetupStatus): FirstScreen 
  * "Pakai akun ini": the earlier account's data is deleted now, because the user said so. True when there was another
  * account; then the app takes its notifications down and opens the setup.
  */
-public suspend fun useNewAccount(store: KeyValueStore, turn: StoreTurn, vault: SecretVault): Boolean = turn.run {
+public suspend fun useNewAccount(store: KeyValueStore, turn: StoreTurn, secrets: SecretKeeper): Boolean = turn.run {
     val pending = readPending(store)?.takeIf { it.userId > 0 }
     if (pending != null) {
         // First, so a token of the earlier account never meets the new one.
-        forgetSecrets(vault)
+        secrets.forgetAll()
         switchUser(store, pending.userId)
         store.remove(listOf(ACCOUNT_PENDING_KEY, SIKOLA_TOKEN_KEY))
     }
@@ -63,7 +62,7 @@ public interface WipeHost {
 }
 
 /** Deletes everything Sulo keeps. A sync that still runs is waited for, or it would write its data back. */
-public suspend fun wipeAllData(store: KeyValueStore, clock: Clock, turn: StoreTurn, vault: SecretVault, host: WipeHost) {
+public suspend fun wipeAllData(store: KeyValueStore, clock: Clock, turn: StoreTurn, secrets: SecretKeeper, host: WipeHost) {
     var waited = 0
     while (waited < WIPE_WAIT_MS && isSyncRunning(store, clock.nowSeconds())) {
         delay(WIPE_POLL_MS)
@@ -72,10 +71,11 @@ public suspend fun wipeAllData(store: KeyValueStore, clock: Clock, turn: StoreTu
     host.stopSchedules()
     host.clearNotifications()
     try {
-        host.forgetSessions()
+        // First: from here on a request still on its way can store no token and open no session.
+        secrets.forgetAll()
     } finally {
         try {
-            forgetSecrets(vault)
+            host.forgetSessions()
         } finally {
             turn.run { store.remove(store.keys("")) }
         }

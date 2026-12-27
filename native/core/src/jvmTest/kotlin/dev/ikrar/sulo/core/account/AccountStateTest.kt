@@ -4,6 +4,7 @@ import dev.ikrar.sulo.core.model.TaskLocalState
 import dev.ikrar.sulo.core.platform.writeJson
 import dev.ikrar.sulo.core.request.TestClock
 import dev.ikrar.sulo.core.secret.Secret
+import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.secret.SecretSlot
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.UserEdits
@@ -43,7 +44,7 @@ class AccountStateTest {
         store.writeJson(SYNC_LOCK_KEY, SyncLock("a", clock.now + 100))
         vault.write(SecretSlot.SIKOLA_TOKEN, Secret("7:JEBAKAN:"))
         launch { delay(700); store.set("u:7:courses", "[]"); store.remove(listOf(SYNC_LOCK_KEY)) }
-        wipeAllData(store, clock, turn, vault, Host())
+        wipeAllData(store, clock, turn, SecretKeeper(vault), Host())
         assertEquals(listOf("schedules, lock false", "notifications", "sessions"), steps)
         assertEquals(emptyMap(), vault.data)
         assertEquals(emptyMap(), store.data.toMap())
@@ -53,7 +54,7 @@ class AccountStateTest {
     fun aBrokenLogoutStillDeletesTheData() = runBlocking {
         store.set("global:currentUser", "7")
         vault.write(SecretSlot.SIKOLA_TOKEN, Secret("7:JEBAKAN:"))
-        assertTrue(runCatching { wipeAllData(store, clock, turn, vault, Host(breaks = true)) }.isFailure)
+        assertTrue(runCatching { wipeAllData(store, clock, turn, SecretKeeper(vault), Host(breaks = true)) }.isFailure)
         assertEquals(emptyMap(), vault.data)
         assertEquals(emptyMap(), store.data.toMap())
     }
@@ -74,13 +75,13 @@ class AccountStateTest {
         store.set("global:currentUser", "7")
         store.set(ACCOUNT_PENDING_KEY, """{"userId":8}""")
         assertFalse(edits.news { error("not asked") })
-        assertFalse(useNewAccount(store, turn, vault), "a broken note never deletes data")
+        assertFalse(useNewAccount(store, turn, SecretKeeper(vault)), "a broken note never deletes data")
         assertEquals("7", store.get("global:currentUser"))
         vault.write(SecretSlot.SIKOLA_TOKEN, Secret("7:JEBAKAN:"))
         markPending(store, 8, clock.now)
-        assertTrue(useNewAccount(store, turn, vault))
+        assertTrue(useNewAccount(store, turn, SecretKeeper(vault)))
         assertEquals("8", store.get("global:currentUser"))
         assertEquals(emptyMap(), vault.data)
-        assertFalse(useNewAccount(store, turn, vault))
+        assertFalse(useNewAccount(store, turn, SecretKeeper(vault)))
     }
 }

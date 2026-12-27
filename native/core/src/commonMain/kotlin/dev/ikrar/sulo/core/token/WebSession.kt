@@ -1,5 +1,6 @@
 package dev.ikrar.sulo.core.token
 
+import dev.ikrar.sulo.core.account.isAccountPending
 import dev.ikrar.sulo.core.html.pageUserId
 import dev.ikrar.sulo.core.json.asObject
 import dev.ikrar.sulo.core.json.asText
@@ -27,6 +28,7 @@ import dev.ikrar.sulo.core.request.refused
 import dev.ikrar.sulo.core.request.sesskeyInHtml
 import dev.ikrar.sulo.core.request.writeSession
 import dev.ikrar.sulo.core.secret.Secret
+import dev.ikrar.sulo.core.storage.currentUser
 
 /** The only two taps that may make a web session. Nothing in the background has a name here. */
 public enum class WebSessionNeed(internal val source: RequestSource) {
@@ -51,8 +53,12 @@ public enum class WebSessionKind {
 public class WebSessionResult internal constructor(public val kind: WebSessionKind, public val why: String? = null)
 
 /** The cookies of the new session are already with the platform's network; it stores them as after signing in. */
-public fun interface WebSessionHost {
+public interface WebSessionHost {
+    /** Must not delete data or change the account: a deletion waits until this is done. */
     public suspend fun onSessionOpened(sesskey: Secret)
+
+    /** The session SIKOLA just opened is not to be used: its cookies go. */
+    public suspend fun onSessionDiscarded()
 }
 
 private const val KEY_FUNCTION = "tool_mobile_get_autologin_key"
@@ -82,6 +88,7 @@ public class WebSession(private val token: SikolaToken, private val host: WebSes
         if (readSession(store).state != SessionState.EXPIRED && !gate.host.sesskey().isNullOrEmpty()) {
             return GateOutcome(OutcomeKind.OK) to WebSessionResult(WebSessionKind.ALIVE)
         }
+        val since = token.secrets.generation()
         val keys = token.keys()
         val privateToken = keys?.privateToken ?: return nothingAsked("no key")
         val now = gate.clock.nowSeconds()
@@ -92,39 +99,60 @@ public class WebSession(private val token: SikolaToken, private val host: WebSes
         noteToken(store) { it.copy(webKeyAt = now) }
         val asked = token.ask(keys, KEY_FUNCTION, listOf(FormField("privatetoken", privateToken.reveal())), options, agent = UserAgent.MOODLE_COMPATIBLE)
         if (asked.kind == OutcomeKind.NETWORK_ERROR) noteToken(store) { it.copy(webKeyAt = last) }
-        if (asked.kind != OutcomeKind.OK) return keyRefused(asked, keys, options)
+        if (asked.kind != OutcomeKind.OK) return keyRefused(asked, keys, since, options)
         val key = asked.data.asObject()?.get("key").asText()?.takeIf(::isTokenText)
             ?: return badResponse("no sign-in key").let { it to signIn(it) }
-        return enter(keys.user, Secret(key), options)
+        return enter(keys.user, Secret(key), since, options)
     }
 
-    private suspend fun keyRefused(asked: GateOutcome, keys: TokenKeys, options: RequestOptions): Pair<GateOutcome, WebSessionResult> {
-        if (asked.errorcode == INVALID_PRIVATE_TOKEN) quietly { token.save(TokenKeys(keys.user, keys.token, null)) }
+    private suspend fun keyRefused(asked: GateOutcome, keys: TokenKeys, since: Long, options: RequestOptions): Pair<GateOutcome, WebSessionResult> {
+        if (asked.errorcode == INVALID_PRIVATE_TOKEN) token.dropPrivateToken(keys, since)
         val outcome = if (asked.doubtsToken) token.settle(asked, keys, options) else asked
         return outcome to if (isTrouble(outcome)) later(outcome.logLine) else signIn(outcome)
     }
 
     /** The key lives 60 seconds and works once. It goes in the body, so no address ever carries it. */
-    private suspend fun enter(user: Long, key: Secret, options: RequestOptions): Pair<GateOutcome, WebSessionResult> {
+    private suspend fun enter(user: Long, key: Secret, since: Long, options: RequestOptions): Pair<GateOutcome, WebSessionResult> {
+        if (!isStillOurs(user, since)) return nothingAsked("account changed")
         val body = formBody(listOf(FormField("userid", "$user"), FormField("key", key.reveal())))
         val entered = gate.send(Outgoing(Limits.SIKOLA_ORIGIN + AUTOLOGIN_PATH, "POST", FORM_TYPE, body, trigger = options.source.key), options, ::readEntry)
-        if (entered.kind != OutcomeKind.REDIRECTED) return entered to if (isTrouble(entered)) later(entered.logLine) else signIn(entered)
+        if (entered.kind != OutcomeKind.REDIRECTED) return discarded(entered)
 
         val before = readSession(store)
-        writeSession(store, gate.clock, SessionState.UNKNOWN)
+        whileOurs(user, since) { writeSession(store, gate.clock, SessionState.UNKNOWN) } ?: return discarded(changed())
         val page = gate.page(MY_PAGE, options)
         val html = page.html.orEmpty()
         val sesskey = sesskeyInHtml(html)
         if (page.kind != OutcomeKind.OK || sesskey == null || pageUserId(html) != user) {
             // The same ended session as before, so it gives no second notification.
-            store.writeJson(SESSION_KEY, before.copy(state = SessionState.EXPIRED))
-            val outcome = if (page.kind == OutcomeKind.OK) badResponse("page of the new session") else page
-            return outcome to if (isTrouble(outcome)) later(outcome.logLine) else signIn(outcome)
+            whileOurs(user, since) { store.writeJson(SESSION_KEY, before.copy(state = SessionState.EXPIRED)) }
+            return discarded(if (page.kind == OutcomeKind.OK) badResponse("page of the new session") else page)
         }
-        host.onSessionOpened(Secret(sesskey))
-        writeSession(store, gate.clock, SessionState.OK, user)
+        whileOurs(user, since) {
+            host.onSessionOpened(Secret(sesskey))
+            writeSession(store, gate.clock, SessionState.OK, user)
+        } ?: return discarded(changed())
         quietly { gate.sessionAge?.newSession() }
         return GateOutcome(OutcomeKind.OK) to WebSessionResult(WebSessionKind.OPENED)
+    }
+
+    private suspend fun isStillOurs(user: Long, since: Long): Boolean = whileOurs(user, since) { } != null
+
+    /** Runs [task] only while nothing was deleted and the account is the same; a deletion waits for it. */
+    private suspend fun <T : Any> whileOurs(user: Long, since: Long, task: suspend () -> T): T? {
+        var result: T? = null
+        token.secrets.ifKept(since) {
+            val current = currentUser(store)
+            if ((current == null || current == user) && !isAccountPending(store)) result = task()
+        }
+        return result
+    }
+
+    private fun changed() = GateOutcome(OutcomeKind.ACCOUNT_MISMATCH)
+
+    private suspend fun discarded(outcome: GateOutcome): Pair<GateOutcome, WebSessionResult> {
+        quietly { host.onSessionDiscarded() }
+        return outcome to if (isTrouble(outcome)) later(outcome.logLine) else signIn(outcome)
     }
 
     private fun nothingAsked(why: String): Pair<GateOutcome, WebSessionResult> =

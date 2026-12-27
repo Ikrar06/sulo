@@ -15,6 +15,7 @@ import dev.ikrar.sulo.core.request.NativeLimits
 import dev.ikrar.sulo.core.request.SikolaGate
 import dev.ikrar.sulo.core.request.TestClock
 import dev.ikrar.sulo.core.secret.Secret
+import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.secret.md5Hex
 import dev.ikrar.sulo.core.support.MemoryStore
 import dev.ikrar.sulo.core.support.MemoryVault
@@ -34,6 +35,8 @@ const val NEW_SESSKEY = "JEBAKANs02"
 class TokenWorld(site: String = Limits.SIKOLA_ORIGIN) : HttpClient, GateHost {
     val store = MemoryStore(mapOf("global:currentUser" to "7"))
     val vault = MemoryVault()
+    val secrets = SecretKeeper(vault)
+    var discarded = 0
     val clock = TestClock()
     val sent = mutableListOf<HttpRequest>()
     val log = mutableListOf<RequestLogEntry>()
@@ -52,17 +55,24 @@ class TokenWorld(site: String = Limits.SIKOLA_ORIGIN) : HttpClient, GateHost {
     var asPage = false
     var broken: (HttpRequest) -> HttpReply? = { null }
 
+    /** Something that happens while SIKOLA is answering. */
+    var during: suspend (HttpRequest) -> Unit = {}
+
     private var currentSesskey: String? = OLD_SESSKEY
     private val scheduler = Scheduler(this, store, clock, { 1.0 }, { log += it }, Dispatchers.Unconfined)
     val gate = SikolaGate(scheduler, store, clock, this, NativeLimits.gateSettings(), dispatcher = Dispatchers.Unconfined)
-    val tokens = SikolaToken(gate, vault) { count -> ByteArray(count) { (it * 17).toByte() } }
-    val web = WebSession(tokens) { currentSesskey = it.reveal() }
+    val tokens = SikolaToken(gate, secrets) { count -> ByteArray(count) { (it * 17).toByte() } }
+    val web = WebSession(tokens, object : WebSessionHost {
+        override suspend fun onSessionOpened(sesskey: Secret) { currentSesskey = sesskey.reveal() }
+        override suspend fun onSessionDiscarded() { discarded += 1 }
+    })
 
     fun requestsTo(path: String): List<HttpRequest> = sent.filter { path in it.url }
     fun functions(): List<String> = requestsTo("rest/server.php").map { parseForm(it.body!!).valueOf("wsfunction")!! }
 
     override suspend fun send(request: HttpRequest): HttpReply {
         sent += request
+        during(request)
         broken(request)?.let { return it }
         return when (request.url.removePrefix(Limits.SIKOLA_ORIGIN).substringBefore('?')) {
             "/admin/tool/mobile/launch.php" -> launch(request)
