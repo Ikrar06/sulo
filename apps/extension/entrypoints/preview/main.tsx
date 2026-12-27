@@ -317,7 +317,7 @@ function SinglePopup({ still, index = 0 }: { still: boolean; index?: number }) {
   }, []);
   return (
     <div className="w-[380px]">
-      <PopupView initialPanel={params.get('panel') === 'news' ? 'news' : undefined} view={localized(index)} now={NOW} timeZone={TZ} dueFormat={dueFormat} reminders={DEFAULT_REMINDERS} updatesSettings={DEFAULT_UPDATES} {...NO_ACTIONS} dev={null} mascotStill={still} />
+      <PopupView initialPanel={params.get('panel') === 'news' ? 'news' : undefined} view={localized(index)} now={NOW} timeZone={TZ} dueFormat={dueFormat} reminders={DEFAULT_REMINDERS} updatesSettings={DEFAULT_UPDATES} {...NO_ACTIONS} dev={null} mascotStill={still} celebrate={params.has('celebrate') ? 1 : 0} />
     </div>
   );
 }

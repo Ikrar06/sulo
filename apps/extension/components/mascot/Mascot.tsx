@@ -3,6 +3,7 @@
 import { useContext, useEffect, useRef, type CSSProperties } from 'react';
 import type { MascotMood } from '@sulo/core/dashboard/mascot-mood';
 import { MascotScopeContext } from '@sulo/ui/mascot/context';
+import { drawEmbers, isBursting, REACH } from './embers';
 import { Life, still as stillMoment, type Moment } from './life';
 import { BLEED, BOX, drawScene } from './scene';
 import { loadSkins, skinsNow } from './skins';
@@ -10,7 +11,7 @@ import type { Skins } from './flame';
 
 export interface MascotProps {
   mood: MascotMood;
-  /** Side of its box in px; it is 85% as tall. Leaps and stars go past the box. */
+  /** Side of its box in px; it is 85% as tall. Leaps and embers go past the box. */
   size: number;
   /** Its eyes follow a mouse that comes near. */
   followCursor?: boolean;
@@ -48,9 +49,31 @@ function paint(canvas: HTMLCanvasElement, size: number, moment: Moment, skins: S
   drawScene(c, moment, skins, effects);
 }
 
+/** The embers have a wide canvas of their own, there only while they fly. */
+function paintEmbers(canvas: HTMLCanvasElement | null, size: number, seconds: number) {
+  if (!canvas) return;
+  const flying = isBursting(seconds);
+  if (!flying && canvas.hidden) return;
+  canvas.hidden = !flying;
+  const dpr = flying ? Math.min(2, window.devicePixelRatio || 1) : 0;
+  const width = Math.round(size * 2 * REACH.side * dpr);
+  const height = Math.round(size * (REACH.top + REACH.bottom) * dpr);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  const c = canvas.getContext('2d');
+  if (!c || !flying) return;
+  c.setTransform(1, 0, 0, 1, 0, 0);
+  c.clearRect(0, 0, width, height);
+  c.setTransform(dpr, 0, 0, dpr, size * REACH.side * dpr, size * REACH.top * dpr);
+  drawEmbers(c, seconds, size);
+}
+
 export function Mascot({ mood, size, followCursor = false, motionless = false, effects = true, cheer = null, className }: MascotProps) {
   const scope = useContext(MascotScopeContext);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const embers = useRef<HTMLCanvasElement>(null);
   const life = useRef<Life | null>(null);
   const cheered = useRef<number | null>(null);
   const still = motionless || scope.lite === true || size < LIVES_FROM || lessMotion();
@@ -84,7 +107,9 @@ export function Mascot({ mood, size, followCursor = false, motionless = false, e
       if (!being.lively && at - last < CALM_FRAME_MS) return;
       const dt = last === 0 ? 0 : Math.min(0.05, (at - last) / 1000);
       last = at;
-      paint(el, size, being.step(dt), skins, effects);
+      const moment = being.step(dt);
+      paint(el, size, moment, skins, effects);
+      paintEmbers(embers.current, size, moment.pose.burst);
     };
     const follow = () => {
       cancelAnimationFrame(frame);
@@ -153,8 +178,18 @@ export function Mascot({ mood, size, followCursor = false, motionless = false, e
     maxWidth: 'none',
     pointerEvents: 'none',
   };
+  const around: CSSProperties = {
+    position: 'absolute',
+    top: size * (0.5 - REACH.top),
+    left: size * (0.5 - REACH.side),
+    width: size * 2 * REACH.side,
+    height: size * (REACH.top + REACH.bottom),
+    maxWidth: 'none',
+    pointerEvents: 'none',
+  };
   return (
     <span className={className} style={box} data-mascot={mood} aria-hidden="true">
+      {effects && !still && <canvas ref={embers} style={around} hidden />}
       <canvas ref={canvas} style={drawing} />
     </span>
   );

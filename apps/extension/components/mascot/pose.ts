@@ -44,7 +44,7 @@ export interface Pose {
   alarm: number;
   dim: number;
   blue: number;
-  /** What floats around it: stars around a dizzy head, a z, and a burst (seconds since it began, -1 for none). */
+  /** What floats around it: stars around a dizzy head, a z, and a burst of embers (seconds since it began, -1 for none). */
   orbit: number;
   z: number;
   burst: number;

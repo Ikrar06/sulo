@@ -1,4 +1,4 @@
-// "Semua siap" (Figma 70:4034): Sulo jumps up from below and lands, without light or stars around it. The
+// "Semua siap" (Figma 70:4034): Sulo jumps up from below and lands, and throws off embers as it cheers. The
 // two accounts that may follow are offered under it, as the phone does while signing in.
 
 import { useEffect, useState, type ReactNode } from 'react';

@@ -101,7 +101,7 @@ export class Life {
     if (this.cheerUntil === null) this.enter(mood);
   }
 
-  /** Star eyes, two leaps and a burst, and back to its own expression. */
+  /** Star eyes, two leaps and a burst of embers, and back to its own expression. */
   cheer() {
     this.cheerUntil = this.t + CHEER_S;
     this.enter('celebrate');
