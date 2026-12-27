@@ -38,7 +38,9 @@ import { noteStart } from '@sulo/core/feedback/ask';
 import { recordShown } from '@sulo/core/reminders/shown-log';
 import { buttonOf, clickTarget, withButtons } from '@sulo/core/view/notice-click';
 import { noticeContext, runNotices } from '@sulo/core/view/notice-cycle';
+import type { MascotMood } from '@sulo/core/dashboard/mascot-mood';
 import { mkpkText, SNOOZE_SECONDS, type NoticeView } from '@sulo/core/view/notice-text';
+import { noticePictures } from '@/lib/notice-picture';
 import { notifyWords } from '@sulo/core/i18n/ext2-notify';
 import { createSingleFlight, isSyncRunning } from '@sulo/core/sync/lock';
 import { bumpUsage } from '@sulo/core/stats/usage';
@@ -239,7 +241,7 @@ export default defineBackground(() => {
     if (!back && (await inQuietHours())) return;
     await local.remove(PAUSED_NOTICE_KEY);
     // Opened in the meantime: nothing is paused any more.
-    if (!back) await showNotice('idle', plain((await noticeWords()).paused)).catch(() => undefined);
+    if (!back) await showNotice('idle', plain((await noticeWords()).paused, 'sleepy')).catch(() => undefined);
   };
 
   /** "Pantau tugas baru" switched: stored, the alarm follows, and turning it on checks once at once. */
@@ -253,17 +255,22 @@ export default defineBackground(() => {
   // ---------- Reminders: one rolling alarm ----------
 
   const showNotice = async (id: string, view: NoticeView, quiet = false) => {
-    await browser.notifications.create(withButtons(id, view.buttons), {
-      type: 'basic',
-      iconUrl: browser.runtime.getURL('/icon/icon-128.png'),
+    const words = {
       title: view.title,
       message: view.message,
       buttons: view.buttons.map(({ label }) => ({ title: label })),
       priority: quiet ? 0 : 1,
       ...(quiet ? { silent: true } : {}),
-    });
+    };
+    const key = withButtons(id, view.buttons);
+    const wide = (await browser.runtime.getPlatformInfo()).os !== 'mac';
+    const pictures = await noticePictures(view.look, clock.now(), timeZone(), wide).catch(() => null);
+    // The words matter more than the picture: whatever goes wrong with it, they still come.
+    const simple = () => browser.notifications.create(key, { ...words, type: 'basic', iconUrl: browser.runtime.getURL('/icon/icon-128.png') });
+    if (pictures === null) await simple();
+    else await browser.notifications.create(key, { ...words, iconUrl: pictures.icon, ...(pictures.card ? { type: 'image', imageUrl: pictures.card } : { type: 'basic' }) }).catch(simple);
   };
-  const plain = ({ title, body }: { title: string; body: string }): NoticeView => ({ title, message: body, buttons: [] });
+  const plain = ({ title, body }: { title: string; body: string }, mood: MascotMood): NoticeView => ({ title, message: body, buttons: [], look: { mood, card: null } });
   const noticeWords = async () => notifyWords(resolveLocale((await readPrefs(local)).locale, browser.i18n.getUILanguage()));
   const inQuietHours = async () => {
     const { quiet } = (await readPrefs(local)).reminders;
@@ -285,7 +292,7 @@ export default defineBackground(() => {
         now,
         timeZone: timeZone(),
         locale: resolveLocale(prefs.locale, browser.i18n.getUILanguage()),
-        show: (id, title, body) => showNotice(id, mkpkText(id.slice('mkpk|'.length), { today, news: news ?? [], w }) ?? plain({ title, body })),
+        show: (id, title, body) => showNotice(id, mkpkText(id.slice('mkpk|'.length), { today, news: news ?? [], w }) ?? plain({ title, body }, 'keen')),
       }).catch(() => 0);
       if (result.nextAt === null) await browser.alarms.clear(NOTIFY_ALARM);
       else await browser.alarms.create(NOTIFY_ALARM, { when: result.nextAt * 1000 });
@@ -329,7 +336,7 @@ export default defineBackground(() => {
   };
 
   const sendTestNotification = async () => {
-    await showNotice(`test|${clock.now()}`, plain((await noticeWords()).test));
+    await showNotice(`test|${clock.now()}`, plain((await noticeWords()).test, 'wink'));
     await recordShown(local, [{ at: clock.now(), kind: 'test' }]).catch(() => undefined);
     return { ok: true };
   };
@@ -408,7 +415,7 @@ export default defineBackground(() => {
       const outcome = await sync('relogin');
       if (!announceRelogin({ status: outcome.status, inQuietHours: await inQuietHours() })) return;
       // No sound, low priority.
-      await showNotice(`relogin|${clock.now()}`, plain((await noticeWords()).signedIn), true);
+      await showNotice(`relogin|${clock.now()}`, plain((await noticeWords()).signedIn, 'happy'), true);
     });
     reloginQueue = run.catch(() => undefined);
   };

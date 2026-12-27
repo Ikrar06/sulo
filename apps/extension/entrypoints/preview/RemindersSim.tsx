@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { browser } from 'wxt/browser';
 import { useI18n } from '@sulo/ui/i18n';
 import { Button } from '@sulo/ui/ui/button';
 import { activeCourseIds } from '@sulo/core/courses/active-score';
 import { courseAlias } from '@sulo/core/courses/display-name';
 import type { DevMessage } from '@/lib/dev/messages';
+import { noticePictures } from '@/lib/notice-picture';
+import { NOW, TZ } from './fixtures';
 import { formatDue, localeOf } from '@sulo/core/format/time';
 import { planReminders, type SentKeys } from '@sulo/core/reminders/plan';
 import { DEFAULT_REMINDERS, type ReminderSettings } from '@sulo/core/reminders/settings';
@@ -22,24 +24,39 @@ const H = 3600;
 /** Without the student's data: summaries only count. */
 export const PLAIN_FACTS: Pick<NoticeFacts, 'courseName' | 'taskOf' | 'due' | 'entries' | 'pending'> = { courseName: () => null, taskOf: () => null, due: [], entries: [], pending: [] };
 
-/** A notification as the system would show it (mock, for review and screenshots). */
-export function NotificationMock({ view }: { view: NoticeView }) {
+/** As a system shows it: a Mac with the small picture at the right, Windows with it at the left and the wide one above. */
+export function NotificationMock({ view, now = NOW, system = 'windows' }: { view: NoticeView; now?: number; system?: 'windows' | 'mac' }) {
+  const [pictures, setPictures] = useState<{ icon: string; card: string | null } | null>(null);
+  const mac = system === 'mac';
+  useEffect(() => {
+    let gone = false;
+    void noticePictures(view.look, now, TZ, !mac).then((p) => void (gone || setPictures(p)));
+    return () => {
+      gone = true;
+    };
+    // Its words say all of it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.title, view.message, now, mac]);
+  const icon = <img src={pictures?.icon ?? '/icon/icon-128.png'} alt="" className={mac ? 'size-9 shrink-0 self-center rounded-md' : 'size-12 shrink-0'} />;
   return (
-    <div className="flex w-[360px] gap-3 rounded-xl border border-border bg-surface p-3 text-left">
-      <img src="/icon/icon-128.png" alt="" className="size-10 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="text-[11px] text-muted-foreground">Sulo</p>
-        <p className="text-[13px] leading-[18px] font-semibold">{view.title}</p>
-        <p className="text-[13px] leading-[18px] whitespace-pre-line text-foreground/85">{view.message}</p>
-        {view.buttons.length > 0 && (
-          <div className="mt-2 flex gap-2">
-            {view.buttons.map((b) => (
-              <span key={b.act} className="rounded-md border border-border px-2 py-0.5 text-[12px]">
-                {b.label}
-              </span>
-            ))}
-          </div>
-        )}
+    <div className="w-[364px] overflow-hidden rounded-xl border border-border bg-surface text-left">
+      {pictures?.card && <img src={pictures.card} alt="" className="block w-full" />}
+      <div className="flex gap-3 p-3">
+        {mac ? <span className="grid size-9 shrink-0 place-items-center self-center rounded-md bg-muted text-[10px] text-muted-foreground">Chrome</span> : icon}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[13px] leading-[18px] font-semibold">{view.title}</p>
+          <p className="text-[13px] leading-[18px] whitespace-pre-line text-foreground/85">{view.message}</p>
+          {!mac && view.buttons.length > 0 && (
+            <div className="mt-2 flex gap-2">
+              {view.buttons.map((b) => (
+                <span key={b.act} className="rounded-md border border-border px-2 py-0.5 text-[12px]">
+                  {b.label}
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+        {mac && icon}
       </div>
     </div>
   );
@@ -121,7 +138,7 @@ export function RemindersSim({ input, start }: { input: PopupInput; start: numbe
       </section>
       <section className="space-y-2">
         <h2 className="text-base">Akan dikirim sekarang ({views.length})</h2>
-        <div className="flex flex-wrap gap-3">{views.length ? views.map((v, i) => <NotificationMock key={i} view={v} />) : <p className="text-sm text-muted-foreground">Tidak ada.</p>}</div>
+        <div className="flex flex-wrap gap-3">{views.length ? views.map((v, i) => <NotificationMock key={i} view={v} now={now} />) : <p className="text-sm text-muted-foreground">Tidak ada.</p>}</div>
         <p className="text-sm text-muted-foreground tabular-nums">Alarm berikutnya: {plan.nextAt === null ? 'tidak ada' : formatDue(plan.nextAt, localeOf(m), tz)}</p>
       </section>
       <section className="space-y-2">
@@ -142,7 +159,7 @@ export function RemindersSim({ input, start }: { input: PopupInput; start: numbe
           {log.map((entry) => (
             <div key={entry.at} className="space-y-2">
               <p className="text-xs text-muted-foreground tabular-nums">{formatDue(entry.at, localeOf(m), tz)}</p>
-              <div className="flex flex-wrap gap-3">{entry.views.length ? entry.views.map((v, i) => <NotificationMock key={i} view={v} />) : <span className="text-xs">tidak ada</span>}</div>
+              <div className="flex flex-wrap gap-3">{entry.views.length ? entry.views.map((v, i) => <NotificationMock key={i} view={v} now={entry.at} />) : <span className="text-xs">tidak ada</span>}</div>
             </div>
           ))}
         </section>

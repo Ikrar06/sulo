@@ -63,7 +63,7 @@ describe('one deadline', () => {
   it('has the time in the title, the task and course under it, and two buttons', async () => {
     const { shown } = await run(world({ tasks: [task(7, NOW + 3 * H, 'Laporan aliran pipa')] }));
     expect(shown).toEqual([
-      { id: `task|7|t:7:180:${NOW + 3 * H}`, title: 'Tenggat 15.00, 3 jam lagi', message: 'Laporan aliran pipa\nMekanika Fluida', buttons: [{ act: 'snooze', label: 'Tunda 1 jam' }, { act: 'done', label: 'Tandai selesai' }] },
+      { id: `task|7|t:7:180:${NOW + 3 * H}`, title: 'Tenggat 15.00, 3 jam lagi', message: 'Laporan aliran pipa\nMekanika Fluida', buttons: [{ act: 'snooze', label: 'Tunda 1 jam' }, { act: 'done', label: 'Tandai selesai' }], look: { mood: 'keen', card: { at: NOW + 3 * H, clock: '15.00', day: 'Hari ini' } } },
     ]);
   });
 
@@ -225,6 +225,27 @@ describe('the morning', () => {
     expect(await one([task(4, at(9, 0, 20), 'Peta')])).toEqual(['Besok 1 tenggat', 'Terdekat: Peta, besok pukul 09.00']);
     expect(await one([task(3, at(9, 0, 18), 'Refleksi')])).toEqual(['1 tugas terlambat', 'Refleksi']);
     expect(await one([task(3, at(9, 0, 28))])).toBeUndefined();
+  });
+});
+
+describe('its picture', () => {
+  const look = async (tasks: Task[], now = NOW, last = NOW - 4 * H) => (await run(world({ tasks, last }), now)).shown[0]!.look;
+  const day = async (due: number) => ((await look([task(7, due)])).card as { day: string }).day;
+  it('has the time and day of one deadline, the same as its title', async () => {
+    expect(await look([task(7, NOW + 30 * MIN)])).toEqual({ mood: 'worried', card: { at: NOW + 30 * MIN, clock: '12.30', day: 'Hari ini' } });
+    expect(await day(NOW + DAY)).toBe('Besok');
+    expect(await day(NOW + 3 * DAY)).toBe('Minggu');
+    const evening = await look([task(7, at(23, 59))], at(20, 59), at(20));
+    expect(evening.card).toEqual({ at: at(23, 59), clock: '23.59', day: 'Malam ini' });
+  });
+
+  it('is only a small one for several deadlines and for other news', async () => {
+    expect(await look([task(1, NOW + 3 * H), task(2, NOW + 2 * H)])).toEqual({ mood: 'keen', card: null });
+    expect((await run(world({ changes: [material('a', 1)] }))).shown[0]!.look).toEqual({ mood: 'neutral', card: null });
+  });
+
+  it('is a glad Sulo for a grade, with nothing about the grade in it', async () => {
+    expect((await run(world({ changes: [gradeOf('g', 70)] }))).shown[0]!.look).toEqual({ mood: 'happy', card: 'glad' });
   });
 });
 

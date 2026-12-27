@@ -17,6 +17,9 @@ export interface Ext2NotifyWords {
   /** "23.59", "besok 23.59", "Rabu 23.59", "27 Nov 23.59". */
   when: (day: string | null, clock: string) => string;
   tomorrow: string;
+  /** On the picture of a deadline, under its time. */
+  today: string;
+  tonight: string;
   due: (when: string, left: string) => string;
   dues: (n: number, day: 'today' | 'tomorrow' | null) => string;
   nearest: (name: string, day: string | null, clock: string) => string;
@@ -78,6 +81,8 @@ const id: Ext2NotifyWords = {
   span: { minutes: (n) => `${n} menit`, hours: (n) => `${n} jam`, days: (n) => `${n} hari` },
   when: (day, clock) => (day ? `${day} ${clock}` : clock),
   tomorrow: 'besok',
+  today: 'Hari ini',
+  tonight: 'Malam ini',
   due: (when, left) => `Tenggat ${when}, ${left} lagi`,
   dues: (n, day) => `${n} tenggat ${day === 'today' ? 'hari ini' : day === 'tomorrow' ? 'besok' : 'mendekat'}`,
   nearest: (name, day, clock) => `Terdekat: ${name}, ${day ? `${day} ` : ''}pukul ${clock}`,
@@ -141,6 +146,8 @@ const en: Ext2NotifyWords = {
   span: { minutes: (n) => s(n, 'minute'), hours: (n) => s(n, 'hour'), days: (n) => s(n, 'day') },
   when: (day, clock) => (day ? `${day} ${clock}` : clock),
   tomorrow: 'tomorrow',
+  today: 'Today',
+  tonight: 'Tonight',
   due: (when, left) => `Due ${when}, ${left} left`,
   dues: (n, day) => (day ? `${s(n, 'deadline')} ${day}` : `${s(n, 'deadline')} coming up`),
   nearest: (name, day, clock) => `Next: ${name}, ${day ? `${day} ` : ''}at ${clock}`,

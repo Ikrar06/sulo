@@ -1,9 +1,13 @@
 import React, { useEffect, useState, type ReactNode } from 'react';
+import HandedIn from '@/components/dashboard/submit/HandedIn';
+import { loadClimb } from '@/components/dashboard/submit/climb';
+import '@/components/kit/kit.css';
+import '@/components/dashboard/submit/submit.css';
 import { WHATS_NEW } from '@sulo/core/onboarding/whats-new';
 import { NOTICE_VERSION } from '@sulo/core/storage';
 import ReactDOM from 'react-dom/client';
-import { MOODS, type Mood } from '@sulo/ui/mascot/moods';
-import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
+import { MASCOT_MOODS as MOODS, type MascotMood as Mood } from '@sulo/core/dashboard/mascot-mood';
+import { Mascot } from '@/components/mascot/Mascot';
 import { Connect, Reading, type ConnectPhase } from '@/components/onboarding/Connect';
 import { Courses, ManageCourses } from '@/components/onboarding/Courses';
 import { Frame } from '@/components/onboarding/Frame';
@@ -23,12 +27,12 @@ import { DEFAULT_REMINDERS } from '@sulo/core/reminders/settings';
 import { DEFAULT_UPDATES } from '@sulo/core/radar/settings';
 import { buildPopupView } from '@sulo/core/view/popup-view';
 import { Button } from '@sulo/ui/ui/button';
-import type { CourseId, CourseRecord } from '@sulo/core/types';
+import type { Change, CourseId, CourseRecord } from '@sulo/core/types';
 import { NotificationMock, PLAIN_FACTS, RemindersSim } from './RemindersSim';
 import { RadarSim } from './RadarSim';
 import { notifyWords } from '@sulo/core/i18n/ext2-notify';
-import { noticeText } from '@sulo/core/view/notice-text';
-import { courseAlias } from '@sulo/core/courses/display-name';
+import type { Notice } from '@sulo/core/reminders/plan';
+import { mkpkText, noticeText, type NoticeFacts, type NoticeView } from '@sulo/core/view/notice-text';
 import { manyCourses, NOW, POPUP_STATES, PREVIEW_COURSES, TZ } from './fixtures';
 import '@/assets/tailwind.css';
 import { installInputModality } from '@/lib/ui/input-modality';
@@ -39,6 +43,7 @@ import { installInputModality } from '@/lib/ui/input-modality';
 //   ?only=popup[&still]                  one popup, for measuring render time
 //   ?popup=N&theme=dark|light            one popup state at 380 px, for screenshots
 //   ?setup=<step>&theme=..                 one step of the first use, full screen (SetupPage below)
+//   ?handed[&mood=<sky>]                 "Terkumpul" from its start, with a made-up file
 //   ?mascots&theme=..                    every mascot state, large, for screenshots
 
 // Focus rings for keyboard users only (see assets/tailwind.css).
@@ -88,7 +93,7 @@ function MascotPlayground() {
     <Themes>
       {() => (
         <div className="flex w-[620px] flex-col items-center gap-4 p-5">
-          <SuloMascot mood={state} size={240} reaction={celebrate > 0 ? { name: 'celebrate', key: celebrate } : null} followCursor={follow} effects grounded />
+          <Mascot mood={state} size={240} cheer={celebrate || null} followCursor={follow} />
           <div className="flex flex-wrap justify-center gap-1.5">
             {MOODS.map((s) => (
               <Button key={s} size="sm" variant={s === state ? 'default' : 'outline'} onClick={() => setState(s)}>
@@ -159,7 +164,7 @@ function Overview() {
             <div className="flex flex-wrap gap-4 p-4">
               {MOODS.map((s) => (
                 <figure key={s} className="flex flex-col items-center gap-1 text-xs">
-                  <SuloMascot mood={s} size={72} />
+                  <Mascot mood={s} size={72} />
                   <figcaption>{s}</figcaption>
                 </figure>
               ))}
@@ -240,13 +245,22 @@ function SetupPage({ step }: { step: string }) {
   );
 }
 
+/** What follows a hand-in, without one. */
+function Handed() {
+  const mood = (params.get('mood') as SkyMood | null) ?? skyMood(NOW, TZ, pageTheme === 'dark');
+  const [ready, setReady] = useState(false);
+  useEffect(() => void loadClimb(mood).then(() => setReady(true)), [mood]);
+  const file = { name: 'Laporan Praktikum Basis Data.pdf', size: 1_240_000 };
+  return ready ? <HandedIn sent={{ at: NOW, files: [file], from: null }} mood={mood} url="#" next={null} now={NOW} onClose={() => location.reload()} /> : null;
+}
+
 /** Every expression at screenshot size. */
 function MascotSheet() {
   return (
     <main className="grid grid-cols-3 gap-6 p-8 text-foreground">
       {MOODS.map((s) => (
         <figure key={s} className="flex flex-col items-center gap-2 rounded-xl bg-surface p-4 text-sm">
-          <SuloMascot mood={s} size={160} effects />
+          <Mascot mood={s} size={160} motionless={params.has('still')} />
           <figcaption>{s}</figcaption>
         </figure>
       ))}
@@ -255,28 +269,44 @@ function MascotSheet() {
 }
 
 /** One popup, for measuring: records ms from navigation start to the first commit. */
-/** Example notifications in both languages, for review and screenshots. */
+/** Every kind of notification, as Windows and as a Mac shows it: ?notifications[&lang=en][&mac]. */
 function NotificationGallery() {
   const input = POPUP_STATES[0]!.input;
   const tasks = input.user!.tasks.filter((t) => t.dueAt !== null && t.dueAt > NOW).sort((a, b) => a.dueAt! - b.dueAt!);
-  const byId = new Map(input.user!.courses.map((c) => [c.id, c]));
-  const courseName = (t: (typeof tasks)[number]) => (byId.get(t.courseId) ? courseAlias(byId.get(t.courseId)!) : '');
-  const nearest = tasks[0]!;
+  const [first] = tasks;
+  const base = first!;
+  const w = notifyWords(lang);
+  const H = 3600;
+  const course = lang === 'id' ? 'Mekanika Fluida' : 'Fluid Mechanics';
+  const f: NoticeFacts = { ...PLAIN_FACTS, now: NOW, timeZone: TZ, m: messagesFor(lang), w, courseOfTask: () => course, courseName: () => course, taskOf: () => ({ name: 'Kuis pekan 4', gradeRead: true }), pending: tasks };
+  const due = (at: number, name = 'Laporan aliran pipa', now = NOW) => ({ view: noticeText({ kind: 'task', key: 'k', task: { ...base, dueAt: at, name }, snoozed: false }, { ...f, now }), now });
+  const news = (...changes: object[]) => {
+    const entries = changes.map((c, i) => ({ id: String(i), at: NOW, change: { courseId: 1, name: 'Peta tata guna lahan', url: '', eventId: 1, cmId: 1, module: 'resource', since: 0, ...c } as unknown as Change, notify: true, seen: false, opens: 0 }));
+    return { view: noticeText({ kind: 'changes', key: 'k', courseId: 1, entries } as Notice, f), now: NOW };
+  };
+  const event = { id: 'x', judul: 'Pengisian KRS', mulai: '2026-09-23', selesai: '2026-09-29', kategori: 'krs', perkiraan: false, audiens: 'semua' };
+  const other = (notice: object, now = NOW) => ({ view: noticeText({ key: 'k', ...notice } as Notice, { ...f, now }), now });
+  const mkpk = { today: '2026-09-22', w, news: [{ name: 'Lomba esai', at: 5, to: 'Diterima' }] };
+  const said = ({ title, body }: { title: string; body: string }, mood: Mood) => ({ view: { title, message: body, buttons: [], look: { mood, card: null } } satisfies NoticeView, now: NOW });
+  const all = [
+    due(NOW + 12 * H - 60, undefined, NOW + 9 * H), due(NOW + 0.5 * H), due(NOW + 5 * H), due(NOW + 20 * H, 'Refleksi pekan 3'),
+    other({ kind: 'summary', count: 3, nearest: base }), other({ kind: 'morning', today: 1, week: 3, nearest: base }, NOW - 5 * H),
+    news({ kind: 'grade_feedback', notification: { subject: '' } }), news({ kind: 'neosia_grade', key: 'x', name: 'Statistika' }),
+    news({ kind: 'task_added', name: 'Regresi linear', dueAt: NOW + 3 * 24 * H }), news({ kind: 'added' }),
+    news({ kind: 'due_changed', from: NOW + 9 * H, to: NOW + 4 * 24 * H }), news({ kind: 'due_changed', from: NOW + 48 * H, to: NOW + 24 * H }), news({ kind: 'due_changed', from: null, to: NOW + 48 * H }), news({ kind: 'due_changed', from: NOW + 9 * H, to: null }),
+    news({ kind: 'forum', notification: { subject: 'Kelas pindah ke Ruang 105' } }), news({ kind: 'added' }, { kind: 'task_added', dueAt: null }),
+    other({ kind: 'calendar', stage: 'h7', event, source: 'SK Rektor No. 1' }), other({ kind: 'calendar', stage: 'h1', event, source: 'SK Rektor No. 1' }), other({ kind: 'calendar', stage: 'h1-akhir', event, source: 'SK Rektor No. 1' }),
+    other({ kind: 'krs', stage: 'h3', end: '2026-09-25', caption: null }), other({ kind: 'nudge', nudge: 'grades' }), other({ kind: 'nudge', nudge: 'krs' }),
+    ...['a:2026-09-25:Literasi', 'c:2026-09-20:Literasi', 'news:5:Lomba esai'].map((key) => ({ view: mkpkText(key, mkpk)!, now: NOW })),
+    other({ kind: 'session', repeat: false }), other({ kind: 'session', repeat: true }), said(w.signedIn, 'happy'), said(w.paused, 'sleepy'), said(w.test, 'wink'),
+  ];
   return (
-    <main className="grid grid-cols-2 gap-6 p-6 text-foreground">
-      {(['id', 'en'] as Locale[]).map((l) => {
-        const m = messagesFor(l);
-        const ctx = { ...PLAIN_FACTS, now: NOW, timeZone: TZ, m, w: notifyWords(l), courseOfTask: courseName, pending: tasks };
-        return (
-          <section key={l} className="space-y-3">
-            <h2 className="text-sm text-muted-foreground">{l === 'id' ? 'Bahasa Indonesia' : 'English'}</h2>
-            <NotificationMock view={noticeText({ kind: 'task', key: 'k', task: nearest, snoozed: false }, ctx)} />
-            <NotificationMock view={noticeText({ kind: 'summary', key: 'k', count: 3, nearest }, ctx)} />
-            <NotificationMock view={noticeText({ kind: 'morning', key: 'k', today: 1, week: 3, nearest }, ctx)} />
-            <NotificationMock view={noticeText({ kind: 'session', key: 'k', repeat: false }, ctx)} />
-          </section>
-        );
-      })}
+    <main className="columns-3 gap-5 p-6 text-foreground">
+      {all.map(({ view, now }, i) => (
+        <div key={i} className="mb-5 break-inside-avoid">
+          <NotificationMock view={view} now={now} system={params.has('mac') ? 'mac' : 'windows'} />
+        </div>
+      ))}
     </main>
   );
 }
@@ -307,7 +337,7 @@ function MascotStage() {
   }, []);
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
-      <SuloMascot mood={state} size={Number(params.get('size')) || 300} reaction={celebrate > 0 ? { name: 'celebrate', key: celebrate } : null} effects={!params.has('nofx')} grounded motion={params.has('still') ? 'off' : undefined} />
+      <Mascot mood={state} size={Number(params.get('size')) || 300} cheer={celebrate || null} effects={!params.has('nofx')} motionless={params.has('still')} />
     </main>
   );
 }
@@ -351,6 +381,7 @@ function Route() {
   if (params.has('popup')) return <SinglePopup still={params.has('still')} index={Number(params.get('popup'))} />;
   const setup = params.get('setup');
   if (setup !== null) return <SetupPage step={setup} />;
+  if (params.has('handed')) return <Handed />;
   if (params.has('mascots')) return <MascotSheet />;
   return <Overview />;
 }
