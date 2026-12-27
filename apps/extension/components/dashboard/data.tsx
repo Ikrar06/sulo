@@ -13,6 +13,8 @@ import { loadDashboardData, type DashboardData as StoredData } from '@sulo/core/
 import { localParts } from '@sulo/core/reminders/zoned';
 import { applyLook } from '@/lib/ui/theme';
 import { noteReturn } from '@sulo/core/view/welcome-back';
+import { loadNotices, type Notices } from '@sulo/core/view/notices';
+import { themeSky, type ThemeSky } from '@/lib/theme-pictures';
 import { bumpUsage } from '@sulo/core/stats/usage';
 
 // The dashboard's data: everything comes from chrome.storage, re-read when
@@ -27,6 +29,10 @@ export const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 export interface DashboardData extends StoredData {
   /** When each course was last looked at. */
   coursesSeen: CoursesSeen;
+  /** Messages from Sulo and new versions. */
+  notices: Notices;
+  /** Another sky than the ordinary one, from Sulo's public data. */
+  sky?: ThemeSky | null;
 }
 
 export interface DashboardActions {
@@ -51,7 +57,13 @@ const DashboardContext = createContext<Ctx | null>(null);
 
 async function load(): Promise<DashboardData> {
   const [data, userId] = await Promise.all([loadDashboardData(local, systemClock, timeZone, navigator.onLine), currentUser(local)]);
-  return { ...data, coursesSeen: userId === null ? {} : await readCoursesSeen(local, userId) };
+  const config = data.input.remoteConfig;
+  const [coursesSeen, notices, sky] = await Promise.all([
+    userId === null ? {} : readCoursesSeen(local, userId),
+    loadNotices(local, config, browser.runtime.getManifest().version, data.now),
+    themeSky(config.themes, data.today, 'lebar'),
+  ]);
+  return { ...data, coursesSeen, notices, sky };
 }
 
 export function DashboardProvider({ children }: { children: ReactNode }) {
@@ -68,7 +80,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void reload();
+    void reload().then(() => browser.runtime.sendMessage({ type: 'dashboard/opened' } satisfies Message).catch(() => undefined));
     void bumpUsage(local, localParts(systemClock.now(), timeZone).dateKey, 'dashboardOpens');
     // Opening the dashboard counts as opening Sulo (watch/idle.ts: 7 days without it pause the watch).
     void noteReturn(local, systemClock.now());

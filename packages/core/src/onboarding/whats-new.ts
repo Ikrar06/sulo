@@ -22,12 +22,34 @@ export interface WhatsNewEntry {
 export type WhatsNewPlatform = 'extension' | 'android' | 'ios';
 
 /**
- * 1.1.0 (notice version 2). Ordered as they show: the most requested first (owner, 27 Nov 2026: Sipakamase, with
+ * Newest release first. 1.1.0 (notice version 2): Ordered as they show: the most requested first (owner, 27 Nov 2026: Sipakamase, with
  * the iPhone app, which needs no entry inside an app already installed), at most three per platform. Task grades
  * reach everyone; own tasks on the phone (the dashboard's header shows "Tambah tugas" itself), and the watch
  * switch on the extension, where it is off until turned on. The MKPK card shows itself to NEOSIA users.
  */
 export const WHATS_NEW: readonly WhatsNewEntry[] = [
+  // 2.0.0 of the extension (notice version 3). The 1.2.0 phone shares this list and has none of it.
+  {
+    noticeVersion: 3,
+    id: 'tampilan',
+    title: { id: 'Sulo tampil baru', en: 'Sulo has a new look' },
+    body: { id: 'Semua halaman ditata ulang, dan langitnya mengikuti waktu di tempatmu.', en: 'Every page is redesigned, under a sky that follows your time of day.' },
+    platforms: ['extension'],
+  },
+  {
+    noticeVersion: 3,
+    id: 'kumpul',
+    title: { id: 'Kumpulkan tugas dari Sulo', en: 'Hand in work from Sulo' },
+    body: { id: 'Pilih file di halaman tugas, lalu kirim ke SIKOLA.', en: 'Pick your files on the task page, then send them to SIKOLA.' },
+    platforms: ['extension'],
+  },
+  {
+    noticeVersion: 3,
+    id: 'unduh-materi',
+    title: { id: 'Unduh materi kuliah', en: 'Download course materials' },
+    body: { id: 'File dari dosen bisa langsung diunduh dari halaman Kuliah.', en: "Your lecturer's files download straight from the Courses page." },
+    platforms: ['extension'],
+  },
   {
     noticeVersion: 2,
     id: 'sipakamase',

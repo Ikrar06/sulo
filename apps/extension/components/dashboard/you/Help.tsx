@@ -3,8 +3,10 @@
 import { browser } from 'wxt/browser';
 import { ChevronDownIcon, CloseIcon, SearchIcon } from '@/components/kit/icons';
 import { AppIcon } from '@/components/kit/Logo';
+import { useUpdate } from '@/components/Notices';
 import type { Locale } from '@sulo/core/i18n';
 import { findHelp, type HelpWords } from '@sulo/core/i18n/ext2-help';
+import { noticeWords } from '@sulo/core/i18n/ext2-notices';
 import type { Ext2YouWords } from '@sulo/core/i18n/ext2-you';
 import { CREATOR_LINKS, FEEDBACK_FORM_URL, isShownLink, REPO_URL, TRAKTEER_URL, whatsNewPage } from '@sulo/core/links';
 import { LinkRow, Part } from './parts';
@@ -65,17 +67,27 @@ export function Help({ h, query, onQuery, open, onOpen }: { h: HelpWords; query:
   );
 }
 
-export function About({ w, locale }: { w: Ext2YouWords; locale: Locale }) {
+/** `ready`: a newer version the browser already has. */
+export function About({ w, locale, ready }: { w: Ext2YouWords; locale: Locale; ready: string | null }) {
+  const n = noticeWords(locale);
+  const update = useUpdate();
   const t = w.aboutPage;
   const maker = CREATOR_LINKS.find((l) => l.id === 'web');
   return (
     <>
       <div className="you-app">
         <AppIcon size={64} />
-        <div>
+        <div className="min-w-0 flex-1">
           <h2>{w.version(browser.runtime.getManifest().version)}</h2>
-          <p className="you-note">{t.versionLine}</p>
+          <p className="you-note" role="status">
+            {ready === null ? t.versionLine : update.state === 'notYet' ? n.notYet : n.ready(ready)}
+          </p>
         </div>
+        {ready !== null && (
+          <button type="button" className="kit-button shrink-0" data-size="medium" aria-disabled={update.state === 'busy' || undefined} onClick={() => void update.start()}>
+            {update.state === 'busy' ? n.updating : n.reload}
+          </button>
+        )}
       </div>
       <Part title={t.what}>
         <p className="you-text">{t.whatText}</p>

@@ -104,7 +104,7 @@ export function PengaturanPage({ data, actions, route }: PageProps) {
         {view === 'kirim' && <Sending {...settings} />}
         {view === 'privasi' && <PrivacyAndData {...settings} />}
         {view === 'bantuan' && <Help h={h} query={query} onQuery={search} open={answer} onOpen={setAnswer} />}
-        {view === 'tentang' && <About w={w} locale={locale} />}
+        {view === 'tentang' && <About ready={data.notices.ready} w={w} locale={locale} />}
         {view === 'privasi' && (
           <Suspense fallback={null}>
             {UsageStats && <UsageStats data={data} />}

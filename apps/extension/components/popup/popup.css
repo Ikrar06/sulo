@@ -111,6 +111,12 @@
 .popup-trouble { display: flex; align-items: center; gap: 11px; margin-bottom: 10px; color: var(--muted); }
 .popup-trouble > p { min-width: 0; flex: 1; color: var(--text); font-size: 14px; line-height: 18px; }
 .popup-trouble > .kit-button { height: 36px; padding: 0 14px; font-size: 14px; }
+.popup-notice { display: flex; min-height: 30px; align-items: center; gap: 8px; margin-bottom: 4px; font-size: 14.5px; letter-spacing: -0.2px; }
+.popup-notice > p { min-width: 0; flex: 1; font-weight: 600; }
+.popup-notice > button { height: 28px; flex-shrink: 0; padding: 0 8px; border-radius: 9999px; color: var(--blue); font-weight: 600; outline: none; }
+.popup-notice > button:hover { background: var(--row-hover); }
+.popup-notice > button[data-close] { display: flex; width: 28px; align-items: center; justify-content: center; margin-right: -6px; padding: 0; color: var(--muted); }
+:root:not([data-input="mouse"]) .popup-notice > button:focus-visible { box-shadow: 0 0 0 2px var(--focus); }
 .popup-date { display: flex; width: calc(100% + 16px); height: 30px; align-items: center; gap: 8px; margin: 0 -8px 2px; padding: 0 8px; border-radius: 10px; font-size: 14.5px; letter-spacing: -0.2px; text-align: left; outline: none; }
 .popup-date > svg { flex-shrink: 0; }
 .popup-courses { margin: 6px 0 8px; }

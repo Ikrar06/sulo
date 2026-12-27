@@ -7,11 +7,15 @@ import { useCountdownTicker } from '@/components/countdown-ticker';
 import { FeedbackAskDialog } from '@/components/FeedbackAskDialog';
 import { Bone } from '@/components/kit/Bone';
 import { GlassIcon } from '@/components/kit/GlassIcon';
-import { BellIcon, CalendarIcon, ChevronLeftIcon, ExternalIcon, MoreIcon, RefreshIcon } from '@/components/kit/icons';
-import { Logo } from '@/components/kit/Logo';
+import { BellIcon, CalendarIcon, ChevronLeftIcon, CloseIcon, ExternalIcon, MoreIcon, RefreshIcon } from '@/components/kit/icons';
+import { AppIcon, Logo } from '@/components/kit/Logo';
 import { MiddleText } from '@/components/kit/MiddleText';
 import { useArrived } from '@/components/kit/motion';
 import { TROUBLE_ICON } from '@/components/kit/TroubleLine';
+import { useNotice, useUpdate, type NoticeProps } from '@/components/Notices';
+import type { ThemeSky } from '@/lib/theme-pictures';
+import { noticeWords } from '@sulo/core/i18n/ext2-notices';
+import { explains, type Notices } from '@sulo/core/view/notices';
 import { useQuietRefresh } from '@/components/quiet-refresh';
 import { useFlip } from '@/lib/ui/flip';
 import { useDark } from '@/lib/ui/use-dark';
@@ -102,6 +106,10 @@ export interface PopupViewProps extends PopupActions {
   theme?: Theme;
   /** Classes and the academic calendar; left out, the sky shows the nearest deadline. */
   context?: PopupContext;
+  /** Messages from Sulo and new versions; shown together with `store`. */
+  notices?: Notices;
+  /** Another sky than the ordinary one. */
+  sky?: ThemeSky | null;
   /** Not one task this semester. */
   never?: boolean;
   initialPanel?: 'news';
@@ -142,8 +150,10 @@ export function PopupView(props: PopupViewProps) {
   const lead = todayLead({ now, timeZone, meetings: context.meetings, holidays: context.holidays, events: context.events, krs: context.krs, tasks });
   const words = { now, timeZone, m, w: todayWords(locale), p };
   const shape = popupShape(view, lead.kind, { never, lingering: lingering.size > 0 });
+  const [lastDataOnly, setLastDataOnly] = useState(false);
+  const required = view.onboarded && !lastDataOnly ? (props.notices?.required ?? null) : null;
   const news = panel === 'news' && view.onboarded;
-  const sheet = news || shape === 'list' || shape === 'loading';
+  const sheet = required === null && (news || shape === 'list' || shape === 'loading');
   const arrived = useArrived(shape === 'loading');
 
   useCountdownTicker(listRef, props.dueFormat === 'countdown', timeZone, m);
@@ -174,7 +184,14 @@ export function PopupView(props: PopupViewProps) {
 
   let body: ReactNode;
   let buttons: ReactNode = null;
-  if (news) {
+  if (required) {
+    body = <Required still={still} />;
+    buttons = required.readOnlyAllowed ? (
+      <button type="button" className="kit-button" onClick={() => setLastDataOnly(true)}>
+        {noticeWords(locale).lastData}
+      </button>
+    ) : null;
+  } else if (news) {
     body = (
       <PopupNews
         entries={view.updates}
@@ -183,7 +200,8 @@ export function PopupView(props: PopupViewProps) {
         onOpen={(row) => {
           if (row.unread) props.onSeen([row.id], true);
           props.onNewsOpened(row.id);
-          if (row.to) 'hash' in row.to ? props.onOpenDashboard(row.to.hash) : props.onOpenUrl(row.to.url);
+          if (row.to && 'hash' in row.to) props.onOpenDashboard(row.to.hash);
+          else if (row.to && 'url' in row.to) props.onOpenUrl(row.to.url);
         }}
       />
     );
@@ -203,7 +221,8 @@ export function PopupView(props: PopupViewProps) {
     const Icon = view.banner && view.banner.kind !== 'syncing' ? TROUBLE_ICON[view.banner.kind] : null;
     body = (
       <>
-        {trouble && Icon && (
+        {props.notices && props.store && <NoticeLine notices={props.notices} now={now} timeZone={timeZone} store={props.store} />}
+        {trouble && Icon && !props.notices?.required && !explains(props.notices?.row ?? null, view.banner?.kind) && (
           <div role="status" className="popup-trouble">
             <Icon className="size-5 shrink-0" />
             <p>
@@ -350,7 +369,7 @@ export function PopupView(props: PopupViewProps) {
     <div className="popup">
       {/* What lies on the sky has the sky's theme: at night it is dark in light mode too, while the sheet stays white. */}
       <div className="popup-top" data-theme={skyTheme} data-full={!sheet || undefined}>
-        <div className="popup-sky" aria-hidden="true" data-dim={mood.endsWith('-dark') || undefined} style={{ backgroundImage: `url("${POPUP_SKY[sheet ? 'short' : 'full'][mood]}")` }} />
+        <div className="popup-sky" aria-hidden="true" data-dim={mood.endsWith('-dark') || undefined} style={{ backgroundImage: `url("${props.sky?.urls[mood] ?? POPUP_SKY[sheet ? 'short' : 'full'][mood]}")` }} />
         <Head {...props} title={news ? p.newsTitle : null} onBack={() => setPanel('tasks')} />
         {sheet ? !news && (shape === 'loading' ? <LoadingHero /> : <Hero hero={popupHero(lead, words)} attendance={cmid} className={arrived} />) : body}
         {!sheet && buttons && <div className="popup-buttons">{buttons}</div>}
@@ -369,7 +388,7 @@ export function PopupView(props: PopupViewProps) {
         {props.note}
       </p>
       {props.store && view.onboarded && (
-        <FeedbackAskDialog store={props.store} now={now} onboarded problem={(view.banner !== null && view.banner.kind !== 'syncing') || !goodMomentToAsk(lead.kind, tasks.map((t) => t.dueAt), now)} />
+        <FeedbackAskDialog store={props.store} now={now} onboarded problem={(props.notices !== undefined && (props.notices.row !== null || props.notices.required !== null)) || (view.banner !== null && view.banner.kind !== 'syncing') || !goodMomentToAsk(lead.kind, tasks.map((t) => t.dueAt), now)} />
       )}
     </div>
   );
@@ -506,6 +525,44 @@ function Hero({ hero, attendance, className = '' }: { hero: PopupHero; attendanc
         </div>
       )}
     </section>
+  );
+}
+
+/** One line above the tasks: what Sulo has to say. The window tells the rest. */
+function NoticeLine(props: NoticeProps) {
+  const { told, window, w } = useNotice(props);
+  return (
+    <>
+      {told && (
+        <section aria-label={w.from} className="popup-notice">
+          <AppIcon size={22} />
+          <p role="status">
+            <MiddleText>{told.title}</MiddleText>
+          </p>
+          <button type="button" aria-disabled={told.button.busy || undefined} onClick={told.button.onClick}>
+            {told.button.label}
+          </button>
+          {told.onClose && (
+            <button type="button" data-close="" aria-label={`${w.close}: ${told.title}`} title={w.close} onClick={told.onClose}>
+              <CloseIcon width={16} height={16} />
+            </button>
+          )}
+        </section>
+      )}
+      {window}
+    </>
+  );
+}
+
+function Required({ still }: { still: boolean }) {
+  const w = noticeWords(useI18n().locale);
+  const { state, start } = useUpdate();
+  return (
+    <Message mood="sleepy" still={still} title={w.required} text={state === 'notYet' ? w.notYet : w.requiredText}>
+      <button type="button" className="kit-button" data-kind="main" aria-disabled={state === 'busy' || undefined} onClick={() => void start()}>
+        {state === 'busy' ? w.updating : w.update}
+      </button>
+    </Message>
   );
 }
 

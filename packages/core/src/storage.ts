@@ -14,7 +14,7 @@ export const NOTICE_KEY = 'global:notice';
 
 /** Version of the privacy notice shown in onboarding step 1. Bump when its text changes. */
 /** 2: 1.1.0 (Pantau tugas baru keeps the session, Sipakamase, MKPK; the privacy text changed). */
-export const NOTICE_VERSION = 2;
+export const NOTICE_VERSION = 3;
 
 export interface SyncMeta {
   /** Last successful sync for this user. */

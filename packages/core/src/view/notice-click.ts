@@ -32,7 +32,7 @@ export function clickTarget(id: string, facts: ClickFacts): ClickTarget {
       const entry = entryId === null ? null : facts.entry(entryId);
       const to = entry && facts.newsTarget(entry);
       if (!to) return page('kabar');
-      return 'url' in to ? to : { path: `/dashboard.html${to.hash}` };
+      return 'hash' in to ? { path: `/dashboard.html${to.hash}` } : 'url' in to ? to : page('kabar');
     }
     case 'changes_summary':
       return page('kabar');

@@ -3,7 +3,7 @@
 import { isNewTaskActivity } from '../radar/task-modules';
 import type { Change } from '../types';
 
-export type ChangePicture = 'grade' | 'task' | 'time' | 'material' | 'announcement' | 'attendance' | 'calendar' | 'activity' | 'other';
+export type ChangePicture = 'grade' | 'task' | 'time' | 'material' | 'announcement' | 'attendance' | 'calendar' | 'activity' | 'sulo' | 'other';
 
 export function changePicture(change: Change): ChangePicture {
   switch (change.kind) {

@@ -45,7 +45,9 @@ const PICTURES: Record<SkyShape, Record<SkyMood, string>> = {
 
 const FADE_MS = 600;
 
-export function Sky({ mood, shape }: { mood: SkyMood; shape: SkyShape }) {
+/** `other`: a sky from Sulo's public data, one picture for both shapes. */
+export function Sky({ mood, shape, other = null }: { mood: SkyMood; shape: SkyShape; other?: Record<SkyMood, string> | null }) {
+  const pictures = other ?? PICTURES[shape];
   const last = useRef(mood);
   const [leaving, setLeaving] = useState<SkyMood | null>(null);
   useEffect(() => {
@@ -56,9 +58,9 @@ export function Sky({ mood, shape }: { mood: SkyMood; shape: SkyShape }) {
     return () => window.clearTimeout(timer);
   }, [mood]);
   return (
-    <div className="shell-sky" aria-hidden="true">
-      {leaving && <div className="shell-sky-picture" style={{ backgroundImage: `url("${PICTURES[shape][leaving]}")` }} />}
-      <div key={mood} className={`shell-sky-picture ${leaving ? 'shell-sky-in' : ''}`} style={{ backgroundImage: `url("${PICTURES[shape][mood]}")` }} />
+    <div className="shell-sky" data-other={other ? '' : undefined} aria-hidden="true">
+      {leaving && <div className="shell-sky-picture" style={{ backgroundImage: `url("${pictures[leaving]}")` }} />}
+      <div key={mood} className={`shell-sky-picture ${leaving ? 'shell-sky-in' : ''}`} style={{ backgroundImage: `url("${pictures[mood]}")` }} />
     </div>
   );
 }

@@ -19,6 +19,8 @@ import { profile } from '@sulo/core/neosia/view';
 import { menuEntryOf } from '@sulo/core/dashboard/ext-menu';
 import { youOf } from '@sulo/core/view/you';
 import { refreshFeedback } from '@sulo/core/view/refresh-feedback';
+import { RequiredWindow } from '@/components/Notices';
+import { explains } from '@sulo/core/view/notices';
 import { WelcomeBack } from '@/components/WelcomeBack';
 import { PageLoading } from './PageLoading';
 import { MismatchCard } from './MismatchCard';
@@ -87,6 +89,7 @@ function Router() {
   const [route, setRoute] = useState<Route>(() => parseRoute(location.hash));
   const [devSession, setDevSession] = useState(() => DevSession !== null && location.hash === DEV_SESSION_HASH);
   const [syncing, setSyncing] = useState(false);
+  const [lastDataOnly, setLastDataOnly] = useState(false);
   const refreshMore = useRef<(() => Promise<void>) | null>(null);
 
   useEffect(() => {
@@ -158,10 +161,11 @@ function Router() {
         now={data.now}
         syncing={syncing || data.view.syncing}
         // Another SIKOLA account is signed in: no refresh and no "Diperbarui" in the header (the M4 message card explains).
-        onRefresh={connected && !data.pending && (REFRESH_PAGES.has(page) || reloadsCourses) ? refresh : null}
+        onRefresh={connected && !data.pending && !data.notices.required && (REFRESH_PAGES.has(page) || reloadsCourses) ? refresh : null}
         showUpdated={!reloadsCourses}
         hiddenPages={neosiaOn ? undefined : NEOSIA_PAGES}
         theme={data.prefs.theme}
+        sky={data.sky}
         timeZone={timeZone}
         you={youOf({ nickname: data.prefs.nickname, privacyMode: data.prefs.privacyMode, semester: neosiaOn ? (profile(data.neosia.snapshots)?.semester ?? null) : null, angkatan: data.prefs.angkatan }, ext2Words(locale))}
         grades={graded ? { shown: gradesOpen, toggle: () => void actions.setPrefs(gradesOpen ? { gradesShown: false } : { gradesShown: true, ...(data.prefs.privacyMode ? { privacyMode: false } : {}) }) } : null}
@@ -180,7 +184,7 @@ function Router() {
           <>
             {/* What keeps Sulo from being up to date (components/kit/TroubleLine.tsx), one line under the header, no box. */}
             {/* A running check is said beside Perbarui already; a line here would push the page down each time. */}
-            {DATA_PAGES.has(page) && data.view.banner && !(data.view.banner.kind === 'syncing' && REFRESH_PAGES.has(page)) && (
+            {DATA_PAGES.has(page) && data.view.banner && !data.notices.required && !(page === 'ringkasan' && explains(data.notices.row, data.view.banner.kind)) && !(data.view.banner.kind === 'syncing' && REFRESH_PAGES.has(page)) && (
               <TroubleLine
                 banner={data.view.banner}
                 lastSyncAt={data.view.lastSyncAt}
@@ -201,7 +205,9 @@ function Router() {
           </>
         )}
       </DashboardShell>
-      {connected && data.user && !data.pending && (
+      {data.notices.required && !lastDataOnly ? (
+        <RequiredWindow readOnlyAllowed={data.notices.required.readOnlyAllowed} onReadOnly={() => setLastDataOnly(true)} />
+      ) : connected && data.user && !data.pending && (
         <WelcomeBack
           store={local}
           user={data.user}

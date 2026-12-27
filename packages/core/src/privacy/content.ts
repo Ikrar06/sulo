@@ -16,7 +16,7 @@ export interface Section {
   blocks: Block[];
 }
 
-export const PRIVACY_UPDATED: Text = { id: '9 Desember 2026', en: '9 December 2026' };
+export const PRIVACY_UPDATED: Text = { id: '27 Desember 2026', en: '27 December 2026' };
 
 export const PRIVACY_TITLE: Text = { id: 'Kebijakan Privasi', en: 'Privacy Policy' };
 
@@ -249,8 +249,8 @@ export const PRIVACY_SECTIONS: Section[] = [
             en: 'SIKOLA (sikola-v2.unhas.ac.id), to read your own data. Sulo checks SIKOLA only as needed, one request at a time. A safety limit caps it at 150 requests a day. If Sulo reaches the limit, it stops checking until the next day. Sulo does not check on its own during quiet hours (00:00 to 06:00) or while your computer is idle. If you turn on "Watch for new tasks", Sulo checks every 15 minutes while your computer is in use and when you open Sulo, and meanwhile your SIKOLA session stays active in this browser. After 7 days without Sulo being opened, watching stops until you open it again.',
           },
           {
-            id: 'Repo data publik Sulo di GitHub Pages (ikrar06.github.io/sulo-data), untuk mengambil berkas konfigurasi kecil dan data kalender akademik. Permintaan ini tidak membawa informasi apa pun tentangmu (tanpa cookie, header tambahan, atau parameter) dan paling sering sekali sehari per berkas. Seperti situs mana pun, GitHub dapat melihat alamat IP-mu saat berkas diambil.',
-            en: "Sulo's public data repository on GitHub Pages (ikrar06.github.io/sulo-data), to fetch a small configuration file and the academic calendar data. These requests carry no information about you (no cookies, extra headers or parameters) and are made at most once a day per file. As with any website, GitHub can see your IP address when a file is fetched.",
+            id: 'Repo data publik Sulo di GitHub Pages (ikrar06.github.io/sulo-data), untuk mengambil berkas konfigurasi kecil, data kalender akademik, dan sesekali gambar langit untuk latar Sulo. Permintaan ini tidak membawa informasi apa pun tentangmu (tanpa cookie, header tambahan, atau parameter) dan paling sering sekali sehari per berkas, kecuali konfigurasi, yang juga dibaca paling sering sejam sekali saat kamu membuka dashboard. Seperti situs mana pun, GitHub dapat melihat alamat IP-mu saat berkas diambil.',
+            en: "Sulo's public data repository on GitHub Pages (ikrar06.github.io/sulo-data), to fetch a small configuration file, the academic calendar data and, now and then, a picture of the sky behind Sulo. These requests carry no information about you (no cookies, extra headers or parameters) and are made at most once a day per file, except the configuration, which is also read at most once an hour when you open the dashboard. As with any website, GitHub can see your IP address when a file is fetched.",
           },
           {
             id: 'Sipakamase (sipakamase.unhas.ac.id), hanya kalau kamu menghubungkannya: permintaan GET ke lima halaman MKPK-mu yang hanya-baca, tidak ke alamat lain. Lihat bagian Modul Sipakamase.',

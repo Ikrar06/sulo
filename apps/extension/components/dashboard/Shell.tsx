@@ -24,6 +24,7 @@ import { Logo } from '@/components/kit/Logo';
 import { HeaderSlotsContext, type HeaderSlots } from './header-tools';
 import { useDark } from '@/lib/ui/use-dark';
 import { Sky } from './Sky';
+import type { ThemeSky } from '@/lib/theme-pictures';
 import { firstPageOf, menuEntryOf, visibleMenu, type MenuEntry } from '@sulo/core/dashboard/ext-menu';
 import { routeHash, type Page } from '@sulo/core/dashboard/routes';
 import { isDarkSky, skyMood } from '@sulo/core/dashboard/sky-mood';
@@ -79,10 +80,12 @@ export interface ShellProps {
   you?: You;
   theme?: Theme;
   timeZone?: string;
+  /** Another sky than the ordinary one. */
+  sky?: ThemeSky | null;
   children: ReactNode;
 }
 
-export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRefresh, refreshLabel, showUpdated = true, hiddenPages, grades, you, theme = 'system', timeZone = 'Asia/Makassar', children }: ShellProps) {
+export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRefresh, refreshLabel, showUpdated = true, hiddenPages, grades, you, theme = 'system', timeZone = 'Asia/Makassar', sky = null, children }: ShellProps) {
   const { m, locale } = useI18n();
   const w = ext2Words(locale);
   const popup = popupWords(locale);
@@ -111,7 +114,7 @@ export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRe
 
   return (
     <div className="shell" data-shape={shape} data-sky={skyTheme}>
-      <Sky mood={mood} shape={shape} />
+      <Sky mood={mood} shape={shape} other={sky?.urls} />
 
       <aside className="shell-side shell-glass" data-theme={skyTheme}>
         <a href={routeHash('ringkasan')} className={`shell-brand outline-none ${ring}`}>

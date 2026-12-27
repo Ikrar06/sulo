@@ -56,16 +56,14 @@ describe("what's new", () => {
     expect(pendingWhatsNew([], 0, true)).toEqual([]);
   });
 
-  it('1.1.0 shows at most three entries on each platform, each in both languages, newer than notice version 1', async () => {
+  it('each release shows at most three entries on each platform, each in both languages', async () => {
     const { WHATS_NEW } = await import('@sulo/core/onboarding/whats-new');
     const { NOTICE_VERSION } = await import('@sulo/core/storage');
-    const current = WHATS_NEW.filter((e) => e.noticeVersion === NOTICE_VERSION);
-    expect(current.length).toBeGreaterThan(0);
-    for (const platform of ['extension', 'android', 'ios'] as const) {
-      const shown = pendingWhatsNew(WHATS_NEW, NOTICE_VERSION - 1, true, platform);
-      expect(shown.length).toBeGreaterThan(0);
-      expect(shown.length).toBeLessThanOrEqual(3);
-    }
-    for (const e of current) for (const t of [e.title, e.body]) expect(t.id && t.en).toBeTruthy();
+    const shown = (version: number, platform: 'extension' | 'android' | 'ios') => pendingWhatsNew(WHATS_NEW.filter((e) => e.noticeVersion === version), version - 1, true, platform).length;
+    for (let version = 2; version <= NOTICE_VERSION; version++) for (const platform of ['extension', 'android', 'ios'] as const) expect(shown(version, platform)).toBeLessThanOrEqual(3);
+    expect(shown(NOTICE_VERSION, 'extension')).toBe(3);
+    // 2.0.0 on the phone is another app: the 1.2.0 one says nothing about it.
+    expect([shown(3, 'android'), shown(3, 'ios')]).toEqual([0, 0]);
+    for (const e of WHATS_NEW) for (const t of [e.title, e.body]) expect(t.id && t.en).toBeTruthy();
   });
 });

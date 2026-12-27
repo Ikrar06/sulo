@@ -16,7 +16,8 @@ import { ext2Words } from '@sulo/core/i18n';
 import { newsWords } from '@sulo/core/i18n/ext2-news';
 import type { UpdateCategory } from '@sulo/core/radar/settings';
 import { newsSections, withSeen, type NewsRow } from '@sulo/core/view/news-page';
-import { timeZone } from '../data';
+import { MessageWindow, messageText } from '../../Notices';
+import { local, timeZone } from '../data';
 import { HeaderNote, HeaderTools } from '../header-tools';
 import { NewsLine } from '../news/NewsLine';
 import { NewsLoading } from '../news/Loading';
@@ -48,7 +49,10 @@ export function KabarPage({ data, actions, route }: PageProps) {
     () => ({ tasks: user ? buildTaskItems(user) : [], followed: activeCourseIds(user?.courses ?? []), courseNames: view.courseNames, now, timeZone, m, w }),
     [user, view.courseNames, now, m, w],
   );
-  const sections = useMemo(() => newsSections(entries, { kind, courseId }, facts), [entries, kind, courseId, facts]);
+  const { closed } = data.notices;
+  const sections = useMemo(() => newsSections(entries, { kind, courseId }, facts, closed.map((b) => ({ id: b.id, at: b.start, ...messageText(b, locale) }))), [entries, kind, courseId, facts, closed, locale]);
+  const [reading, setReading] = useState<string | null>(null);
+  const message = closed.find((b) => b.id === reading);
   const courses = useMemo(() => {
     const ids = new Set(entries.flatMap((e) => (e.change.courseId === null ? [] : [String(e.change.courseId)])));
     if (courseId !== null) ids.add(courseId);
@@ -65,6 +69,7 @@ export function KabarPage({ data, actions, route }: PageProps) {
     toast.show({ message: w.marked, duration: UNDO_MS, action: { label: w.undo, onClick: () => void setSeen(marked.current, false) } });
   };
   const open = (row: NewsRow) => {
+    if (row.to && 'message' in row.to) return setReading(row.to.message);
     marked.current.delete(row.id);
     // One after the other: both write the same list. SIKOLA hears of what was really opened (note/opened).
     void setSeen(new Set([row.id]), true).then(() => actions.send({ type: 'note/opened', entryId: row.id }));
@@ -83,6 +88,8 @@ export function KabarPage({ data, actions, route }: PageProps) {
         </HeaderTools>
       )}
       <HeaderNote>{loading ? <Bone sky w={110} h={12} mt={6} /> : ext2Words(locale).note.news(view.updatesUnseen, ago)}</HeaderNote>
+
+      {message && <MessageWindow message={message} now={now} timeZone={timeZone} canUpdate={false} closes={false} store={local} onUpdate={async () => undefined} onClose={() => setReading(null)} />}
 
       <div className="news" aria-busy={loading || undefined}>
         <div className="news-main">
@@ -116,7 +123,7 @@ export function KabarPage({ data, actions, route }: PageProps) {
           <div className={arrived}>
             {loading ? (
               <NewsLoading />
-            ) : entries.length === 0 ? (
+            ) : entries.length === 0 && closed.length === 0 ? (
               <div className="news-empty">
                 <GlassIcon name="announcement" size={104} />
                 <h2>{w.none.title}</h2>

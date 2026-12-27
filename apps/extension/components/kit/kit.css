@@ -123,6 +123,17 @@
 .kit-card-title { display: block; font-size: 15px; font-weight: 600; line-height: 18px; letter-spacing: -0.2px; }
 .kit-card-hint { display: block; margin-top: 1px; color: var(--muted); font-size: 14px; line-height: 17px; }
 
+/* ---------- A message from Sulo, or a new version ---------- */
+
+.notice { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+.notice-main { display: flex; min-width: 0; min-height: 46px; flex: 1; align-items: center; gap: 14px; border-radius: 14px; outline: none; }
+button.notice-main:hover .notice-title { color: var(--blue); }
+.notice-title { display: block; font-size: 16px; font-weight: 600; line-height: 20px; letter-spacing: -0.2px; }
+.notice-line { display: block; margin-top: 1px; color: var(--muted); font-size: 14.5px; line-height: 18px; }
+.notice-close { display: flex; width: 36px; height: 36px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; color: var(--muted); outline: none; }
+.notice-close:hover { background: var(--surface-raised); color: var(--text); }
+:root:not([data-input="mouse"]) :is(.notice-main, .notice-close):focus-visible { box-shadow: 0 0 0 2px var(--focus); }
+
 /* ---------- Forms ---------- */
 
 .kit-label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 600; line-height: 17px; }

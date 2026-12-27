@@ -39,6 +39,10 @@ export const messageSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('session/loggedOut') }),
   z.object({ type: z.literal('status/get') }),
   z.object({ type: z.literal('popup/opened') }),
+  /** The dashboard opened: Sulo's public config at most once an hour, and the pictures of a sky it names. */
+  z.object({ type: z.literal('dashboard/opened') }),
+  /** "Muat ulang" or "Perbarui sekarang": restarts Sulo into the version the browser has, or asks for it. */
+  z.object({ type: z.literal('update/apply') }),
   /** The popup never syncs on open; only "Perbarui" (manual) and setup ask. */
   /** forceCourseList: "Segarkan daftar" in "Mata kuliahmu" (the 24-hour TTL is skipped once). */
   z.object({ type: z.literal('sync/request'), trigger: z.enum(['manual', 'onboarding']), forceCourseList: z.boolean().optional() }),

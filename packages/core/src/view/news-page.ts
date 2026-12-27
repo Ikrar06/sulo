@@ -16,8 +16,8 @@ import { changePicture, type ChangePicture } from './change-kind';
 
 export type NewsGroupKey = 'today' | 'yesterday' | 'thisWeek' | 'lastWeek' | 'older';
 
-/** A page of Sulo's own, or one on SIKOLA; null: what it was about is gone, so the row is no button. */
-export type NewsTarget = { hash: string } | { url: string } | null;
+/** A page of Sulo's own, one on SIKOLA, or a message from Sulo by its id; null: what it was about is gone, so the row is no button. */
+export type NewsTarget = { hash: string } | { url: string } | { message: string } | null;
 
 export interface NewsRow {
   id: string;
@@ -171,12 +171,25 @@ export interface NewsFilter {
 export const newsMatches = ({ change }: Pick<ChangeLogEntry, 'change'>, { kind, courseId }: NewsFilter): boolean =>
   (kind === null || categoryOf(change) === kind) && (courseId === null || String(change.courseId) === courseId);
 
-/** Newest first, under their headings. */
-export function newsSections(entries: readonly ChangeLogEntry[], filter: NewsFilter, facts: NewsFacts): { key: NewsGroupKey; rows: NewsRow[] }[] {
+/** A message from Sulo that was closed: read, and here until it ends. */
+export interface ClosedMessage {
+  id: string;
+  at: UnixSeconds;
+  title: string;
+  line: string;
+}
+const messageRow = ({ id, at, title, line }: ClosedMessage, facts: NewsFacts): NewsRow => ({ id: `sulo-${id}`, picture: 'sulo', title, line, when: whenLabel(at, facts), unread: false, to: { message: id } });
+
+/** Newest first, under their headings. Messages from Sulo belong to no kind and no course. */
+export function newsSections(entries: readonly ChangeLogEntry[], filter: NewsFilter, facts: NewsFacts, messages: readonly ClosedMessage[] = []): { key: NewsGroupKey; rows: NewsRow[] }[] {
+  const all = [
+    ...entries.filter((e) => newsMatches(e, filter)).map((e) => ({ at: e.at, row: () => newsRow(e, facts) })),
+    ...(filter.kind === null && filter.courseId === null ? messages : []).map((x) => ({ at: x.at, row: () => messageRow(x, facts) })),
+  ].sort((a, b) => b.at - a.at);
   const groups = new Map<NewsGroupKey, NewsRow[]>();
-  for (const entry of entries.filter((e) => newsMatches(e, filter)).sort((a, b) => b.at - a.at)) {
-    const key = newsGroup(entry.at, facts.now, facts.timeZone);
-    groups.set(key, [...(groups.get(key) ?? []), newsRow(entry, facts)]);
+  for (const { at, row } of all) {
+    const key = newsGroup(at, facts.now, facts.timeZone);
+    groups.set(key, [...(groups.get(key) ?? []), row()]);
   }
   return [...groups].map(([key, rows]) => ({ key, rows }));
 }

@@ -27,6 +27,8 @@ import { MascotScopeContext } from '@sulo/ui/mascot/context';
 import { WelcomeBack } from '@/components/WelcomeBack';
 import { applyLook, mascotScope } from '@/lib/ui/theme';
 import { routeHash } from '@sulo/core/dashboard/routes';
+import { loadNotices, type Notices } from '@sulo/core/view/notices';
+import { themeSky, type ThemeSky } from '@/lib/theme-pictures';
 import { bumpUsage } from '@sulo/core/stats/usage';
 import { localParts } from '@sulo/core/reminders/zoned';
 
@@ -75,6 +77,8 @@ export default function App({ startedAt }: { startedAt: number }) {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [now, setNow] = useState(systemClock.now());
   const [celebrate, setCelebrate] = useState(0);
+  const [notices, setNotices] = useState<Notices | undefined>();
+  const [sky, setSky] = useState<ThemeSky | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [openMs, setOpenMs] = useState<number | null>(null);
   const [requestLog, setRequestLog] = useState<RequestLogEntry[]>([]);
@@ -92,6 +96,10 @@ export default function App({ startedAt }: { startedAt: number }) {
     ]);
     // Nothing of an account that is set aside is read.
     const around = await loadPopupContext(local, input.accountPending ? null : input.user, stored.privacyMode, input.now, timeZone);
+    const version = browser.runtime.getManifest().version;
+    const [told, other] = await Promise.all([loadNotices(local, input.remoteConfig, version, input.now), themeSky(input.remoteConfig.themes, localParts(input.now, timeZone).dateKey, 'popup')]);
+    setNotices(told);
+    setSky(other);
     setPrefs(stored);
     applyLook(document.documentElement, stored);
     setNow(input.now);
@@ -206,6 +214,8 @@ export default function App({ startedAt }: { startedAt: number }) {
         reminders={prefs.reminders}
         theme={prefs.theme}
         context={context}
+        notices={notices}
+        sky={sky}
         never={never}
         celebrate={celebrate}
         note={note}
@@ -232,7 +242,7 @@ export default function App({ startedAt }: { startedAt: number }) {
         onOpenDashboard={(hash) => void browser.tabs.create({ url: browser.runtime.getURL(`/dashboard.html${hash}`) })}
         store={local}
       />
-      {user && view.onboarded && (
+      {user && view.onboarded && !notices?.required && (
         <WelcomeBack
           store={local}
           user={user}

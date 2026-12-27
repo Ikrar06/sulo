@@ -28,6 +28,10 @@ import { fetchSlotHour } from '@sulo/core/remote/fetch-public';
 import { onSesskeyReceived, readSession, writeSession } from '@sulo/core/moodle/session';
 import { trySesskeyFallbackFromPopup as trySesskeyFallback } from '@sulo/core/moodle/sesskey-fallback';
 import { pendingWhatsNew, WHATS_NEW } from '@sulo/core/onboarding/whats-new';
+import { extensionUpdate } from '@sulo/core/remote/extension-release';
+import { refreshThemePictures } from '@sulo/core/remote/theme-files';
+import { UPDATE_READY_KEY } from '@sulo/core/view/notices';
+import { clearThemePictures, themePictures } from '@/lib/theme-pictures';
 import { effectiveIntervalMinutes, readRemoteConfig, refreshRemoteConfig } from '@sulo/core/remote/remote-config';
 import { BADGE_ALARM, BADGE_REFRESH_MIN, ensureJitter, SYNC_ALARM, type IdleState } from '@sulo/core/schedule';
 import { isContentScriptOn, isExtensionPageSender } from '@/lib/sender';
@@ -89,6 +93,8 @@ const NOTIFY_ALARM = 'notify';
 /** Storage changes that can move the next reminder. Not notified or stats (written by the cycle itself). */
 const REMINDER_INPUTS = /^(u:\d+:(tasks|ownTasks|taskState|courses|changes)|global:(prefs|session|currentUser|accountPending|calendar|neosia)|neosia:snap:checkJadwalBelanjaKRS)$/;
 /** "Pemantauan dijeda" waits here until quiet hours end. */
+/** Sulo restarted because the user asked: the dashboard opens again. */
+const REOPEN_KEY = 'global:reopenAfterUpdate';
 const PAUSED_NOTICE_KEY = 'global:pausedNotice';
 const ONBOARDING_PAGE = '/onboarding.html';
 /** "Pantau tugas baru" (1.1.0): the periodic light check, only while it is on. */
@@ -113,8 +119,17 @@ export default defineBackground(() => {
   // The only place that calls fetch: per-domain gates, queues and backoff
   // (lib/net/scheduler.ts). The request log exists in dev and tester builds
   // only; production passes nothing, so it never records anything.
+  /** Requests on their way: a restart waits for them (it only orders work, nothing is kept). */
+  let underway = 0;
   const scheduler = createScheduler({
-    fetch: (input, init) => fetch(input, init),
+    fetch: async (input, init) => {
+      underway++;
+      try {
+        return await fetch(input, init);
+      } finally {
+        underway--;
+      }
+    },
     store: local,
     clock,
     random: Math.random,
@@ -132,6 +147,7 @@ export default defineBackground(() => {
     baseUrl: SIKOLA_ORIGIN,
     getSesskey,
     sessionAge,
+    updateRequired: async () => extensionUpdate(await readRemoteConfig(local), browser.runtime.getManifest().version, clock.now()).kind === 'required',
   });
 
   // Public data (kill switch, academic calendar): each file at most once a
@@ -141,6 +157,46 @@ export default defineBackground(() => {
     await refreshRemoteConfig({ scheduler, store: local, clock, url: REMOTE_CONFIG_URL, fetchSlotHour: slot });
     await refreshCalendar({ scheduler, store: local, clock, url: CALENDAR_URL, fetchSlotHour: slot }).catch(() => 'failed');
   };
+
+  /** The dashboard was opened (owner, 25 Dec 2026): the config at most hourly, then the pictures of a sky it names. */
+  const DASHBOARD_CONFIG_HOURS = 1;
+  const onDashboardOpened = async () => {
+    const config = await refreshRemoteConfig({ scheduler, store: local, clock, url: REMOTE_CONFIG_URL, minGapHours: DASHBOARD_CONFIG_HOURS });
+    await refreshThemePictures({ scheduler, store: local, clock, pictures: themePictures, surfaces: ['lebar', 'popup'] }, config.themes, localParts(clock.now(), timeZone()).dateKey);
+    return { ok: true };
+  };
+
+  // ---------- New versions (view/notices.ts) ----------
+
+  /** Asked for by the user: restart as soon as the browser has the new version. */
+  const UPDATE_WANTED_KEY = 'update:wanted';
+  /** Long after the click a restart would come out of nowhere; the row offers it then. */
+  const WANTED_FOR_SEC = 120;
+  const RESTART_WAIT = { tries: 60, ms: 1000 };
+  const restart = async () => {
+    // SIKOLA ends the session when a request is cut off, so a check that runs is waited for.
+    for (let i = 0; i < RESTART_WAIT.tries && (underway > 0 || (await isSyncRunning(local, clock.now()))); i++) await new Promise((done) => setTimeout(done, RESTART_WAIT.ms));
+    await local.set(REOPEN_KEY, true);
+    browser.runtime.reload();
+  };
+  const applyUpdate = async (): Promise<{ coming: boolean }> => {
+    const ready = await local.get<string>(UPDATE_READY_KEY);
+    if (ready && ready !== browser.runtime.getManifest().version) {
+      void restart();
+      return { coming: true };
+    }
+    await session.set(UPDATE_WANTED_KEY, clock.now());
+    const answer = await browser.runtime.requestUpdateCheck().catch(() => null);
+    const coming = answer?.status === 'update_available';
+    if (!coming) await session.remove(UPDATE_WANTED_KEY);
+    return { coming };
+  };
+  browser.runtime.onUpdateAvailable.addListener(({ version }) => {
+    void local.set(UPDATE_READY_KEY, version).then(async () => {
+      const wanted = await session.get<number>(UPDATE_WANTED_KEY);
+      if (wanted && clock.now() - wanted < WANTED_FOR_SEC) await restart();
+    });
+  });
 
   // ---------- NEOSIA module (optional, off by default) ----------
 
@@ -507,7 +563,10 @@ export default defineBackground(() => {
         await sipakamase.disable();
       },
       clearNotifications: clearAllNotifications,
-      clearLocal: () => browser.storage.local.clear(),
+      clearLocal: async () => {
+        await browser.storage.local.clear();
+        await clearThemePictures();
+      },
       clearSession: () => browser.storage.session.clear(),
       ensureAlarms,
       openSetup,
@@ -537,6 +596,10 @@ export default defineBackground(() => {
       // Local only: counts the open for the "baru" markers. No request.
       // With "Pantau tugas baru" on, opening the popup also checks once (runSync skips it
       // when the last check is younger than 2 minutes); the popup shows stored data at once.
+      case 'dashboard/opened':
+        return onDashboardOpened().catch(() => ({ ok: false }));
+      case 'update/apply':
+        return applyUpdate();
       case 'popup/opened':
         return noteReturn(local, clock.now())
           .then(countOpen)
@@ -608,7 +671,14 @@ export default defineBackground(() => {
     void ensureAlarms();
     runReminders();
     if (details.reason === 'install') void browser.tabs.create({ url: browser.runtime.getURL(ONBOARDING_PAGE) });
-    if (details.reason === 'update') void openWhatsNewIfNeeded();
+    if (details.reason === 'update') {
+      void openWhatsNewIfNeeded().then(async (shown) => {
+        await local.remove(UPDATE_READY_KEY);
+        // "Muat ulang" closed the dashboard with everything else of the old version.
+        if ((await local.get<boolean>(REOPEN_KEY)) && !shown) await browser.tabs.create({ url: browser.runtime.getURL('/dashboard.html') });
+        await local.remove(REOPEN_KEY);
+      });
+    }
   });
 
   /**
@@ -616,15 +686,17 @@ export default defineBackground(() => {
    * when there is something new (or the privacy notice changed) do they see
    * one short "Yang baru di Sulo" screen.
    */
-  async function openWhatsNewIfNeeded(): Promise<void> {
+  async function openWhatsNewIfNeeded(): Promise<boolean> {
     const userId = await currentUser(local);
-    if (userId === null) return;
+    if (userId === null) return false;
     const completed = (await readUser(local, userId, 'onboarding')).completedAt !== null;
     const read = (await local.get<{ version: number }>(NOTICE_KEY))?.version ?? 0;
-    if (!completed) return;
+    if (!completed) return false;
     if (pendingWhatsNew(WHATS_NEW, read, completed).length > 0 || read < NOTICE_VERSION) {
       await browser.tabs.create({ url: browser.runtime.getURL(`${ONBOARDING_PAGE}#whats-new`) });
+      return true;
     }
+    return false;
   }
 
   browser.runtime.onStartup.addListener(() => {

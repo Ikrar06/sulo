@@ -27,6 +27,7 @@ import { krsOpen, namedTask, semesterBreak, todayCard, todayLead } from '@sulo/c
 import { goodMomentToAsk } from '@sulo/core/view/you-page';
 import { importantDates, needsList, studyTiles, type Need } from '@sulo/core/view/today-parts';
 import { useDoneUndo } from '@sulo/ui/dashboard/done-undo';
+import { NoticeRow } from '../../Notices';
 import { FeedbackAskDialog } from '../../FeedbackAskDialog';
 import { local, timeZone } from '../data';
 import { HeaderHero, HeaderNote } from '../header-tools';
@@ -158,6 +159,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
       <HeaderHero>
         <Lead arrived={arrived} lead={lead} card={card} today={today} now={now} timeZone={timeZone} nameOf={(t: Task) => courseOf.get(t.eventId) ?? ''} scanner={attendanceScanAllowed(data.input.remoteConfig)} handInOf={handInOf} />
       </HeaderHero>
+      <NoticeRow notices={data.notices} now={now} timeZone={timeZone} store={local} />
       <div className={`today-columns ${arrived ?? ''}`}>
         <div className="today-column">
           {season === 'krs' && <Krs snapshots={snapshots} dataDate={neosiaDate} />}
@@ -181,7 +183,7 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
           {!withTasks && <p className="text-[14.5px] leading-[18px] text-muted-foreground">{pause ? w.tasks.noneInBreak : w.tasks.none}</p>}
         </div>
       </div>
-      <FeedbackAskDialog store={local} now={now} onboarded={user.onboarding.completedAt != null} problem={(banner !== undefined && banner !== 'syncing') || !goodMomentToAsk(lead.kind, open.map((t) => t.dueAt), now)} />
+      <FeedbackAskDialog store={local} now={now} onboarded={user.onboarding.completedAt != null} problem={data.notices.row !== null || data.notices.required !== null || (banner !== undefined && banner !== 'syncing') || !goodMomentToAsk(lead.kind, open.map((t) => t.dueAt), now)} />
       {handIn.node}
       {neosiaConnect.dialog}
       {sipakamaseConnect.dialog}
