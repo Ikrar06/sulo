@@ -61,7 +61,7 @@ Sulo reads what you could read yourself in SIKOLA and lays it out so nothing get
 - **In the browser** it uses the sign-in your browser already has with SIKOLA (the session). Sign in to SIKOLA as usual, and Sulo picks it up. There is no Sulo account.
 - **On a phone** (Android or iPhone) you sign in on SIKOLA's own page inside the app. Sulo keeps the session, never the password.
 - **Everything is kept on your device.** There is no Sulo server for it to go to.
-- **It changes things only when you ask.** Nothing on NEOSIA or Sipakamase ever changes. On SIKOLA, Sulo writes only for a tap of yours, and only for features the developer has opened: marking an update as read, ticking an activity as done, adding a private event to your calendar, handing in a file you picked, and taking a scanned attendance code to SIKOLA. Each feature can be switched off remotely. A file already handed in is replaced or removed only in the extension, only when you pick it and confirm, and only before the deadline and before it is graded.
+- **It changes things only when you ask.** Nothing on NEOSIA or Sipakamase ever changes. On SIKOLA, Sulo writes only for a tap of yours, and only for features the developer has opened: marking an update as read, ticking an activity as done, adding a private event to your calendar, handing in a file you picked, and taking a scanned attendance code to SIKOLA. Each feature can be switched off remotely. A file already handed in is replaced or removed, and a submission withdrawn, only in the extension, only when you choose it and confirm, and only before the deadline and before it is graded.
 
 When SIKOLA signs you out, Sulo keeps showing the last data it has and asks you to sign in again. It never does that for you.
 

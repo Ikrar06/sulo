@@ -201,6 +201,13 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
               handIn.remove(item, file);
             }
           : null,
+      onWithdraw:
+        after !== null
+          ? () => {
+              stay(item);
+              handIn.withdraw(item);
+            }
+          : null,
       handIn: handIn.gate,
       onDetails: async (cmid) => ((await actions.send({ type: 'task/details', cmid })) as TaskDetailsOutcome | null) ?? { status: 'failed', reason: 'NO_ANSWER' },
     };

@@ -20,6 +20,7 @@ import { useI18n } from '@sulo/ui/i18n';
 import { useToast } from '@sulo/ui/ui/toast';
 import { useDark } from '@/lib/ui/use-dark';
 import { sikolaGate, type HandInGate, type NamedFile } from './gate';
+import { WithdrawWindow } from './WithdrawWindow';
 import { HandInWindow, type Sent } from './HandInWindow';
 
 const loadShow = () => import('./HandedIn');
@@ -37,6 +38,8 @@ export interface HandIn {
   replace: (item: TaskItem, old: KeptFile) => void;
   /** Takes one that is handed in away again, after asking. */
   remove: (item: TaskItem, old: KeptFile) => void;
+  /** Takes back everything that is handed in, after asking. */
+  withdraw: (item: TaskItem) => void;
   /** Files dropped on it. */
   take: (item: TaskItem, files: readonly File[]) => void;
   /** Hands in the draft SIKOLA keeps; null where there is none, or only SIKOLA can. */
@@ -76,6 +79,7 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
   const [open, setOpen] = useState<{ item: TaskItem; files: NamedFile[]; draft: readonly KeptFile[] | null; drop: KeptFile | null } | null>(null);
   const toast = useToast();
   const { locale } = useI18n();
+  const [back, setBack] = useState<TaskItem | null>(null);
   const [receipt, setReceipt] = useState<{ item: TaskItem; sent: Sent; mood: SkyMood; next: TaskItem | null } | null>(null);
   const mood = skyMood(now, timeZone, useDark(data.prefs.theme));
 
@@ -146,6 +150,24 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
           onClose={() => setOpen(null)}
         />
       )}
+      {back && (
+        <WithdrawWindow
+          item={back}
+          now={now}
+          gate={gate}
+          files={recordOf(back)?.files ?? []}
+          onWithdrawn={() => {
+            const { eventId, cmId } = back.task;
+            setBack(null);
+            toast.show({ message: submitWords(locale).withdraw.done });
+            // To do again at once, the way a sync would find it.
+            record((map) => forgetRecord(map, eventId));
+            void updateUser('tasks', (tasks) => tasks.map((t) => (t.eventId === eventId ? { ...t, missingSince: null } : t)));
+            void updateUser('taskDetails', (map) => detailsOutdated(map, cmId!));
+          }}
+          onClose={() => setBack(null)}
+        />
+      )}
       {receipt && (
         <Suspense fallback={null}>
           <HandedIn sent={receipt.sent} mood={receipt.mood} url={receipt.item.task.url} next={receipt.next} now={now} onClose={() => setReceipt(null)} />
@@ -163,8 +185,9 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
     pick: (item) => ask(item, null),
     replace: (item, old) => ask(item, null, old),
     remove: (item, old) => setOpen({ item, files: [], draft: null, drop: old }),
+    withdraw: setBack,
     take: (item, files) => {
-      if (files.length > 0 && !open && !receipt) setOpen({ item, files: named(files), draft: null, drop: null });
+      if (files.length > 0 && !open && !back && !receipt) setOpen({ item, files: named(files), draft: null, drop: null });
     },
     gate,
     node,

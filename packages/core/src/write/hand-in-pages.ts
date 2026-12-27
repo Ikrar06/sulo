@@ -99,15 +99,28 @@ export interface StatusRead {
   code: 'submitted' | 'draft' | 'reopened' | 'none';
   /** SIKOLA offers "Submit assignment": the lecturer uses drafts, and this one can be handed in. */
   canHandIn: boolean;
+  /** SIKOLA offers "Remove submission". */
+  canWithdraw: boolean;
+  graded: boolean;
+  /** Surely the student's own: a group's name, or the number of an attempt, would stand above the status. */
+  alone: boolean;
 }
 
 /** How the submission stands, from the assignment's own page; null when the page does not show it. */
 export function readStatusPage(html: string): StatusRead | null {
   const at = html.search(/class="[^"]*\bsubmissionstatustable\b/);
   if (at < 0) return null;
-  const code = /class="[^"]*\bsubmissionstatus(submitted|draft|reopened)\b/.exec(html.slice(at))?.[1] as StatusRead['code'] | undefined;
+  const table = html.slice(at);
+  const STATUS = /class="[^"]*\bsubmissionstatus(submitted|draft|reopened)\b/;
+  const code = STATUS.exec(table)?.[1] as StatusRead['code'] | undefined;
   const canHandIn = /<input\b(?=[^>]*\bname="action")(?=[^>]*\bvalue="submit")[^>]*>/i.test(html) || /\/mod\/assign\/view\.php\?id=\d+&(amp;)?action=submit["&]/.test(html);
-  return { code: code ?? 'none', canHandIn };
+  return {
+    code: code ?? 'none',
+    canHandIn,
+    canWithdraw: /<input\b(?=[^>]*\bname="action")(?=[^>]*\bvalue="removesubmissionconfirm")[^>]*>/i.test(html) || /[?&;]action=removesubmissionconfirm\b/.test(html),
+    graded: /class="[^"]*\bsubmissiongraded\b/.test(table),
+    alone: STATUS.test(table.slice(0, table.search(/<\/tr>/i) + 1)),
+  };
 }
 
 const CONFIRM_MARK = '_qf__mod_assign_confirm_submission_form';

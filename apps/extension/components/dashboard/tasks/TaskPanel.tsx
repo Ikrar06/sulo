@@ -54,6 +54,8 @@ export interface PanelActions {
   /** What can be done about one file that is handed in; null where nothing can. */
   onReplaceFile: ((file: KeptFile) => void) | null;
   onRemoveFile: ((file: KeptFile) => void) | null;
+  /** Takes back all of it; null where nothing can be done. */
+  onWithdraw: (() => void) | null;
   handIn: HandInGate;
   /** Asks SIKOLA what the lecturer wrote, unless that is known. */
   onDetails: (cmid: number) => Promise<TaskDetailsOutcome>;
@@ -194,9 +196,15 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, det
 
       {!own && cmid !== null && task.module === 'assign' && <Brief cmid={cmid} url={task.url} details={details} w={w} read={actions.onDetails} />}
 
-      {kept && kept.files.length > 0 && (
+      {((kept && kept.files.length > 0) || actions.onWithdraw) && (
         <div className="mt-7">
-          <Files title={kept.draft ? w.filesDraft : w.filesHandedIn} files={kept.files} onReplace={actions.onReplaceFile} onRemove={kept.files.length > 1 ? actions.onRemoveFile : null} />
+          {kept && kept.files.length > 0 && <Files title={kept.draft ? w.filesDraft : w.filesHandedIn} files={kept.files} onReplace={actions.onReplaceFile} onRemove={kept.files.length > 1 ? actions.onRemoveFile : null} />}
+          {actions.onWithdraw && (
+            <button type="button" className="hand-add mt-1.5" data-tone="danger" onClick={actions.onWithdraw}>
+              <CloseIcon width={18} height={18} />
+              {submitWords(locale).withdraw.open}
+            </button>
+          )}
         </div>
       )}
 

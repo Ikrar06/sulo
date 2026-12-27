@@ -210,6 +210,15 @@ export function dropBody(form: Pick<SubmissionForm, 'clientId' | 'draftItemId'>,
 /** SIKOLA names the folder it took the file out of; plain `false` means that nothing was taken out. */
 export const wasDropped = (json: unknown): boolean => typeof json === 'object' && json !== null && (json as { filepath?: unknown }).filepath === '/';
 
+/** "Remove submission", confirmed: the fields of the button on SIKOLA's own question (core_renderer::confirm). */
+export const withdrawBody = (cmid: number, user: number): string =>
+  new URLSearchParams([
+    ['id', String(cmid)],
+    ['action', 'removesubmission'],
+    ['sesskey', SESSKEY_FORM_MARKER],
+    ['userid', String(user)],
+  ]).toString();
+
 export type UploadAnswer = { kind: 'ok'; file: string } | { kind: 'exists' } | { kind: 'error'; code: string };
 
 /** The upload's JSON answer: the stored name, a same-name file already there, or SIKOLA's error. */
@@ -249,7 +258,9 @@ export type SubmitStep =
   /** A saved draft handed in for grading (owner decision, 24 and 26 Dec 2026): the tap that sent the files, or one of its own. */
   | { kind: 'handIn'; cmid: number; body: string; agreed?: true }
   /** A file the student chose to replace or remove leaves the form's draft (owner decision, 27 Dec 2026). */
-  | { kind: 'drop'; cmid: number; body: string };
+  | { kind: 'drop'; cmid: number; body: string }
+  /** All of the student's own submission is taken back (owner decision, 27 Dec 2026; write/withdraw.ts). */
+  | { kind: 'withdraw'; cmid: number; body: string };
 
 /** The form, how the submission stands, and what SIKOLA asks before a draft is handed in. */
 export type ReadPage = 'form' | 'status' | 'confirm';
@@ -293,6 +304,18 @@ export function checkSubmitStep(step: SubmitStep): boolean {
       // "." is the folder itself, with everything in it.
       !/^\.+$/.test(body.get('filename') ?? '') &&
       FILE_NAME.test(body.get('filename') ?? '')
+    );
+  }
+  if (step.kind === 'withdraw') {
+    // The gateway also holds the userid against who is signed in.
+    return (
+      [...body.keys()].join(',') === 'id,action,sesskey,userid' &&
+      Number.isInteger(step.cmid) &&
+      step.cmid > 0 &&
+      body.get('id') === String(step.cmid) &&
+      body.get('action') === 'removesubmission' &&
+      body.get('sesskey') === SESSKEY_FORM_MARKER &&
+      positive(body.get('userid') ?? undefined) !== null
     );
   }
   const agreed = step.agreed === true;

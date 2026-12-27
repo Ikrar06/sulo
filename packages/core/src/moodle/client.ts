@@ -357,6 +357,7 @@ async function jsonAnswer(deps: ResolvedDeps, sent: Awaited<ReturnType<typeof se
 
 async function executeSubmitStep(deps: ResolvedDeps, step: SubmitStep, options: WriteOptions): Promise<SubmitOutcome> {
   if (options.source !== 'manual' || !checkSubmitStep(step)) return refused('NOT_ALLOWLISTED');
+  if (step.kind === 'withdraw' && new URLSearchParams(step.body).get('userid') !== String(options.expectUser)) return refused('NOT_ALLOWLISTED');
   const blocked = await (step.kind === 'read' ? ownGate : writerGate)(deps, 'submit', options);
   if (blocked) return blocked.kind === 'invalid_sesskey' ? { kind: 'bad_response', detail: 'invalid sesskey' } : blocked;
   const gate = await checkGates(deps, 'submit');

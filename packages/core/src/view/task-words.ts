@@ -93,3 +93,6 @@ export function taskFigures(item: TaskItem, now: UnixSeconds, timeZone: string, 
     line: calendarDaysBetween(now, due, timeZone) === 0 ? null : fullDue(due, timeZone, m, w),
   };
 }
+
+/** "besok 23.59" at the end of a sentence; a weekday's name keeps its capital. */
+export const inSentence = (label: string) => label.replace(', ', ' ').replace(/^(Hari ini|Besok|Today|Tomorrow)/, (day) => day.toLowerCase());

@@ -80,6 +80,10 @@ export async function demoGate(): Promise<HandInGate | null> {
       await wait(900);
       return received();
     },
+    withdraw: async (_cmid, look) => {
+      await wait(1200);
+      return look ? 'withdrawn' : (({ ubahgagal: 'failed', ubahputus: 'cut_off', kelompok: 'group' } as const)[story as 'kelompok'] ?? 'withdrawn');
+    },
     interrupted: async () => story === 'terputus',
     dismissInterrupted: () => browser.storage.local.remove(KEY),
   };

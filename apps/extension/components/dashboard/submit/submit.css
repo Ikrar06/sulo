@@ -31,6 +31,7 @@
 .hand-tool { width: 38px; color: var(--muted); }
 .hand-change { margin-right: -4px; padding: 0 10px; }
 .hand-add { margin-left: 2px; padding: 0 12px; }
+.hand-add[data-tone="danger"] { color: var(--urgency-overdue); }
 .hand-tool:hover,
 .hand-change:hover { background: var(--bg); }
 .hand-tool:hover { color: var(--text); }

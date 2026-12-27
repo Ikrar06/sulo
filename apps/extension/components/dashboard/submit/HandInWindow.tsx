@@ -425,7 +425,7 @@ function stepWords({ step, keep }: { step: SendingStep | null; keep: boolean }, 
   return step?.step === 'saving' ? w.saving : step?.step === 'file' && count > 1 ? w.sendingOf(step.at, count) : w.sending;
 }
 
-function Frame({ title, onLeave, busy, panel, children }: { title: string; onLeave: () => void; busy?: boolean; panel?: RefObject<HTMLDivElement | null>; children: ReactNode }) {
+export function Frame({ title, onLeave, busy, panel, children }: { title: string; onLeave: () => void; busy?: boolean; panel?: RefObject<HTMLDivElement | null>; children: ReactNode }) {
   return (
     <AlertDialog open onOpenChange={(open) => !open && onLeave()}>
       <AlertDialogContent ref={panel} className="max-w-[480px] p-[30px]" aria-describedby={undefined} aria-busy={busy || undefined}>
@@ -438,7 +438,7 @@ function Frame({ title, onLeave, busy, panel, children }: { title: string; onLea
   );
 }
 
-function Fact({ icon, tone, children }: { icon: ReactNode; tone?: 'late' | 'soon'; children: ReactNode }) {
+export function Fact({ icon, tone, children }: { icon: ReactNode; tone?: 'late' | 'soon'; children: ReactNode }) {
   return (
     <p className="hand-fact" data-tone={tone}>
       {icon}

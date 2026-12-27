@@ -12,8 +12,8 @@ import { CURRENT_USER_KEY, userKey } from '@sulo/core/storage';
 import type { BackoffState, Task, UserId } from '@sulo/core/types';
 import { readConfirmPage, readEditPage, readStatusPage } from '@sulo/core/write/hand-in-pages';
 import type { HandInAnswer, HandInStep, PreparedForm } from '@sulo/core/write/hand-in';
-import { checkSubmitStep, dropBody, handInBody, saveBody, type SubmitStep } from '@sulo/core/write/submission-form';
-import { checkHandInForCurrent, finishDraftForCurrent, handInForCurrent, prepareHandInForCurrent, sendStepForCurrent, submitInterrupted, type StepMessage } from '@sulo/core/write/submit-current';
+import { checkSubmitStep, dropBody, handInBody, withdrawBody, saveBody, type SubmitStep } from '@sulo/core/write/submission-form';
+import { checkHandInForCurrent, withdrawForCurrent, finishDraftForCurrent, handInForCurrent, prepareHandInForCurrent, sendStepForCurrent, submitInterrupted, type StepMessage } from '@sulo/core/write/submit-current';
 import { messageSchema } from '@/lib/messages';
 import { fakeAssignment, HAND_CMID, STATEMENT, type FakeOptions } from './fake-assignment';
 import { memoryStore } from './helpers';
@@ -57,6 +57,7 @@ function setup(options: FakeOptions = {}, config: unknown = ON) {
         (s) => steps.push(s),
       ),
     finish: (agreed = '') => finishDraftForCurrent(deps, HAND_CMID, agreed),
+    withdraw: (look = false) => withdrawForCurrent(deps, HAND_CMID, look),
     check: (sent: { name: string; size: number | null }[], gone?: string[]) => checkHandInForCurrent(deps, HAND_CMID, sent, gone),
     mark: () => submitInterrupted(store, HAND_CMID),
   };
@@ -202,6 +203,65 @@ describe('changing what is handed in', () => {
     expect(ok(`${body}&selected=x`)).toBe(false);
     expect(ok(`${body}&filename=b.pdf`)).toBe(false);
     expect(ok(body, 0)).toBe(false);
+  });
+});
+
+describe('taking all of it back', () => {
+  const files = [{ name: 'lama.pdf', size: 9 }];
+  const handedIn = (o: FakeOptions = {}) => setup({ status: 'submitted', files, ...o });
+
+  it('looks first, asks SIKOLA once, and believes only the status after it', async () => {
+    const s = handedIn();
+    expect(await s.withdraw()).toBe('withdrawn');
+    expect(s.sikola.state).toMatchObject({ status: 'new', files: [] });
+    expect(s.sikola.log).toEqual(['status', 'who', 'withdraw', 'status']);
+    expect(await s.mark()).toBe(false);
+    // Already gone: nothing is written again, and it can be handed in anew.
+    expect(await s.withdraw()).toBe('withdrawn');
+    expect(s.sikola.log.filter((l) => l === 'withdraw')).toHaveLength(1);
+    expect(await s.send(['baru.pdf'])).toEqual({ kind: 'handed_in' });
+  });
+  it('leaves a group, a grade and a locked one alone', async () => {
+    for (const [o, answer] of [[{ team: true }, 'group'], [{ graded: true }, 'graded'], [{ drafts: true }, 'closed'], [{ status: 'draft', drafts: true }, 'closed']] as const) {
+      const s = handedIn(o);
+      expect(await s.withdraw()).toBe(answer);
+      expect(s.sikola.log).toEqual(['status']);
+      expect(s.sikola.state.files).toEqual(files);
+    }
+  });
+  it('tells a try that broke off from one that did it', async () => {
+    const lost = handedIn();
+    lost.sikola.faults.set('withdraw', 'lost');
+    expect(await lost.withdraw()).toBe('withdrawn');
+    const never = handedIn();
+    never.sikola.faults.set('withdraw', 'never');
+    expect(await never.withdraw()).toBe('cut_off');
+    expect(await never.mark()).toBe(true);
+    expect(await never.withdraw(true)).toBe('failed');
+    expect(await never.mark()).toBe(false);
+    expect(never.sikola.log.filter((l) => l === 'withdraw')).toHaveLength(1);
+    const unread = handedIn();
+    unread.sikola.faults.set('status', '500');
+    expect(await unread.withdraw()).toBe('failed');
+    expect(unread.sikola.log).toEqual(['status']);
+  });
+  it('is over at the deadline and once there is a grade, and never for someone else', async () => {
+    const late = handedIn();
+    await late.store.set(userKey(USER, 'tasks'), [{ ...task(HAND_CMID), dueAt: START - 5 }]);
+    const graded = handedIn();
+    await graded.store.set(userKey(USER, 'taskGrades'), { [HAND_CMID]: { grade: { kind: 'graded', value: 80, max: 100 }, fetchedAt: START } });
+    const open = handedIn();
+    const step = (user: number) => ({ kind: 'withdraw', cmid: HAND_CMID, body: withdrawBody(HAND_CMID, user) }) as const;
+    const post = (s: typeof late, user: number) => sendStepForCurrent({ writer: s.client, store: s.store, clock: s.deps.clock }, HAND_CMID, step(user));
+    for (const s of [late, graded]) {
+      expect(await s.withdraw()).toBe('closed');
+      expect(await post(s, USER)).toMatchObject({ kind: 'refused' });
+    }
+    expect(await post(open, USER + 1)).toMatchObject({ kind: 'refused' });
+    for (const s of [late, graded, open]) expect(s.sikola.log).toEqual([]);
+    const body = withdrawBody(HAND_CMID, USER);
+    expect(checkSubmitStep(step(USER))).toBe(true);
+    for (const bad of [`${body}&x=1`, body.replace(String(HAND_CMID), '9'), body.replace('removesubmission', 'lock'), body.replace(/userid=\d+/, 'userid=0')]) expect(checkSubmitStep({ kind: 'withdraw', cmid: HAND_CMID, body: bad }), bad).toBe(false);
   });
 });
 

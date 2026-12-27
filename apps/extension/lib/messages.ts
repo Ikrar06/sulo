@@ -28,6 +28,7 @@ const handInStepSchema = z.discriminatedUnion('kind', [
     })
     .strict(),
   z.object({ kind: z.literal('save'), cmid: cmidSchema, body: z.string().max(4000), agreed: agreedSchema }).strict(),
+  z.object({ kind: z.literal('withdraw'), cmid: cmidSchema, body: z.string().max(400) }).strict(),
   z.object({ kind: z.literal('drop'), cmid: cmidSchema, body: z.string().max(4000) }).strict(),
   z.object({ kind: z.literal('handIn'), cmid: cmidSchema, body: z.string().max(4000), agreed: agreedSchema }).strict(),
 ]);

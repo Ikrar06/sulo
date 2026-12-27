@@ -14,7 +14,7 @@ import { submitWords } from '@sulo/core/i18n/ext2-submit';
 import type { UnixSeconds } from '@sulo/core/types';
 import { BURST, FLOCK_MAX, LAND_MS, SPARKS, STARS, STREAKS, toneOf } from '@sulo/core/view/celebration';
 import { endingOf, kindOf, sizeLabel } from '@sulo/core/view/hand-in';
-import { momentLabel, spanLabel } from '@sulo/core/view/task-words';
+import { inSentence, momentLabel, spanLabel } from '@sulo/core/view/task-words';
 import { useI18n } from '@sulo/ui/i18n';
 import { timeZone } from '../data';
 import { useTaskWords } from '../tasks/words';
@@ -136,7 +136,7 @@ export default function HandedIn({ sent, mood, url, next, now, onClose }: Handed
                   <ClockIcon width={20} height={20} />
                   <span>
                     {w.next} {next.task.name}
-                    {next.task.dueAt !== null && <>, {next.task.dueAt < now ? w.overdue(spanLabel(now - next.task.dueAt, m)) : inline(momentLabel(next.task.dueAt, now, timeZone, m, tasks))}</>}
+                    {next.task.dueAt !== null && <>, {next.task.dueAt < now ? w.overdue(spanLabel(now - next.task.dueAt, m)) : inSentence(momentLabel(next.task.dueAt, now, timeZone, m, tasks))}</>}
                   </span>
                 </p>
               )}
@@ -167,6 +167,3 @@ export default function HandedIn({ sent, mood, url, next, now, onClose }: Handed
     </dialog>
   );
 }
-
-/** "besok 23.59" at the end of a sentence; a weekday's name keeps its capital. */
-const inline = (label: string) => label.replace(', ', ' ').replace(/^(Hari ini|Besok|Today|Tomorrow)/, (day) => day.toLowerCase());

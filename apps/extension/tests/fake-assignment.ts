@@ -16,6 +16,8 @@ export interface FakeOptions {
   closed?: boolean;
   /** Other members of the group have to submit too. */
   team?: boolean;
+  /** SIKOLA shows a grade. */
+  graded?: boolean;
   extra?: string;
   /** Whose form it is, when not the signed-in student's. */
   userid?: number;
@@ -56,7 +58,7 @@ export function fakeAssignment(o: FakeOptions = {}) {
   function status() {
     const cell = state.status === 'new' ? 'cell c1 lastcol' : `submissionstatus${state.status} cell c1 lastcol`;
     const button = o.drafts && state.status === 'draft' && !o.closed && !(o.team && state.ticked > 0) ? `<form method="get" action="${ORIGIN}/mod/assign/view.php"><input type="hidden" name="id" value="${HAND_CMID}"><input type="hidden" name="action" value="submit"><button type="submit">Kumpulkan</button></form>` : '';
-    return html(`<h2>submissionstatussubmitted</h2><div class="submissionstatustable"><h3>Status</h3><div class="box submissionsummarytable"><table class="generaltable"><tbody><tr><th>Status pengumpulan</th><td class="${cell}">teks apa pun</td></tr></tbody></table></div></div>${button}`);
+    return html(`<h2>submissionstatussubmitted</h2><div class="submissionstatustable"><h3>Status</h3><div class="box submissionsummarytable"><table class="generaltable"><tbody>${o.team ? '<tr><th>Kelompok</th><td class="cell c1 lastcol">Kelompok 3</td></tr>' : ''}<tr><th>Status pengumpulan</th><td class="${cell}">teks apa pun</td></tr><tr><th>Penilaian</th><td class="submission${o.graded ? '' : 'not'}graded cell c1 lastcol">x</td></tr></tbody></table></div></div>${button}${state.status !== 'new' && !locked() ? `<form method="get" action="${ORIGIN}/mod/assign/view.php"><input type="hidden" name="id" value="${HAND_CMID}"><input type="hidden" name="action" value="removesubmissionconfirm"><button type="submit">x</button></form>` : ''}`);
   }
 
   const confirm = () =>
@@ -72,6 +74,11 @@ export function fakeAssignment(o: FakeOptions = {}) {
       state.files = area.slice(0, o.maxFiles ?? 3);
       state.status = o.drafts ? 'draft' : 'submitted';
       state.modified += 60;
+      return redirect();
+    }
+    if (body.get('action') === 'removesubmission') {
+      // Neither a grade nor a group is looked at, and it goes back to the page either way.
+      if (!locked() && body.get('userid') === String(o.user ?? 7)) Object.assign(state, { status: 'new', files: [] });
       return redirect();
     }
     if (body.get('action') !== 'confirmsubmit' || locked() || (o.statement && body.get('submissionstatement') !== '1')) return html('<form class="mform">lagi</form>');
@@ -107,7 +114,7 @@ export function fakeAssignment(o: FakeOptions = {}) {
     }
     const action = url.searchParams.get('action');
     const body = init?.body;
-    const name = url.pathname.includes('draftfiles_ajax') ? 'drop' : url.pathname.includes('repository_ajax') ? 'upload' : init?.method === 'POST' ? (new URLSearchParams(String(body)).get('action') === 'confirmsubmit' ? 'handIn' : 'save') : action === 'editsubmission' ? 'form' : action === 'submit' ? 'confirm' : 'status';
+    const name = url.pathname.includes('draftfiles_ajax') ? 'drop' : url.pathname.includes('repository_ajax') ? 'upload' : init?.method === 'POST' ? ({ confirmsubmit: 'handIn', removesubmission: 'withdraw' }[new URLSearchParams(String(body)).get('action') ?? ''] ?? 'save') : action === 'editsubmission' ? 'form' : action === 'submit' ? 'confirm' : 'status';
     log.push(name);
     const fault = faults.get(name);
     faults.delete(name);

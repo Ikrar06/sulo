@@ -1,6 +1,7 @@
 // Words of handing in from the extension (2.0.0). The Indonesian ones are the phone's own (SubmitTexts.kt),
 // so the same moment reads the same everywhere.
 
+import type { WithdrawAnswer } from '../write/withdraw';
 import type { Locale } from './index';
 import type { HandInProblem } from '../view/hand-in';
 
@@ -9,6 +10,21 @@ export interface Ext2SubmitWords {
   pickHint: (limits: string) => string;
   /** While files are held over the page. */
   drop: (count: number) => string;
+  /** Taking everything back (WithdrawWindow.tsx). */
+  withdraw: {
+    open: string;
+    ask: string;
+    askHint: string;
+    again: string;
+    keep: string;
+    now: string;
+    busy: string;
+    done: string;
+    retry: string;
+    look: string;
+    title: Record<Exclude<WithdrawAnswer, 'withdrawn'>, string>;
+    hint: Record<Exclude<WithdrawAnswer, 'withdrawn'>, string>;
+  };
   /** Changing what is handed in already. */
   replace: string;
   replaceOf: (name: string) => string;
@@ -115,6 +131,26 @@ const theseId = (count: number) => (count > 1 ? `${count} file ini` : 'File ini'
 const id: Ext2SubmitWords = {
   pick: 'Pilih file dan kumpulkan',
   pickHint: (limits) => `Batas dari dosen: ${limits}.`,
+  withdraw: {
+    open: 'Batalkan pengumpulan',
+    ask: 'Batalkan pengumpulan ini?',
+    askHint: 'Semua filenya dihapus dari SIKOLA, dan tugas ini jadi belum terkumpul.',
+    again: 'Kumpulkan lagi sebelum',
+    keep: 'Tidak jadi',
+    now: 'Batalkan pengumpulan',
+    busy: 'Membatalkan di SIKOLA',
+    done: 'Pengumpulan sudah dibatalkan',
+    retry: 'Coba lagi',
+    look: 'Cek lagi',
+    title: { group: 'Batalkan lewat SIKOLA, ya', graded: 'Tugas ini sudah dinilai', closed: 'SIKOLA sudah menguncinya', failed: 'Belum dibatalkan', cut_off: 'Belum pasti dibatalkan' },
+    hint: {
+      group: 'Tugas ini bisa jadi milik kelompok, dan kumpulan temanmu ikut terhapus.',
+      graded: 'Pengumpulan yang sudah dinilai tidak bisa dibatalkan dari Sulo.',
+      closed: 'Pengumpulan ini tidak bisa dibatalkan lagi. Hubungi dosenmu kalau perlu.',
+      failed: 'Tugasmu masih terkumpul seperti semula.',
+      cut_off: 'Koneksinya terputus. Cek dulu apakah tugasmu masih terkumpul.',
+    },
+  },
   replace: 'Ganti',
   replaceOf: (name) => `Ganti ${name}`,
   remove: 'Hapus',
@@ -244,6 +280,26 @@ const be = (count: number) => (count > 1 ? 'are' : 'is');
 const en: Ext2SubmitWords = {
   pick: 'Choose files and hand in',
   pickHint: (limits) => `Your lecturer’s limits: ${limits}.`,
+  withdraw: {
+    open: 'Withdraw submission',
+    ask: 'Withdraw this submission?',
+    askHint: 'All its files are deleted from SIKOLA, and the task is no longer handed in.',
+    again: 'Hand it in again before',
+    keep: 'Keep it',
+    now: 'Withdraw',
+    busy: 'Withdrawing on SIKOLA',
+    done: 'Submission withdrawn',
+    retry: 'Try again',
+    look: 'Check again',
+    title: { group: 'Please withdraw it on SIKOLA', graded: 'This task is graded already', closed: 'SIKOLA has locked it', failed: 'Not withdrawn yet', cut_off: 'Not sure it was withdrawn' },
+    hint: {
+      group: 'This may be a group task, and your group’s files would go too.',
+      graded: 'A graded submission cannot be withdrawn from Sulo.',
+      closed: 'It can no longer be withdrawn. Ask your lecturer if you need to.',
+      failed: 'Your task is still handed in as before.',
+      cut_off: 'The connection dropped. Check whether your task is still handed in.',
+    },
+  },
   replace: 'Replace',
   replaceOf: (name) => `Replace ${name}`,
   remove: 'Remove',

@@ -1,6 +1,7 @@
 // Who carries the files to SIKOLA. The window (HandInWindow.tsx) only knows this interface; the real one runs
 // core's order of steps here (write/hand-in.ts) and has the background send each of them, one after another.
 
+import type { WithdrawAnswer } from '@sulo/core/write/withdraw';
 import { systemClock } from '@sulo/core/clock';
 import { holdsHandIn, readBackoff } from '@sulo/core/moodle/backoff';
 import type { SubmitOutcome } from '@sulo/core/moodle/client';
@@ -9,7 +10,7 @@ import type { KeptFile } from '@sulo/core/view/hand-in-record';
 import { rulesOf, type Carrier, type HandInProblem, type HandInRules } from '@sulo/core/view/hand-in';
 import { HAND_IN_MAX_FILES, type HandInAnswer, type HandInStep, type PreparedForm, type StoredFile } from '@sulo/core/write/hand-in';
 import {
-  checkHandInForCurrent,
+  checkHandInForCurrent, withdrawForCurrent,
   clearSubmitInterrupted,
   finishDraftForCurrent,
   handInForCurrent,
@@ -63,6 +64,8 @@ export interface HandInGate extends Carrier {
   finish: (cmid: number, agreed: string, watch: Watch) => Promise<Sending>;
   /** After a send whose end nobody saw: only asks SIKOLA how it stands. */
   check: (cmid: number, left: { sent: StoredFile[]; gone?: string[] }, watch: Watch) => Promise<Sending>;
+  /** Takes back all that is handed in; `look`: only asks whether an earlier try did. */
+  withdraw: (cmid: number, look: boolean) => Promise<WithdrawAnswer>;
   /** A send that never came back: told until dismissed. */
   interrupted: (cmid: number) => Promise<boolean>;
   dismissInterrupted: (cmid: number) => Promise<void>;
@@ -151,6 +154,7 @@ export function sikolaGate(send: DashboardActions['send'], known: HandInGate['kn
       return withWait(told(await handInForCurrent(depsFor(cmid, watch), cmid, order, form, watch.onStep)));
     },
     finish: async (cmid, agreed, watch) => withWait(told(await finishDraftForCurrent(depsFor(cmid, watch), cmid, agreed))),
+    withdraw: (cmid, look) => withdrawForCurrent(depsFor(cmid, { onStep: () => undefined }), cmid, look),
     check: async (cmid, { sent, gone }, watch) => withWait(told(await checkHandInForCurrent(depsFor(cmid, watch), cmid, sent, gone))),
     interrupted: (cmid) => submitInterrupted(local, cmid),
     dismissInterrupted: (cmid) => clearSubmitInterrupted(local, cmid),

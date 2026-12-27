@@ -9,6 +9,7 @@ import { gradedCmIds } from '../tasks/grade-view';
 import type { Clock, KeyValueStore, UserId } from '../types';
 import { prepareSubmission, submitFile, type PickedFile, type PrepareResult, type SubmitFacts, type SubmitResult } from './submit';
 import { checkHandIn, finishDraft, handInFiles, prepareHandIn, type HandInAnswer, type HandInOrder, type HandInStep, type Prepared, type PreparedForm, type StoredFile } from './hand-in';
+import { checkWithdrawn, withdrawHandIn, type WithdrawAnswer } from './withdraw';
 import { SUBMIT_MAX_BYTES, type SubmitStep } from './submission-form';
 
 /**
@@ -48,7 +49,7 @@ async function factsOf(deps: SubmitDeps, user: UserId, cmid: number): Promise<Su
   return { graded: gradedCmIds(changes, grades).has(cmid), late: due !== null && due < deps.clock.now() };
 }
 
-/** A file is replaced or removed only before the deadline and before a grade (owner decision, 27 Dec 2026). */
+/** What is handed in is changed or taken back only before the deadline and before a grade (owner decision, 27 Dec 2026). */
 async function mayDrop(deps: SubmitDeps, user: UserId, cmid: number): Promise<boolean> {
   const { graded, late } = await factsOf(deps, user, cmid);
   return !graded && !late;
@@ -127,7 +128,7 @@ export async function sendStepForCurrent(deps: SubmitDeps, cmid: number, step: S
   const user = await ownAssignment(deps.store, cmid);
   if (user === null || (step.kind !== 'upload' && step.cmid !== cmid)) return { kind: 'refused', reason: 'NOT_ALLOWLISTED' };
   const options = { source: 'manual' as const, expectUser: user };
-  if (step.kind === 'drop' && !(await mayDrop(deps, user, cmid))) return { kind: 'refused', reason: 'NOT_ALLOWLISTED' };
+  if ((step.kind === 'drop' || step.kind === 'withdraw') && !(await mayDrop(deps, user, cmid))) return { kind: 'refused', reason: 'NOT_ALLOWLISTED' };
   if (step.kind !== 'upload') return deps.writer.submitStep(step, options);
   const bytes = decodeFile(step.file.base64);
   if (bytes === null) return { kind: 'refused', reason: 'NOT_ALLOWLISTED' };
@@ -141,26 +142,29 @@ export async function prepareHandInForCurrent(deps: SubmitDeps, cmid: number): P
 }
 
 /** Runs what may change the submission. A mark is left from there on, and stays while nobody knows how it ended. */
-async function marked(deps: SubmitDeps, cmid: number, run: (user: UserId, mark: () => Promise<void>) => Promise<HandInAnswer>): Promise<HandInAnswer> {
+async function marked<T>(deps: SubmitDeps, cmid: number, none: T, lost: (answer: T) => boolean, run: (user: UserId, mark: () => Promise<void>) => Promise<T>): Promise<T> {
   const user = await ownAssignment(deps.store, cmid);
-  if (user === null) return { kind: 'problem', problem: 'failed' };
+  if (user === null) return none;
   let left = false;
   const mark = async () => {
     left = true;
     await markSubmitting(deps.store, user, { cmid, at: deps.clock.now() });
   };
   const answer = await run(user, mark);
-  if (left && answer.kind !== 'cut_off') await markSubmitting(deps.store, user, null).catch(() => undefined);
+  if (left && !lost(answer)) await markSubmitting(deps.store, user, null).catch(() => undefined);
   return answer;
 }
 
+const NOT_SENT: HandInAnswer = { kind: 'problem', problem: 'failed' };
+const isLost = (answer: HandInAnswer) => answer.kind === 'cut_off';
+
 export const handInForCurrent = (deps: SubmitDeps, cmid: number, order: HandInOrder, prepared: PreparedForm | null, onStep: (step: HandInStep) => void): Promise<HandInAnswer> =>
-  marked(deps, cmid, async (user, mark) =>
+  marked<HandInAnswer>(deps, cmid, NOT_SENT, isLost, async (user, mark) =>
     order.drop?.length && !(await mayDrop(deps, user, cmid)) ? { kind: 'problem', problem: 'closed' } : handInFiles(deps.writer, user, cmid, order, prepared, { onStep, beforeSave: mark }),
   );
 
 export const finishDraftForCurrent = (deps: SubmitDeps, cmid: number, agreed: string): Promise<HandInAnswer> =>
-  marked(deps, cmid, async (user, mark) => {
+  marked(deps, cmid, NOT_SENT, isLost, async (user, mark) => {
     await mark();
     return finishDraft(deps.writer, user, cmid, agreed);
   });
@@ -171,5 +175,16 @@ export async function checkHandInForCurrent(deps: SubmitDeps, cmid: number, sent
   if (user === null) return { kind: 'cut_off', sent, ...(gone.length > 0 ? { gone: [...gone] } : {}) };
   const answer = await checkHandIn(deps.writer, user, cmid, sent, gone);
   if (answer.kind !== 'cut_off') await clearSubmitInterrupted(deps.store, cmid);
+  return answer;
+}
+
+/** Takes back all that is handed in; `look`: only asks whether an earlier try did. */
+export async function withdrawForCurrent(deps: SubmitDeps, cmid: number, look: boolean): Promise<WithdrawAnswer> {
+  if (!look)
+    return marked<WithdrawAnswer>(deps, cmid, 'failed', (answer) => answer === 'cut_off', async (user, mark) => ((await mayDrop(deps, user, cmid)) ? withdrawHandIn(deps.writer, user, cmid, mark) : 'closed'));
+  const user = await ownAssignment(deps.store, cmid);
+  if (user === null) return 'cut_off';
+  const answer = await checkWithdrawn(deps.writer, user, cmid);
+  if (answer !== 'cut_off') await clearSubmitInterrupted(deps.store, cmid);
   return answer;
 }
