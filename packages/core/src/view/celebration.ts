@@ -309,8 +309,8 @@ function poseAt(ms: number): SuloPose {
   // Drawn out by the jump, flat in a few frames when it hits.
   const drawn = smooth(JUMP_MS - 20, JUMP_MS + 80, ms);
   const ducked = smooth(DUCK_MS, JUMP_MS - 40, ms) * (1 - drawn);
-  const stretch = t < 0 ? UP + 0.1 * drawn - 0.2 * ducked : t < SQUASH_S ? 0.15 - 0.43 * (1 - (1 - t / SQUASH_S) ** 1.4) : spring(t - SQUASH_S, -0.28, UP, 2.9, 0.42);
-  const whip = t < 0 ? 0 : Math.exp(-3.6 * t);
+  const stretch = t < 0 ? UP + 0.1 * drawn - 0.2 * ducked : t < SQUASH_S ? 0.15 - 0.36 * (1 - (1 - t / SQUASH_S) ** 1.4) : spring(t - SQUASH_S, -0.21, UP, 2.7, 0.42);
+  const whip = t < 0 ? 0 : Math.exp(-2.6 * t);
   const after = Math.max(0, t);
   const glance = during(ms, LEFT_MS, RIGHT_MS, 110) - during(ms, RIGHT_MS + 20, DUCK_MS, 110);
   // On the way up the wind holds the tip down, on the way down it draws it up.
@@ -318,13 +318,14 @@ function poseAt(ms: number): SuloPose {
   return {
     stretch: stretch + hop(ms, LAND_MS + HOP_START, HOP_END - HOP_START, 1) + hop(ms, roundStart(ms) + ROUND_HOP, ROUND_HOP_MS, 0.7) * awake(ms),
     // It leans the way it looks.
-    lean: 0.034 * lean * life - 0.03 * glance,
-    // The tip is always the last to arrive: it is thrown down after the body has stopped, and swings.
-    tip: 0.034 * tip * life + 0.07 * whip * wave(1.4 * after),
-    droop: -0.025 + wind + 0.2 * whip * wave(1.9 * after) + 0.01 * wave(s / 5.1) * life,
+    lean: 0.034 * lean * life - 0.03 * glance + 0.05 * whip * wave(1.25 * after),
+    // The tip is always the last to arrive: it follows the body to the side and swings. Pressed down it would fold.
+    tip: 0.042 * tip * life + 0.075 * whip * wave(1.25 * after - 0.16) * smooth(0, 0.16, after),
+    droop: -0.025 + wind + 0.07 * whip * wave(1.9 * after) + 0.01 * wave(s / 5.1) * life,
     puff: 0,
-    wave: 0.013 * life,
-    phase: s / 2.3,
+    // A ripple that climbs through the crests all the time.
+    wave: 0.027 * life,
+    phase: s / 1.9,
     rise: 0.028 * (0.5 - 0.5 * wave(s / 3.4)) * life,
   };
 }

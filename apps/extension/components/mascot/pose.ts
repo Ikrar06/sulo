@@ -63,6 +63,10 @@ export const smooth = (a: number, b: number, x: number): number => {
 };
 export const mix = (a: number, b: number, t: number): number => a + (b - a) * t;
 
+/** Like Math.abs, but round at 0: there the crests would stop dead and turn. */
+const SOFT = 0.01;
+const softAbs = (v: number) => Math.hypot(v, SOFT) - SOFT;
+
 /** Where a pose moves a point of the frame. */
 export function bend(x: number, y: number, p: Pose): [number, number] {
   const h = Math.max(0, (FOOT.y - y) / H);
@@ -78,6 +82,6 @@ export function bend(x: number, y: number, p: Pose): [number, number] {
   const flick = right * p.flick * Math.sin(2 * Math.PI * (p.phase * 1.3 - 0.35)) + left * p.flick * Math.sin(2 * Math.PI * (p.phase * 1.1 - 0.6));
   return [
     FOOT.x + (x - FOOT.x) * wide + H * (p.lean * h ** 1.6 + p.tip * top + ripple + p.droop * 0.45 * top + flick - p.ear * 0.04 * (right - left)),
-    FOOT.y - (FOOT.y - y) * tall + H * (p.droop * top - p.rise * above * h + Math.abs(flick) * 0.4 + (p.droop * 0.16 - p.ear * 0.062) * (right + left)),
+    FOOT.y - (FOOT.y - y) * tall + H * (p.droop * top - p.rise * above * h + softAbs(flick) * 0.4 + (p.droop * 0.16 - p.ear * 0.062) * (right + left)),
   ];
 }

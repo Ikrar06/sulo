@@ -26,6 +26,8 @@ interface Part {
   at: (ms: number) => Values;
   from: number;
   until: number;
+  /** Sampled for every frame also once it only sways: it still hops. */
+  fine?: boolean;
   /** Not drawn before and after. */
   only?: boolean;
 }
@@ -45,7 +47,7 @@ function parts({ root, unit, height, width, files, from }: Stage): Part[] {
     { target: one('fall'), from: TICKET_MS - 400, until: TICKET_MS, at: (ms) => ({ transform: `translateY(${n((-ticketAbove(ms) * height) / unit)}px)` }) },
     { target: one('paper'), from: TICKET_MS - 400, until: ALIVE_MS, at: (ms) => ({ transform: `translateY(${n(ticketDip(ms))}px) rotate(${n(ticketTilt(ms))}deg)`, '--tear': n(tear(ms)) }) },
     { target: one('glint'), from: 1080, until: 1560, only: true, at: (ms) => ({ transform: `rotate(${n(glint(ms).turn)}deg) scale(${n(32 * glint(ms).shown)})` }) },
-    { target: one('sulo'), from: TICKET_MS, until: REST_MS, at: (ms) => { const s = sulo(ms); return { transform: `translateY(${n(Math.min(s.y, DEEP))}px) rotate(${n(s.tilt)}deg)`, zIndex: isBehind(ms) ? 0 : 2 }; } },
+    { target: one('sulo'), fine: true, from: TICKET_MS, until: REST_MS, at: (ms) => { const s = sulo(ms); return { transform: `translateY(${n(Math.min(s.y, DEEP))}px) rotate(${n(s.tilt)}deg)`, zIndex: isBehind(ms) ? 0 : 2 }; } },
     ...all('star').slice(0, STARS.length).map((target, i): Part => ({ target, from: LAND_MS, until: REST_MS, at: (ms) => spark(star(i, ms), 1) })),
     ...all('burst').slice(0, BURST).map((target, i): Part => ({ target, from: LAND_MS, until: LAND_MS + 1800, only: true, at: (ms) => spark(burst(i, ms), 1) })),
     ...all('spark').slice(0, SPARKS).map((target, i): Part => ({ target, from: LEAP_MS, until: LEAP_MS + 1200, only: true, at: (ms) => spark(fileSpark(i, ms, height / unit), unit) })),
@@ -81,9 +83,9 @@ function parts({ root, unit, height, width, files, from }: Stage): Part[] {
   return list;
 }
 
-const timesOf = (from: number, until: number): number[] => {
+const timesOf = (from: number, until: number, fine = false): number[] => {
   const out: number[] = [];
-  for (let ms = from; ms < until; ms += ms < ALIVE_MS ? FRAME : SLOW_FRAME) out.push(ms);
+  for (let ms = from; ms < until; ms += fine || ms < ALIVE_MS ? FRAME : SLOW_FRAME) out.push(ms);
   return [...out, until];
 };
 
@@ -98,27 +100,24 @@ export function play(stage: Stage, still: boolean): Playing {
   const { root, unit } = stage;
   const canvas = root.querySelector<HTMLCanvasElement>('canvas[data-part="sulo"]')!;
   let body: Animation | null = null;
-  const running = parts(stage).flatMap(({ target, at, from, until, only }) => {
+  const running = parts(stage).flatMap(({ target, at, from, until, only, fine }) => {
     if (!target) return [];
     const show = (ms: number): Values => (only ? { ...at(ms), visibility: 'visible' } : at(ms));
     if (still) return only ? [] : [target.animate([show(REST_MS), show(REST_MS)], { duration: 1, fill: 'both' })];
-    const times = timesOf(from, until);
+    const times = timesOf(from, until, fine);
     const animation = target.animate(times.map((ms) => ({ ...show(ms), offset: (ms - from) / (until - from) })), { delay: from, duration: until - from, fill: only ? 'none' : 'both' });
     if (target === canvas) body = animation;
     return [animation];
   });
 
+  // Drawn anew in every frame: the page carries it in every frame, and a body that follows in every third looks broken.
   // Its body is drawn, not a keyframe, so it reads the time of the animation that carries it: a jump to the end takes both along.
   let frame = 0;
   let gone = false;
-  let last = -SLOW_FRAME;
   const draw = () => {
     if (gone) return;
     const ms = still ? REST_MS : Math.min(REST_MS, Number((body as Animation | null)?.currentTime ?? 0));
-    if (ms < ALIVE_MS || ms >= REST_MS || Math.abs(ms - last) >= SLOW_FRAME) {
-      last = ms;
-      drawSulo(canvas, ms, unit);
-    }
+    drawSulo(canvas, ms, unit);
     if (ms < REST_MS) frame = requestAnimationFrame(draw);
   };
   void readySulo().then(draw, () => undefined);
