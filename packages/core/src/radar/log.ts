@@ -26,6 +26,14 @@ export function entryId(change: Change): string {
       return `cm:${change.courseId}:${change.cmId}:renamed:${change.since}:${change.to}`;
     case 'neosia_grade':
       return `neosia:grade:${change.key}`;
+    case 'no_points':
+      return `attendance:${change.courseId}:${change.taken}`;
+    case 'calendar_moved':
+      return `calendar:${change.key}:${change.start}:${change.end ?? 'open'}`;
+    case 'schedule_changed':
+      return `neosia:schedule:${change.key}`;
+    case 'activity_status':
+      return `sipakamase:${change.key}`;
     default:
       // Derived from the content and the snapshot compared against, never
       // from the current time: the same change seen twice is one entry.
@@ -57,9 +65,12 @@ function mayNotify(change: Change, log: readonly ChangeLogEntry[], batch: readon
     case 'grade_feedback':
     case 'forum':
     case 'neosia_grade':
+    case 'no_points':
+    case 'calendar_moved':
+    case 'schedule_changed':
       return true;
     default:
-      // removed, hidden, renamed, other notifications: log only.
+      // removed, hidden, renamed, an activity's status, other notifications: log only.
       return false;
   }
 }

@@ -66,7 +66,7 @@ import { disableModule, enableModule, reconcileModule } from '@sulo/core/neosia/
 import { NEOSIA_APP_ORIGIN } from '@sulo/core/neosia/allowlist';
 import { ingestCapture, pruneUnlistedSnapshots, readSnapshots } from '@sulo/core/neosia/store';
 import { leavePage, PAGE_WAIT_MS, pageDone, REFRESH_SETTLE_MS, startRefresh, type RefreshPages } from '@sulo/core/neosia/refresh-tab';
-import { recordGrades } from '@sulo/core/neosia/grades';
+import { recordNeosiaNews } from '@sulo/core/neosia/grades';
 import { buildPopupView } from '@sulo/core/view/popup-view';
 import { EXTENSION_WATCH_KEY, readExtensionWatch, setExtensionWatch, watchInForce } from '@sulo/core/watch/extension';
 import { IDLE_PAUSE_KEY, pauseIfIdle, readIdlePause } from '@sulo/core/watch/idle';
@@ -174,7 +174,7 @@ export default defineBackground(() => {
   const onNeosiaCapture = (raw: unknown, tabId: number | undefined) =>
     void inNeosiaQueue(async () => {
       const result = await ingestCapture(local, clock.now(), raw);
-      await recordGrades(local, clock.now(), result);
+      await recordNeosiaNews(local, clock.now(), result);
       const done = await pageDone(session, tabId, await readSnapshots(local), clock.now());
       if (done !== null && tabId !== undefined) void leaveNeosiaPage(tabId, done, REFRESH_SETTLE_MS);
     });

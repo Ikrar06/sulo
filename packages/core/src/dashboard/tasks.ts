@@ -7,7 +7,7 @@ import { courseAlias } from '../courses/display-name';
 import type { UserData } from '../storage';
 import { getTaskState } from '../tasks/local-state';
 import { applyPersonalDue } from '../tasks/personal-due';
-import type { CourseId, Task, TaskLocalState } from '../types';
+import type { CourseId, Task, TaskLocalState, UnixSeconds } from '../types';
 import { followsTask, isOwnTask } from '../tasks/own';
 import { gradedCmIds, isGraded } from '../tasks/grade-view';
 import type { AssignGrade } from '../tasks/grade';
@@ -33,6 +33,8 @@ export interface TaskItem {
   graded: boolean;
   /** The grade "Lihat nilai" read (it stands in the done circle's place in the lists); null when none was read. */
   gradeRead: Extract<AssignGrade, { kind: 'graded' }> | null;
+  /** When SIKOLA's page last showed that it has no grade yet. */
+  noGradeAt?: UnixSeconds;
 }
 
 /** `ownLabel`: the name shown for a task the student added without a course ("Tugas sendiri"), from the caller's words. */
@@ -56,8 +58,14 @@ export function buildTaskItems(user: Pick<UserData, 'tasks' | 'taskState' | 'cou
       courseColor: colors.get(task.courseId) ?? 1,
       graded: isGraded(task, graded),
       gradeRead: readGrade(task, user.taskGrades),
+      ...noGrade(task, user.taskGrades),
     };
   });
+}
+
+function noGrade(task: Task, answers: UserData['taskGrades'] | undefined): Pick<TaskItem, 'noGradeAt'> {
+  const answer = task.module === 'assign' && task.cmId !== null ? answers?.[String(task.cmId)] : undefined;
+  return answer?.grade?.kind === 'not_graded' && answer.fetchedAt !== null ? { noGradeAt: answer.fetchedAt } : {};
 }
 
 function readGrade(task: Task, answers: UserData['taskGrades'] | undefined): TaskItem['gradeRead'] {

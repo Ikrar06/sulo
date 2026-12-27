@@ -26,7 +26,7 @@ import { currentUser, readUser, writeUserIfCurrent } from '../storage';
 import { isOwnTask, withOwnTasks } from '../tasks/own';
 import { applyPersonalDue } from '../tasks/personal-due';
 import type { ChangeLogEntry, CourseId, KeyValueStore, Task, UnixSeconds } from '../types';
-import { newsRow, taskOf, type NewsTarget } from './news-page';
+import { isCommentOnly, newsRow, taskOf, type NewsTarget } from './news-page';
 import { withButtons } from './notice-click';
 import { dueView, noticeText, type NoticeFacts, type NoticeView } from './notice-text';
 
@@ -67,7 +67,7 @@ async function readFacts({ store, now, timeZone, uiLanguage }: Omit<NoticeDeps, 
     courseName: (id: CourseId | null) => (id === null ? null : (names.get(id) ?? null)),
     taskOf: (change) => {
       const item = taskOf(change, items);
-      return item && { name: item.task.name, gradeRead: item.gradeRead !== null };
+      return item && { name: item.task.name, gradeRead: item.gradeRead !== null, commentOnly: isCommentOnly(change, item) };
     },
     due: [],
     entries: [],

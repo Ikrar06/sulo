@@ -14,6 +14,8 @@ import { itemsFromState } from '../radar/snapshot';
 import { storeCourseState } from '../radar/sync-step';
 import { activeCourseIds } from '../courses/active-score';
 import { readSession } from '../moodle/session';
+import { recordChanges } from '../radar/record';
+import { noPoints } from './news';
 import { currentUser, readUser, writeUserIfCurrent } from '../storage';
 import { courseAlias } from '../courses/display-name';
 import type { Clock, CourseId, CourseRecord, CourseSnapshot, KeyValueStore, UnixSeconds, UserId } from '../types';
@@ -239,6 +241,7 @@ export async function refreshRecap(deps: PresensiDeps, options: { force: boolean
     recap: { fetchedAt: now, rows },
     lastOutcome: { ...note('ok'), reason: `${parsed.value.length} rows, ${rows.length} followed` },
   });
+  await recordChanges(deps.store, now, noPoints(data.recap?.rows ?? null, rows));
   return { status: 'ok' };
 }
 

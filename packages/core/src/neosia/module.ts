@@ -13,7 +13,8 @@
 // scripts only read responses the NEOSIA app already asked for.
 
 import { DEFAULT_PREFS, readPrefs, writePrefs } from '../prefs';
-import type { ChangeLogEntry, KeyValueStore, UnixSeconds } from '../types';
+import { dropChanges } from '../radar/record';
+import type { KeyValueStore, UnixSeconds } from '../types';
 import { NEOSIA_APP_MATCH, NEOSIA_HOST_PERMISSIONS } from './allowlist';
 
 export const NEOSIA_MODULE_KEY = 'global:neosia';
@@ -85,18 +86,13 @@ export async function readModuleState(store: KeyValueStore): Promise<NeosiaModul
 }
 
 /**
- * Deletes every NEOSIA data key, and what came of it elsewhere: the news of final grades, and the credits and
+ * Deletes every NEOSIA data key, and what came of it elsewhere: the news of final grades and classes, and the credits and
  * MKPK load kept for its pages. The module state itself stays (callers set it).
  */
 export async function wipeNeosiaData(store: KeyValueStore): Promise<void> {
   const keys = await store.keys(NEOSIA_DATA_PREFIX);
   if (keys.length > 0) await store.remove(keys);
-  for (const key of (await store.keys('u:')).filter((k) => k.endsWith(':changes'))) {
-    const log = await store.get<unknown>(key);
-    if (!Array.isArray(log)) continue;
-    const kept = (log as ChangeLogEntry[]).filter((e) => e?.change?.kind !== 'neosia_grade');
-    if (kept.length < log.length) await store.set(key, kept);
-  }
+  await dropChanges(store, ['neosia_grade', 'schedule_changed']);
   const { sksTarget, mkpkLoad } = await readPrefs(store);
   if (sksTarget !== DEFAULT_PREFS.sksTarget || mkpkLoad !== DEFAULT_PREFS.mkpkLoad) await writePrefs(store, { sksTarget: DEFAULT_PREFS.sksTarget, mkpkLoad: DEFAULT_PREFS.mkpkLoad });
 }

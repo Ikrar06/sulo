@@ -10,6 +10,7 @@
 
 import type { Scheduler } from '../net/scheduler';
 import { sourcesFrom } from '../remote/sources';
+import { recordChanges } from '../radar/record';
 import type { KeyValueStore, RemoteConfig, UnixSeconds } from '../types';
 import { readFragment, type FragmentRead } from './client';
 import { readConnection, readsAllowed, transition, writeConnection, type Connection, type ConnEvent } from './connection';
@@ -45,7 +46,9 @@ async function settle(deps: SipakamaseDeps, conn: Connection, read: FragmentRead
     const before = await readSipakamaseData(deps.store);
     const data = applyFragment(before, read.value, deps.now());
     await writeSipakamaseData(deps.store, data);
-    await queueNews(deps.store, statusChanges(before, data, deps.now()));
+    const news = statusChanges(before, data, deps.now());
+    await queueNews(deps.store, news);
+    await recordChanges(deps.store, deps.now(), news.map((n) => ({ kind: 'activity_status', courseId: null, key: `${n.at}:${n.name}`, name: n.name, to: n.to })));
     await noteSession(deps.store, 'signed_in', deps.now());
     return move(deps, conn, { kind: 'read_ok', pending: hasPending(data) });
   }

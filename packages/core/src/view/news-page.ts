@@ -4,6 +4,7 @@
 import { weekday } from '../calendar/dates';
 import type { TaskItem } from '../dashboard/tasks';
 import { routeHash } from '../dashboard/routes';
+import { formatRange } from '../calendar/countdown';
 import { calendarDaysBetween, formatClock, formatDueClock, localDateKey } from '../format/time';
 import type { Messages } from '../i18n';
 import type { Ext2NewsWords } from '../i18n/ext2-news';
@@ -70,6 +71,10 @@ export function taskOf(change: Change, tasks: readonly TaskItem[]): TaskItem | n
   return tasks.find((t) => t.task.eventId === eventId) ?? (cmId === null ? undefined : tasks.find((t) => t.task.cmId === cmId)) ?? null;
 }
 
+/** SIKOLA tells a grade and a comment with one message; a page read since then knows which it was. */
+export const isCommentOnly = (change: Change, task: Pick<TaskItem, 'gradeRead' | 'noGradeAt'> | null): boolean =>
+  change.kind === 'grade_feedback' && task !== null && task.gradeRead === null && (task.noGradeAt ?? 0) > change.notification.timecreated;
+
 const named = (name: string): string | null => name.trim() || null;
 
 function titleOf(change: Change, task: TaskItem | null, w: Ext2NewsWords): string {
@@ -90,10 +95,18 @@ function titleOf(change: Change, task: TaskItem | null, w: Ext2NewsWords): strin
     case 'due_changed':
       return t.due(named(change.name), change.to === null ? 'removed' : change.from === null ? 'set' : change.to < change.from ? 'earlier' : 'later');
     case 'grade_feedback':
-      // Only a grade that was read says which of the two it was.
+      if (isCommentOnly(change, task)) return t.comment;
       return task?.gradeRead ? t.grade(named(task.task.name)) : t.gradeOrComment(task && named(task.task.name));
     case 'neosia_grade':
       return t.finalGrade(named(change.name));
+    case 'no_points':
+      return t.noPoints;
+    case 'calendar_moved':
+      return t.moved(change.name);
+    case 'schedule_changed':
+      return t.classMoved(change.name);
+    case 'activity_status':
+      return t.activity(change.name);
     case 'forum':
       return named(change.notification.subject) ?? t.announcement;
     case 'other_notification':
@@ -101,8 +114,10 @@ function titleOf(change: Change, task: TaskItem | null, w: Ext2NewsWords): strin
   }
 }
 
-function lineOf(change: Change, { courseNames, now, timeZone, m, w }: NewsFacts): string {
-  if (change.kind === 'neosia_grade') return w.line.neosia;
+function lineOf(change: Change, task: TaskItem | null, { courseNames, now, timeZone, m, w }: NewsFacts): string {
+  if (change.kind === 'neosia_grade' || change.kind === 'schedule_changed') return w.line.neosia;
+  if (change.kind === 'activity_status') return `${w.line.sipakamase}, ${w.line.now(change.to)}`;
+  if (change.kind === 'calendar_moved') return `${w.line.calendar}, ${w.line.now(formatRange({ mulai: change.start, selesai: change.end }, m.intl, w.line.until, w.line.open))}`;
   const from = (change.courseId !== null && courseNames[String(change.courseId)]) || 'SIKOLA';
   const more =
     change.kind === 'due_changed' && change.to !== null
@@ -111,13 +126,20 @@ function lineOf(change: Change, { courseNames, now, timeZone, m, w }: NewsFacts)
         ? w.line.due(formatDueClock(change.dueAt, now, timeZone, m))
         : change.kind === 'renamed' && named(change.to)
           ? w.line.now(change.to.trim())
-          : null;
+          : change.kind === 'no_points'
+            ? w.line.check
+            : isCommentOnly(change, task)
+              ? named(task!.task.name)
+              : null;
   return more ? `${from}, ${more}` : from;
 }
 
 function targetOf(change: Change, task: TaskItem | null, followed: ReadonlySet<CourseId>): NewsTarget {
   if (change.kind === 'hidden' || change.kind === 'removed') return null;
   if (change.kind === 'neosia_grade') return { hash: routeHash('nilai') };
+  if (change.kind === 'activity_status') return { hash: routeHash('nilai', 'mkpk') };
+  if (change.kind === 'calendar_moved') return { hash: routeHash('kalender', change.start) };
+  if (change.kind === 'schedule_changed') return { hash: routeHash('kalender') };
   // Its words are only on SIKOLA.
   const url = changeUrl(change);
   if (change.kind === 'forum' && url) return { url };
@@ -134,7 +156,7 @@ export function newsRow(entry: Pick<ChangeLogEntry, 'id' | 'at' | 'change' | 'se
     id: entry.id,
     picture: changePicture(change),
     title: titleOf(change, task, facts.w),
-    line: lineOf(change, facts),
+    line: lineOf(change, task, facts),
     when: whenLabel(entry.at, facts),
     unread: !entry.seen,
     to: targetOf(change, task, facts.followed),

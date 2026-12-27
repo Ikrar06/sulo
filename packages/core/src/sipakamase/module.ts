@@ -9,6 +9,7 @@
 // reader runs only on the four pages a student opens there, never on the
 // login page, and makes no request (entrypoints/sipakamase-reader.ts).
 
+import { dropChanges } from '../radar/record';
 import type { KeyValueStore, UnixSeconds } from '../types';
 import { SIPAKAMASE_HOST_PERMISSION, SIPAKAMASE_ORIGIN } from './allowlist';
 import { CONNECTION_KEY, type Connection } from './connection';
@@ -113,6 +114,7 @@ export async function disableSipakamase(deps: ModuleDeps): Promise<void> {
   await deps.removePermissions().catch(() => undefined);
   await deps.forgetSession?.().catch(() => undefined);
   await wipeSipakamaseData(deps.store);
+  await dropChanges(deps.store, ['activity_status']);
   await deps.store.set<SipakamaseModuleState>(SIPAKAMASE_MODULE_KEY, { enabled: false, changedAt: deps.now() });
 }
 

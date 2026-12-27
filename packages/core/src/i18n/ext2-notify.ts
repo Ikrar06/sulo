@@ -10,6 +10,8 @@ export interface Count {
   deadlines: number;
   grades: number;
   forum: number;
+  attendance: number;
+  campus: number;
 }
 
 export interface Ext2NotifyWords {
@@ -34,8 +36,11 @@ export interface Ext2NotifyWords {
   deadlines: (n: number) => string;
   /** SIKOLA tells a grade and a comment with the same message; `sure` once a grade was read. */
   grade: (sure: boolean) => string;
+  comment: string;
   finalGrades: (n: number) => string;
   neosia: string;
+  noPoints: { title: string; body: string };
+  campus: { moved: string; classMoved: string; many: (n: number) => string; now: (range: string) => string; until: string; open: string };
   forum: (n: number) => string;
   mixed: (n: number, courses: number) => string;
   kinds: Record<keyof Count, (n: number) => string>;
@@ -96,8 +101,11 @@ const id: Ext2NotifyWords = {
   removed: 'Tenggat dihapus dosen',
   deadlines: (n) => `${n} tenggat berubah`,
   grade: (sure) => (sure ? 'Nilai baru keluar' : 'Nilai atau komentar baru'),
+  comment: 'Dosen memberi komentar',
   finalGrades: (n) => (n === 1 ? 'Nilai akhir keluar' : `${n} nilai akhir keluar`),
   neosia: 'Dari NEOSIA',
+  noPoints: { title: 'Ada presensi tanpa poin', body: 'Cek kalau kamu hadir.' },
+  campus: { moved: 'Tanggal penting bergeser', classMoved: 'Jadwal kelasmu berubah', many: (n) => `${n} kabar kampus`, now: (range) => `Jadi ${range}`, until: 'sampai', open: 'tanpa tanggal akhir' },
   forum: (n) => (n === 1 ? 'Pengumuman baru' : `${n} pengumuman baru`),
   mixed: (n, courses) => (courses > 1 ? `${n} kabar baru dari ${courses} mata kuliah` : `${n} kabar baru`),
   kinds: {
@@ -106,6 +114,8 @@ const id: Ext2NotifyWords = {
     deadlines: (n) => `${n} tenggat berubah`,
     grades: (n) => `${n} nilai atau komentar`,
     forum: (n) => `${n} pengumuman`,
+    attendance: (n) => `${n} kabar presensi`,
+    campus: (n) => `${n} kabar kampus`,
   },
   list: list('dan', (n) => `${n} lainnya`),
 
@@ -161,8 +171,11 @@ const en: Ext2NotifyWords = {
   removed: 'Deadline removed',
   deadlines: (n) => `${s(n, 'deadline')} changed`,
   grade: (sure) => (sure ? 'A new grade is out' : 'New grade or comment'),
+  comment: 'Your lecturer left a comment',
   finalGrades: (n) => (n === 1 ? 'A final grade is out' : `${n} final grades are out`),
   neosia: 'From NEOSIA',
+  noPoints: { title: 'A meeting without attendance points', body: 'Check it if you were there.' },
+  campus: { moved: 'An important date moved', classMoved: 'Your class schedule changed', many: (n) => s(n, 'campus update'), now: (range) => `Now ${range}`, until: 'to', open: 'no end date' },
   forum: (n) => (n === 1 ? 'New announcement' : `${n} new announcements`),
   mixed: (n, courses) => (courses > 1 ? `${n} updates from ${courses} courses` : s(n, 'new update')),
   kinds: {
@@ -171,6 +184,8 @@ const en: Ext2NotifyWords = {
     deadlines: (n) => `${s(n, 'deadline')} changed`,
     grades: (n) => `${n} ${n === 1 ? 'grade or comment' : 'grades or comments'}`,
     forum: (n) => s(n, 'announcement'),
+    attendance: (n) => s(n, 'attendance update'),
+    campus: (n) => s(n, 'campus update'),
   },
   list: list('and', (n) => `${n} more`),
 

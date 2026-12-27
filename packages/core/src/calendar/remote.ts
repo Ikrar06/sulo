@@ -4,9 +4,12 @@
 // Pure: scheduler, storage and clock are injected.
 
 import type { Scheduler } from '../net/scheduler';
+import { recordChanges } from '../radar/record.ts';
+import { localParts } from '../reminders/zoned.ts';
 import { fetchPublicJson } from '../remote/fetch-public';
 import type { Clock, KeyValueStore } from '../types';
 import bundledJson from './data/2026-2027.json';
+import { movedDates } from './moved.ts';
 import { calendarFileSchema, type CalendarFile } from './schema.ts';
 import { shouldAccept } from './status.ts';
 
@@ -57,7 +60,10 @@ export async function refreshCalendar(deps: CalendarRefreshDeps): Promise<Calend
   if (outcome.kind === 'failed') return 'failed';
   const parsed = calendarFileSchema.safeParse(outcome.json);
   if (!parsed.success) return 'invalid';
-  if (!shouldAccept(await readCalendar(deps.store), parsed.data)) return 'kept';
+  const before = await readCalendar(deps.store);
+  if (!shouldAccept(before, parsed.data)) return 'kept';
   await deps.store.set(CALENDAR_KEY, parsed.data);
+  const now = deps.clock.now();
+  await recordChanges(deps.store, now, movedDates(before, parsed.data, localParts(now, parsed.data.zona_waktu).dateKey));
   return 'accepted';
 }

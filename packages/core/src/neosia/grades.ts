@@ -6,10 +6,11 @@
 // injected.
 
 import { courseAlias, toDisplayCase } from '../courses/display-name';
-import { appendChanges } from '../radar/log';
-import { currentUser, readUser, writeUserIfCurrent } from '../storage';
+import { recordChanges } from '../radar/record';
+import { currentUser, readUser } from '../storage';
 import type { Change, CourseRecord, KeyValueStore, UnixSeconds } from '../types';
 import { linkCourse, readCourseMap, type CourseMap } from './course-map';
+import { scheduleChanges } from './schedule-news';
 import type { IngestResult } from './store';
 import { newGrades } from './view';
 
@@ -21,15 +22,13 @@ export function gradeChanges(result: IngestResult, courses: readonly CourseRecor
   });
 }
 
-/** Appends new-grade entries to the current account's log; nothing without an account. */
-export async function recordGrades(store: KeyValueStore, now: UnixSeconds, result: IngestResult): Promise<number> {
-  if (result.kind !== 'stored' || result.endpoint !== 'getTranskripMahasiswa') return 0;
+/** Appends what a capture brought (final grades, a moved class) to the current account's log. */
+export async function recordNeosiaNews(store: KeyValueStore, now: UnixSeconds, result: IngestResult): Promise<number> {
+  if (result.kind !== 'stored' || !['getTranskripMahasiswa', 'belanja_krs'].includes(result.endpoint)) return 0;
   const userId = await currentUser(store);
   if (userId === null) return 0;
   const [courses, map] = await Promise.all([readUser(store, userId, 'courses'), readCourseMap(store)]);
-  const changes = gradeChanges(result, courses, map);
-  if (changes.length === 0) return 0;
-  const log = await readUser(store, userId, 'changes');
-  await writeUserIfCurrent(store, userId, 'changes', appendChanges(log, changes, now));
+  const changes = [...gradeChanges(result, courses, map), ...scheduleChanges(result, courses, map)];
+  await recordChanges(store, now, changes);
   return changes.length;
 }

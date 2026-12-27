@@ -7,7 +7,7 @@ import { isNewTaskActivity } from '../radar/task-modules';
 import { formatDueClock, formatLeft } from '../format/time';
 import type { Messages } from '../i18n';
 import type { Task, UnixSeconds } from '../types';
-import { dueShift, isMovedEarlier } from '../radar/describe';
+import { describeChange, dueShift, isMovedEarlier } from '../radar/describe';
 import { categoryOf, type UpdateCategory } from '../radar/settings';
 import type { ChangeLogEntry, CourseId } from '../types';
 import type { Notice } from './plan';
@@ -148,5 +148,8 @@ function changesView(entries: readonly ChangeLogEntry[], course: string | null, 
       return { title: n.changesGrade(course), message: n.gradeBody, icon, buttons: [] };
     case 'forum':
       return { title: n.changesForum(course), message: list(cs), icon, buttons: [] };
+    case 'attendance':
+    case 'campus':
+      return { title: describeChange(first, timeZone, m), message: course ?? '', icon, buttons: [] };
   }
 }

@@ -40,6 +40,13 @@ export function describeChange(change: Change, timeZone: string, m: Messages): s
       return u.grade;
     case 'neosia_grade':
       return m.notify.neosiaGrade(change.name);
+    case 'no_points':
+      return u.noPoints;
+    case 'calendar_moved':
+    case 'schedule_changed':
+      return u.moved(change.name);
+    case 'activity_status':
+      return u.activity(change.name, change.to);
     case 'forum':
     case 'other_notification':
       return change.notification.subject;

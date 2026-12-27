@@ -26,7 +26,7 @@ import '@/components/kit/kit.css';
 import '../news/news.css';
 
 /** In the order of the row above the list. */
-const KINDS: readonly UpdateCategory[] = ['grades', 'deadlines', 'materials', 'forum'];
+const KINDS: readonly UpdateCategory[] = ['grades', 'deadlines', 'materials', 'forum', 'attendance', 'campus'];
 const UNDO_MS = 6000;
 
 export function KabarPage({ data, actions, route }: PageProps) {

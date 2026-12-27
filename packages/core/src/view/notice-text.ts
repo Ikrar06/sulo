@@ -2,7 +2,7 @@
 // out and when; this only words it. The system may show a title of one line and nothing else, so the time
 // or the fact stands there. Never a grade, an IPK or a lecturer's comment. Pure.
 
-import { formatDateKey } from '../calendar/countdown';
+import { formatDateKey, formatRange } from '../calendar/countdown';
 import { calendarDaysBetween, formatClock, formatShortDate } from '../format/time';
 import type { MascotMood } from '../dashboard/mascot-mood';
 import { greetSlot } from '../dashboard/mobile-greeting';
@@ -42,7 +42,7 @@ export interface NoticeFacts {
   courseOfTask: (task: Task) => string;
   courseName: (id: CourseId | null) => string | null;
   /** The task a change is about, and whether its grade was read (then it is no mere comment). */
-  taskOf: (change: Change) => { name: string; gradeRead: boolean } | null;
+  taskOf: (change: Change) => { name: string; gradeRead: boolean; commentOnly?: boolean } | null;
   /** The tasks a summary of deadlines stands for; empty when not known. */
   due: readonly Task[];
   /** What a summary of updates stands for. */
@@ -136,7 +136,7 @@ function morningView(full: { overdue: number; today: number; tomorrow: number; e
 const kindOf = (c: Change): keyof Count => (c.kind === 'task_added' || isNewTaskActivity(c) ? 'tasks' : (categoryOf(c) ?? 'materials'));
 
 function count(changes: readonly Change[], w: Ext2NotifyWords): string {
-  const n: Count = { materials: 0, tasks: 0, deadlines: 0, grades: 0, forum: 0 };
+  const n: Count = { materials: 0, tasks: 0, deadlines: 0, grades: 0, forum: 0, attendance: 0, campus: 0 };
   for (const c of changes) n[kindOf(c)] += 1;
   const parts = (Object.keys(n) as (keyof Count)[]).filter((k) => n[k] > 0).map((k) => w.kinds[k](n[k]));
   return w.list(parts, 0);
@@ -168,9 +168,17 @@ function courseView(entries: readonly ChangeLogEntry[], courseId: CourseId | nul
       return first.to < first.from ? plain(w.moved('earlier', whenLabel(first.to, f)), body, 'surprised') : plain(w.moved('later', whenLabel(first.to, f)), body, 'happy');
     case 'grades':
       // Only which task and course: its message on SIKOLA may quote the comment.
+      if (changes.every((c) => f.taskOf(c)?.commentOnly)) return plain(w.comment, body, 'surprised');
       return plain(w.grade(changes.every((c) => c.kind === 'neosia_grade' || f.taskOf(c)?.gradeRead === true)), body, 'happy', 'glad');
     case 'forum':
       return plain(w.forum(changes.length), body, 'neutral');
+    case 'attendance':
+      return plain(w.noPoints.title, lines(course, w.noPoints.body), 'worried');
+    case 'campus': {
+      if (changes.every((c) => c.kind === 'schedule_changed')) return plain(w.campus.classMoved, lines(names(one ? undefined : 40), w.neosia), 'surprised');
+      if (!one || first.kind !== 'calendar_moved') return plain(w.campus.many(changes.length), body, 'surprised');
+      return plain(w.campus.moved, lines(name(first.name), w.campus.now(formatRange({ mulai: first.start, selesai: first.end }, f.m.intl, w.campus.until, w.campus.open))), 'surprised');
+    }
   }
 }
 

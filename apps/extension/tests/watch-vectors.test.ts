@@ -6,6 +6,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { afterFailure, afterNetworkFailure, buildBatch, detect, emptyOverlay, inQuiet, nextDelayMinutes, notices, numericId, pickRadar, radarDue, radarFits, reserve, watchStopped, type Detected } from '@sulo/core/watch/check';
+import type { UpdateSettings } from '@sulo/core/radar/settings';
 import { buildWatchPlan } from '@sulo/core/watch/plan';
 import { DEFAULT_KEEP_ALIVE } from '@sulo/core/remote/keep-alive';
 import { configReadDue, decideRemote, parseConfigResponse } from '@sulo/core/watch/remote';
@@ -32,7 +33,8 @@ const plan = buildWatchPlan({
   radarCourseIds: [11, 12, 13, 14, 15],
   snapshots: { '11': { items: { '501': {}, '601': {} } }, '12': { items: { '502': {} } } },
   announcedCms: [777],
-  updates: { materials: true, deadlines: true, grades: true, forum: false },
+  // The app that reads these knows four kinds.
+  updates: { materials: true, deadlines: true, grades: true, forum: false } as UpdateSettings,
   quiet: { enabled: true, startMin: 22 * 60, endMin: 6 * 60 },
   courseNames: { '11': 'Hidrologi', '12': 'Mekanika Fluida', '13': 'Statistika', '14': 'Etika Profesi', '15': 'Perencanaan Wilayah' },
   templates: {

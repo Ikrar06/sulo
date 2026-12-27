@@ -334,3 +334,19 @@ describe('clicks', () => {
     expect(buttonOf('summary|sum:1', 0)).toBeNull();
   });
 });
+
+describe('attendance and campus', () => {
+  const absent = entry('p', { kind: 'no_points', courseId: 1, taken: 4 });
+  const moved = entry('k', { kind: 'calendar_moved', courseId: null, key: 'uas', name: 'Ujian Akhir Semester', start: '2027-01-04', end: '2027-01-08' });
+  it('say what to look at', async () => {
+    const { shown } = await run(world({ changes: [absent, moved] }));
+    expect(shown.map(({ title, message }) => ({ title, message }))).toEqual([
+      { title: 'Ada presensi tanpa poin', message: 'Mekanika Fluida\nCek kalau kamu hadir.' },
+      { title: 'Tanggal penting bergeser', message: 'Ujian Akhir Semester\nJadi 4 Jan sampai 8 Jan 2027' },
+    ]);
+  });
+  it('stay silent when turned off', async () => {
+    const updates = { ...DEFAULT_PREFS.updates, attendance: false, campus: false };
+    expect((await run(world({ changes: [absent, moved], prefs: { updates } }))).shown).toEqual([]);
+  });
+});

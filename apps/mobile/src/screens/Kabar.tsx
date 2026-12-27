@@ -35,6 +35,8 @@ const KIND: Record<UpdateCategory, { icon: typeof NewsIcon; tint: TintColor }> =
   deadlines: { icon: TasksIcon, tint: 'course-1' },
   grades: { icon: GradeIcon, tint: 'course-7' },
   forum: { icon: NewsIcon, tint: 'course-3' },
+  attendance: { icon: TasksIcon, tint: 'course-5' },
+  campus: { icon: NewsIcon, tint: 'course-1' },
 };
 
 export function KabarScreen({ courseId }: { courseId: number | null; go: (s: Screen) => void }) {

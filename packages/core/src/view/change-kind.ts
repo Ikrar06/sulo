@@ -3,7 +3,7 @@
 import { isNewTaskActivity } from '../radar/task-modules';
 import type { Change } from '../types';
 
-export type ChangePicture = 'grade' | 'task' | 'time' | 'material' | 'announcement' | 'other';
+export type ChangePicture = 'grade' | 'task' | 'time' | 'material' | 'announcement' | 'attendance' | 'calendar' | 'activity' | 'other';
 
 export function changePicture(change: Change): ChangePicture {
   switch (change.kind) {
@@ -23,6 +23,13 @@ export function changePicture(change: Change): ChangePicture {
       return 'material';
     case 'forum':
       return 'announcement';
+    case 'no_points':
+      return 'attendance';
+    case 'calendar_moved':
+    case 'schedule_changed':
+      return 'calendar';
+    case 'activity_status':
+      return 'activity';
     case 'other_notification':
       return 'other';
   }

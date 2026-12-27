@@ -248,6 +248,17 @@ export type Change =
    * course. `key` is the NEOSIA course code + semester.
    */
   | { kind: 'neosia_grade'; courseId: CourseId | null; key: string; name: string }
+  /**
+   * A meeting was recorded in the attendance recap and brought no points. Not
+   * "absent": leave may count nothing either. `taken`: meetings recorded by then.
+   */
+  | { kind: 'no_points'; courseId: CourseId; taken: number }
+  /** A date of the academic calendar that matters to students moved (local dates; `end` null: open). */
+  | { kind: 'calendar_moved'; courseId: null; key: string; name: string; start: string; end: string | null }
+  /** The day, hours or room of a class changed in NEOSIA, within the same semester. */
+  | { kind: 'schedule_changed'; courseId: CourseId | null; key: string; name: string }
+  /** SIPAKAMASE names another status for an activity. Its notification is MKPK's own (mkpk/notices.ts). */
+  | { kind: 'activity_status'; courseId: null; key: string; name: string; to: string }
   /** Unknown component and eventtype pair: log only, no system notification. */
   | { kind: 'other_notification'; courseId: CourseId | null; notification: KeptNotification };
 
