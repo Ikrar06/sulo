@@ -4,8 +4,10 @@
 .popup {
   position: relative;
   display: flex;
-  width: 380px;
-  height: 600px;
+  /* Everything a tenth smaller than drawn (owner, 27 Dec 2026: the words were too large); the window stays 380x600. */
+  zoom: 0.9;
+  width: calc(380px / 0.9);
+  height: calc(600px / 0.9);
   flex-direction: column;
   overflow: hidden;
   background: var(--bg);
@@ -21,7 +23,7 @@
 .popup-sky { position: absolute; inset: 0 0 auto; height: 290px; background-position: top; background-size: cover; }
 /* The sheet covers the rest; in dark the clouds are dimmed until the words read well on them (4.5). */
 .popup-sky[data-dim] { filter: brightness(0.88); }
-.popup-top[data-full] .popup-sky { height: 600px; }
+.popup-top[data-full] .popup-sky { height: 100%; }
 /* Words stand on the clouds here, down to the last line: a veil of the sky's own tone keeps them readable. */
 .popup-top[data-full] .popup-sky::after { position: absolute; inset: 0; background: linear-gradient(transparent 20%, light-dark(rgb(255 255 255 / 0.2), rgb(16 27 51 / 0.42)) 45%, light-dark(rgb(255 255 255 / 0.62), rgb(16 27 51 / 0.62))); content: ""; } /* lint-ui-allow */
 .popup-top > :not(.popup-sky) { position: relative; }
@@ -103,7 +105,7 @@
 
 .popup-buttons { display: flex; flex-shrink: 0; gap: 8px; padding: 8px 20px 0; }
 .popup-buttons > .kit-button { min-width: 0; height: 42px; flex: 1; padding: 0 12px; }
-.popup-foot { display: flex; flex-shrink: 0; justify-content: space-between; gap: 12px; padding: 7px 24px 12px; color: var(--muted); font-size: 12.5px; line-height: 16px; }
+.popup-foot { display: flex; flex-shrink: 0; justify-content: space-between; gap: 12px; padding: 7px 24px 12px; color: var(--muted); font-size: 13px; line-height: 16px; }
 .popup-top .popup-foot { color: var(--sky-text); }
 .popup-foot > button { border-radius: 4px; outline: none; }
 .popup-foot > button:hover { text-decoration: underline; text-underline-offset: 2px; }
@@ -134,7 +136,7 @@
 .popup-row > :is(.task-check, .popup-actions) { z-index: 1; }
 .popup-row-name { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 16.5px; font-weight: 600; line-height: 19px; letter-spacing: -0.4px; overflow-wrap: anywhere; }
 .popup-row-line { display: flex; min-width: 0; align-items: center; gap: 6px; margin-top: 2px; color: var(--muted); font-size: 14px; line-height: 18px; }
-.popup-marker { flex-shrink: 0; padding: 0 7px; border-radius: 9999px; background: var(--blue-tint); color: var(--blue-tint-text); font-size: 12px; font-weight: 600; line-height: 18px; }
+.popup-marker { flex-shrink: 0; padding: 0 7px; border-radius: 9999px; background: var(--blue-tint); color: var(--blue-tint-text); font-size: 13px; font-weight: 600; line-height: 18px; }
 .popup-due { flex-shrink: 0; min-width: 72px; font-size: 14.5px; font-weight: 600; line-height: 19px; letter-spacing: -0.2px; text-align: right; font-variant-numeric: tabular-nums; }
 .popup-due[data-tone="late"] { color: var(--urgency-overdue); }
 .popup-due[data-tone="soon"] { color: var(--urgency-soon); }
@@ -175,7 +177,8 @@ button.popup-news-row:hover { background: var(--row-hover); }
 /* ---------- Over everything ---------- */
 
 .popup-menu.kit-menu[data-slot="dropdown-menu-content"] { width: 252px; padding: 7px; border-radius: 22px; }
-.popup-menu [data-slot="dropdown-menu-item"] { min-height: 42px; }
+.popup-menu [data-slot="dropdown-menu-item"] { min-height: 38px; }
+.popup-menu .kit-menu-title { font-size: 14px; }
 .popup-note {
   position: absolute;
   bottom: 84px;
