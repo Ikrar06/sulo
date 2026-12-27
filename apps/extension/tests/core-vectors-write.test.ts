@@ -1,6 +1,6 @@
 // Golden vectors for the Kotlin core (native/core), module 3: what Sulo may
 // write to SIKOLA. The rules one by one, then whole actions (a tick, an opened
-// notification, an own task in the calendar, a file handed in) through the
+// notification, an own task in the calendar) through the
 // real client, with every request, the stored data and the result written down.
 // No network: every answer is written here. All data is invented.
 // Run with UPDATE_CORE_VECTORS=1 to rewrite native/core/vektor/write.json.
@@ -24,7 +24,6 @@ import { completionToSikola } from '@sulo/core/write/completion';
 import { markNotificationReadOnSikola } from '@sulo/core/write/notification-read';
 import { ownTaskToSikolaCalendar } from '@sulo/core/write/own-calendar';
 import { checkFile, checkSubmitStep, parseSubmissionForm, readUploadAnswer, saveBody, SUBMIT_MAX_BYTES, uploadFields, type SubmissionForm, type SubmitStep } from '@sulo/core/write/submission-form';
-import { prepareForCurrent, submitBytesForCurrent } from '@sulo/core/write/submit-current';
 import { memoryStore } from './helpers';
 import { CMID, formPage } from './submit-fixture';
 
@@ -91,6 +90,9 @@ function forms() {
     cut('M.form_filemanager.init', 'M.other.init'), cut('"itemid":555001', '"itemid":"555001"'), cut('"maxfiles":"10"', '"maxfiles":-1'), cut('"maxfiles":"10"', '"maxfiles":1'), cut('"maxfiles":"10",', ''),
     cut('"maxbytes":104857600', '"maxbytes":"1048576"'), cut('"maxbytes":104857600', '"maxbytes":-1'), cut('"maxbytes":104857600', '"maxbytes":0'), cut('"maxbytes":104857600,', ''),
     cut('[".pdf",".docx"]', '[]'), cut('[".pdf",".docx"]', '[".PDF","image/png",".tar.gz",".x"]'), cut('"accepted_types":[".pdf",".docx"],', ''), cut('"accepted_types":[".pdf",".docx"]', '"accepted_types":"*"'),
+    // Groups are spelled out in the file picker's own list; without one nobody knows what goes.
+    ...['["document"]', '["image/png",".ipynb"]', '["*"]', '["*",".pdf"]', '["image\\/png"]', '[".tar.gz"]'].flatMap((own) => ['', '"accepted_types":[".DOC",".docx",".doc"],', '"accepted_types":[],'].map((spelled) =>
+      cut('[".pdf",".docx"]', own).replace('"filepicker":{', `"filepicker":{${spelled}`))),
     cut('"type":"upload"', '"type":"url"'), cut('"5":{"id":"5"', '"5":{"id":5'), cut('"context":{"id":3001', '"ctx_id":3002,"context":{"idx":3001'), cut('"context":{"id":3001', '"context":{"idx":3001'), cut('5f2a9c0d1e3b4', 'XYZ'), cut('5f2a9c0d1e3b4', '5f2a9'), cut('"filecount":1,', ''),
     cut('M.form_filemanager.init(Y, {', `M.form_filemanager.init(Y, {"pad":"${'z'.repeat(20_000)}",`),
   ];
@@ -181,9 +183,7 @@ const BASE: Record<string, unknown> = {
 type Action =
   | { do: 'completion'; eventId: number; done: boolean }
   | { do: 'news'; id: string }
-  | { do: 'calendar'; before: OwnTask | null; after: OwnTask | null }
-  | { do: 'prepare'; cmid: number }
-  | { do: 'handIn'; cmid: number; name: string; type: string; size: number };
+  | { do: 'calendar'; before: OwnTask | null; after: OwnTask | null };
 
 /** One client over a store that the actions change, one after another. */
 function world(store: Record<string, unknown>, sesskey: string | null, confirm: boolean) {
@@ -194,9 +194,7 @@ function world(store: Record<string, unknown>, sesskey: string | null, confirm: 
   const clock: Clock = { now: () => now, localDate: () => localDateKey(now, ZONE), localHour: () => 10 };
   const fetch = async (url: string, init?: RequestInit) => {
     const body = init?.body;
-    const file = body instanceof FormData ? (body.get('repo_upload_file') as File) : null;
-    const upload = body instanceof FormData ? { first: [...body.keys()][0], name: file!.name, type: file!.type, size: file!.size, fields: [...body.entries()].filter(([, v]) => typeof v === 'string') } : null;
-    sent.push({ url, method: init?.method ?? 'GET', type: new Headers(init?.headers).get('content-type'), body: typeof body === 'string' ? body : null, upload });
+    sent.push({ url, method: init?.method ?? 'GET', type: new Headers(init?.headers).get('content-type'), body: typeof body === 'string' ? body : null });
     const answer = answers.shift();
     if (!answer) throw new Error('the scenario has no answer left');
     return respond(answer);
@@ -207,9 +205,7 @@ function world(store: Record<string, unknown>, sesskey: string | null, confirm: 
   const run = async (a: Action): Promise<unknown> => {
     if (a.do === 'completion') return completionToSikola(deps, a.eventId, a.done);
     if (a.do === 'news') return markNotificationReadOnSikola(deps, a.id);
-    if (a.do === 'calendar') return ownTaskToSikolaCalendar(deps, a.before, a.after);
-    if (a.do === 'prepare') return prepareForCurrent(deps, a.cmid);
-    return submitBytesForCurrent(deps, a.cmid, { name: a.name, type: a.type, bytes: new Uint8Array(a.size) });
+    return ownTaskToSikolaCalendar(deps, a.before, a.after);
   };
   return {
     kept,
@@ -234,8 +230,6 @@ interface Story {
 
 const own = (patch: Partial<OwnTask> = {}): OwnTask => ({ id: -5, title: 'Presentasi & laporan', courseId: null, dueAt: DUE, createdAt: NOW, ...patch }) as OwnTask;
 const tick: Extract<Action, { do: 'completion' }> = { do: 'completion', eventId: 1, done: true };
-const handIn: Extract<Action, { do: 'handIn' }> = { do: 'handIn', cmid: CMID, name: 'laporan.pdf', type: 'application/pdf', size: 4 };
-const stored = json({ url: 'x', id: 555001, file: 'laporan.pdf' });
 const MINUTE = Math.floor(DUE / 60) * 60;
 
 function stories(): Story[] {
@@ -267,9 +261,6 @@ function stories(): Story[] {
   const made = (id: number, at = MINUTE) => ok({ event: { id, timestart: at } });
   const linked = { 'u:7:sikolaWrites': { noCompletion: [], calendar: { '-5': 900 } } };
   const change = (before: OwnTask | null, after: OwnTask | null): Action => ({ do: 'calendar', before, after });
-  const opened = [me, html(formPage())];
-  const page = (extra: Parameters<typeof formPage>[0]) => [me, html(formPage(extra))];
-  const sentAll = [...opened, me, stored, me, status(303)];
   return [
     { name: 'tick, untick', steps: [{ action: tick, answers: [me, ok({ status: true })] }, { action: { ...tick, done: false }, answers: [me, ok({ status: true })] }] },
     { name: 'a refused activity is never tried again', steps: [{ action: tick, answers: [me, err('cannotmanualctrack')] }, { action: tick, answers: [] }, { action: { do: 'completion', eventId: 5, done: true }, answers: [me, err('cannotmanualctrack')] }] },
@@ -299,31 +290,6 @@ function stories(): Story[] {
     ...[null, {}, { validationerror: true }, { validationerror: 1, event: { id: 1, timestart: MINUTE } }, { event: { id: '1', timestart: MINUTE } }, { event: { id: 1 } }, { event: null }, { validationerror: false, event: { id: 8, timestart: MINUTE } }].map((data, i) => ({ name: `own task: answer ${i}`, steps: [{ action: create, answers: [me, ok(data)] }] })),
     ...second(create, 'own task: create', [me]),
     ...second(change(own(), own({ title: 'Baru' })), 'own task: replace', [me]).map((s) => ({ ...s, patch: linked, steps: s.steps.map((x) => ({ ...x, answers: s.name.endsWith('refused') || s.name.endsWith(', login') ? [...x.answers, me, made(905)] : x.answers })) })),
-
-    { name: 'prepare', steps: [{ action: { do: 'prepare', cmid: CMID }, answers: opened }] },
-    { name: 'prepare: late and graded', patch: { 'u:7:tasks': [task(4, CMID, 'assign', NOW - 1)], 'u:7:taskGrades': { [CMID]: { fetchedAt: NOW, requestAt: NOW, grade: { kind: 'graded', text: '90', got: 90, max: 100, letter: null } } }, 'u:7:changes': [] }, steps: [{ action: { do: 'prepare', cmid: CMID }, answers: opened }] },
-    { name: 'prepare: due now', patch: { 'u:7:tasks': [task(4, CMID, 'assign', NOW)], 'u:7:changes': [] }, steps: [{ action: { do: 'prepare', cmid: CMID }, answers: opened }] },
-    { name: 'prepare: closed', steps: [{ action: { do: 'prepare', cmid: CMID }, answers: [me, html('<html>closed</html>')] }] },
-    { name: 'prepare: online text', steps: [{ action: { do: 'prepare', cmid: CMID }, answers: page({ extra: '<textarea name="onlinetext_editor[text]"></textarea>' }) }] },
-    ...[61, 60, 0, 99].map((cmid) => ({ name: `prepare: activity ${cmid}`, steps: [{ action: { do: 'prepare', cmid } as Action, answers: [] }, { action: { ...handIn, cmid } as Action, answers: [] }] })),
-    ...second({ do: 'prepare', cmid: CMID }, 'prepare: form', [me]),
-
-    { name: 'hand in', steps: [{ action: handIn, answers: [...sentAll, ...page({ files: 2 })] }] },
-    { name: 'hand in: type unknown', steps: [{ action: { ...handIn, type: '' }, answers: [...sentAll, ...page({ files: 2 })] }] },
-    { name: 'hand in: not counted', steps: [{ action: handIn, answers: [...sentAll, ...opened] }] },
-    { name: 'hand in: two more', steps: [{ action: handIn, answers: [...sentAll, ...page({ files: 3 })] }] },
-    { name: 'hand in: closed afterwards', steps: [{ action: handIn, answers: [...sentAll, me, html('x')] }] },
-    { name: 'hand in: cut off at the last look', steps: [{ action: handIn, answers: [...sentAll, { fail: 'network' }] }] },
-    { name: 'hand in: name exists', steps: [{ action: handIn, answers: [...opened, me, json({ event: 'fileexists' })] }] },
-    { name: 'hand in: SIKOLA refuses the file', steps: [{ action: handIn, answers: [...opened, me, json({ error: 'x', errorcode: 'maxbytesfile' })] }] },
-    { name: 'hand in: form again', steps: [{ action: handIn, answers: [...opened, me, stored, me, html('x')] }] },
-    ...[{ name: 'a.exe' }, { size: 0 }, { name: 'a.pdf\n' }].map((p, i) => ({ name: `hand in: wrong file ${i}`, steps: [{ action: { ...handIn, ...p } as Action, answers: opened }] })),
-    { name: 'hand in: a path in the name', steps: [{ action: { ...handIn, name: 'a/b.pdf' }, answers: opened }] },
-    { name: 'hand in: full', steps: [{ action: handIn, answers: page({ files: 10 }) }] },
-    ...first(handIn, 'hand in'),
-    ...second(handIn, 'hand in: form', [me]),
-    ...second(handIn, 'hand in: upload', [...opened, me]),
-    ...second(handIn, 'hand in: save', [...opened, me, stored, me]),
   ];
 }
 

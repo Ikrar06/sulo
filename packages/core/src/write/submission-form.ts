@@ -82,6 +82,23 @@ function formInputs(html: string): { name: string; value: string }[] | null {
   return out;
 }
 
+const endingsIn = (list: string): string[] => [...list.matchAll(/"(\.[A-Za-z0-9]{1,10})"/g)].map((m) => m[1]!.toLowerCase());
+
+/**
+ * The endings the assignment takes. The manager's own list comes first and may name whole groups ("document",
+ * "image/png"); its file picker's list, further on, has every ending of them. SIKOLA only looks at the kind when the
+ * form is saved, so a list nobody can read is null and never "any kind".
+ */
+function acceptedIn(options: string): string[] | null {
+  const [own = '', ...further] = [...options.matchAll(/"accepted_types":\[([^\]]*)\]/g)].map((m) => m[1]!);
+  const named: string[] = own.match(/"[^"]*"/g) ?? [];
+  const endings = endingsIn(own);
+  if (named.includes('"*"')) return [];
+  if (endings.length === named.length) return endings;
+  const spelled = further.flatMap(endingsIn);
+  return spelled.length === 0 ? null : [...new Set([...endings, ...spelled])];
+}
+
 /** The file manager's options, from its init call. */
 function managerOptions(html: string) {
   const at = html.indexOf('M.form_filemanager.init');
@@ -91,7 +108,6 @@ function managerOptions(html: string) {
     const m = re.exec(chunk)?.[1];
     return m !== undefined && /^-?\d+$/.test(m) ? Number(m) : null;
   };
-  const accepted = /"accepted_types":\[([^\]]*)\]/.exec(chunk)?.[1];
   const uploadRepo = /"(\d+)":\{"id":"?\d+"?,"name":"[^"]*","type":"upload"/.exec(chunk)?.[1];
   return {
     itemId: num(/"itemid":(\d+)/),
@@ -100,7 +116,7 @@ function managerOptions(html: string) {
     fileCount: num(/"filecount":(\d+)/) ?? 0,
     contextId: num(/"context":\{"id":(\d+)/) ?? num(/"ctx_id":(\d+)/),
     clientId: /"client_id":"([0-9a-f]{6,40})"/.exec(chunk)?.[1] ?? null,
-    accepted: accepted === undefined ? [] : [...accepted.matchAll(/"(\.[A-Za-z0-9]{1,10})"/g)].map((m) => m[1]!.toLowerCase()),
+    accepted: acceptedIn(chunk),
     uploadRepoId: uploadRepo === undefined ? null : Number(uploadRepo),
   };
 }
@@ -117,6 +133,7 @@ export function parseSubmissionForm(html: string, cmid: number): FormRead {
   const o = managerOptions(html);
   if (draft === null || !Number.isInteger(lastModified) || lastModified < 0 || !o) return { kind: 'unsupported', field: 'files_filemanager' };
   if (o.itemId !== draft || o.uploadRepoId === null || o.contextId === null || o.clientId === null || o.maxFiles === null) return { kind: 'unsupported', field: 'filemanager' };
+  if (o.accepted === null) return { kind: 'unsupported', field: 'accepted_types' };
   return {
     kind: 'form',
     form: {

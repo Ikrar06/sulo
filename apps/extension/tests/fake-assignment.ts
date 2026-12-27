@@ -110,6 +110,11 @@ export function fakeAssignment(o: FakeOptions = {}) {
     const url = new URL(String(input));
     if (url.pathname === '/lib/ajax/service.php') {
       log.push('who');
+      const fault = faults.get('who');
+      faults.delete('who');
+      if (fault === 'never' || fault === 'lost') throw new TypeError('network');
+      if (fault === '500') return html('', 500);
+      if (fault === 'login') return Response.json([{ error: true, exception: { errorcode: 'servicerequireslogin', message: 'x' } }]);
       return Response.json([{ error: false, data: { userid: o.user ?? 7, timeremaining: 100 } }]);
     }
     const action = url.searchParams.get('action');
