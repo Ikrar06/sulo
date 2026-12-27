@@ -8,7 +8,8 @@ import type { DevMessage } from '@/lib/dev/messages';
 import { formatDue, localeOf } from '@sulo/core/format/time';
 import { planReminders, type SentKeys } from '@sulo/core/reminders/plan';
 import { DEFAULT_REMINDERS, type ReminderSettings } from '@sulo/core/reminders/settings';
-import { noticeView, type NotificationView } from '@sulo/core/reminders/text';
+import { notifyWords } from '@sulo/core/i18n/ext2-notify';
+import { noticeText, type NoticeFacts, type NoticeView } from '@sulo/core/view/notice-text';
 import type { PopupInput } from '@sulo/core/view/popup-view';
 
 // Dev-only "jam palsu": runs the real planner on the preview fixtures at any
@@ -18,20 +19,23 @@ import type { PopupInput } from '@sulo/core/view/popup-view';
 
 const H = 3600;
 
+/** Without the student's data: summaries only count. */
+export const PLAIN_FACTS: Pick<NoticeFacts, 'courseName' | 'taskOf' | 'due' | 'entries' | 'pending'> = { courseName: () => null, taskOf: () => null, due: [], entries: [], pending: [] };
+
 /** A notification as the system would show it (mock, for review and screenshots). */
-export function NotificationMock({ view }: { view: NotificationView }) {
+export function NotificationMock({ view }: { view: NoticeView }) {
   return (
     <div className="flex w-[360px] gap-3 rounded-xl border border-border bg-surface p-3 text-left">
-      <img src={`/notify/${view.icon}.png`} alt="" className="size-10 shrink-0" />
+      <img src="/icon/icon-128.png" alt="" className="size-10 shrink-0" />
       <div className="min-w-0 flex-1">
         <p className="text-[11px] text-muted-foreground">Sulo</p>
         <p className="text-[13px] leading-[18px] font-semibold">{view.title}</p>
-        <p className="text-[13px] leading-[18px] text-foreground/85">{view.message}</p>
+        <p className="text-[13px] leading-[18px] whitespace-pre-line text-foreground/85">{view.message}</p>
         {view.buttons.length > 0 && (
           <div className="mt-2 flex gap-2">
             {view.buttons.map((b) => (
-              <span key={b} className="rounded-md border border-border px-2 py-0.5 text-[12px]">
-                {b}
+              <span key={b.act} className="rounded-md border border-border px-2 py-0.5 text-[12px]">
+                {b.label}
               </span>
             ))}
           </div>
@@ -46,7 +50,7 @@ export function RemindersSim({ input, start }: { input: PopupInput; start: numbe
   const [now, setNow] = useState(start);
   const [sent, setSent] = useState<SentKeys>({});
   const [settings, setSettings] = useState<ReminderSettings>(DEFAULT_REMINDERS);
-  const [log, setLog] = useState<{ at: number; views: NotificationView[] }[]>([]);
+  const [log, setLog] = useState<{ at: number; views: NoticeView[] }[]>([]);
   const [bgNote, setBgNote] = useState('');
   const user = input.user;
   const tz = input.timeZone;
@@ -66,7 +70,7 @@ export function RemindersSim({ input, start }: { input: PopupInput; start: numbe
     [now, tz, user, settings, sent],
   );
   const byId = new Map((user?.courses ?? []).map((c) => [c.id, c]));
-  const views = plan.send.map((n) => noticeView(n, { now, timeZone: tz, m, courseName: (t) => (byId.get(t.courseId) ? courseAlias(byId.get(t.courseId)!) : '') }));
+  const views = plan.send.map((n) => noticeText(n, { ...PLAIN_FACTS, now, timeZone: tz, m, w: notifyWords(localeOf(m)), courseOfTask: (t) => (byId.get(t.courseId) ? courseAlias(byId.get(t.courseId)!) : '') }));
 
   const deliver = () => {
     setLog((l) => [{ at: now, views }, ...l]);

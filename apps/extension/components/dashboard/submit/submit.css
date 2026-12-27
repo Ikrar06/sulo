@@ -1,0 +1,192 @@
+/* Handing in (2.0.0, Figma 109:6935, 109:7488, 110:7187, 110:7435, 111:7261 and their dark twins). */
+
+/* ---------- The window ---------- */
+
+.hand-files { display: grid; max-height: min(44vh, 344px); gap: 8px; margin-top: 18px; overflow-y: auto; border-radius: 20px; }
+.hand-file {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: var(--surface);
+}
+.hand-tool,
+.hand-change,
+.hand-add {
+  display: inline-flex;
+  height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 9999px;
+  color: var(--blue);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  outline: none;
+  transition: background-color 150ms, transform 150ms;
+}
+.hand-tool { width: 38px; color: var(--muted); }
+.hand-change { margin-right: -4px; padding: 0 10px; }
+.hand-add { margin-left: 2px; padding: 0 12px; }
+.hand-tool:hover,
+.hand-change:hover { background: var(--bg); }
+.hand-tool:hover { color: var(--text); }
+.hand-add:hover { background: var(--surface); }
+:is(.hand-tool, .hand-change, .hand-add):active { transform: scale(0.96); }
+:root:not([data-input="mouse"]) :is(.hand-tool, .hand-change, .hand-add):focus-visible { box-shadow: 0 0 0 2px var(--focus); }
+.hand-name { display: flex; height: 52px; align-items: center; gap: 10px; margin-top: 18px; padding: 0 16px 0 12px; border-radius: 16px; background: var(--surface); font-size: 16.5px; font-weight: 500; }
+.hand-name > input { min-width: 0; flex: 1; background: transparent; outline: none; }
+.hand-name:focus-within { box-shadow: 0 0 0 2px var(--focus); }
+.hand-facts { display: grid; gap: 11px; margin-top: 18px; }
+.hand-fact { display: flex; align-items: flex-start; gap: 12px; font-size: 15.5px; line-height: 20px; }
+.hand-fact > span { min-width: 0; overflow-wrap: anywhere; }
+.hand-fact > svg { flex-shrink: 0; color: var(--blue); }
+.hand-fact[data-tone="late"] > svg { color: var(--urgency-overdue); }
+.hand-fact[data-tone="soon"] > svg { color: var(--urgency-soon); }
+.hand-fact strong { font-weight: 600; }
+.hand-statement { display: flex; gap: 12px; margin-top: 5px; padding: 14px 16px; border-radius: 18px; background: var(--surface); font-size: 15px; line-height: 20px; }
+.hand-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+/* In the main button's place while there is only waiting to do. */
+.hand-busy { display: inline-flex; height: 46px; align-items: center; gap: 10px; padding: 0 20px; border-radius: 9999px; background: var(--surface); font-size: 15px; font-weight: 600; letter-spacing: -0.2px; }
+.hand-ring { width: 18px; height: 18px; flex-shrink: 0; margin: 0 3px; border: 2px solid var(--blue); border-top-color: transparent; border-radius: 9999px; animation: hand-turn 900ms linear infinite; }
+.hand-busy > .hand-ring { margin: 0; }
+@keyframes hand-turn { to { transform: rotate(1turn); } }
+
+/* ---------- Where files are dropped ---------- */
+
+/* Tugas: over the whole panel; what is written on it stays in sight, however long the list beside it is. */
+.drop-panel { position: absolute; z-index: 5; inset: 24px 0 40px 35px; background: var(--bg); pointer-events: none; }
+.drop-box {
+  position: sticky;
+  top: 24px;
+  display: flex;
+  height: calc(100vh - 176px);
+  max-height: 100%;
+  min-height: 460px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  border: 2px dashed var(--control-border);
+  border-radius: 28px;
+  text-align: center;
+  transition: border-color 150ms, background-color 150ms;
+}
+.drop-panel[data-over] .drop-box { border-color: var(--blue); background: color-mix(in oklab, var(--blue-tint), transparent 30%); }
+.drop-papers { overflow: visible; filter: drop-shadow(0 14px 18px light-dark(rgb(20 40 90 / 0.14), rgb(0 0 0 / 0.32))); }
+.drop-papers path { fill: none; stroke: light-dark(#d5e1f3, #4a5f8c); stroke-width: 6; stroke-linecap: round; }
+.drop-sheet { fill: light-dark(#ffffff, #2b3c64); }
+.drop-tag { fill: light-dark(#ff9a80, #d9694c); }
+.drop-panel h2 { margin-top: 32px; font-size: 34px; line-height: 40px; letter-spacing: -0.045em; }
+.drop-calm { margin-top: 20px; padding: 10px 18px; border-radius: 9999px; background: var(--surface); font-size: 15px; font-weight: 600; line-height: 18px; }
+@media (max-width: 1099px) { .drop-panel { inset: 24px 0; } }
+.tasks-panel:has(.drop-panel) { position: relative; }
+.tasks-list { transition: opacity 150ms; }
+.tasks:has(.drop-panel) .tasks-list { opacity: 0.5; }
+
+/* Hari ini: on the task's own row; all that takes no file steps back. */
+.today-columns .today-column[data-side],
+.today-row { transition: opacity 150ms, background-color 150ms; }
+.today-columns:has(.today-row[data-drop]) .today-column[data-side] { opacity: 0.4; }
+.today-row[data-drop="no"] { opacity: 0.4; }
+.today-row[data-drop="over"]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 1px -16px;
+  border: 2px dashed var(--blue);
+  border-radius: 20px;
+  background: var(--blue-tint);
+  content: "";
+}
+.today-row[data-drop] { z-index: 0; }
+.drop-word { color: var(--blue); }
+
+/* ---------- "Terkumpul" ---------- */
+
+@property --tear { syntax: "<number>"; inherits: true; initial-value: 1; }
+
+.handed {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  overflow: hidden;
+  background: transparent;
+  color: var(--text);
+  outline: none;
+}
+.handed::backdrop { background: var(--scrim); }
+.handed-window { position: absolute; border-radius: 28px; background: var(--sheet); }
+.handed-sky { position: absolute; inset: 0; overflow: hidden; }
+/* Pictures of 3 to 2 that cover the window with their middle, hanging under one another. */
+.handed-world {
+  --wide: max(100vw, 150vh);
+  position: absolute;
+  top: calc(50vh - var(--wide) / 3);
+  left: calc(50vw - var(--wide) / 2);
+  width: var(--wide);
+  height: calc(var(--wide) / 1.5);
+}
+.handed-world img { display: block; width: 100%; height: calc(100% + 1px); margin-bottom: -1px; max-width: none; }
+.handed-wind { position: absolute; top: 0; left: 0; width: 4px; height: 100px; visibility: hidden; background: #ffffff; border-radius: 50%; transform-origin: 50% 0; }
+.handed-glint { position: absolute; top: 44px; left: calc(50% + 14px); }
+
+.handed-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding-top: 128px; }
+.handed-fall { position: relative; width: 480px; }
+.handed-heart,
+.handed-middle { position: absolute; top: 0; left: 50%; }
+.handed-star { position: absolute; top: -1px; left: -1px; overflow: visible; fill: #ffb938; }
+.handed-star[data-tone="white"] { fill: #ffffff; }
+.handed-star[data-tone="orange"] { fill: #ff7331; }
+.handed-star:is([data-part="burst"], [data-part="spark"], [data-part="glint"]) { visibility: hidden; }
+/* 0.36 of the brand's frame, its foot on the ticket's upper edge. */
+.handed-sulo { position: absolute; bottom: 100%; left: calc(50% - 102.6px); width: 212.4px; height: 216px; margin-bottom: -10px; overflow: visible; transform-origin: 102.6px 205.9px; }
+.handed-face { fill: #0b0b10; }
+.handed-eyes { fill: #ffffff; transform-box: view-box; transform-origin: 244.65px 406.07px; }
+
+.handed-paper { position: relative; z-index: 1; transform-origin: 50% 0; filter: drop-shadow(0 24px 30px rgb(10 24 54 / 0.32)); }
+.handed-ticket {
+  --bite: calc(11px * var(--tear));
+  --cut: 99px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 32px 30px 26px;
+  border-radius: 28px;
+  background: var(--sheet);
+  --surface: var(--sheet-inset);
+  --surface-raised: color-mix(in oklab, var(--sheet-inset), var(--text) 7%);
+  text-align: center;
+  mask: radial-gradient(circle at 0 calc(100% - var(--cut)), transparent var(--bite), #000 calc(var(--bite) + 0.5px)) 0 0 / 51% 100% no-repeat, radial-gradient(circle at 100% calc(100% - var(--cut)), transparent var(--bite), #000 calc(var(--bite) + 0.5px)) 100% 0 / 51% 100% no-repeat; /* lint-ui-allow */
+}
+.handed-ticket h2 { font-size: 27px; line-height: 32px; letter-spacing: -1px; }
+.handed-tick { flex-shrink: 0; color: var(--green); opacity: var(--tear); transform: scale(calc(0.5 + 0.5 * var(--tear))); }
+.handed-next { display: flex; align-self: stretch; gap: 12px; margin-top: 16px; padding: 0 2px; font-size: 15.5px; line-height: 20px; text-align: left; }
+.handed-next > svg { flex-shrink: 0; color: var(--blue); }
+.handed-next > span { min-width: 0; overflow-wrap: anywhere; }
+.handed-buttons { display: grid; width: 100%; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 54px; }
+/* The dashed line between the bites draws itself outward. */
+.handed-ticket::after {
+  position: absolute;
+  right: 22px;
+  bottom: var(--cut);
+  left: 22px;
+  border-top: 2px dashed var(--control-border);
+  clip-path: inset(0 calc(50% * (1 - var(--tear))));
+  content: "";
+}
+
+.handed-over { position: absolute; inset: 0; pointer-events: none; }
+.handed-file { position: absolute; top: -22px; left: -22px; visibility: hidden; filter: drop-shadow(0 6px 10px rgb(10 24 54 / 0.28)); }
+.handed-skip { position: absolute; inset: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hand-ring { animation: none; }
+  :is(.hand-tool, .hand-change, .hand-add):active { transform: none; }
+}

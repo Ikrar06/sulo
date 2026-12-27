@@ -4,18 +4,21 @@
 // Sulo, and the links are Sulo's own.
 import { useEffect, useRef, useState } from 'react';
 import { answerAsk, askToShow, type FeedbackAsk } from '@sulo/core/feedback/ask';
+import { youWords } from '@sulo/core/i18n/ext2-you';
 import { feedbackWords } from '@sulo/core/i18n/feedback';
 import { CHROME_STORE_URL, FEEDBACK_ASK_URL, isShownLink } from '@sulo/core/links';
 import type { KeyValueStore } from '@sulo/core/types';
 import { useI18n } from '@sulo/ui/i18n';
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from '@sulo/ui/ui/alert-dialog';
-import { Button } from '@sulo/ui/ui/button';
+import { SuloMascot } from '@sulo/ui/mascot/SuloMascot';
+import './kit/kit.css';
 
 /** The page's own entrance is over before the dialog opens (ms). */
 const ASK_OPEN_DELAY_MS = 600;
 
 type Answer = 'opened' | 'later' | 'never';
 
+/** `problem`: not the moment. A problem line is on screen, or a class or a deadline is near (goodMomentToAsk). */
 export function FeedbackAskDialog({ store, now, onboarded, problem }: { store: KeyValueStore; now: number; onboarded: boolean; problem: boolean }) {
   const { locale } = useI18n();
   const w = feedbackWords(locale);
@@ -31,7 +34,8 @@ export function FeedbackAskDialog({ store, now, onboarded, problem }: { store: K
       .then((a) => {
         if (!alive || a === null || !isShownLink(FEEDBACK_ASK_URL)) return;
         setAsk(a);
-        timer = setTimeout(() => alive && setOpen(true), ASK_OPEN_DELAY_MS);
+        // Never over another window or menu; the next visit asks.
+        timer = setTimeout(() => alive && !document.querySelector('[role="alertdialog"], [role="dialog"], [role="menu"]') && setOpen(true), ASK_OPEN_DELAY_MS);
       })
       .catch(() => undefined);
     return () => {
@@ -50,29 +54,28 @@ export function FeedbackAskDialog({ store, now, onboarded, problem }: { store: K
   };
   return (
     <AlertDialog open={open} onOpenChange={(o) => !o && answer('later')}>
-      <AlertDialogContent scrim="dark" className="max-w-[360px] p-5">
-        <AlertDialogTitle>{w.label}</AlertDialogTitle>
-        <AlertDialogDescription className="mt-2">{ask.text ? (locale === 'en' ? ask.text.en : ask.text.id) : w.text}</AlertDialogDescription>
-        <div className="mt-4 flex flex-col gap-2">
-          <Button asChild>
-            <a href={FEEDBACK_ASK_URL} target="_blank" rel="noopener noreferrer" onClick={() => answer('opened')}>
-              {w.open}
-            </a>
-          </Button>
+      <AlertDialogContent className="max-w-[460px] p-[30px]">
+        <div className="kit-peek" aria-hidden="true">
+          <SuloMascot mood="happy" size={104} motion="off" />
+        </div>
+        <AlertDialogTitle className="text-[25px] leading-[30px] tracking-[-0.8px]">{youWords(locale).ask.title}</AlertDialogTitle>
+        <AlertDialogDescription className="mt-2 text-[15px] leading-[22px] text-muted-foreground">{ask.text ? (locale === 'en' ? ask.text.en : ask.text.id) : youWords(locale).ask.text}</AlertDialogDescription>
+        <div className="mt-4 grid gap-2">
+          <a href={FEEDBACK_ASK_URL} target="_blank" rel="noopener noreferrer" className="kit-button" data-kind="main" data-size="medium" onClick={() => answer('opened')}>
+            {w.open}
+          </a>
           {ask.store && (
-            <Button variant="outline" asChild>
-              <a href={CHROME_STORE_URL} target="_blank" rel="noopener noreferrer" onClick={() => answer('opened')}>
-                {w.store}
-              </a>
-            </Button>
+            <a href={CHROME_STORE_URL} target="_blank" rel="noopener noreferrer" className="kit-button" data-size="medium" onClick={() => answer('opened')}>
+              {w.store}
+            </a>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <Button variant="ghost" onClick={() => answer('later')}>
+            <button type="button" className="kit-button" data-kind="plain" data-size="medium" onClick={() => answer('later')}>
               {w.later}
-            </Button>
-            <Button variant="ghost" onClick={() => answer('never')}>
+            </button>
+            <button type="button" className="kit-button" data-kind="plain" data-size="medium" onClick={() => answer('never')}>
               {w.never}
-            </Button>
+            </button>
           </div>
         </div>
       </AlertDialogContent>

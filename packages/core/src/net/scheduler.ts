@@ -11,7 +11,7 @@
 // Each domain has its own serial queue, so two requests to the same domain
 // never run at the same time. The queues hold no data, only ordering.
 
-import { isBackingOff, parseRetryAfter, readBackoff, recordFailure, recordNetworkFailure, recordSuccess } from '../moodle/backoff';
+import { holdsHandIn, isBackingOff, parseRetryAfter, readBackoff, recordFailure, recordNetworkFailure, recordSuccess } from '../moodle/backoff';
 import type { ClientRefusal, Clock, FetchLike, KeyValueStore, UnixSeconds } from '../types';
 import { DOMAINS, type DomainId, type DomainPolicy } from './domains';
 
@@ -27,6 +27,8 @@ export interface NetRequestMeta {
   trigger: string;
   /** Moodle function calls in the request (0 for pages and data files). */
   calls?: number;
+  /** Longer than the domain's own limit: an upload. Running out of it is a slow line, not a struggling server. */
+  timeoutMs?: number;
   /** Reserves quota just before sending; false refuses with BUDGET_EXHAUSTED. */
   reserve?: () => Promise<boolean>;
 }
@@ -79,7 +81,8 @@ async function send(deps: SchedulerDeps, policy: DomainPolicy, url: string, init
   if (!isOnDomain(url, policy)) return refused('NOT_ALLOWLISTED');
   if (policy.readOnlyPaths && !isAllowedReadOnly(url, init, policy.readOnlyPaths)) return refused('NOT_ALLOWLISTED');
   const now = deps.clock.now();
-  if (isBackingOff(await readBackoff(deps.store, policy.backoffKey), now)) return refused('BACKING_OFF');
+  const handIn = meta.trigger === 'submit';
+  if ((handIn ? holdsHandIn : isBackingOff)(await readBackoff(deps.store, policy.backoffKey), now)) return refused('BACKING_OFF');
   if (meta.reserve && !(await meta.reserve())) return refused('BUDGET_EXHAUSTED');
 
   const log = (outcome: string, bytes: number | null) =>
@@ -88,12 +91,13 @@ async function send(deps: SchedulerDeps, policy: DomainPolicy, url: string, init
 
   let response: Response;
   try {
-    response = await deps.fetch(url, { ...init, ...policy.init, signal: AbortSignal.timeout(policy.timeoutMs) });
+    response = await deps.fetch(url, { ...init, ...policy.init, signal: AbortSignal.timeout(meta.timeoutMs ?? policy.timeoutMs) });
   } catch (error) {
     const timedOut = isTimeoutError(error);
     // A timeout may have reached the server; a network error never did.
-    if (timedOut) await recordFailure(deps.store, deps.clock, null, backoff);
-    else await recordNetworkFailure(deps.store, deps.clock, backoff);
+    if (timedOut && meta.timeoutMs === undefined) await recordFailure(deps.store, deps.clock, null, backoff);
+    // A hand-in that lost its connection starts no wait: every try of it is a tap (moodle/backoff.ts).
+    else if (timedOut || !handIn) await recordNetworkFailure(deps.store, deps.clock, backoff);
     await log(timedOut ? 'timeout' : 'network_error', null);
     return timedOut ? { kind: 'timeout' } : { kind: 'network_error' };
   }

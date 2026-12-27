@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { afterFailure, afterNetworkFailure, BACKOFF_KEY, jitteredDelaySeconds } from '@sulo/core/moodle/backoff';
+import { UPLOAD_TIMEOUT_MS } from '@sulo/core/moodle/limits';
 import { DOMAINS, domainOf } from '@sulo/core/net/domains';
 import { KNOWN_MUTATING_PATHS, READ_PATHS, SIPAKAMASE_ORIGIN } from '@sulo/core/sipakamase/allowlist';
 import { appendRequestLog, REQUEST_LOG_MAX } from '@sulo/core/net/request-log';
@@ -159,6 +160,27 @@ describe('network errors (owner decision, 9 Dec 2026)', () => {
     });
     expect(await scheduler.request('sikola', SIKOLA, {}, { trigger: 'test' })).toEqual({ kind: 'timeout' });
     expect(store.dump()[BACKOFF_KEY]).toEqual({ failures: 1, nextAllowedAt: NOW + 3 * H });
+  });
+
+  it('an upload has its own limit, and running out of it is a slow line: the short ladder', async () => {
+    const { scheduler, store } = setup(() => {
+      throw new DOMException('timed out', 'TimeoutError');
+    });
+    expect(await scheduler.request('sikola', SIKOLA, {}, { trigger: 'test', timeoutMs: UPLOAD_TIMEOUT_MS })).toEqual({ kind: 'timeout' });
+    const { nextAllowedAt } = store.dump()[BACKOFF_KEY] as { nextAllowedAt: number };
+    expect(nextAllowedAt - NOW).toBeLessThanOrEqual(600);
+  });
+
+  it('waits as long as the request says, and no longer than the domain does without it', async () => {
+    const slow = async (timeoutMs?: number) => {
+      const spy = vi.spyOn(AbortSignal, 'timeout');
+      await setup().scheduler.request('sikola', SIKOLA, {}, { trigger: 'test', ...(timeoutMs ? { timeoutMs } : {}) });
+      const asked = spy.mock.calls[0]?.[0];
+      spy.mockRestore();
+      return asked;
+    };
+    expect(await slow()).toBe(DOMAINS.sikola.timeoutMs);
+    expect(await slow(UPLOAD_TIMEOUT_MS)).toBe(UPLOAD_TIMEOUT_MS);
   });
 });
 

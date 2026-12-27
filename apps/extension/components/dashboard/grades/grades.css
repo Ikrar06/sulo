@@ -1,0 +1,182 @@
+/* Nilai, 2.0.0 (Figma page "Ekstensi", Nilai: shown, covered, ten semesters, dark). */
+
+.grades { --grades-line: light-dark(#e3eaf4, #24334f); display: grid; gap: 40px; }
+.grades-side { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 26px; }
+@media (min-width: 720px) and (max-width: 1179px) {
+  .grades-side { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 40px; }
+}
+@media (min-width: 1180px) {
+  .grades { grid-template-columns: minmax(0, 1fr) 290px; }
+  .grades[data-none] { min-height: 420px; }
+}
+
+.grades-head { display: flex; min-height: 22px; align-items: baseline; justify-content: space-between; gap: 12px; }
+.grades-head h2 { font-size: 17px; line-height: 22px; letter-spacing: -0.4px; }
+.grades-head h2 > span { margin-left: 10px; color: var(--muted); font-size: 14.5px; font-weight: 500; letter-spacing: -0.1px; }
+.grades-head > p { flex-shrink: 0; color: var(--muted); font-size: 14.5px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.grades-hint { color: var(--muted); font-size: 14.5px; line-height: 19px; }
+.grades-none { padding: 8px 0; font-size: 15px; line-height: 20px; }
+.grades-name { font-size: 15.5px; font-weight: 500; line-height: 20px; letter-spacing: -0.2px; }
+.grades-small { display: block; color: var(--muted); font-size: 13.5px; line-height: 17px; }
+.grades-source { margin-top: 10px; color: var(--muted); font-size: 13.5px; line-height: 18px; }
+.grades-link { border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 600; line-height: 24px; outline: none; }
+.grades-link[data-inline] { color: var(--blue); font-size: inherit; line-height: inherit; }
+.grades-link:hover { color: var(--text); }
+:root:not([data-input="mouse"]) :is(.grades-link, .grades-add, .grades-offered, .grades-repeats button):focus-visible { box-shadow: 0 0 0 2px var(--focus); }
+.kit-button.grades-dark { height: 44px; background: var(--nav-on); color: var(--nav-on-text); }
+.kit-button.grades-dark:hover { background: color-mix(in oklab, var(--nav-on), var(--bg) 14%); }
+
+.grades-dots { display: inline-flex; gap: 5px; vertical-align: middle; }
+.grades-dots > i { width: 6px; height: 6px; border-radius: 9999px; background: currentColor; }
+.grades-dots[data-large] { gap: 11px; }
+.grades-dots[data-large] > i { width: 15px; height: 15px; }
+
+/* ---------- The IPK and what stands beside it ---------- */
+
+.grades-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 40px; font-size: 15px; line-height: 18px; color: var(--muted); }
+.grades-top > :first-child { margin-right: auto; }
+.grades-top b { color: var(--text); font-weight: 600; }
+.grades-gpa { display: flex; height: 66px; align-items: center; color: var(--text); font-size: 64px; font-weight: 600; line-height: 66px; letter-spacing: -0.055em; font-variant-numeric: tabular-nums; }
+.grades-left { padding-bottom: 6px; text-align: right; }
+.grades-left .grades-small { margin-top: 3px; }
+.grades-passed { width: 240px; max-width: 100%; padding-bottom: 11px; text-align: right; }
+.grades-passed > div { height: 7px; margin-top: 8px; overflow: hidden; border-radius: 4px; background: light-dark(#dce5f1, #2a3a5e); }
+.grades-passed > div > div { height: 100%; border-radius: inherit; background: var(--blue); }
+
+/* ---------- The line and the semesters ---------- */
+
+/* The highest line is 44 under the upper edge, the lowest 258 below it, the cards 24 below that. */
+.grades-chart { --top: 44px; --tall: 258px; --cards: 326px; --gap: 12px; position: relative; }
+.grades-chart[data-small] { --gap: 8px; }
+.grades-axis > span {
+  position: absolute;
+  top: calc(var(--top) + var(--y) * var(--tall));
+  left: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 0;
+  font-variant-numeric: tabular-nums;
+}
+.grades-axis > span::after { position: absolute; top: 0; left: 34px; border-top: 1px solid var(--grades-line); content: ""; }
+.grades-axis { container-type: inline-size; position: absolute; inset: 0; }
+.grades-axis > span::after { width: calc(100cqw - 34px); }
+.grades-ips { position: absolute; bottom: 21px; left: 0; color: var(--muted); font-size: 13.5px; line-height: 18px; }
+
+/* The room at the sides is for the focus ring, which a scrolling box would cut. */
+.grades-scroll { position: relative; margin: 0 -4px; padding: 0 4px 4px; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.grades-chart[data-small] .grades-scroll { margin-left: 30px; }
+.grades-track { position: relative; display: grid; grid-template-columns: repeat(var(--slots), minmax(0, 1fr)); gap: var(--gap); width: calc((100% + var(--gap)) * var(--share) - var(--gap)); min-width: calc(var(--slots) * 112px); }
+.grades-chart[data-small] .grades-track { min-width: calc(var(--slots) * 58px); }
+.grades-line { position: absolute; top: var(--top); left: calc(var(--gap) / -2); width: calc(100% + var(--gap)); height: var(--tall); overflow: visible; pointer-events: none; }
+.grades-line > polyline { fill: none; stroke: var(--blue); stroke-width: 3px; stroke-linecap: round; stroke-linejoin: round; }
+
+.grades-column { position: relative; min-width: 0; padding-top: var(--cards); text-align: left; outline: none; }
+.grades-chart[data-covered] .grades-column { padding-top: 0; }
+.grades-point { position: absolute; top: calc(var(--top) + var(--y) * var(--tall)); left: 50%; }
+.grades-point > i { position: absolute; width: 18px; height: 18px; border: 3px solid var(--bg); border-radius: 9999px; background: var(--blue); transform: translate(-50%, -50%); transition: width 150ms, height 150ms; }
+.grades-point > b { position: absolute; bottom: 11px; color: var(--muted); font-size: 15px; font-weight: 600; line-height: 20px; letter-spacing: -0.3px; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.grades-column:hover .grades-point > b { color: var(--text); }
+.grades-column[aria-pressed="true"] .grades-point > i { width: 24px; height: 24px; }
+.grades-column[aria-pressed="true"] .grades-point > b { bottom: 14px; color: var(--text); font-size: 18px; font-weight: 700; }
+.grades-column[aria-pressed="true"] .grades-point::before { position: absolute; top: 12px; left: -0.75px; height: calc(var(--cards) - var(--top) - var(--y) * var(--tall) - 12px); border-left: 1.5px dashed var(--blue); content: ""; }
+
+.grades-card { display: grid; height: 82px; grid-template-columns: 1fr auto; align-content: center; align-items: center; gap: 8px 4px; padding: 0 15px; border-radius: 20px; background: var(--surface); color: var(--muted); font-size: 13.5px; line-height: 18px; white-space: nowrap; transition: background-color 150ms; }
+.grades-column:hover .grades-card { background: var(--surface-raised); }
+.grades-card-ips { justify-self: end; }
+.grades-card-name { color: var(--text); font-size: 15px; font-weight: 600; letter-spacing: -0.2px; }
+.grades-card-value { display: flex; min-height: 24px; align-items: center; justify-content: flex-end; color: var(--text); font-size: 22px; font-weight: 600; line-height: 24px; letter-spacing: -0.6px; font-variant-numeric: tabular-nums; }
+.grades-chart[data-small] .grades-card { height: 74px; grid-template-columns: 1fr; justify-items: center; gap: 4px; padding: 0 2px; border-radius: 18px; }
+.grades-chart[data-small] .grades-card-name { color: inherit; font-size: 13.5px; font-weight: 500; }
+.grades-chart[data-small] .grades-card-value { font-size: 18.5px; }
+.grades-column[aria-pressed="true"] .grades-card { background: var(--nav-on); color: light-dark(#c3d0e6, #465c82); }
+.grades-column[aria-pressed="true"] :is(.grades-card-name, .grades-card-value) { color: var(--nav-on-text); }
+:root:not([data-input="mouse"]) .grades-column:focus-visible .grades-card { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
+/* Five cards beside the other column: the credits keep their place, the word goes. */
+.grades > div { container-type: inline-size; }
+@container (max-width: 700px) {
+  .grades-top { gap: 12px 24px; }
+  .grades-passed { width: 190px; }
+  .grades-card { padding: 0 12px; }
+  .grades-chart:not([data-small]) .grades-card-ips { display: none; }
+  .grades-chart:not([data-small]) .grades-card-name { grid-column: 1 / -1; }
+}
+
+.grades-cover { display: flex; min-height: 286px; flex-direction: column; align-items: center; justify-content: center; margin: 24px 0 16px; padding: 24px 16px; border-radius: 24px; background: light-dark(#f3f7fd, #16223f); text-align: center; }
+.grades-cover h2 { margin-top: 6px; font-size: 20px; line-height: 26px; letter-spacing: -0.4px; }
+.grades-cover p { margin-top: 2px; color: var(--muted); font-size: 15px; line-height: 20px; }
+.grades-cover .kit-button { margin-top: 14px; }
+
+/* ---------- One semester ---------- */
+
+.grades-courses { margin-top: 26px; }
+.grades-courses > ul { display: grid; grid-auto-flow: column; grid-template-rows: repeat(var(--rows), auto); grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; margin-top: 6px; }
+.grades-courses li { display: flex; min-height: 46px; align-items: center; gap: 12px; padding: 5px 0; border-bottom: 1px solid var(--grades-line); }
+.grades-courses li:is([data-foot], :last-child) { border-bottom-color: transparent; }
+.grades-courses li[data-out] :is(.grades-name, .grades-letter) { color: var(--muted); }
+.grades-sks { flex-shrink: 0; color: var(--muted); font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.grades-letter { min-width: 40px; flex-shrink: 0; font-size: 15.5px; font-weight: 600; text-align: right; }
+@container (max-width: 560px) {
+  .grades-courses > ul { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: minmax(0, 1fr); }
+  .grades-courses li[data-foot]:not(:last-child) { border-bottom-color: var(--grades-line); }
+}
+
+/* ---------- The simulation ---------- */
+
+.grades-try { display: flex; min-height: 52px; align-items: center; gap: 12px; }
+.grades-pick[data-slot="select-trigger"] { min-width: 81px; height: 40px; flex-shrink: 0; padding: 0 12px 0 15px; border: 0; border-radius: 14px; background: var(--surface); color: var(--text); font-size: 14.5px; font-weight: 600; }
+.grades-pick[data-slot="select-trigger"]:is(:hover, [data-state="open"]) { background: var(--surface-raised); }
+.grades-pick[data-slot="select-trigger"] svg { opacity: 1; }
+.grades-add { display: inline-flex; min-height: 44px; align-items: center; gap: 8px; border-radius: 12px; font-size: 14.5px; font-weight: 600; letter-spacing: -0.2px; outline: none; }
+.grades-add:is(:hover, [data-state="open"]) { color: var(--blue); }
+.grades-estimate { display: flex; min-height: 46px; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; margin-top: 4px; padding: 12px 16px; border-radius: 20px; background: var(--surface); font-size: 15px; line-height: 20px; letter-spacing: -0.2px; }
+.grades-estimate > span:first-child { color: var(--muted); }
+.grades-estimate > b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.grades-estimate > p { width: 100%; color: var(--muted); font-size: 13.5px; line-height: 17px; }
+
+.grades-adding[data-slot="popover-content"] { width: 320px; max-width: calc(100vw - 32px); max-height: var(--radix-popover-content-available-height); overflow-y: auto; padding: 18px; border: 0; border-radius: 22px; background: light-dark(#ffffff, #1a294a); box-shadow: 0 0 0 1px light-dark(rgb(20 40 90 / 0.08), #2d4170), 0 24px 48px -18px light-dark(rgb(20 40 90 / 0.4), rgb(0 0 0 / 0.7)); }
+.grades-adding form { display: grid; gap: 14px; }
+.grades-repeats { margin-top: 18px; }
+.grades-repeats button { display: flex; width: calc(100% + 20px); min-height: 42px; align-items: center; gap: 10px; margin: 0 -10px; padding: 0 10px; border-radius: 13px; font-size: 15px; font-weight: 500; letter-spacing: -0.2px; text-align: left; outline: none; }
+.grades-repeats button:hover { background: var(--sheet-inset); }
+.grades-repeats button > svg { flex-shrink: 0; color: var(--muted); }
+
+/* ---------- MKPK, C and below, the adviser ---------- */
+
+.grades-mkpk { display: flex; align-items: center; gap: 22px; margin-top: 10px; }
+.grades-ring { position: relative; width: 104px; height: 104px; flex-shrink: 0; }
+.grades-ring > svg { transform: rotate(-90deg); }
+.grades-ring circle { fill: none; stroke: light-dark(#e3eaf5, #33446a); stroke-width: 10; }
+.grades-ring circle[data-share] { stroke: light-dark(#2f74ec, #6fa5ff); }
+.grades-ring > p { position: absolute; display: flex; inset: 0; flex-direction: column; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; line-height: 15px; }
+.grades-ring b { color: var(--text); font-size: 30px; font-weight: 600; line-height: 31px; letter-spacing: -1px; font-variant-numeric: tabular-nums; }
+.grades-mkpk dl { min-width: 0; flex: 1; }
+.grades-mkpk dl > div { display: flex; min-height: 29px; align-items: center; justify-content: space-between; gap: 8px; }
+.grades-mkpk dt { color: var(--muted); font-size: 15px; line-height: 18px; }
+.grades-mkpk dd { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.grades-offered { display: flex; width: 100%; min-height: 44px; align-items: center; gap: 8px; margin-top: 4px; border-radius: 12px; font-size: 15px; letter-spacing: -0.2px; outline: none; }
+.grades-offered > span { flex: 1; color: var(--muted); text-align: left; }
+.grades-offered > b { font-weight: 600; }
+.grades-offered > svg { transition: transform 150ms; }
+.grades-offered[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.grades-offers > li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 5px 0; font-size: 14.5px; line-height: 19px; }
+.grades-offers > li > :last-child { flex-shrink: 0; color: var(--muted); }
+.grades-reminders { display: grid; gap: 8px; margin-top: 6px; font-size: 14px; line-height: 19px; }
+.grades-reminders > li { display: flex; gap: 8px; }
+.grades-reminders svg { flex-shrink: 0; color: var(--urgency-soon); }
+.grades-question { display: grid; gap: 9px; margin: 8px 0; padding: 14px; border-radius: 20px; background: var(--surface); font-size: 14.5px; line-height: 19px; }
+.grades-question > div { display: flex; flex-wrap: wrap; gap: 7px; }
+.grades-question .kit-button { padding: 0 13px; }
+.grades-low { display: flex; min-height: 44px; align-items: center; gap: 12px; }
+.grades-adviser { display: flex; min-height: 34px; align-items: center; justify-content: space-between; gap: 16px; color: var(--muted); font-size: 15px; }
+.grades-adviser > span { flex-shrink: 0; }
+.grades-adviser > b { min-width: 0; color: var(--text); font-weight: 600; letter-spacing: -0.2px; }
+
+.grades-nothing { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 48px 16px; text-align: center; }
+.grades-nothing h2 { margin-top: 10px; font-size: 20px; line-height: 26px; letter-spacing: -0.4px; }
+.grades-nothing p { max-width: 420px; text-wrap: balance; margin: 4px 0 18px; color: var(--muted); font-size: 15px; line-height: 21px; }
+
+/* Everywhere else less motion means a transition of no length (theme.css). Inside a size container Chrome can hold
+   on to the first frame of such a one, and the cards then stay where they were; so here there is none. */
+@media (prefers-reduced-motion: reduce) {
+  .grades *, .grades *::before { transition-property: none !important; }
+}

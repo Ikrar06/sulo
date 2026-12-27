@@ -13,7 +13,7 @@ import { SipakamaseConsent } from './SipakamaseConsent';
 
 export type SipakamaseNotice = 'denied' | 'failed' | null;
 
-export function useSipakamaseConnect(actions: DashboardActions) {
+export function useSipakamaseConnect(actions: Pick<DashboardActions, 'send'>) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<SipakamaseNotice>(null);

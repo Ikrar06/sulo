@@ -13,7 +13,7 @@ import { NeosiaConsent } from './NeosiaConsent';
 
 export type ConnectNotice = 'denied' | 'failed' | null;
 
-export function useNeosiaConnect(actions: DashboardActions) {
+export function useNeosiaConnect(actions: Pick<DashboardActions, 'send'>) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<ConnectNotice>(null);

@@ -1,13 +1,13 @@
 import { browser } from 'wxt/browser';
 import type { Notifier } from '@sulo/core/platform';
 
-/** chrome.notifications, with the mascot icons in public/notify. */
+/** chrome.notifications, with Sulo's icon. */
 export function createNotifier(): Notifier {
   return {
     async show(id, view, options = {}) {
       await browser.notifications.create(id, {
         type: 'basic',
-        iconUrl: browser.runtime.getURL(`/notify/${view.icon}.png`),
+        iconUrl: browser.runtime.getURL('/icon/icon-128.png'),
         title: view.title,
         message: view.message,
         buttons: view.buttons.map((title) => ({ title })),

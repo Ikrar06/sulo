@@ -3,12 +3,13 @@
 // form at an arbitrary activity. The file travels between the page and the
 // service worker as base64 (runtime messages carry JSON only).
 
-import type { MoodleWriter } from '../moodle/client';
+import type { MoodleWriter, SubmitOutcome } from '../moodle/client';
 import { currentUser, readUser, writeUserIfCurrent } from '../storage';
 import { gradedCmIds } from '../tasks/grade-view';
 import type { Clock, KeyValueStore, UserId } from '../types';
 import { prepareSubmission, submitFile, type PickedFile, type PrepareResult, type SubmitFacts, type SubmitResult } from './submit';
-import { SUBMIT_MAX_BYTES } from './submission-form';
+import { checkHandIn, finishDraft, handInFiles, prepareHandIn, type HandInAnswer, type HandInOrder, type HandInStep, type Prepared, type PreparedForm, type StoredFile } from './hand-in';
+import { SUBMIT_MAX_BYTES, type SubmitStep } from './submission-form';
 
 /**
  * The largest file a runtime message can carry: base64 grows it by a third, and Chrome caps a message at 64 MiB.
@@ -104,4 +105,62 @@ export async function submitForCurrent(deps: SubmitDeps, cmid: number, file: Pic
   const bytes = decodeFile(file.base64);
   if (bytes === null) return { kind: 'refused_file', check: 'too_big' };
   return submitBytesForCurrent(deps, cmid, { name: file.name, type: file.type, bytes });
+}
+
+// ---------- The 2.0.0 extension (write/hand-in.ts) ----------
+//
+// The dashboard decides what comes next and the service worker sends it, one step per message, so a file is only
+// ever held once and the worker keeps no state. Each step passes the gateway's own checks again there.
+
+type UploadStep = Extract<SubmitStep, { kind: 'upload' }>;
+/** A step as a runtime message carries it. */
+export type StepMessage = Exclude<SubmitStep, UploadStep> | (Omit<UploadStep, 'file'> & { file: PickedFileMessage });
+
+/** The service worker's side: one step, for one of the signed-in student's own assignments only. */
+export async function sendStepForCurrent(deps: SubmitDeps, cmid: number, step: StepMessage): Promise<SubmitOutcome> {
+  const user = await ownAssignment(deps.store, cmid);
+  if (user === null || (step.kind !== 'upload' && step.cmid !== cmid)) return { kind: 'refused', reason: 'NOT_ALLOWLISTED' };
+  const options = { source: 'manual' as const, expectUser: user };
+  if (step.kind !== 'upload') return deps.writer.submitStep(step, options);
+  const bytes = decodeFile(step.file.base64);
+  if (bytes === null) return { kind: 'refused', reason: 'NOT_ALLOWLISTED' };
+  return deps.writer.submitStep({ ...step, file: { name: step.file.name, type: step.file.type, bytes } }, options);
+}
+
+export async function prepareHandInForCurrent(deps: SubmitDeps, cmid: number): Promise<{ read: Prepared; facts: SubmitFacts }> {
+  const user = await ownAssignment(deps.store, cmid);
+  if (user === null) return { read: { kind: 'problem', problem: 'failed' }, facts: { graded: false, late: false } };
+  return { read: await prepareHandIn(deps.writer, user, cmid), facts: await factsOf(deps, user, cmid) };
+}
+
+/** Runs what may change the submission. A mark is left from there on, and stays while nobody knows how it ended. */
+async function marked(deps: SubmitDeps, cmid: number, run: (user: UserId, mark: () => Promise<void>) => Promise<HandInAnswer>): Promise<HandInAnswer> {
+  const user = await ownAssignment(deps.store, cmid);
+  if (user === null) return { kind: 'problem', problem: 'failed' };
+  let left = false;
+  const mark = async () => {
+    left = true;
+    await markSubmitting(deps.store, user, { cmid, at: deps.clock.now() });
+  };
+  const answer = await run(user, mark);
+  if (left && answer.kind !== 'cut_off') await markSubmitting(deps.store, user, null).catch(() => undefined);
+  return answer;
+}
+
+export const handInForCurrent = (deps: SubmitDeps, cmid: number, order: HandInOrder, prepared: PreparedForm | null, onStep: (step: HandInStep) => void): Promise<HandInAnswer> =>
+  marked(deps, cmid, (user, mark) => handInFiles(deps.writer, user, cmid, order, prepared, { onStep, beforeSave: mark }));
+
+export const finishDraftForCurrent = (deps: SubmitDeps, cmid: number, agreed: string): Promise<HandInAnswer> =>
+  marked(deps, cmid, async (user, mark) => {
+    await mark();
+    return finishDraft(deps.writer, user, cmid, agreed);
+  });
+
+/** "Cek lagi": only reads. Once SIKOLA has answered, the mark of the earlier send goes. */
+export async function checkHandInForCurrent(deps: SubmitDeps, cmid: number, sent: StoredFile[]): Promise<HandInAnswer> {
+  const user = await ownAssignment(deps.store, cmid);
+  if (user === null) return { kind: 'cut_off', sent };
+  const answer = await checkHandIn(deps.writer, user, cmid, sent);
+  if (answer.kind !== 'cut_off') await clearSubmitInterrupted(deps.store, cmid);
+  return answer;
 }
