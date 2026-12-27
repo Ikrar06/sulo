@@ -16,11 +16,10 @@ import './setup.css';
 
 export const onSky = (mood: SkyMood) => (isDarkSky(mood) ? 'dark' : undefined);
 
-/** In the order they come: a page further on slides in from the right. */
-const PANELS = ['connect', 'reading', 'courses', 'name', 'look', 'remind'];
-const ORDER = ['intro', ...PANELS, 'done'];
-/** What arrives piece by piece even when it is the first thing on the page. */
-const ARRIVES = ['intro', 'done'];
+/** In the order they come: a panel further on slides in from the right. */
+const ORDER = ['intro', 'connect', 'reading', 'courses', 'name', 'look', 'remind', 'done'];
+/** What stands on the sky itself, without a panel. */
+const ON_SKY = ['intro', 'done'];
 
 /** `step` names what is shown: a new one takes the place of the last by a move (move.ts), and its title, or its first field, takes the focus. */
 export function Frame({ mood, step, children }: { mood: SkyMood; step: string; children: ReactNode }) {
@@ -35,8 +34,7 @@ export function Frame({ mood, step, children }: { mood: SkyMood; step: string; c
     newest.current = step;
     if (held === step) return;
     const [from, to] = [ORDER.indexOf(held), ORDER.indexOf(step)];
-    const between = PANELS.includes(held) && PANELS.includes(step);
-    move(between ? 'panel' : step === 'done' ? 'last' : 'page', from >= 0 && to >= 0 && to < from, () => setHeld(newest.current));
+    move(ON_SKY.includes(held) || ON_SKY.includes(step) ? 'page' : 'panel', from >= 0 && to >= 0 && to < from, () => setHeld(newest.current));
   }, [held, step]);
   // What a page showed last is what leaves.
   const last = useRef(children);
@@ -46,7 +44,8 @@ export function Frame({ mood, step, children }: { mood: SkyMood; step: string; c
   useLayoutEffect(() => {
     (document.getElementById('setup-first') ?? document.getElementById('setup-title'))?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-    if (!first.current || ARRIVES.includes(held)) rise(main.current!);
+    // Piece by piece, except a panel that opens the page, and the introduction on the way back: that comes in from the sides.
+    if (first.current ? ON_SKY.includes(held) : held !== 'intro') rise(main.current!);
     first.current = false;
   }, [held]);
   return (

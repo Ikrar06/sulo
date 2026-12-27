@@ -48,7 +48,7 @@ export function Intro({ mood, now, timeZone, theme, onStart, onWhy }: { mood: Sk
         </div>
       </div>
       {/* A picture of it: nothing in it can be pressed, focused or read out. */}
-      <div className="setup-sample" inert aria-hidden="true">
+      <div className="setup-sample" data-rise="2" inert aria-hidden="true">
         <PopupView {...NO_ACTIONS} {...sample} timeZone={timeZone} dueFormat="both" reminders={DEFAULT_REMINDERS} theme={theme} mascotStill />
       </div>
     </div>

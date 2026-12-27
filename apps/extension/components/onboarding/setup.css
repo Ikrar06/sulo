@@ -20,11 +20,14 @@
 
 /* ---------- From one page to the next (move.ts) ---------- */
 
-/* Between two panels the panel, its bar and what it says move on their own; else the page as a whole. */
+/* Between two panels the panel, its bar and what it says move on their own. To and from the sky each part has
+   a name the other page does not have, or the browser would drag the one from the place of the other. */
 html[data-move="panel"] .setup-panel { view-transition-name: setup-panel; }
 html[data-move="panel"] .setup-steps { view-transition-name: setup-steps; }
 html[data-move="panel"] .setup-body { view-transition-name: setup-body; }
-html:is([data-move="page"], [data-move="last"]) .setup-main > * { view-transition-name: setup-page; }
+html[data-move="page"] .setup-panel { view-transition-name: setup-card; }
+html[data-move="page"] .setup-words { view-transition-name: setup-words; }
+html[data-move="page"] .setup-sample { view-transition-name: setup-sample; }
 ::view-transition-group(*) { animation-duration: 340ms; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
 /* The sky, the logo and the foot stand still. */
 html:not([data-move="fade"])::view-transition-old(root) { display: none; }
@@ -35,16 +38,21 @@ html:not([data-move="fade"])::view-transition-new(root) { animation: none; mix-b
 ::view-transition-old(setup-steps),
 ::view-transition-new(setup-steps) { height: 100%; animation-duration: 300ms; }
 ::view-transition-old(setup-body),
-::view-transition-new(setup-body),
-::view-transition-old(setup-page),
-::view-transition-new(setup-page) { width: auto; height: auto; mix-blend-mode: normal; }
-::view-transition-old(setup-body),
-::view-transition-old(setup-page) { animation: 340ms cubic-bezier(0.4, 0, 0.2, 1) both setup-off, 110ms linear both setup-gone; }
-::view-transition-new(setup-body),
-::view-transition-new(setup-page) { animation: 340ms cubic-bezier(0.4, 0, 0.2, 1) both setup-on, 220ms 110ms linear both setup-come; }
-/* Nothing holds the two together out there, so they pass each other: the sky is never empty between them. */
-::view-transition-new(setup-page) { animation-delay: 0ms, 40ms; }
-html[data-move="last"]::view-transition-new(setup-page) { animation: none; }
+::view-transition-new(setup-body) { width: auto; height: auto; mix-blend-mode: normal; }
+::view-transition-old(setup-body) { animation: 340ms cubic-bezier(0.4, 0, 0.2, 1) both setup-off, 110ms linear both setup-gone; }
+::view-transition-new(setup-body) { animation: 340ms cubic-bezier(0.4, 0, 0.2, 1) both setup-on, 220ms 110ms linear both setup-come; }
+/* The introduction parts to both sides, the panel comes up between. What leaves is quicker than what comes. */
+::view-transition-old(setup-words),
+::view-transition-old(setup-sample),
+::view-transition-old(setup-card) { animation: 160ms cubic-bezier(0.4, 0, 1, 1) both setup-part, 130ms linear both setup-gone; }
+::view-transition-new(setup-words),
+::view-transition-new(setup-sample),
+::view-transition-new(setup-card) { animation: 440ms 120ms cubic-bezier(0.2, 0.8, 0.2, 1) both setup-join, 180ms 120ms linear both setup-come; }
+::view-transition-image-pair(setup-words) { --setup-from: translateX(-48px); }
+::view-transition-image-pair(setup-sample) { --setup-from: translateX(48px); }
+::view-transition-image-pair(setup-card) { --setup-from: translateY(40px) scale(0.98); }
+@keyframes setup-part { to { transform: var(--setup-from); } }
+@keyframes setup-join { from { transform: var(--setup-from); } }
 @keyframes setup-off { to { transform: translateX(calc(var(--setup-way) * -90px)); } }
 @keyframes setup-on { from { transform: translateX(calc(var(--setup-way) * 90px)); } }
 @keyframes setup-gone { to { opacity: 0; } }
@@ -67,10 +75,6 @@ html[data-move="last"]::view-transition-new(setup-page) { animation: none; }
   .setup-intro { grid-template-columns: minmax(0, 560px); justify-content: center; }
   .setup-sample { display: none; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .setup-sample { animation: setup-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
-}
-@keyframes setup-rise { from { opacity: 0; transform: translateY(28px); } }
 
 .setup-why { display: grid; gap: 16px; margin-top: 22px; font-size: 15.5px; line-height: 22px; }
 .setup-why > li { display: flex; gap: 14px; }
@@ -91,7 +95,7 @@ html[data-move="last"]::view-transition-new(setup-page) { animation: none; }
 
 /* As tall whatever it says, so the panel never jumps. */
 .setup-connect { display: flex; min-height: 124px; flex-direction: column; justify-content: center; margin-top: 24px; }
-.setup-connect > ol { display: grid; gap: 14px; }
+.setup-connect ol { display: grid; gap: 14px; }
 .setup-connect li { display: flex; align-items: center; gap: 14px; font-size: 16.5px; font-weight: 600; line-height: 20px; letter-spacing: -0.3px; }
 .setup-connect li > span { display: flex; width: 32px; height: 32px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; background: var(--blue-tint); color: var(--blue-tint-text); font-size: 14.5px; }
 .setup-note { display: flex; min-height: 70px; align-items: center; gap: 13px; padding: 12px 16px; border-radius: 20px; background: var(--surface); }
@@ -167,7 +171,7 @@ html[data-move="last"]::view-transition-new(setup-page) { animation: none; }
 .setup-ready > h1 { margin-top: 24px; font-size: clamp(40px, 4.2vw, 62px); line-height: 1.04; letter-spacing: -0.05em; overflow-wrap: anywhere; text-wrap: balance; }
 .setup-lands { will-change: transform; }
 @media (prefers-reduced-motion: no-preference) {
-  .setup-lands { animation: setup-land 560ms backwards; }
+  .setup-lands { animation: setup-land 560ms 120ms backwards; }
 }
 /* Up past its place, then down on it. */
 @keyframes setup-land {

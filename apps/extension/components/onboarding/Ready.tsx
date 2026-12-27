@@ -17,7 +17,7 @@ import '@/components/dashboard/you/you.css';
 import { onSky } from './Frame';
 
 /** As long as `setup-land` in setup.css: then it is down, and glad. */
-const LAND_MS = 560;
+const LAND_MS = 680;
 
 export interface OptionalAccount {
   id: 'neosia' | 'sipakamase';

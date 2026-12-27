@@ -1,13 +1,14 @@
-// How the first use goes from one page to the next: the sky, the logo and the bar of steps stand still,
-// the panel takes its new height, and what is on it slides out as the next slides in. The browser's own
+// How the first use goes from one page to the next: the sky, the logo and the bar of steps stand still.
+// Between panels the panel takes its new height, and what is on it slides out as the next slides in. The
+// introduction parts to both sides and the panel comes up between; going back is the reverse. The browser's own
 // view transitions draw it from pictures, so nothing is laid out again on the way. Without them, or where
 // less motion is asked for, the page simply changes.
 
 import { flushSync } from 'react-dom';
 import { lessMotion } from '@/components/kit/motion';
 
-/** `panel`: from one panel to another; `page`: to or from what stands on the sky itself; `last`: the same, but what comes arrives piece by piece; `fade`: the same page in another look. */
-export type Move = 'panel' | 'page' | 'last' | 'fade';
+/** `panel`: from one panel to another; `page`: to or from what stands on the sky itself; `fade`: the same page in another look. */
+export type Move = 'panel' | 'page' | 'fade';
 
 let current: ViewTransition | null = null;
 
