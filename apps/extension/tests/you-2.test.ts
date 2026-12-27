@@ -46,14 +46,14 @@ describe('accounts', () => {
     const neosia = (notice: 'denied' | 'failed' | null) => row({ neosia: { on: false, readAt: null, notice } }, 1);
     expect(neosia(null)).toMatchObject({ line: 'off', act: 'connect' });
     expect(neosia('denied')).toMatchObject({ line: 'denied', act: 'retry' });
-    expect(row({ neosia: { on: true, readAt: null, notice: null } }, 1)).toMatchObject({ line: 'empty', act: 'open', manage: true });
-    expect(row({}, 1)).toMatchObject({ line: 'neosia', readAt: NOW, act: 'refresh' });
+    expect(row({ neosia: { on: true, readAt: null, notice: null } }, 1)).toMatchObject({ line: 'empty', act: 'open', pill: false, manage: true });
+    expect(row({}, 1)).toMatchObject({ line: 'neosia', readAt: NOW, act: 'refresh', pill: true });
   });
   it('follows the state of SIPAKAMASE', () => {
     const at = (state: AccountFacts['sipakamase']['state'], readAt: number | null = NOW) => row({ sipakamase: { on: true, state, readAt, notice: null } }, 2);
     expect(at('needs_login', null)).toMatchObject({ line: 'first', act: 'open' });
     expect(at('needs_login')).toMatchObject({ line: 'ended', act: 'signIn' });
-    for (const s of ['live', 'resting', 'paused_idle'] as const) expect(at(s)).toMatchObject({ line: 'sipakamase', act: 'refresh' });
+    for (const s of ['live', 'resting', 'paused_idle'] as const) expect(at(s)).toMatchObject({ line: 'sipakamase', act: 'refresh', pill: true });
     expect(at('paused_remote')).toMatchObject({ line: 'stopped', act: 'none', manage: true });
     expect(at('broken')).toMatchObject({ line: 'changed', act: 'none', manage: true });
   });

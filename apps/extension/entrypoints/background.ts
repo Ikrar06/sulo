@@ -51,6 +51,7 @@ import { runMkpkNotices } from '@sulo/core/mkpk/notices-run';
 import { ONBOARDING_STAGES_KEY, type OnboardingStages } from '@sulo/core/onboarding/stages';
 import { recordSeenCmid, refreshPresensiForCurrent, type PresensiOutcome } from '@sulo/core/presensi/service';
 import { courseGradesForCurrent, taskGradeForCurrent } from '@sulo/core/tasks/grade-service';
+import { taskDetailsForCurrent } from '@sulo/core/tasks/details-service';
 import { gradeSweep, SWEEP_OPEN } from '@sulo/core/tasks/grade-sweep';
 import { announceRelogin, isSignedInSikolaPage, reloginStep, type ReloginEvent, type ReloginMarker } from '@sulo/core/sync/relogin';
 import { setDone, setSnooze } from '@sulo/core/tasks/local-state';
@@ -63,9 +64,8 @@ import { SIPAKAMASE_ORIGIN } from '@sulo/core/sipakamase/allowlist';
 import { SIPAKAMASE_NEWS_KEY, type SipakamaseNews } from '@sulo/core/sipakamase/store';
 import { disableModule, enableModule, reconcileModule } from '@sulo/core/neosia/module';
 import { NEOSIA_APP_ORIGIN } from '@sulo/core/neosia/allowlist';
-import { ingestCapture, pruneUnlistedSnapshots } from '@sulo/core/neosia/store';
-import { captureFrom, REFRESH_SETTLE_MS, startRefresh } from '@sulo/core/neosia/refresh-tab';
-import { NEOSIA_HOME, NEOSIA_KHS, NEOSIA_KRS } from '@sulo/core/links';
+import { ingestCapture, pruneUnlistedSnapshots, readSnapshots } from '@sulo/core/neosia/store';
+import { leavePage, PAGE_WAIT_MS, pageDone, REFRESH_SETTLE_MS, startRefresh, type RefreshPages } from '@sulo/core/neosia/refresh-tab';
 import { recordGrades } from '@sulo/core/neosia/grades';
 import { buildPopupView } from '@sulo/core/view/popup-view';
 import { EXTENSION_WATCH_KEY, readExtensionWatch, setExtensionWatch, watchInForce } from '@sulo/core/watch/extension';
@@ -92,8 +92,6 @@ const PAUSED_NOTICE_KEY = 'global:pausedNotice';
 const ONBOARDING_PAGE = '/onboarding.html';
 /** "Pantau tugas baru" (1.1.0): the periodic light check, only while it is on. */
 const WATCH_ALARM = 'watch';
-/** Where "Perbarui dari NEOSIA" goes, by what the page needs. */
-const NEOSIA_REFRESH_PAGES = { home: NEOSIA_HOME, khs: NEOSIA_KHS, krs: NEOSIA_KRS } as const;
 /** Catch-up syncs after the browser starts or the user returns: "catchup:startup", "catchup:idle". */
 const CATCHUP_ALARM_PREFIX = 'catchup:';
 const CATCHUP_TRIGGERS = new Set<SyncTrigger>(['startup', 'idle']);
@@ -156,14 +154,41 @@ export default defineBackground(() => {
     neosiaQueue = neosiaQueue.then(() => reconcileModule(neosia)).catch(() => undefined);
   };
   /** One projected NEOSIA response from the bridge: validated again, stored, compared. */
-  const onNeosiaCapture = (raw: unknown) => {
-    neosiaQueue = neosiaQueue
-      .then(async () => {
-        const result = await ingestCapture(local, clock.now(), raw);
-        await recordGrades(local, clock.now(), result);
-      })
-      .catch(() => undefined);
+  const inNeosiaQueue = (work: () => Promise<unknown>) => {
+    neosiaQueue = neosiaQueue.then(work).catch(() => undefined);
+    return neosiaQueue;
   };
+  const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+  /** The tab from the user's click goes on to its next page, or closes after the last (core neosia/refresh-tab.ts). */
+  const leaveNeosiaPage = (tabId: number, at: number, after: number): Promise<unknown> =>
+    awake(wait(after)).then(() =>
+      inNeosiaQueue(async () => {
+        const next = await leavePage(session, tabId, at, clock.now());
+        if (next === null) return;
+        if (next.url === null) return browser.tabs.remove(next.tabId);
+        void leaveNeosiaPage(tabId, next.at, PAGE_WAIT_MS);
+        await browser.tabs.update(next.tabId, { url: next.url });
+      }),
+    );
+  const onNeosiaCapture = (raw: unknown, tabId: number | undefined) =>
+    void inNeosiaQueue(async () => {
+      const result = await ingestCapture(local, clock.now(), raw);
+      await recordGrades(local, clock.now(), result);
+      const done = await pageDone(session, tabId, await readSnapshots(local), clock.now());
+      if (done !== null && tabId !== undefined) void leaveNeosiaPage(tabId, done, REFRESH_SETTLE_MS);
+    });
+  /** Beside the page the click was on, which comes back when the tab closes. */
+  const openNeosia = (which: RefreshPages) =>
+    startRefresh(
+      session,
+      which,
+      async (url) => {
+        const [here] = await browser.tabs.query({ active: true, lastFocusedWindow: true });
+        return (await browser.tabs.create({ url, active: true, ...(here?.id === undefined ? {} : { openerTabId: here.id, index: here.index + 1 }) })).id;
+      },
+      clock.now(),
+    );
 
   // ---------- Badge ----------
 
@@ -550,6 +575,8 @@ export default defineBackground(() => {
       // "Lihat nilai": one GET of the assignment page, only on the user's tap, through the same client.
       case 'task/grade':
         return taskGradeForCurrent({ client, store: local, clock }, message.cmid, message.again);
+      case 'task/details':
+        return taskDetailsForCurrent({ client, store: local, clock }, message.cmid);
       case 'course/grades':
         return courseGradesForCurrent({ client, store: local, clock }, message.courseId, message.again);
       case 'grades/sweep':
@@ -565,8 +592,8 @@ export default defineBackground(() => {
       case 'sipakamase/refresh':
         return sipakamase.refresh();
       case 'neosia/refresh':
-        // From the click on "Perbarui dari NEOSIA": the page in a new tab, watched for its data (core neosia/refresh-tab.ts).
-        return startRefresh(session, async () => (await browser.tabs.create({ url: NEOSIA_REFRESH_PAGES[message.page], active: true })).id, clock.now()).then((ok) => ({ ok }));
+        // From a click only: the pages in one new tab, watched for their data.
+        return openNeosia(message.page).then((ok) => ({ ok }));
       default:
         return null;
     }
@@ -709,12 +736,7 @@ export default defineBackground(() => {
     if (message.type === 'neosia/capture') {
       // Only the bridge on a NEOSIA page; anything else is dropped unread.
       if (!isContentScriptOn(sender, extensionId, NEOSIA_APP_ORIGIN)) return false;
-      onNeosiaCapture(message.capture);
-      // The refresh tab Sulo opened from the user's click closes once its data came in.
-      const tabId = sender.tab?.id;
-      void captureFrom(session, tabId, clock.now()).then((close) => {
-        if (close && tabId !== undefined) setTimeout(() => void browser.tabs.remove(tabId).catch(() => undefined), REFRESH_SETTLE_MS);
-      });
+      onNeosiaCapture(message.capture, sender.tab?.id);
       return false;
     }
     if (message.type === 'sipakamase/passive') {

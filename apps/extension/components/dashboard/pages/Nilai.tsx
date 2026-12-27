@@ -6,7 +6,6 @@
 // anything from this page.
 
 import { useMemo, useState } from 'react';
-import { EyeIcon } from '@/components/kit/icons';
 import { GlassIcon } from '@/components/kit/GlassIcon';
 import { MiddleText } from '@/components/kit/MiddleText';
 import { formatDateKey } from '@sulo/core/calendar/countdown';
@@ -23,7 +22,7 @@ import { Courses, Letter } from '../grades/Courses';
 import { Mkpk } from '../grades/Mkpk';
 import { Cover, Dots, Semesters } from '../grades/Semesters';
 import { Simulation } from '../grades/Simulation';
-import { HeaderNote, HeaderTools } from '../header-tools';
+import { HeaderNote } from '../header-tools';
 import type { PageProps } from '../types';
 import '@/components/kit/kit.css';
 import '../grades/grades.css';
@@ -44,7 +43,7 @@ export function NilaiPage({ data, actions, route }: PageProps) {
     const key = localParts(at, timeZone).dateKey;
     return formatDateKey(key, m.intl, { day: 'numeric', month: 'long', ...(key.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) });
   };
-  const update = () => void actions.send({ type: 'neosia/refresh', page: 'khs' });
+  const update = () => void actions.send({ type: 'neosia/refresh', page: page.at === null ? 'all' : 'khs' });
   const mkpk = <Mkpk data={data} actions={actions} route={route} w={w} />;
 
   if (page.at === null || (page.semesters.length === 0 && page.loose.length === 0)) {
@@ -76,14 +75,6 @@ export function NilaiPage({ data, actions, route }: PageProps) {
   return (
     <>
       <HeaderNote>{w.note(page.semesters.length, date)}</HeaderNote>
-      {!masked && (
-        <HeaderTools>
-          <button type="button" className="shell-button shell-glass outline-none focus-ring:ring-2 focus-ring:ring-focus" onClick={toggle}>
-            <EyeIcon width={18} height={18} />
-            {covered ? w.show : w.hide}
-          </button>
-        </HeaderTools>
-      )}
       <div className="grades">
         <div className="min-w-0">
           <Top page={page} covered={covered} target={data.prefs.sksTarget} w={w} />

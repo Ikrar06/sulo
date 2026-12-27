@@ -1,27 +1,60 @@
 import { describe, expect, it } from 'vitest';
-import { captureFrom, REFRESH_TAB_KEY, startRefresh } from '@sulo/core/neosia/refresh-tab';
+import type { EndpointId } from '@sulo/core/neosia/allowlist';
+import { leavePage, pageDone, REFRESH_TAB_KEY, startRefresh, type RefreshPages } from '@sulo/core/neosia/refresh-tab';
+import type { Snapshots } from '@sulo/core/neosia/store';
+import { NEOSIA_HOME, NEOSIA_KHS, NEOSIA_KRS } from '@sulo/core/links';
 import { memoryStore } from './helpers';
 
-describe('Perbarui dari NEOSIA (extension)', () => {
-  it('closes only the tab it opened, once, after its data came in', async () => {
+const read = (at: number, ...endpoints: EndpointId[]) => Object.fromEntries(endpoints.map((e) => [e, { seenAt: at }])) as unknown as Snapshots;
+
+describe('NEOSIA pages from one click (extension)', () => {
+  const start = async (which: RefreshPages) => {
     const session = memoryStore();
-    expect(await startRefresh(session, async () => 7, 100)).toBe(true);
-    expect(await captureFrom(session, 8, 105)).toBe(false);
-    expect(await captureFrom(session, 7, 105)).toBe(true);
-    expect(await captureFrom(session, 7, 106)).toBe(false);
+    const opened: string[] = [];
+    await startRefresh(session, which, async (url) => (opened.push(url), 7), 100);
+    return { session, opened };
+  };
+
+  it('goes through the home page, the KHS and the KRS in one tab, then closes it', async () => {
+    const { session, opened } = await start('all');
+    expect(opened).toEqual([NEOSIA_HOME]);
+    // Half a page is not a page, nor is what was read before, nor another tab.
+    expect(await pageDone(session, 7, read(105, 'dashboard'), 105)).toBeNull();
+    expect(await pageDone(session, 7, read(99, 'dashboard', 'belanja_krs'), 105)).toBeNull();
+    expect(await pageDone(session, 8, read(105, 'dashboard', 'belanja_krs'), 105)).toBeNull();
+    expect(await pageDone(session, 7, read(105, 'dashboard', 'belanja_krs'), 105)).toBe(0);
+    expect(await leavePage(session, 7, 0, 108)).toEqual({ tabId: 7, at: 1, url: NEOSIA_KHS });
+    // A timer left over from an earlier click changes nothing here.
+    expect(await leavePage(session, 6, 1, 109)).toBeNull();
+    // Asked twice (two answers close together), it moves on once.
+    expect(await leavePage(session, 7, 0, 108)).toBeNull();
+    expect(await pageDone(session, 7, read(110, 'getTranskripMahasiswa', 'mahasiswa/semester'), 110)).toBe(1);
+    expect(await leavePage(session, 7, 1, 113)).toEqual({ tabId: 7, at: 2, url: NEOSIA_KRS });
+    expect(await leavePage(session, 7, 2, 116)).toEqual({ tabId: 7, url: null });
+    expect(session.dump()[REFRESH_TAB_KEY]).toBeUndefined();
   });
 
-  it('stops watching after 30 seconds without data, leaving the tab', async () => {
-    const session = memoryStore();
-    await startRefresh(session, async () => 7, 100);
-    expect(await captureFrom(session, 7, 131)).toBe(false);
-    expect(session.dump()[REFRESH_TAB_KEY]).toBeUndefined();
+  it('waits for a sign-in on the first page, and passes over a later page without data', async () => {
+    const { session } = await start('all');
+    expect(await pageDone(session, 7, read(280, 'dashboard', 'belanja_krs'), 280)).toBe(0);
+    await leavePage(session, 7, 0, 283);
+    // Nothing came from the KHS: the caller leaves it after its wait.
+    expect(await leavePage(session, 7, 1, 303)).toMatchObject({ url: NEOSIA_KRS });
+  });
+
+  it('lets go of a tab that stayed without data too long, and leaves it open', async () => {
+    const one = await start('khs');
+    expect(await pageDone(one.session, 7, read(131, 'getTranskripMahasiswa', 'mahasiswa/semester'), 131)).toBeNull();
+    expect(one.session.dump()[REFRESH_TAB_KEY]).toBeUndefined();
+    const all = await start('all');
+    expect(await pageDone(all.session, 7, read(401, 'dashboard', 'belanja_krs'), 401)).toBeNull();
+    expect(await leavePage(all.session, 7, 0, 402)).toBeNull();
   });
 
   it('tracks nothing when no tab could open', async () => {
     const session = memoryStore();
-    expect(await startRefresh(session, async () => undefined, 100)).toBe(false);
-    expect(await captureFrom(session, 7, 101)).toBe(false);
+    expect(await startRefresh(session, 'all', async () => undefined, 100)).toBe(false);
+    expect(session.dump()[REFRESH_TAB_KEY]).toBeUndefined();
   });
 });
 

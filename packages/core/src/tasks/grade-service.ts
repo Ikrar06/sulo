@@ -97,7 +97,7 @@ async function saveAnswers(store: KeyValueStore, userId: UserId, answers: Map<nu
 }
 
 /** One page of the current account: its html, or why not (the account check of attendance pages). */
-async function ownPage(deps: TaskGradeDeps, userId: UserId, path: string, now: UnixSeconds): Promise<{ html: string } | PageProblem> {
+export async function ownPage(deps: TaskGradeDeps, userId: UserId, path: string, now: UnixSeconds): Promise<{ html: string } | PageProblem> {
   const page = await deps.client.fetchPage(path, { source: 'assign' });
   if (page.kind !== 'ok') return { status: 'failed', reason: page.kind === 'refused' ? page.reason : page.kind };
   // Only the page's numeric account id is read (presensi/page-user.ts).

@@ -99,7 +99,7 @@ const id: Ext2GradeWords = {
 
   covered: { title: 'Nilaimu disembunyikan', text: 'Jadi aman dibuka di dekat orang lain.' },
   privacy: { text: 'Mode privasi sedang menyala.', off: 'Matikan mode privasi' },
-  none: { title: 'Nilaimu belum masuk', text: 'Buka Kartu Hasil Studi di NEOSIA sekali, lalu IPK dan SKS-mu muncul di sini.', open: 'Buka NEOSIA' },
+  none: { title: 'Nilaimu belum masuk', text: 'Sulo membukanya di tab baru, lalu IPK dan SKS-mu muncul di sini.', open: 'Ambil dari NEOSIA' },
   empty: { title: 'Belum ada nilai', text: 'Transkripmu di NEOSIA masih kosong. IPK muncul di sini setelah nilai pertamamu keluar.' },
 
   chart: 'IPK per semester',
@@ -176,7 +176,7 @@ const en: Ext2GradeWords = {
 
   covered: { title: 'Your grades are hidden', text: 'So you can open this near other people.' },
   privacy: { text: 'Privacy mode is on.', off: 'Turn off privacy mode' },
-  none: { title: 'Your grades are not here yet', text: 'Open Kartu Hasil Studi on NEOSIA once, and your GPA and credits appear here.', open: 'Open NEOSIA' },
+  none: { title: 'Your grades are not here yet', text: 'Sulo opens them in a new tab, then your GPA and credits appear here.', open: 'Get them from NEOSIA' },
   empty: { title: 'No grades yet', text: 'Your transcript on NEOSIA is still empty. Your GPA appears here after your first grade.' },
 
   chart: 'GPA by semester',

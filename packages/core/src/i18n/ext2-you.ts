@@ -190,7 +190,7 @@ const id: Ext2YouWords = {
     reads: 'Yang dibaca Sulo',
     readsText: {
       sikola: 'Tugas, materi, presensi, dan nilai. Hanya tersimpan di browser ini.',
-      neosia: 'Jadwal, KRS, dan nilai dari halaman yang kamu buka. Hanya tersimpan di browser ini.',
+      neosia: 'Jadwal, KRS, dan nilai dari halaman NEOSIA yang terbuka. Hanya tersimpan di browser ini.',
       sipakamase: 'Kegiatan, SKS, dan status konversinya. Sulo tidak mengubah apa pun di sana.',
     },
     target: 'Target SKS lulus',
@@ -399,7 +399,7 @@ const en: Ext2YouWords = {
     reads: 'What Sulo reads',
     readsText: {
       sikola: 'Tasks, materials, attendance and grades. Kept only in this browser.',
-      neosia: 'Schedule, KRS and grades from the pages you open. Kept only in this browser.',
+      neosia: 'Schedule, KRS and grades from the NEOSIA pages that are open. Kept only in this browser.',
       sipakamase: 'Activities, credits and whether they are converted. Sulo changes nothing there.',
     },
     target: 'Credits to graduate',

@@ -2,7 +2,7 @@
 
 /* ---------- The window ---------- */
 
-.hand-files { display: grid; max-height: min(44vh, 344px); gap: 8px; margin-top: 18px; overflow-y: auto; border-radius: 20px; }
+.hand-files { display: grid; grid-template-columns: minmax(0, 1fr); max-height: min(44vh, 344px); gap: 8px; margin-top: 18px; overflow-y: auto; border-radius: 20px; }
 .hand-file {
   display: flex;
   min-height: 64px;

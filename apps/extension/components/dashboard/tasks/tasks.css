@@ -116,6 +116,17 @@
 .tasks-figures dt { color: var(--muted); font-size: 14px; line-height: 17px; }
 .tasks-figures dd { font-size: 20px; font-weight: 600; line-height: 24px; letter-spacing: -0.4px; font-variant-numeric: tabular-nums; }
 .tasks-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 22px; }
+/* What the lecturer wrote: eight lines, the rest on request. */
+.tasks-brief { display: flex; flex-direction: column; margin-top: 28px; font-size: 15.5px; line-height: 22px; }
+.tasks-written { display: grid; max-width: 68ch; max-height: 176px; gap: 8px; overflow: hidden; overflow-wrap: anywhere; }
+.tasks-written[data-open] { max-height: none; }
+.tasks-written a { border-radius: 4px; color: var(--blue); font-weight: 500; outline: none; }
+.tasks-written a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tasks-detail .tasks-brief .hand-files { max-width: 560px; margin-top: 12px; }
+.tasks-attached { outline: none; transition: background-color 150ms; }
+.tasks-attached:hover { background: var(--row-on); }
+.tasks-attached > svg { flex-shrink: 0; color: var(--muted); }
+:root:not([data-input="mouse"]) :is(.tasks-written a, .tasks-attached):focus-visible { box-shadow: inset 0 0 0 2px var(--focus); }
 .tasks-columns { display: grid; gap: 24px 38px; margin-top: 30px; }
 .tasks-columns > div { display: flex; min-width: 0; flex-direction: column; gap: 22px; }
 @media (min-width: 1240px), (min-width: 640px) and (max-width: 1099px) {

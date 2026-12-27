@@ -31,7 +31,7 @@ import { formatAgo } from '@sulo/core/format/time';
 import { ext2Words } from '@sulo/core/i18n';
 import type { DashMessages } from '@sulo/core/i18n/dashboard';
 import { popupWords } from '@sulo/core/i18n/ext2-popup';
-import { neosiaWords } from '@sulo/core/i18n/neosia';
+import { gradeWords } from '@sulo/core/i18n/ext2-grades';
 import type { Theme } from '@sulo/core/prefs';
 import type { You } from '@sulo/core/view/you';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@sulo/ui/ui/tooltip';
@@ -73,7 +73,8 @@ export interface ShellProps {
   /** Pages left out of the sidebar (Jadwal and Nilai while the NEOSIA module is off). */
   hiddenPages?: ReadonlySet<Page>;
   /** Privacy mode: the eye button, only on pages with names, grades or credits. */
-  privacy: { on: boolean; toggle: () => void } | null;
+  /** The eye, on pages that show grades. */
+  grades: { shown: boolean; toggle: () => void } | null;
   /** The profile at the bottom of the sidebar; without it, "Kamu" and a person. */
   you?: You;
   theme?: Theme;
@@ -81,7 +82,7 @@ export interface ShellProps {
   children: ReactNode;
 }
 
-export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRefresh, refreshLabel, showUpdated = true, hiddenPages, privacy, you, theme = 'system', timeZone = 'Asia/Makassar', children }: ShellProps) {
+export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRefresh, refreshLabel, showUpdated = true, hiddenPages, grades, you, theme = 'system', timeZone = 'Asia/Makassar', children }: ShellProps) {
   const { m, locale } = useI18n();
   const w = ext2Words(locale);
   const popup = popupWords(locale);
@@ -165,8 +166,8 @@ export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRe
                   {refreshLabel ?? popup.refresh}
                 </button>
               )}
-              {/* Privacy mode: masks names, grades, GPA and credits (packages/ui/src/private.tsx). A closed eye while on. */}
-              {privacy && <PrivacyButton on={privacy.on} onToggle={privacy.toggle} label={neosiaWords(locale).privacyToggle} />}
+              {/* The one eye for every grade on the page, closed while they are hidden. Privacy mode is a switch in Kamu. */}
+              {grades && <GradesButton shown={grades.shown} onToggle={grades.toggle} label={grades.shown ? gradeWords(locale).hide : gradeWords(locale).show} />}
             </div>
           </div>
           <div ref={setHero} className="flex flex-1 flex-col empty:hidden" />
@@ -181,13 +182,13 @@ export function DashboardShell({ page, d, unseen, lastSyncAt, now, syncing, onRe
   );
 }
 
-function PrivacyButton({ on, onToggle, label }: { on: boolean; onToggle: () => void; label: string }) {
+function GradesButton({ shown, onToggle, label }: { shown: boolean; onToggle: () => void; label: string }) {
   return (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <button type="button" data-round="" aria-pressed={on} aria-label={label} onClick={onToggle} className={`shell-button shell-glass ${ring}`}>
-            {on ? <EyeOffIcon /> : <EyeIcon />}
+          <button type="button" data-round="" aria-pressed={shown} aria-label={label} onClick={onToggle} className={`shell-button shell-glass ${ring}`}>
+            {shown ? <EyeIcon /> : <EyeOffIcon />}
           </button>
         </TooltipTrigger>
         <TooltipContent sideOffset={6}>{label}</TooltipContent>

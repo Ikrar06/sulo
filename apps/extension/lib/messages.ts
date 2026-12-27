@@ -66,6 +66,8 @@ export const messageSchema = z.discriminatedUnion('type', [
   // Handing in (write/hand-in.ts): one step of it, from the window the student confirmed. The gateway checks its content.
   z.object({ type: z.literal('task/handInStep'), cmid: cmidSchema, step: handInStepSchema }),
   z.object({ type: z.literal('task/grade'), cmid: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),
+  /** A task was opened: what its lecturer wrote and accepts (tasks/details-service.ts). */
+  z.object({ type: z.literal('task/details'), cmid: cmidSchema }),
   /** "Lihat nilai" on one course (the history lists): its grade report, one page for all its assignments. */
   z.object({ type: z.literal('course/grades'), courseId: z.number().int().positive().max(1_000_000_000), again: z.boolean() }),
   /** The Tugas page opened: the followed courses' grade reports not read in a day, a few at a time. */
@@ -89,7 +91,7 @@ export const messageSchema = z.discriminatedUnion('type', [
   /** "Perbarui sekarang": the five fragments, at most once every 2 minutes. */
   z.object({ type: z.literal('sipakamase/refresh') }),
   /** "Perbarui dari NEOSIA": that NEOSIA page in a new tab, closed by itself once its data came in. */
-  z.object({ type: z.literal('neosia/refresh'), page: z.enum(['home', 'khs', 'krs']) }),
+  z.object({ type: z.literal('neosia/refresh'), page: z.enum(['all', 'home', 'khs', 'krs']) }),
   /**
    * Reader on a Sipakamase page: one fragment's projected data, or that the
    * page asks for a password. Checked loosely here; the service worker

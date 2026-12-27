@@ -59,8 +59,8 @@ export interface ConsentText {
 export const NEOSIA_CONSENT: ConsentText = {
   title: { id: 'Hubungkan NEOSIA?', en: 'Connect NEOSIA?' },
   how: {
-    id: 'Sulo hanya membaca data saat kamu membuka NEOSIA sendiri. Sulo tidak pernah menghubungi NEOSIA.',
-    en: 'Sulo only reads data while you open NEOSIA yourself. Sulo never contacts NEOSIA.',
+    id: 'Sulo hanya membaca halaman NEOSIA yang terbuka di browsermu, karena kamu membukanya sendiri atau menekan tombolnya di Sulo. Sulo tidak pernah menghubungi NEOSIA.',
+    en: 'Sulo only reads NEOSIA pages open in your browser, because you opened them or pressed a button for it in Sulo. Sulo never contacts NEOSIA.',
   },
   keptTitle: { id: 'Yang disimpan di browsermu', en: 'What is kept in your browser' },
   kept: [
@@ -163,6 +163,7 @@ export const PRIVACY_SECTIONS: Section[] = [
           { id: 'susunan tiap mata kuliah yang dipantau (bagian dan aktivitas), beberapa kali sehari, untuk mengetahui materi dan tugas baru', en: 'the structure of each course you follow (sections and activities), a few times a day, to spot new materials and tasks' },
           { id: '20 notifikasi SIKOLA terbarumu, untuk mengetahui nilai, feedback, dan kabar forum baru', en: 'your 20 latest SIKOLA notifications, to spot new grades, feedback and forum posts' },
           { id: 'halaman nilai tiap mata kuliah yang dipantau (atau halaman tugasnya, kalau halaman nilai itu tidak terbaca): saat kamu membuka halaman Tugas (paling sering sekali tiap 10 menit, tiap mata kuliah paling sering sejam sekali), saat Sulo memperbarui (tiap mata kuliah paling sering 6 jam sekali), dan saat kamu memilih Lihat nilai; hanya nilai tiap tugas, tanpa komentar dosen, nama penilai, bobot, atau berkas', en: "the grade page of each course you follow (or a task's own page, when that page cannot be read): when you open the Tasks page (at most once every 10 minutes, each course at most once an hour), when Sulo updates (each course at most every 6 hours), and when you choose See grade; only each task's grade, never lecturer comments, the grader's name, weights or files" },
+          { id: 'halaman tugas yang kamu buka di Sulo, paling sering sekali sehari untuk tiap tugas: petunjuk dosen, daftar file yang ia lampirkan, serta batas jumlah, jenis, dan ukuran file', en: "the page of a task you open in Sulo, at most once a day for each task: your lecturer's instructions, the list of files attached to it, and the limits on the number, kind and size of files" },
         ],
       },
       {
@@ -192,6 +193,7 @@ export const PRIVACY_SECTIONS: Section[] = [
           { id: 'susunan mata kuliah terakhir yang terlihat dan log "Kabar terbaru" (paling banyak 200 entri)', en: 'the last seen structure of each course and the "Latest updates" log (at most 200 entries)' },
           { id: 'tugas yang sudah selesai atau lewat tenggat, sampai akhir semester mata kuliahnya, supaya riwayat dan nilainya masih bisa dilihat', en: 'finished and past-due tasks, until their course ends for the semester, so you can still look back at them and their grades' },
           { id: 'nilai tugas yang kamu lihat lewat Lihat nilai, selama tugasnya ada di Sulo; diambil ulang dari SIKOLA paling cepat sehari sekali, kecuali kamu memilih Cek lagi; tidak pernah dikirim, disalin, atau muncul di notifikasi', en: 'task grades you looked at with See grade, while the task is in Sulo; fetched again from SIKOLA at most once a day unless you choose Check again; never sent, copied or shown in a notification' },
+          { id: 'petunjuk dosen, nama file lampiran, dan batas file dari 60 tugas terakhir yang kamu buka', en: "your lecturer's instructions, the names of attached files and the file limits of the last 60 tasks you opened" },
           { id: 'pilihanmu: mata kuliah yang dipantau, tugas yang ditandai selesai, nama tampilan dan warna mata kuliah, serta nama panggilan yang kamu isi sendiri', en: 'your choices: the courses you follow, tasks marked done, course display names and colors, and a nickname you type yourself' },
           { id: 'log teknis 300 pengecekan terakhir ke SIKOLA: hanya waktu, nama fungsi, dan status, tanpa isi apa pun; tidak pernah dikirim, dan hanya ikut kalau kamu sendiri menyalin "info untuk laporan bug"', en: 'a technical log of the last 300 checks of SIKOLA: only the time, the function names and the status, with no content; never sent, and only included when you copy "info for a bug report" yourself' },
           { id: 'penghitung pemakaian lokal, yang tidak pernah keluar dari perangkatmu kecuali kamu sendiri mengekspornya', en: 'local usage counters, which never leave your device unless you export them yourself' },

@@ -1,17 +1,17 @@
-// "Lengkapi data dari NEOSIA": the NEOSIA pages Sulo reads data from, each
-// with a "Buka" link that opens that page in a new tab because the user
-// clicked it. Sulo never opens a tab by itself, never closes or touches one.
+// "Lengkapi data dari NEOSIA": the NEOSIA pages Sulo reads data from, and one button that goes to all of
+// them in one tab, from the user's click (core neosia/refresh-tab.ts). A page still without data also has
+// a link of its own: the KHS can be locked until the survey is filled in.
 // Status follows the stored snapshots, so it updates as soon as data comes
 // in (the dashboard re-reads storage). One list everywhere:
-// - Hari ini: one line under "Perlu diurus" that leads to the list in settings
-// - page (Nilai, Jadwal): replaces the page; `highlight` marks the page it needs
+// - Hari ini: one line under "Perlu diurus" that starts the same tab
+// - page (the week without a timetable): replaces the page; `highlight` marks the page it needs
 // - settings: the list only, always
 
 import { useI18n } from '@sulo/ui/i18n';
 import { Button } from '@sulo/ui/ui/button';
 import { formatAgo } from '@sulo/core/format/time';
 import { neosiaWords } from '@sulo/core/i18n/neosia';
-import { sourceStatuses, type SourceId } from '@sulo/core/neosia/sources';
+import { completion, sourceStatuses, type SourceId } from '@sulo/core/neosia/sources';
 import type { Snapshots } from '@sulo/core/neosia/store';
 import { CheckCircleIcon } from '@sulo/ui/dashboard-icons';
 import { Card } from '@sulo/ui/card';
@@ -36,16 +36,15 @@ function ChecklistItems({ snapshots, now, highlight }: { snapshots: Snapshots; n
                 {s.name}
                 {source.checklist === 'optional' && <span className="ml-2 text-[12px] font-normal text-muted-foreground">{w.optional}</span>}
               </p>
-              <p className="text-[12px] text-muted-foreground">
-                {s.desc}
-                {seenAt !== null && ` · ${w.last(formatAgo(seenAt, now, m))}`}
-              </p>
+              <p className="text-[12px] text-muted-foreground">{seenAt === null ? s.desc : w.last(formatAgo(seenAt, now, m))}</p>
             </div>
-            <Button variant={marked ? 'default' : 'outline'} size="sm" asChild>
-              <a href={source.url} target="_blank" rel="noopener noreferrer" aria-label={`${w.open} ${s.name}`}>
-                {w.open}
-              </a>
-            </Button>
+            {!has && (
+              <Button variant={marked ? 'default' : 'outline'} size="sm" asChild>
+                <a href={source.url} target="_blank" rel="noopener noreferrer" aria-label={`${w.open} ${s.name}`}>
+                  {w.open}
+                </a>
+              </Button>
+            )}
           </li>
         );
       })}
@@ -53,15 +52,27 @@ function ChecklistItems({ snapshots, now, highlight }: { snapshots: Snapshots; n
   );
 }
 
-export function NeosiaChecklist({ snapshots, now, highlight, variant = 'page' }: { snapshots: Snapshots; now: number; highlight?: SourceId; variant?: 'page' | 'settings' }) {
+export function NeosiaChecklist({ snapshots, now, onAll, highlight, variant = 'page' }: { snapshots: Snapshots; now: number; onAll: () => void; highlight?: SourceId; variant?: 'page' | 'settings' }) {
   const { locale } = useI18n();
   const w = neosiaWords(locale).checklist;
   const list = <ChecklistItems snapshots={snapshots} now={now} highlight={highlight} />;
-  if (variant === 'settings') return list;
+  const all = (
+    <button type="button" className="kit-button mt-2" data-kind={completion(sourceStatuses(snapshots)).complete ? undefined : 'main'} data-size="medium" onClick={onAll}>
+      {w.all}
+    </button>
+  );
+  if (variant === 'settings')
+    return (
+      <>
+        {list}
+        {all}
+      </>
+    );
   return (
     <Card title={w.title}>
       <p className="mb-1 max-w-[68ch] text-[12px] leading-normal text-muted-foreground">{w.help}</p>
       {list}
+      {all}
     </Card>
   );
 }

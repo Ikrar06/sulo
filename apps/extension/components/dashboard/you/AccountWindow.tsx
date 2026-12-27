@@ -148,7 +148,7 @@ function NeosiaFields({ w, data, actions }: { w: Ext2YouWords; data: DashboardDa
           <ChevronDownIcon width={18} height={18} />
         </summary>
         {neosiaStatus(neosia.snapshots).changedShape.length > 0 && <p className="you-window-text">{t.changedShape}</p>}
-        <NeosiaChecklist snapshots={neosia.snapshots} now={now} variant="settings" />
+        <NeosiaChecklist snapshots={neosia.snapshots} now={now} onAll={() => void actions.send({ type: 'neosia/refresh', page: 'all' })} variant="settings" />
       </details>
     </>
   );

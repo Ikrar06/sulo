@@ -18,6 +18,7 @@ import { courseAlias } from '@sulo/core/courses/display-name';
 import { buildTaskItems, type TaskItem } from '@sulo/core/dashboard/tasks';
 import { formatAgo } from '@sulo/core/format/time';
 import { ext2Words } from '@sulo/core/i18n';
+import type { TaskDetailsOutcome } from '@sulo/core/tasks/details-service';
 import type { CourseGradeOutcome, TaskGradeOutcome } from '@sulo/core/tasks/grade-service';
 import type { SweepResult } from '@sulo/core/tasks/grade-sweep';
 import { showsGradeCard } from '@sulo/core/tasks/grade-view';
@@ -124,7 +125,6 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
     setCourseRead((now) => (now?.courseId === id ? { courseId: id, line } : now));
   };
   const finished = filter === 'finished' && !searching;
-  const anyGrade = groups.some((g) => g.items.some((i) => i.gradeRead !== null));
 
   // ---------- Handing in ----------
   const handIn = useHandIn(data, actions, (sent) => nextTask(items, sent, now));
@@ -179,6 +179,7 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
           }
         : null,
       handIn: handIn.gate,
+      onDetails: async (cmid) => ((await actions.send({ type: 'task/details', cmid })) as TaskDetailsOutcome | null) ?? { status: 'failed', reason: 'NO_ANSWER' },
     };
   };
 
@@ -233,19 +234,12 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
               </SelectContent>
             </Select>
           </div>
-          {finished && (anyGrade || courseId !== null) && (
+          {finished && courseId !== null && (
             <div className="mt-3 flex flex-wrap gap-2">
-              {anyGrade && (
-                <button type="button" className="kit-button" data-size="small" onClick={() => void actions.setPrefs({ gradesShown: !prefs.gradesShown })}>
-                  {prefs.gradesShown ? w.gradesHide : w.gradesShow}
-                </button>
-              )}
               {/* One page for all the tasks of the course. */}
-              {courseId !== null && (
-                <button type="button" className="kit-button" data-size="small" disabled={reading !== null && reading.line === null} onClick={() => void readCourse(courseId)}>
-                  {w.courseGrades}
-                </button>
-              )}
+              <button type="button" className="kit-button" data-size="small" disabled={reading !== null && reading.line === null} onClick={() => void readCourse(courseId)}>
+                {w.courseGrades}
+              </button>
             </div>
           )}
           <p role="status" className="mt-3 text-[14px] leading-[18px] text-muted-foreground empty:hidden">
@@ -282,7 +276,7 @@ export function TugasPage({ d, data, actions, route }: PageProps) {
           </div>
         ) : picked ? (
           <div className={`tasks-panel ${arrived ?? ''}`}>
-            <TaskPanel key={picked.task.eventId} item={picked} d={d} now={now} countdown={prefs.dueFormat === 'countdown'} reminders={prefs.reminders} gradesShown={prefs.gradesShown} actions={panelActions(picked)} />
+            <TaskPanel key={picked.task.eventId} item={picked} details={user.taskDetails?.[String(picked.task.cmId)] ?? null} d={d} now={now} countdown={prefs.dueFormat === 'countdown'} reminders={prefs.reminders} gradesShown={prefs.gradesShown} actions={panelActions(picked)} />
             {pickedTakes && drag.count > 0 && <DropPanel item={picked} count={drag.count} over={drag.over !== null} />}
           </div>
         ) : null}

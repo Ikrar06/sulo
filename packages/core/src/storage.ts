@@ -6,6 +6,7 @@ import { EMPTY_PRESENSI, type PresensiData } from './presensi/types';
 import type { TaskStateMap } from './tasks/local-state';
 import type { ChangeLogEntry, CourseId, CourseRecord, CourseSnapshot, KeyValueStore, SyncOutcome, Task, UnixSeconds, UserId } from './types';
 import { withOwnTasks, type OwnTask } from './tasks/own';
+import type { TaskDetailsMap } from './tasks/details-service';
 import type { GradeReads, TaskGrades } from './tasks/grade-service';
 
 export const CURRENT_USER_KEY = 'global:currentUser';
@@ -90,6 +91,8 @@ export interface UserData {
   gradeReads: GradeReads;
   /** The last automatic grade read (tasks/grade-sweep.ts), for its 5-minute gap. */
   gradeSweep: { at: UnixSeconds | null };
+  /** What the lecturer wrote and accepts, by cmid (tasks/details-service.ts): read when a task is opened, kept 24 hours. */
+  taskDetails: TaskDetailsMap;
   /** Bookkeeping of the writes to SIKOLA (write/*.ts, owner decision 9 Dec 2026): ids only, never content. */
   sikolaWrites: SikolaWrites;
 }
@@ -152,6 +155,7 @@ export const DEFAULTS: { [K in keyof UserData]: UserData[K] } = {
   taskGrades: {},
   gradeReads: {},
   gradeSweep: { at: null },
+  taskDetails: {},
   sikolaWrites: { noCompletion: [], calendar: {} },
 };
 

@@ -52,6 +52,14 @@ export interface Ext2TaskWords {
   snoozeTitle: string;
   snoozeQuestion: (moment: string) => string;
   onSikola: string;
+  /** What the lecturer wrote. */
+  brief: string;
+  briefNone: string;
+  briefMissed: string;
+  briefMore: string;
+  briefLess: string;
+  briefPictures: string;
+  briefFiles: string;
   comment: string;
   commentHint: string;
   snooze: Record<SnoozeOption['kind'], string>;
@@ -161,6 +169,13 @@ const id: Ext2TaskWords = {
   snoozeTitle: 'Tunda pengingat',
   snoozeQuestion: (moment) => `Tenggatnya ${/^(Hari ini|Besok)/.test(moment) ? moment.charAt(0).toLowerCase() + moment.slice(1) : moment}. Ingatkan lagi kapan?`,
   onSikola: 'Tugas ini diisi langsung di SIKOLA.',
+  brief: 'Petunjuk dosen',
+  briefNone: 'Dosen tidak menulis petunjuk untuk tugas ini.',
+  briefMissed: 'Petunjuknya belum bisa dibaca. Coba lihat di SIKOLA.',
+  briefMore: 'Selengkapnya',
+  briefLess: 'Ringkas lagi',
+  briefPictures: 'Lihat gambarnya di SIKOLA',
+  briefFiles: 'File dari dosen',
   comment: 'Komentar dosen',
   commentHint: 'Dibaca di halaman SIKOLA',
   snooze: { hour: '1 jam lagi', hours3: '3 jam lagi', morning: 'Besok pagi' },
@@ -270,6 +285,13 @@ const en: Ext2TaskWords = {
   snoozeTitle: 'Snooze the reminder',
   snoozeQuestion: (moment) => `Due ${/^(Today|Tomorrow)/.test(moment) ? moment.charAt(0).toLowerCase() + moment.slice(1) : moment}. When should Sulo remind you again?`,
   onSikola: 'You complete this task on SIKOLA.',
+  brief: 'Instructions',
+  briefNone: 'Your lecturer wrote no instructions for this task.',
+  briefMissed: 'The instructions could not be read. Try SIKOLA.',
+  briefMore: 'Show more',
+  briefLess: 'Show less',
+  briefPictures: 'See the pictures on SIKOLA',
+  briefFiles: 'Files from your lecturer',
   comment: 'Lecturer’s comment',
   commentHint: 'Read on the SIKOLA page',
   snooze: { hour: 'In 1 hour', hours3: 'In 3 hours', morning: 'Tomorrow morning' },

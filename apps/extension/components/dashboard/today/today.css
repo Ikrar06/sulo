@@ -372,7 +372,6 @@ a.today-row-main:hover {
   border-radius: 9999px;
   background: var(--text);
 }
-.today-eye,
 .today-later {
   display: flex;
   width: 32px;
@@ -380,21 +379,15 @@ a.today-row-main:hover {
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  margin: -7px -7px -7px 0;
   border-radius: 9999px;
-  color: var(--text);
+  color: var(--muted);
   outline: none;
 }
-.today-later {
-  margin: 0;
-  color: var(--muted);
-}
-.today-eye:hover,
 .today-later:hover {
   background: var(--surface-raised);
   color: var(--text);
 }
-:root:not([data-input="mouse"]) :is(.today-eye, .today-later, .today-card-button, .today-day):focus-visible {
+:root:not([data-input="mouse"]) :is(.today-later, .today-card-button, .today-day):focus-visible {
   box-shadow: 0 0 0 2px var(--focus);
 }
 

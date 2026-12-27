@@ -3,11 +3,11 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { browser } from 'wxt/browser';
-import { CheckIcon } from '@/components/kit/icons';
+import { CheckIcon, RefreshIcon } from '@/components/kit/icons';
 import { Segments } from '@/components/kit/Segments';
 import { routeHash } from '@sulo/core/dashboard/routes';
 import type { Ext2YouWords } from '@sulo/core/i18n/ext2-you';
-import { neosiaUrl, sikolaUrl } from '@sulo/core/links';
+import { sikolaUrl } from '@sulo/core/links';
 import { neosiaStatus } from '@sulo/core/neosia/view';
 import { NICKNAME_MAX, normalizeNickname } from '@sulo/core/prefs';
 import { localParts } from '@sulo/core/reminders/zoned';
@@ -76,12 +76,15 @@ export function Accounts({ w, data, actions, asked, editing }: AccountsProps) {
   const linkOf = ({ id, act }: AccountRow): string | null => {
     if (act === 'choose') return routeHash('ringkasan');
     if (id === 'sikola') return act === 'signIn' ? sikolaUrl('expired') : null;
-    if (id === 'neosia') return act === 'open' || act === 'refresh' ? neosiaUrl() : null;
+    if (id === 'neosia') return null;
     return act === 'open' || act === 'signIn' ? SIPAKAMASE_PAGES.kegiatan : null;
   };
   const press = ({ id }: AccountRow) => {
     if (id === 'sikola') actions.openTab(browser.runtime.getURL('/onboarding.html'));
-    else if (id === 'neosia') neosia.start();
+    else if (id === 'neosia') {
+      if (canManage('neosia')) void actions.send({ type: 'neosia/refresh', page: 'all' });
+      else neosia.start();
+    }
     else if (canManage('sipakamase')) void refreshSipakamase();
     else sipakamase.start();
   };
@@ -113,13 +116,13 @@ export function Accounts({ w, data, actions, asked, editing }: AccountsProps) {
                 ) : (
                   <div className="you-account-main">{words}</div>
                 )}
+                {row.act !== 'none' && <AccountButton row={row} w={w} name={name} href={linkOf(row)} busy={(row.id === 'sipakamase' && (refreshing || sipakamase.busy)) || (row.id === 'neosia' && neosia.busy)} onPress={() => press(row)} />}
                 {row.pill && (
                   <span className="you-pill">
                     <CheckIcon width={14} height={14} />
                     {w.connected}
                   </span>
                 )}
-                {row.act !== 'none' && <AccountButton row={row} w={w} name={name} href={linkOf(row)} busy={(row.id === 'sipakamase' && (refreshing || sipakamase.busy)) || (row.id === 'neosia' && neosia.busy)} onPress={() => press(row)} />}
               </li>
             );
           })}
@@ -169,6 +172,13 @@ export function Accounts({ w, data, actions, asked, editing }: AccountsProps) {
 
 function AccountButton({ row, w, name, href, busy, onPress }: { row: AccountRow; w: Ext2YouWords; name: string; href: string | null; busy: boolean; onPress: () => void }) {
   if (row.act === 'none') return null;
+  // Connected already: refreshing is the small thing beside "Terhubung".
+  if (row.pill)
+    return (
+      <button type="button" className="kit-button" data-round="" data-size="small" data-kind="plain" aria-label={w.actOn(w.act[row.act], name)} title={w.act[row.act]} disabled={busy} onClick={onPress}>
+        <RefreshIcon width={18} height={18} className={busy ? 'motion-safe:animate-spin' : ''} />
+      </button>
+    );
   const main = row.act === 'signIn' || row.act === 'choose';
   const look = { className: 'kit-button', 'data-size': 'small', 'data-kind': main ? 'main' : undefined, 'aria-label': w.actOn(w.act[row.act], name) } as const;
   return href === null ? (

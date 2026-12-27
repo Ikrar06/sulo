@@ -11,6 +11,7 @@ import { countdownOrLate, formatAgo } from '@sulo/core/format/time';
 import type { DashMessages } from '@sulo/core/i18n/dashboard';
 import { submitWords } from '@sulo/core/i18n/ext2-submit';
 import type { ReminderSettings } from '@sulo/core/reminders/settings';
+import type { TaskDetails, TaskDetailsOutcome } from '@sulo/core/tasks/details-service';
 import type { TaskGradeOutcome } from '@sulo/core/tasks/grade-service';
 import { formatGrade, gradeLine } from '@sulo/core/tasks/grade-view';
 import { NOTE_MAX, STEP_MAX, STEPS_MAX } from '@sulo/core/tasks/local-state';
@@ -25,6 +26,7 @@ import { Private } from '@sulo/ui/private';
 import { timeZone } from '../data';
 import type { HandInGate } from '../submit/gate';
 import { CutOff, Limits } from '../submit/PanelNotes';
+import { Brief } from './Brief';
 import { CalendarMenu, canSnooze, MoreMenu, SnoozeMenu } from './TaskMenus';
 import { useTaskWords } from './words';
 
@@ -46,6 +48,8 @@ export interface PanelActions {
   /** Hands in the draft SIKOLA keeps; null where there is none, or only SIKOLA can. */
   onFinishDraft: (() => void) | null;
   handIn: HandInGate;
+  /** Asks SIKOLA what the lecturer wrote, unless that is known. */
+  onDetails: (cmid: number) => Promise<TaskDetailsOutcome>;
 }
 
 export interface TaskPanelProps {
@@ -55,10 +59,12 @@ export interface TaskPanelProps {
   countdown: boolean;
   reminders: ReminderSettings;
   gradesShown: boolean;
+  /** What the lecturer wrote and accepts, as far as it is known. */
+  details: TaskDetails | null;
   actions: PanelActions;
 }
 
-export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, actions }: TaskPanelProps) {
+export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, details, actions }: TaskPanelProps) {
   const { m, w, locale } = useTaskWords();
   const { task, status } = item;
   const own = isOwnTask(task);
@@ -156,13 +162,15 @@ export function TaskPanel({ item, d, now, countdown, reminders, gradesShown, act
         )}
       </div>
 
-      {status === 'pending' && !own && task.module !== 'assign' && <p className="mt-4 text-[14.5px] leading-[18px] text-muted-foreground">{w.onSikola}</p>}
+      {status === 'pending' && !own && (task.module !== 'assign' || details?.elsewhere) && <p className="mt-4 text-[14.5px] leading-[18px] text-muted-foreground">{w.onSikola}</p>}
       {actions.onHandIn && cmid !== null && (
         <>
           <Limits cmid={cmid} gate={actions.handIn} />
           <CutOff cmid={cmid} url={task.url} gate={actions.handIn} />
         </>
       )}
+
+      {!own && cmid !== null && task.module === 'assign' && <Brief cmid={cmid} url={task.url} details={details} w={w} read={actions.onDetails} />}
 
       {kept && kept.files.length > 0 && (
         <div className="mt-7">

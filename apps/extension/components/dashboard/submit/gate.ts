@@ -89,7 +89,7 @@ const told = (answer: HandInAnswer): Sending => {
 };
 
 /** Only a list that can be shown whole. */
-const known = (files: readonly StoredFile[] | null): KeptFile[] | null => {
+const listed = (files: readonly StoredFile[] | null): KeptFile[] | null => {
   const shown = files?.flatMap(({ name, size }) => (size === null ? [] : [{ name, size }])) ?? [];
   return files !== null && shown.length === files.length ? shown : null;
 };
@@ -101,7 +101,7 @@ async function withWait<T extends Reading | Sending>(answer: T): Promise<T> {
   return holdsHandIn(wait, systemClock.now()) ? { ...answer, until: wait.nextAllowedAt } : answer;
 }
 
-export function sikolaGate(send: DashboardActions['send']): HandInGate {
+export function sikolaGate(send: DashboardActions['send'], known: HandInGate['known']): HandInGate {
   /** The form the confirmation was made from. Used once: its draft area on SIKOLA may hold files after that. */
   const prepared = new Map<number, PreparedForm>();
   /** A look that is still under way is not begun a second time. */
@@ -125,13 +125,13 @@ export function sikolaGate(send: DashboardActions['send']): HandInGate {
     const { read: found, facts } = await prepareHandInForCurrent(depsFor(cmid, watch), cmid);
     if (found.kind === 'problem') return withWait(found);
     prepared.set(cmid, found.prepared);
-    return { kind: 'ready', rules: rulesOf(found.prepared.form, found), ...facts, there: known(found.prepared.files) };
+    return { kind: 'ready', rules: rulesOf(found.prepared.form, found), ...facts, there: listed(found.prepared.files) };
   };
 
   return {
     maxFiles: HAND_IN_MAX_FILES,
     maxBytes: MESSAGE_FILE_MAX_BYTES,
-    known: () => null,
+    known,
     read: (cmid, watch) => {
       const under = reading.get(cmid) ?? read(cmid, watch).finally(() => reading.delete(cmid));
       reading.set(cmid, under);

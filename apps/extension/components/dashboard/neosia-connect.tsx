@@ -22,11 +22,11 @@ export function useNeosiaConnect(actions: Pick<DashboardActions, 'send'>) {
     setNotice(null);
     setBusy(true);
     // Straight from the click: Chrome's own permission prompt, then the module, then the
-    // NEOSIA transcript in a new active tab (connectFlow). A refused permission opens nothing.
+    // NEOSIA pages one after the other in one new tab (core neosia/refresh-tab.ts). A refused permission opens nothing.
     void connectFlow({
       requestPermission: () => browser.permissions.request(neosiaPermissionRequest()),
       enable: async () => (await actions.send({ type: 'neosia/enable' })) as EnableResult | null,
-      openTab: (url) => browser.tabs.create({ url, active: true }),
+      openPages: () => actions.send({ type: 'neosia/refresh', page: 'all' }),
     })
       .then((outcome) => setNotice(outcome === 'connected' ? null : outcome))
       .finally(() => {

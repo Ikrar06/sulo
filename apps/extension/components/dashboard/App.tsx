@@ -3,7 +3,7 @@ import { browser } from 'wxt/browser';
 import { I18nProvider, useI18n } from '@sulo/ui/i18n';
 import { Mascot } from '@/components/mascot/Mascot';
 import '@/components/kit/kit.css';
-import { NEOSIA_PAGES, parseRoute, routeHash, SENSITIVE_PAGES, type Page, type Route } from '@sulo/core/dashboard/routes';
+import { NEOSIA_PAGES, parseRoute, routeHash, type Page, type Route } from '@sulo/core/dashboard/routes';
 import { PrivacyProvider } from '@sulo/ui/private';
 import { NeosiaArrivals } from './NeosiaArrivals';
 import { ext2Words, messagesFor, resolveLocale } from '@sulo/core/i18n';
@@ -128,6 +128,10 @@ function Router() {
   const page = !neosiaOn && NEOSIA_PAGES.has(route.page) ? (route.page === 'jadwal' ? 'kalender' : 'ringkasan') : route.page;
   const Page = PAGES[page];
   const connected = data.user !== null && data.view.onboarded;
+  // One eye for every grade, where there are any; it also ends privacy mode, which hides them all.
+  const entry = menuEntryOf(page);
+  const graded = page === 'ringkasan' || page === 'nilai' ? neosiaOn && data.neosia.snapshots.dashboard !== undefined : entry === 'tugas' || entry === 'kuliah';
+  const gradesOpen = data.prefs.gradesShown && !data.prefs.privacyMode;
   const blocked = !connected && !WITHOUT_ACCOUNT.has(page);
 
   // Kuliah reloads the course list itself, then its attendance; the others sync tasks and updates.
@@ -160,8 +164,7 @@ function Router() {
         theme={data.prefs.theme}
         timeZone={timeZone}
         you={youOf({ nickname: data.prefs.nickname, privacyMode: data.prefs.privacyMode, semester: neosiaOn ? (profile(data.neosia.snapshots)?.semester ?? null) : null, angkatan: data.prefs.angkatan }, ext2Words(locale))}
-        // Nilai has a button of its own for its grades; two eyes side by side would ask which is which.
-        privacy={(SENSITIVE_PAGES.has(page) && (page !== 'nilai' || data.prefs.privacyMode)) || reloadsCourses || (neosiaOn && page === 'kalender') ? { on: data.prefs.privacyMode, toggle: () => void actions.setPrefs({ privacyMode: !data.prefs.privacyMode }) } : null}
+        grades={graded ? { shown: gradesOpen, toggle: () => void actions.setPrefs(gradesOpen ? { gradesShown: false } : { gradesShown: true, ...(data.prefs.privacyMode ? { privacyMode: false } : {}) }) } : null}
       >
         {DevSession && devSession ? (
           <Suspense fallback={null}>

@@ -1,9 +1,8 @@
 // "Studimu" on Hari ini: up to four cards. Which ones is decided in core (view/today-parts.ts).
-// The GPA and the MKPK are hidden until asked for, for screen readers too, by one eye; privacy mode
+// The GPA and the MKPK are hidden until asked for, for screen readers too, by the eye in the header; privacy mode
 // hides every number here.
 
 import type { ReactNode } from 'react';
-import { EyeIcon, EyeOffIcon } from '@/components/kit/icons';
 import { Section, SectionLink } from '@/components/kit/Section';
 import { routeHash } from '@sulo/core/dashboard/routes';
 import { sksText } from '@sulo/core/mkpk/progress';
@@ -11,21 +10,21 @@ import type { StudyTile } from '@sulo/core/view/today-parts';
 import { Private, usePrivacy } from '@sulo/ui/private';
 import { useToday } from './words';
 
-export function Study({ tiles, neosiaOn, gradesShown, onGradesShown }: { tiles: readonly StudyTile[]; neosiaOn: boolean; gradesShown: boolean; onGradesShown: (shown: boolean) => void }) {
+export function Study({ tiles, neosiaOn, gradesShown }: { tiles: readonly StudyTile[]; neosiaOn: boolean; gradesShown: boolean }) {
   const { w } = useToday();
   if (tiles.length === 0) return null;
   return (
     <Section title={w.study.title} aside={<SectionLink href={routeHash(neosiaOn ? 'nilai' : 'mata-kuliah')}>{w.tasks.all}</SectionLink>}>
       <div className="today-tiles">
         {tiles.map((tile) => (
-          <TileOf key={tile.kind} tile={tile} gradesShown={gradesShown} onGradesShown={onGradesShown} />
+          <TileOf key={tile.kind} tile={tile} gradesShown={gradesShown} />
         ))}
       </div>
     </Section>
   );
 }
 
-function TileOf({ tile, gradesShown, onGradesShown }: { tile: StudyTile; gradesShown: boolean; onGradesShown: (shown: boolean) => void }) {
+function TileOf({ tile, gradesShown }: { tile: StudyTile; gradesShown: boolean }) {
   const { w, locale, date, number } = useToday();
   const masked = usePrivacy();
   const s = w.study;
@@ -35,13 +34,6 @@ function TileOf({ tile, gradesShown, onGradesShown }: { tile: StudyTile; gradesS
       return (
         <Tile
           label={s.gpa}
-          tool={
-            tile.ipk !== null && !masked ? (
-              <button type="button" aria-pressed={gradesShown} aria-label={gradesShown ? s.hide : s.show} title={gradesShown ? s.hide : s.show} onClick={() => onGradesShown(!gradesShown)} className="today-eye">
-                {gradesShown ? <EyeIcon width={18} height={18} /> : <EyeOffIcon width={18} height={18} />}
-              </button>
-            ) : null
-          }
           value={tile.ipk === null ? '–' : shown ? number2(tile.ipk, locale) : <Hidden label={s.hidden} />}
           note={tile.passed === null ? null : <Private>{s.credits(tile.passed, tile.target)}</Private>}
           bar={tile.passed === null || masked ? 0 : tile.passed / tile.target}
@@ -109,12 +101,11 @@ function Hidden({ label }: { label: string }) {
   );
 }
 
-function Tile({ label, tool, value, unit, note, bar, small = false }: { label: string; tool?: ReactNode; value: ReactNode; unit?: string; note: ReactNode; /** 0 to 1; null leaves the bar out. */ bar: number | null; small?: boolean }) {
+function Tile({ label, value, unit, note, bar, small = false }: { label: string; value: ReactNode; unit?: string; note: ReactNode; /** 0 to 1; null leaves the bar out. */ bar: number | null; small?: boolean }) {
   return (
     <div className="today-tile">
       <div className="flex items-center justify-between">
         <h3 className="text-[14.5px] leading-[18px] font-medium tracking-normal text-muted-foreground">{label}</h3>
-        {tool}
       </div>
       <p className={`today-tile-value ${small ? 'today-tile-small' : ''}`}>
         {value}

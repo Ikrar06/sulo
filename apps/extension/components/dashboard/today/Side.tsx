@@ -23,12 +23,13 @@ export interface NeedsProps {
   sipakamaseDate: string | null;
   onChooseCourses: () => void;
   onConnectNeosia: () => void;
+  onReadNeosia: () => void;
   onLaterNeosia: () => void;
   onConnectSipakamase: () => void;
   onLaterSipakamase: () => void;
 }
 
-export function Needs({ needs, neosiaDate, sipakamaseDate, onChooseCourses, onConnectNeosia, onLaterNeosia, onConnectSipakamase, onLaterSipakamase }: NeedsProps) {
+export function Needs({ needs, neosiaDate, sipakamaseDate, onChooseCourses, onConnectNeosia, onReadNeosia, onLaterNeosia, onConnectSipakamase, onLaterSipakamase }: NeedsProps) {
   const { w } = useToday();
   if (needs.length === 0) return null;
   const n = w.needs;
@@ -41,7 +42,7 @@ export function Needs({ needs, neosiaDate, sipakamaseDate, onChooseCourses, onCo
       case 'connectNeosia':
         return { icon: 'calendar', title: n.connectNeosia, line: n.connectNeosiaWhy, to: { onClick: onConnectNeosia }, onLater: onLaterNeosia };
       case 'neosiaData':
-        return { icon: 'study', title: n.data, line: n.dataOf(need.done, need.total), to: { href: routeHash('pengaturan', 'neosia') } };
+        return { icon: 'study', title: n.data, line: n.dataOf(need.done, need.total), to: { onClick: onReadNeosia } };
       case 'payment':
         return { icon: 'krs', title: n.payment, line: neosia, to: { href: NEOSIA_HOME, outside: true } };
       case 'survey':

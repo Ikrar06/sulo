@@ -28,12 +28,12 @@ describe('Hubungkan: the NEOSIA tab', () => {
         return granted;
       },
       enable: async () => enable,
-      openTab: async (url) => void opened.push(url),
+      openPages: async () => void opened.push('pages'),
     });
     return outcome.then((o) => ({ o, opened }));
   };
-  it('opens the NEOSIA home page only after the permission is given and the module is on', async () => {
-    expect(await run(true)).toEqual({ o: 'connected', opened: [NEOSIA_HOME] });
+  it('opens the NEOSIA pages only after the permission is given and the module is on', async () => {
+    expect(await run(true)).toEqual({ o: 'connected', opened: ['pages'] });
   });
   it('opens nothing when the permission is refused or the module fails', async () => {
     expect(await run(false)).toEqual({ o: 'denied', opened: [] });

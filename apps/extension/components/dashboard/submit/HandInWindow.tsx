@@ -83,7 +83,8 @@ export function HandInWindow({ item, now, gate, files, draft, onFiles, onPick, o
     };
   }, []);
 
-  const rules = ready?.rules ?? gate.known(cmid);
+  // Only what this window has read itself: limits kept from earlier may have changed since.
+  const rules = ready?.rules ?? null;
   // What SIKOLA has kept is past its limits already.
   const obstacle = saved ? null : obstacleOf(files, rules, gate);
   // SIKOLA is asked once the files are such that they could go, and not again for another choice of files.

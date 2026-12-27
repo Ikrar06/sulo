@@ -165,13 +165,14 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
           {(season !== 'teaching' || open.length <= FEW_TASKS) && <Dates dates={importantDates(calendar, today)} year={calendar.tahun_ajaran} />}
         </div>
         <div className="today-column" data-side="">
-          <Study tiles={tiles} neosiaOn={neosiaOn} gradesShown={prefs.gradesShown} onGradesShown={(gradesShown) => void actions.setPrefs({ gradesShown })} />
+          <Study tiles={tiles} neosiaOn={neosiaOn} gradesShown={prefs.gradesShown} />
           <Needs
             needs={needs}
             neosiaDate={neosiaDate}
             sipakamaseDate={readOn(sipakamase.readAt)}
             onChooseCourses={() => actions.openTab(browser.runtime.getURL('/onboarding.html#courses'))}
             onConnectNeosia={neosiaConnect.start}
+            onReadNeosia={() => void actions.send({ type: 'neosia/refresh', page: 'all' })}
             onLaterNeosia={() => void dismissInvite(local, now, today)}
             onConnectSipakamase={sipakamaseConnect.start}
             onLaterSipakamase={() => void dismissSipakamaseInvite(local, now)}

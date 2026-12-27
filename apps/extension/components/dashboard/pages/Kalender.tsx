@@ -163,7 +163,7 @@ export function KalenderPage({ d, data, actions, route }: PageProps) {
       return (
         <div className="grid gap-4">
           {status.changedShape.includes('belanja_krs') && <p className="cal-quiet">{words.changedShape}</p>}
-          <NeosiaChecklist snapshots={data.neosia.snapshots} now={now} highlight="beranda" />
+          <NeosiaChecklist snapshots={data.neosia.snapshots} now={now} onAll={() => void actions.send({ type: 'neosia/refresh', page: 'all' })} highlight="beranda" />
         </div>
       );
     }

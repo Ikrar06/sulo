@@ -42,7 +42,17 @@ const named = (files: readonly File[]): NamedFile[] => files.map((file) => ({ na
 export function useHandIn(data: DashboardData, actions: DashboardActions, next: (sent: TaskItem) => TaskItem | null): HandIn {
   const { now } = data;
   const { send, updateUser } = actions;
-  const real = useMemo(() => sikolaGate(send), [send]);
+  const details = data.user?.taskDetails;
+  const latest = useRef(details);
+  latest.current = details;
+  const real = useMemo(
+    () =>
+      sikolaGate(send, (cmid) => {
+        const rules = latest.current?.[String(cmid)]?.rules;
+        return rules ? { ...rules, fileCount: 0, drafts: null, statement: '' } : null;
+      }),
+    [send],
+  );
   const [demo, setDemo] = useState<HandInGate | null>(null);
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -66,7 +76,7 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
     wanted.current = { item, place };
     const rules = gate.known(item.task.cmId!);
     input.accept = rules?.accepted.join(',') ?? '';
-    input.multiple = place === null && gate.maxFiles > 1;
+    input.multiple = place === null && Math.min(rules?.maxFiles ?? gate.maxFiles, gate.maxFiles) > 1;
     input.value = '';
     input.click();
   };
@@ -81,7 +91,7 @@ export function useHandIn(data: DashboardData, actions: DashboardActions, next: 
   };
 
   const record = (change: (map: TaskStateMap) => TaskStateMap) => void updateUser('taskState', (map) => change(map) as typeof map);
-  const takes = ({ task, status }: TaskItem) => (on || demo !== null) && status === 'pending' && !isOwnTask(task) && task.cmId !== null && isSubmittableModule(task.module);
+  const takes = ({ task, status }: TaskItem) => (on || demo !== null) && status === 'pending' && !isOwnTask(task) && task.cmId !== null && isSubmittableModule(task.module) && !details?.[String(task.cmId)]?.elsewhere;
 
   const node = (
     <>

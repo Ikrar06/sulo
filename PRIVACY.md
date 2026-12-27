@@ -17,6 +17,7 @@ Sulo uses the SIKOLA session that already exists in your browser to read your ow
 - the structure of each course you follow (sections and activities), a few times a day, to spot new materials and tasks
 - your 20 latest SIKOLA notifications, to spot new grades, feedback and forum posts
 - the grade page of each course you follow (or a task's own page, when that page cannot be read): when you open the Tasks page (at most once every 10 minutes, each course at most once an hour), when Sulo updates (each course at most every 6 hours), and when you choose See grade; only each task's grade, never lecturer comments, the grader's name, weights or files
+- the page of a task you open in Sulo, at most once a day for each task: your lecturer's instructions, the list of files attached to it, and the limits on the number, kind and size of files
 
 Sulo changes something on SIKOLA only when you ask it to, and only for features the developer has opened: marking an update as read, ticking an activity as done, adding a private event to your SIKOLA calendar, or handing in a file you picked for your own task. Only what that action needs is sent: the read mark, the tick, the event you made, or the file and its name. In the extension, handing in also submits it for grading where the task uses drafts, unless you choose to keep a draft only; a statement your lecturer asks for is agreed to only when you tick it yourself. Sulo never does this on its own, on a schedule or for someone else, never removes a file already in a task, never reads quiz content, and never reads other students' data.
 
@@ -29,6 +30,7 @@ Everything is stored locally in your browser (chrome.storage) on your own device
 - the last seen structure of each course and the "Latest updates" log (at most 200 entries)
 - finished and past-due tasks, until their course ends for the semester, so you can still look back at them and their grades
 - task grades you looked at with See grade, while the task is in Sulo; fetched again from SIKOLA at most once a day unless you choose Check again; never sent, copied or shown in a notification
+- your lecturer's instructions, the names of attached files and the file limits of the last 60 tasks you opened
 - your choices: the courses you follow, tasks marked done, course display names and colors, and a nickname you type yourself
 - a technical log of the last 300 checks of SIKOLA: only the time, the function names and the status, with no content; never sent, and only included when you copy "info for a bug report" yourself
 - local usage counters, which never leave your device unless you export them yourself
@@ -63,7 +65,7 @@ The "Buy me a coffee" button (Trakteer), social media links and "Send feedback" 
 
 Off by default. If you turn on "Connect NEOSIA" in Settings, Sulo first shows a consent screen with the text below, then Chrome asks for its permission.
 
-Sulo only reads data while you open NEOSIA yourself. Sulo never contacts NEOSIA.
+Sulo only reads NEOSIA pages open in your browser, because you opened them or pressed a button for it in Sulo. Sulo never contacts NEOSIA.
 
 What is kept in your browser
 

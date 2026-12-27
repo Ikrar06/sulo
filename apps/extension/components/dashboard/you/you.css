@@ -9,7 +9,7 @@
   .you-side { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 1180px) {
-  .you { grid-template-columns: clamp(176px, 14vw, 198px) minmax(0, 520px) clamp(288px, 23vw, 330px); gap: 0 clamp(26px, 2.8vw, 40px); justify-content: space-between; margin: -2px 0 0 -12px; }
+  .you { grid-template-columns: minmax(176px, max-content) minmax(0, 520px) clamp(288px, 23vw, 330px); gap: 0 clamp(26px, 2.8vw, 40px); justify-content: space-between; margin: -2px 0 0 -12px; }
   .you-main { padding-top: 0; }
 }
 @media (max-width: 1179px) {

@@ -59,7 +59,7 @@ export interface AccountRow {
   /** When its data is from, where that is worth saying. */
   readAt: UnixSeconds | null;
   act: AccountAct;
-  /** "Terhubung" stands where a button would. */
+  /** "Terhubung", with Perbarui as a small button beside it. */
   pill: boolean;
   /** Connected, so its row opens a window. */
   manage: boolean;
@@ -82,7 +82,7 @@ export function accountRows({ sikola, neosia, sipakamase }: AccountFacts): Accou
       : sikola.expired
         ? on('sikola', { line: 'ended', act: 'signIn' })
         : on('sikola', { pill: true });
-  const neosiaRow = !neosia.on ? off('neosia', neosia.notice) : neosia.readAt === null ? on('neosia', { line: 'empty', act: 'open' }) : on('neosia', { readAt: neosia.readAt, act: 'refresh' });
+  const neosiaRow = !neosia.on ? off('neosia', neosia.notice) : neosia.readAt === null ? on('neosia', { line: 'empty', act: 'open' }) : on('neosia', { readAt: neosia.readAt, act: 'refresh', pill: true });
   const sipakamaseRow = (): AccountRow => {
     if (!sipakamase.on) return off('sipakamase', sipakamase.notice);
     switch (sipakamase.state) {
@@ -94,7 +94,7 @@ export function accountRows({ sikola, neosia, sipakamase }: AccountFacts): Accou
       case 'broken':
         return on('sipakamase', { line: 'changed' });
       default:
-        return on('sipakamase', { readAt: sipakamase.readAt, act: 'refresh' });
+        return on('sipakamase', { readAt: sipakamase.readAt, act: 'refresh', pill: true });
     }
   };
   return [sikolaRow, neosiaRow, sipakamaseRow()];
