@@ -1,0 +1,61 @@
+package dev.ikrar.sulo.core.model
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+/** Raised when the snapshot's meaning changes: the next check is then a silent baseline. */
+public const val PARSER_VERSION: Int = 1
+
+@Serializable
+public data class SnapshotItem(
+    val cmId: Long,
+    /** Module code, not `modname`, which is translated. */
+    val module: String,
+    val name: String,
+    val sectionId: Long,
+    val visible: Boolean,
+    /** False when access restrictions hide it from this user. */
+    val uservisible: Boolean,
+    val url: String?,
+    val firstSeenAt: Long,
+    /** Consecutive checks in which this item was absent. */
+    val missCount: Int,
+)
+
+@Serializable
+public data class CourseSnapshot(
+    val userId: Long,
+    val courseId: Long,
+    val fetchedAt: Long,
+    val parserVersion: Int,
+    /** Keyed by cmId. JavaScript walks such keys in rising order, so sort before anything that depends on order. */
+    val items: Map<String, SnapshotItem>,
+)
+
+/** A Moodle notification reduced to the fields Sulo may keep. */
+@Serializable
+public data class KeptNotification(
+    val id: Long,
+    val subject: String,
+    val component: String,
+    val eventtype: String,
+    val timecreated: Long,
+    val read: Boolean,
+    /** SIKOLA only, a known path, id parameters only; else null. */
+    val contexturl: String?,
+)
+
+@Serializable
+public enum class ChangeKind {
+    @SerialName("added") ADDED,
+    @SerialName("removed") REMOVED,
+    @SerialName("renamed") RENAMED,
+    @SerialName("hidden") HIDDEN,
+    @SerialName("shown") SHOWN,
+    @SerialName("due_changed") DUE_CHANGED,
+    @SerialName("task_added") TASK_ADDED,
+    @SerialName("grade_feedback") GRADE_FEEDBACK,
+    @SerialName("forum") FORUM,
+    @SerialName("neosia_grade") NEOSIA_GRADE,
+    @SerialName("other_notification") OTHER_NOTIFICATION,
+}
