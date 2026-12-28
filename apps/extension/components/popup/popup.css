@@ -1,6 +1,9 @@
 /* The popup, 2.0.0 (Figma 96:5948, 96:5949 and their dark twins, 380x600). The sky with what matters
    now, and a sheet with one list. Glass only on the sky. Colors come from assets/theme.css. */
 
+/* Chrome shows the window once the page has loaded, as large as the page is by then. */
+.popup-window { width: 380px; height: 600px; margin: 0; overflow: hidden; }
+
 .popup {
   position: relative;
   display: flex;
@@ -18,6 +21,9 @@
 
 /* Always as tall, so the sheet never jumps when the title changes. */
 .popup-top { position: relative; flex: 0 0 auto; color: var(--sky-text); }
+/* As tall as the head and the hero, before there are any. */
+.popup-opening { height: 198px; }
+.popup-opening + .popup-sheet > .popup-buttons { padding-bottom: 20px; }
 .popup-top[data-full] { display: flex; min-height: 0; flex: 1; flex-direction: column; }
 /* Taller than what shows, so its clouds stand below the words. */
 .popup-sky { position: absolute; inset: 0 0 auto; height: 290px; background-position: top; background-size: cover; }

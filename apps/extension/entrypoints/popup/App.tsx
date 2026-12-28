@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { sikolaUrl } from '@sulo/core/links';
 import { browser } from 'wxt/browser';
 import { I18nProvider } from '@sulo/ui/i18n';
+import { Opening } from '@/components/popup/Opening';
 import { PopupView } from '@/components/popup/PopupView';
 import { createBrowserStore } from '@/src/platform/store';
 import { systemClock } from '@sulo/core/clock';
@@ -16,7 +17,7 @@ import { undoDone } from '@sulo/core/tasks/done-undo';
 import type { SyncOutcome } from '@sulo/core/types';
 import { readRequestLog } from '@sulo/core/net/request-log';
 import type { RequestLogEntry } from '@sulo/core/net/scheduler';
-import { DEFAULT_PREFS, readPrefs, type Prefs } from '@sulo/core/prefs';
+import { DEFAULT_PREFS, readPrefs, type Prefs, type Theme } from '@sulo/core/prefs';
 import { currentUser, readUser, writeUser, type UserData } from '@sulo/core/storage';
 import { setDone, setSnooze } from '@sulo/core/tasks/local-state';
 import { loadPopupInput } from '@sulo/core/view/load';
@@ -25,7 +26,7 @@ import { loadPopupContext, NO_CONTEXT, type PopupContext } from '@sulo/core/view
 import { buildPopupView, type PopupView as View, type TaskRow } from '@sulo/core/view/popup-view';
 import { MascotScopeContext } from '@sulo/ui/mascot/context';
 import { WelcomeBack } from '@/components/WelcomeBack';
-import { applyLook, mascotScope } from '@/lib/ui/theme';
+import { applyLook, mascotScope, rememberTheme } from '@/lib/ui/theme';
 import { routeHash } from '@sulo/core/dashboard/routes';
 import { loadNotices, type Notices } from '@sulo/core/view/notices';
 import { themeSky, type ThemeSky } from '@/lib/theme-pictures';
@@ -69,9 +70,10 @@ const probeSession = (m: ReturnType<typeof messagesFor>): (() => Promise<string>
       }
     : undefined;
 
-export default function App({ startedAt }: { startedAt: number }) {
+export default function App({ startedAt, theme }: { startedAt: number; /** The one chosen last time, until the settings are read. */ theme: Theme }) {
   const [view, setView] = useState<View | null>(null);
   const [context, setContext] = useState<PopupContext>(NO_CONTEXT);
+  const [failed, setFailed] = useState(false);
   const [never, setNever] = useState(false);
   const [user, setUser] = useState<UserData | null>(null);
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
@@ -102,6 +104,7 @@ export default function App({ startedAt }: { startedAt: number }) {
     setSky(other);
     setPrefs(stored);
     applyLook(document.documentElement, stored);
+    rememberTheme(stored.theme);
     setNow(input.now);
     setContext(around);
     setUser(input.accountPending ? null : input.user);
@@ -119,11 +122,19 @@ export default function App({ startedAt }: { startedAt: number }) {
 
   useEffect(() => {
     // Only local work: the "baru" markers count popup opens. No sync.
-    void reload().then(() => send({ type: 'popup/opened' }));
+    const read = () =>
+      reload().then(
+        () => setFailed(false),
+        (error: unknown) => {
+          console.error('Sulo: the popup could not read its data', error);
+          setFailed(true);
+        },
+      );
+    void read().then(() => send({ type: 'popup/opened' }));
     const onChange = (_changes: unknown, area: string) => {
-      if (area === 'local') void reload();
+      if (area === 'local') void read();
     };
-    const onNetwork = () => void reload();
+    const onNetwork = () => void read();
     browser.storage.onChanged.addListener(onChange);
     window.addEventListener('online', onNetwork);
     window.addEventListener('offline', onNetwork);
@@ -145,7 +156,10 @@ export default function App({ startedAt }: { startedAt: number }) {
     document.documentElement.lang = locale;
   }, [locale]);
 
-  if (!view) return null;
+  if (!view) {
+    const dashboard = () => void browser.tabs.create({ url: browser.runtime.getURL('/dashboard.html') });
+    return <Opening now={now} timeZone={timeZone} theme={theme} locale={locale} failed={failed} onOpenDashboard={dashboard} />;
+  }
 
   const flash = (text: string) => {
     setNote(text);

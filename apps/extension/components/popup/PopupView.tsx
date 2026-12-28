@@ -158,7 +158,7 @@ export function PopupView(props: PopupViewProps) {
 
   useCountdownTicker(listRef, props.dueFormat === 'countdown', timeZone, m);
   useFlip(listRef);
-  const fade = useScrollFade(listRef, sheet);
+  useScrollFade(listRef, sheet);
 
   const act = (what: TroubleAct) => {
     if (what === 'sikola') props.onOpenSikola();
@@ -377,7 +377,7 @@ export function PopupView(props: PopupViewProps) {
       </div>
       {sheet && (
         <main className="popup-sheet">
-          <div key={news ? 'news' : 'tasks'} ref={listRef} data-fade={fade} className={`popup-list ${arrived ?? ''}`} aria-busy={shape === 'loading' || undefined}>
+          <div key={news ? 'news' : 'tasks'} ref={listRef} className={`popup-list ${arrived ?? ''}`} aria-busy={shape === 'loading' || undefined}>
             {body}
           </div>
           <div className="popup-buttons">{buttons}</div>
@@ -418,17 +418,17 @@ function useLingering(view: View, { onDone, onUndo }: Pick<PopupActions, 'onDone
   return { lingering, rows, markDone, undo };
 }
 
-/** The list's edges fade only where more of it is hidden. */
+/** The list's edges fade only where more of it is hidden. Written straight to the element: scrolling renders nothing. */
 function useScrollFade(ref: React.RefObject<HTMLElement | null>, active: boolean) {
-  const [fade, setFade] = useState<'none' | 'top' | 'bottom' | 'both'>('none');
-  // Every render: the list may have grown, shrunk or been replaced.
+  // Every render: the list may have been replaced by another page's.
   useEffect(() => {
     const el = ref.current;
     if (!active || !el) return;
     const update = () => {
       const top = el.scrollTop > 0;
       const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 1;
-      setFade(top && bottom ? 'both' : top ? 'top' : bottom ? 'bottom' : 'none');
+      const fade = top && bottom ? 'both' : top ? 'top' : bottom ? 'bottom' : 'none';
+      if (el.dataset.fade !== fade) el.dataset.fade = fade;
     };
     update();
     el.addEventListener('scroll', update, { passive: true });
@@ -440,7 +440,6 @@ function useScrollFade(ref: React.RefObject<HTMLElement | null>, active: boolean
       seen.disconnect();
     };
   });
-  return fade;
 }
 
 function Head({ view, now, title, onBack, onRefresh, onCopy, onOpenOnboarding, onOpenDashboard }: PopupViewProps & { /** A page of its own instead of the logo. */ title: string | null; onBack: () => void }) {

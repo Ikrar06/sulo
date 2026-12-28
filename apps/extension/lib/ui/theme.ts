@@ -16,6 +16,26 @@ export function applyLook(root: Parameters<typeof applyTheme>[0], { theme, anima
   else root.removeAttribute('data-motion');
 }
 
+const THEME_KEY = 'sulo-theme';
+
+/** The theme, also where a page reads it before its first paint: chrome.storage answers only after that. */
+export function rememberTheme(theme: Theme): void {
+  try {
+    localStorage.setItem(THEME_KEY, theme);
+  } catch (error) {
+    console.warn('Sulo: the theme could not be remembered', error);
+  }
+}
+
+export function rememberedTheme(): Theme {
+  try {
+    const kept = localStorage.getItem(THEME_KEY);
+    return kept === 'light' || kept === 'dark' ? kept : 'system';
+  } catch {
+    return 'system';
+  }
+}
+
 const STILL = { lite: true } as const;
 const FREE = {} as const;
 

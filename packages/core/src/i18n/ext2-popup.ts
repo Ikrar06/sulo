@@ -47,6 +47,8 @@ export interface Ext2PopupWords {
   allNews: string;
   back: string;
   dashboard: string;
+  /** The stored data could not be read. */
+  unreadable: string;
 }
 
 const id: Ext2PopupWords = {
@@ -97,6 +99,7 @@ const id: Ext2PopupWords = {
   allNews: 'Semua kabar',
   back: 'Kembali',
   dashboard: 'Buka dashboard',
+  unreadable: 'Datamu belum bisa dibaca.',
 };
 
 const en: Ext2PopupWords = {
@@ -147,6 +150,7 @@ const en: Ext2PopupWords = {
   allNews: 'All updates',
   back: 'Back',
   dashboard: 'Open dashboard',
+  unreadable: 'Your data could not be read.',
 };
 
 const WORDS: Record<Locale, Ext2PopupWords> = { id, en };
