@@ -56,4 +56,17 @@ class SealedStoreTest {
         again().set("neosia:b", "2")
         assertEquals("2", again().get("neosia:b"))
     }
+
+    @Test
+    fun allOfItGoesEvenWhenItCannotBeOpened() = runBlocking {
+        again().run { set("neosia:a", "1"); set("u:7:tasks", "[]"); set("global:wiping", "true") }
+        val stuck = object : SealKey {
+            override fun existing(): SecretKey = throw java.security.ProviderException("busy")
+            override fun existingOrNew(): SecretKey = existing()
+        }
+        val store = SplitStore(FileStore(root.resolve("data")), SealedStore(SealedFiles(root.resolve("neosia"), stuck, pause = {})), "neosia:")
+        assertTrue(runCatching { store.keys("") }.isFailure)
+        store.clear(kept = setOf("global:wiping"))
+        assertEquals(listOf("global:wiping"), again().keys(""))
+    }
 }

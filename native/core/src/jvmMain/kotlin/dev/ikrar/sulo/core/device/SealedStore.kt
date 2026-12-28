@@ -22,6 +22,12 @@ public class SealedStore(private val files: SealedFiles) : KeyValueStore {
     override suspend fun set(key: String, value: String): Unit = locked { keep(all() + (key to value)) }
     override suspend fun remove(keys: List<String>): Unit = locked { keep(all() - keys.toSet()) }
 
+    /** Without opening it first: deleting must also work when the phone's Keystore does not. */
+    override suspend fun clear(kept: Set<String>): Unit = locked {
+        files.write(NAME, null)
+        known = emptyMap()
+    }
+
     private fun all(): Map<String, String> = known ?: files.read(NAME)?.let { Json.decodeFromString<Map<String, String>>(it) }.orEmpty().also { known = it }
 
     private fun keep(next: Map<String, String>) {
@@ -43,5 +49,14 @@ public class SplitStore(private val plain: KeyValueStore, private val sealed: Ke
 
     override suspend fun remove(keys: List<String>) {
         for ((store, own) in keys.groupBy(::storeOf)) store.remove(own)
+    }
+
+    /** Tries both before it says that one could not be deleted. */
+    override suspend fun clear(kept: Set<String>) {
+        try {
+            sealed.clear(kept)
+        } finally {
+            plain.clear(kept)
+        }
     }
 }

@@ -12,6 +12,9 @@ public interface KeyValueStore {
     public suspend fun set(key: String, value: String)
     public suspend fun remove(keys: List<String>)
     public suspend fun keys(prefix: String): List<String>
+
+    /** Everything but [kept] goes, also what cannot be read any more. */
+    public suspend fun clear(kept: Set<String>): Unit = remove(keys("") - kept)
 }
 
 /** Unknown keys are dropped, as Zod does. Optional fields that are absent stay absent when written. */

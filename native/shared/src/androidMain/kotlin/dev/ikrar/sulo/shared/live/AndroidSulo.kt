@@ -14,9 +14,11 @@ import dev.ikrar.sulo.core.device.SiteHttp
 import dev.ikrar.sulo.core.device.SplitStore
 import dev.ikrar.sulo.core.neosia.NEOSIA_DATA_PREFIX
 import dev.ikrar.sulo.core.platform.FileFolder
+import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.signin.NeosiaClient
+import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_DATA_PREFIX
 import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_ORIGIN
 import dev.ikrar.sulo.core.time.Clock
 import java.io.File
@@ -47,12 +49,22 @@ private class SealedSessions(private val files: SealedFiles, private val cookies
         files.write(SESSKEY, null)
     }
 
+    /** Sulo keeps no cookies of NEOSIA. */
+    override suspend fun forgetOthers(): Unit = quietly { cookies.forget(SIPAKAMASE_HOST) }
+
     override suspend fun forgetAll() {
-        quietly { cookies.forget(SIPAKAMASE_HOST) }
+        forgetOthers()
         forgetSikola()
     }
 
     private suspend fun <T> quietly(task: () -> T): T = withContext(Dispatchers.IO) { task() }
+}
+
+/** What NEOSIA and SIPAKAMASE told lies encrypted, each with a key of its own. */
+private fun storeIn(root: File): KeyValueStore {
+    fun sealed(site: String) = SealedStore(SealedFiles(File(root, site), KeystoreKey("sulo.$site")))
+    val plain = FileStore(File(root, "data"))
+    return SplitStore(SplitStore(plain, sealed("sipakamase"), SIPAKAMASE_DATA_PREFIX), sealed("neosia"), NEOSIA_DATA_PREFIX)
 }
 
 /** SIKOLA's own page, for the app's web view. */
@@ -113,7 +125,7 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
             val live = LiveSulo(
                 PhoneParts(
                     http = SiteHttp(cookies, shelf, versionName, "Android ${Build.VERSION.RELEASE}", { app.contentResolver.openInputStream(android.net.Uri.parse(it)) }, practice),
-                    store = SplitStore(FileStore(File(root, "data")), SealedStore(SealedFiles(File(root, "neosia"), KeystoreKey("sulo.neosia"))), NEOSIA_DATA_PREFIX),
+                    store = storeIn(root),
                     vault = SealedVault(sealed),
                     files = shelf,
                     sessions = SealedSessions(sealed, cookies),

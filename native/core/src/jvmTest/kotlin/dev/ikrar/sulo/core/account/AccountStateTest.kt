@@ -98,6 +98,18 @@ class AccountStateTest {
         assertEquals(false, keepEarlierAccount(store, clock, turn, SecretKeeper(vault)) { error("no question was open") })
     }
 
+    /** Whoever signs in next may be another student: nothing the campus told about this one may stay. */
+    @Test
+    fun theNextAccountFindsNothingOfTheEarlierOnesOtherSites() = runBlocking {
+        store.set("global:currentUser", "7")
+        for (key in listOf("neosia:snap:dashboard", "neosia:courseMap", "sipakamase:data", "global:neosia", "global:sipakamase")) store.set(key, "{}")
+        markPending(store, 8, clock.now)
+        var isForgotten = false
+        assertTrue(useNewAccount(store, turn, SecretKeeper(vault), MemoryShelf()) { isForgotten = true })
+        assertTrue(isForgotten)
+        assertEquals(setOf("global:currentUser"), store.data.keys.toSet())
+    }
+
     @Test
     fun manyTapsAtOnceAllCount() = runBlocking {
         store.set("global:currentUser", "7")

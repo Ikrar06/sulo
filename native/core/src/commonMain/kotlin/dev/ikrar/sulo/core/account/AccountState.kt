@@ -1,6 +1,8 @@
 package dev.ikrar.sulo.core.account
 
 import dev.ikrar.sulo.core.model.SessionState
+import dev.ikrar.sulo.core.neosia.NEOSIA_DATA_PREFIX
+import dev.ikrar.sulo.core.neosia.NEOSIA_MODULE_KEY
 import dev.ikrar.sulo.core.platform.FileFolder
 import dev.ikrar.sulo.core.platform.FileShelf
 import dev.ikrar.sulo.core.platform.KeyValueStore
@@ -9,6 +11,8 @@ import dev.ikrar.sulo.core.request.writeSession
 import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.secret.SecretSlot
 import dev.ikrar.sulo.core.signin.SIGN_IN_NOTES_KEY
+import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_DATA_PREFIX
+import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_MODULE_KEY
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.currentUser
 import dev.ikrar.sulo.core.storage.switchUser
@@ -63,15 +67,18 @@ public suspend fun keepEarlierAccount(store: KeyValueStore, clock: Clock, turn: 
 }
 
 /**
- * "Pakai akun ini": the earlier account's data is deleted now, because the user said so. True when there was another
- * account; then the app takes its notifications down and opens the setup.
+ * "Pakai akun ini": the earlier account's data is deleted now, because the user said so, with what NEOSIA and SIPAKAMASE
+ * told about that student; [forgetSites] drops their cookies. True when there was another account; then the app takes its
+ * notifications down and opens the setup.
  */
-public suspend fun useNewAccount(store: KeyValueStore, turn: StoreTurn, secrets: SecretKeeper, files: FileShelf): Boolean = turn.run {
+public suspend fun useNewAccount(store: KeyValueStore, turn: StoreTurn, secrets: SecretKeeper, files: FileShelf, forgetSites: suspend () -> Unit = {}): Boolean = turn.run {
     val pending = readPending(store)?.takeIf { it.userId > 0 }
     if (pending != null) {
         store.set(WIPING_KEY, "true")
         // Around it all, so a token of the earlier account never meets the new one.
         secrets.forgetAll {
+            forgetSites()
+            store.remove(store.keys(NEOSIA_DATA_PREFIX) + store.keys(SIPAKAMASE_DATA_PREFIX) + NEOSIA_MODULE_KEY + SIPAKAMASE_MODULE_KEY)
             switchUser(store, pending.userId)
             store.remove(listOf(ACCOUNT_PENDING_KEY, SIKOLA_TOKEN_KEY, SIGN_IN_NOTES_KEY))
             files.clear(FileFolder.MATERIALS)
@@ -111,7 +118,7 @@ public suspend fun wipeAllData(store: KeyValueStore, clock: Clock, turn: StoreTu
         try {
             host.forgetSessions()
         } finally {
-            turn.run { store.remove(store.keys("") - WIPING_KEY) }
+            turn.run { store.clear(kept = setOf(WIPING_KEY)) }
             FileFolder.entries.forEach { files.clear(it) }
         }
     }

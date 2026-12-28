@@ -80,7 +80,7 @@ internal class LiveCore(private val parts: PhoneParts, isWatching: suspend () ->
     suspend fun keepEarlier(): Boolean = keepEarlierAccount(store, clock, turn, secrets) { parts.sessions.forgetSikola() }
 
     /** "Pakai akun ini". */
-    suspend fun useOther(): Boolean = useNewAccount(store, turn, secrets, parts.files)
+    suspend fun useOther(): Boolean = useNewAccount(store, turn, secrets, parts.files) { parts.sessions.forgetOthers() }
 
     /** "Keluar dan hapus data". */
     suspend fun wipe(stopSchedules: suspend () -> Unit, clearNotifications: suspend () -> Unit): Unit =

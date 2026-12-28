@@ -98,6 +98,8 @@ private class Sessions : SiteSessions {
         check(!isStuck) { "stuck" }
         isSikolaForgotten = true
     }
+    var areOthersForgotten = false
+    override suspend fun forgetOthers() { areOthersForgotten = true }
     override suspend fun forgetAll() { isForgotten = true }
 }
 
@@ -302,6 +304,17 @@ class LiveSuloTest {
         ask()
         assertTrue(sulo.useOther())
         assertNull(sulo.tasks.detail("-5"))
+    }
+
+    @Test
+    fun theOtherAccountDoesNotSeeWhatNeosiaSaidOfTheFirst() = runTest {
+        keepNeosia()
+        val sulo = sulo().apply { start() }
+        ask()
+        assertTrue(sulo.useOther())
+        runCurrent()
+        assertTrue(store.keys("neosia:").isEmpty() && store.get("global:neosia") == null)
+        assertTrue(sessions.areOthersForgotten && !sessions.isForgotten, "the new account's own session stays")
     }
 
     /** Sulo stayed open in the background, or the first try failed. */

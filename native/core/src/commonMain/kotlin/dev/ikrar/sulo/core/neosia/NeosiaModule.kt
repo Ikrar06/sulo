@@ -16,7 +16,7 @@ import dev.ikrar.sulo.core.time.addDays
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-private const val MODULE_KEY = "global:neosia"
+internal const val NEOSIA_MODULE_KEY = "global:neosia"
 private const val INVITE_KEY = "global:neosiaInvite"
 private const val VISIT_KEY = "${NEOSIA_DATA_PREFIX}lastVisitAt"
 private const val SIGNED_IN_KEY = "${NEOSIA_DATA_PREFIX}signedIn"
@@ -29,7 +29,7 @@ private const val HOUR = 3_600L
 private data class ModuleState(val enabled: Boolean, val changedAt: Long?)
 
 /** Off until the student connects NEOSIA. */
-public suspend fun isNeosiaOn(store: KeyValueStore): Boolean = store.readJson<ModuleState>(MODULE_KEY)?.enabled == true
+public suspend fun isNeosiaOn(store: KeyValueStore): Boolean = store.readJson<ModuleState>(NEOSIA_MODULE_KEY)?.enabled == true
 
 /** What opening one of NEOSIA's pages showed. */
 public enum class PageResult {
@@ -60,7 +60,7 @@ public data class NeosiaSessionEntry(val at: Long, val event: NeosiaSessionEvent
 
 /** The switch of the NEOSIA module and what it remembers about the session. Times and events only. */
 public class NeosiaModule(private val store: KeyValueStore, private val clock: Clock, private val turn: StoreTurn) {
-    public suspend fun connect(): Unit = turn.run { store.writeJson(MODULE_KEY, ModuleState(enabled = true, changedAt = clock.nowSeconds())) }
+    public suspend fun connect(): Unit = turn.run { store.writeJson(NEOSIA_MODULE_KEY, ModuleState(enabled = true, changedAt = clock.nowSeconds())) }
 
     /** Deletes everything from NEOSIA, its password too. The app clears the cookies of its web view itself. */
     public suspend fun disconnect(secrets: SecretKeeper) {
@@ -75,7 +75,7 @@ public class NeosiaModule(private val store: KeyValueStore, private val clock: C
         val keys = store.keys(NEOSIA_DATA_PREFIX)
         if (keys.isNotEmpty()) store.remove(keys)
         dropNews(store, NEOSIA_NEWS)
-        store.writeJson(MODULE_KEY, ModuleState(enabled = false, changedAt = clock.nowSeconds()))
+        store.writeJson(NEOSIA_MODULE_KEY, ModuleState(enabled = false, changedAt = clock.nowSeconds()))
     }
 
     public suspend fun note(result: PageResult, via: SeenBy): Unit = turn.run {
