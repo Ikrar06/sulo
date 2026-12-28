@@ -180,12 +180,12 @@ public class YouStore(
             Account.NEOSIA -> {
                 stores.calendar.forgetSchedule()
                 stores.courses.forgetSchedule()
-                stores.news.forget(setOf(NewsKind.FINAL_GRADE, NewsKind.SCHEDULE))
+                stores.news.forget(FROM_NEOSIA)
                 neosiaAt = null
                 settings = settings.copy(neosiaAuto = false)
             }
             Account.SIPAKAMASE -> {
-                stores.news.forget(setOf(NewsKind.ACTIVITY))
+                stores.news.forget(FROM_SIPAKAMASE)
                 sipakamaseAt = null
                 settings = settings.copy(mkpkReminders = true)
             }

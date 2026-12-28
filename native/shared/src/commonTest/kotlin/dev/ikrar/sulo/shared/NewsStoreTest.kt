@@ -119,7 +119,7 @@ class NewsStoreTest {
         val store = store(
             listOf(
                 task, task.copy(id = "back", kind = NewsKind.RETURNED), task.copy(id = "group", kind = NewsKind.GROUP),
-                task.copy(id = "file", kind = NewsKind.MATERIAL_CHANGED, name = "Modul 5"), task.copy(id = "absent", kind = NewsKind.ABSENT, name = ""),
+                task.copy(id = "file", kind = NewsKind.MATERIAL_CHANGED, name = "Modul 5"), task.copy(id = "absent", kind = NewsKind.NO_POINTS, name = ""),
                 task.copy(id = "new", kind = NewsKind.NEW_COURSE, name = ""), grade.copy(id = "changed", kind = NewsKind.GRADE_CHANGED),
             ),
         )
@@ -129,7 +129,7 @@ class NewsStoreTest {
         assertEquals(listOf("Survei topografi dikembalikan dosen", line, NewsOpens.COURSE, CourseTab.TASKS), told("back"))
         assertEquals(listOf("Survei topografi sudah dikumpulkan kelompokmu", line, NewsOpens.COURSE, CourseTab.TASKS), told("group"))
         assertEquals(listOf("Modul 5 diperbarui dosen", line, NewsOpens.COURSE, CourseTab.MATERIALS), told("file"))
-        assertEquals(listOf("Kamu tercatat tidak hadir", line, NewsOpens.COURSE, CourseTab.ATTENDANCE), told("absent"))
+        assertEquals(listOf("Ada presensi tanpa poin", line, NewsOpens.COURSE, CourseTab.ATTENDANCE), told("absent"))
         assertEquals(listOf("Mata kuliah baru di SIKOLA", line, NewsOpens.COURSE, CourseTab.MATERIALS), told("new"))
         assertEquals(listOf("Nilai kuis pekan 4 berubah", "Perencanaan Wilayah, 11.20", NewsOpens.COURSE, CourseTab.GRADES), told("changed"))
         store.filter(NewsCategory.TASK_CHANGES, null)

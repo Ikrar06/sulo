@@ -1,6 +1,9 @@
 package dev.ikrar.sulo.shared.live
 
 import dev.ikrar.sulo.core.courses.parseCourseName
+import dev.ikrar.sulo.core.model.Change
+import dev.ikrar.sulo.core.model.ChangeKind
+import dev.ikrar.sulo.core.model.ChangeLogEntry
 import dev.ikrar.sulo.core.model.CourseRecord
 import dev.ikrar.sulo.core.platform.FileFolder
 import dev.ikrar.sulo.core.platform.FileShelf
@@ -23,6 +26,12 @@ import dev.ikrar.sulo.shared.NewsStore
 import dev.ikrar.sulo.shared.SampleStart
 import dev.ikrar.sulo.shared.StudyShow
 import dev.ikrar.sulo.shared.StudyStore
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -35,12 +44,6 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.TimeZone
-import kotlin.test.AfterTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 private const val NOW = 1_795_000_000L
 
@@ -294,6 +297,19 @@ class LiveSuloTest {
         val news = NewsStore.sample(sulo.tasks, sulo.courses, sulo.clock, SampleStart.NOTHING)
         assertEquals(NewsShow.NONE_YET, news.state.value.shows)
         assertEquals(StudyShow.NONE_YET, StudyStore.sample(sulo.clock, SampleStart.NOTHING, GradeCover()).state.value.shows)
+    }
+
+    @Test
+    fun whatWasReadStaysReadAndCanBeTakenBack() = runTest {
+        UserEdits(store, StoreTurn()).news { listOf(ChangeLogEntry("n", NOW, Change(ChangeKind.NO_POINTS), notify = true, seen = false, opens = 0)) }
+        val sulo = sulo().apply { start() }
+        assertTrue(sulo.news.current().unread)
+        sulo.news.markAll()
+        runCurrent()
+        assertFalse(sulo().apply { start() }.news.current().unread)
+        sulo.news.undo()
+        runCurrent()
+        assertTrue(sulo().apply { start() }.news.current().unread)
     }
 
     @Test

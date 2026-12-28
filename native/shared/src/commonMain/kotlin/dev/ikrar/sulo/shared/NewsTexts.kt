@@ -49,7 +49,7 @@ public object NewsTexts {
         NewsNotice(NewsCategory.TASK_CHANGES, "Perubahan tugas", "Tenggat, petunjuk, dan tugas dikembalikan", NewsCategory.TASK_CHANGES !in off),
         NewsNotice(NewsCategory.GRADES, "Nilai baru", "Angkanya tidak ikut ditulis", NewsCategory.GRADES !in off),
         NewsNotice(NewsCategory.FORUM, "Pengumuman", "", NewsCategory.FORUM !in off),
-        NewsNotice(NewsCategory.ATTENDANCE, "Presensi", "Hanya kalau tercatat tidak hadir", NewsCategory.ATTENDANCE !in off),
+        NewsNotice(NewsCategory.ATTENDANCE, "Presensi", "Pertemuan yang tercatat tanpa poin", NewsCategory.ATTENDANCE !in off),
         NewsNotice(NewsCategory.CAMPUS, "Kampus", "Kalender akademik, NEOSIA, dan SIPAKAMASE", NewsCategory.CAMPUS !in off),
     )
 
@@ -93,9 +93,14 @@ public object NewsTexts {
             NewsKind.PERIOD_CLOSES -> "$name hampir ditutup"
             NewsKind.PERIOD_MOVED -> "Jadwal ${inside(name)} berubah"
             NewsKind.SCHEDULE -> "Jadwal kelas $name berubah"
+            NewsKind.KRS_APPROVED -> unnamed(news.kind)
             NewsKind.ACTIVITY -> "Status $name berubah"
+            NewsKind.ACTIVITY_NEW -> "Kegiatan baru: $name"
+            NewsKind.ACTIVITY_COMPANION -> "$name sudah punya pendamping"
+            NewsKind.ACTIVITY_SCORED -> "$name sudah dinilai"
+            NewsKind.IN_NEOSIA -> "$name sudah masuk NEOSIA"
             NewsKind.COMMENT -> "Dosen memberi komentar"
-            NewsKind.ATTENDANCE, NewsKind.ABSENT, NewsKind.NEW_COURSE -> unnamed(news.kind)
+            NewsKind.ATTENDANCE, NewsKind.NO_POINTS, NewsKind.NEW_COURSE -> unnamed(news.kind)
             NewsKind.ANNOUNCEMENT, NewsKind.SULO, NewsKind.OTHER -> name
         }
     }
@@ -116,11 +121,16 @@ public object NewsTexts {
         NewsKind.FINAL_GRADE -> "Nilai akhir keluar"
         NewsKind.PERIOD_OPENS, NewsKind.PERIOD_CLOSES, NewsKind.PERIOD_MOVED -> "Kalender akademik berubah"
         NewsKind.SCHEDULE -> "Jadwal kelas berubah"
+        NewsKind.KRS_APPROVED -> "KRS-mu sudah disetujui"
         NewsKind.ACTIVITY -> "Status kegiatanmu berubah"
+        NewsKind.ACTIVITY_NEW -> "Ada kegiatan baru"
+        NewsKind.ACTIVITY_COMPANION -> "Kegiatanmu sudah punya pendamping"
+        NewsKind.ACTIVITY_SCORED -> "Kegiatanmu sudah dinilai"
+        NewsKind.IN_NEOSIA -> "Mata kuliahmu sudah masuk NEOSIA"
         NewsKind.COMMENT -> "Dosen memberi komentar"
         NewsKind.ANNOUNCEMENT -> "Pengumuman dari dosen"
         NewsKind.ATTENDANCE -> "Presensimu tercatat"
-        NewsKind.ABSENT -> "Kamu tercatat tidak hadir"
+        NewsKind.NO_POINTS -> "Ada presensi tanpa poin"
         NewsKind.NEW_COURSE -> "Mata kuliah baru di SIKOLA"
         NewsKind.SULO -> FROM_SULO
         NewsKind.OTHER -> "Kabar dari SIKOLA"
@@ -144,8 +154,8 @@ public object NewsTexts {
         val from = when (news.kind) {
             NewsKind.SULO -> FROM_SULO
             NewsKind.PERIOD_OPENS, NewsKind.PERIOD_CLOSES, NewsKind.PERIOD_MOVED -> "Kalender akademik"
-            NewsKind.FINAL_GRADE, NewsKind.SCHEDULE -> "Dari NEOSIA"
-            NewsKind.ACTIVITY -> "Dari SIPAKAMASE"
+            in FROM_NEOSIA -> "Dari NEOSIA"
+            in FROM_SIPAKAMASE -> "Dari SIPAKAMASE"
             NewsKind.COMMENT -> news.name.ifEmpty { course }
             else -> course
         }
@@ -154,6 +164,8 @@ public object NewsTexts {
             news.kind == NewsKind.DUE && due != null -> "jadi $due"
             news.due != null && news.kind.isPeriod -> "sampai ${dayOf(news.due, now, zone)}"
             news.kind == NewsKind.TASK && due != null -> "tenggat $due"
+            // The new status, in SIPAKAMASE's own words.
+            news.kind == NewsKind.ACTIVITY && news.body.isNotEmpty() -> "sekarang ${news.body}"
             else -> since(news.at, now, zone)
         }
         return if (from.isEmpty()) rest.replaceFirstChar { it.uppercase() } else "$from, $rest"

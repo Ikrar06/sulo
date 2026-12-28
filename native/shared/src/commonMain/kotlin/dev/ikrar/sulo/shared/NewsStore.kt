@@ -32,6 +32,8 @@ public class NewsStore(
     private val gate: NewsGate = NewsGate {},
     /** `write.notificationsRead.enabled` from Sulo's public data. Off unless it says otherwise. */
     private val markOn: Boolean = false,
+    /** Writes down which are read, or not read any more. */
+    private val keep: (ids: Set<String>, seen: Boolean) -> Unit = { _, _ -> },
 ) {
     private var loaded: List<News>? = initial
     private var sulo: List<News> = emptyList()
@@ -103,6 +105,7 @@ public class NewsStore(
     public fun undo() {
         val back = marked
         loaded = loaded?.map { if (it.id in back) it.copy(seen = false) else it }
+        if (back.isNotEmpty()) keep(back, false)
         offerBack(emptySet())
     }
 
@@ -143,6 +146,7 @@ public class NewsStore(
     private fun mark(ids: Set<String>) {
         loaded = loaded?.map { if (it.id in ids) it.copy(seen = true) else it }
         look()
+        keep(ids, true)
     }
 
     /** Only here: SIKOLA hears of what was really opened. */
@@ -223,7 +227,7 @@ public class NewsStore(
             news.taskId != null && tasks.find(news.taskId) != null -> NewsOpens.TASK to news.taskId
             news.kind.isPeriod -> NewsOpens.CALENDAR to news.due?.let { localDate(it, zone).toString() }.orEmpty()
             news.kind == NewsKind.SCHEDULE -> NewsOpens.CALENDAR to ""
-            news.kind == NewsKind.FINAL_GRADE || news.kind == NewsKind.ACTIVITY -> NewsOpens.STUDY to ""
+            news.kind in FROM_NEOSIA || news.kind in FROM_SIPAKAMASE -> NewsOpens.STUDY to ""
             course != null && news.kind != NewsKind.OTHER -> NewsOpens.COURSE to course.id
             news.link.isNotEmpty() -> NewsOpens.LINK to news.link
             else -> NewsOpens.NOTHING to ""
@@ -233,7 +237,7 @@ public class NewsStore(
     private fun tabOf(kind: NewsKind) = when (kind) {
         NewsKind.GRADE, NewsKind.GRADE_CHANGED -> CourseTab.GRADES
         NewsKind.TASK, NewsKind.DUE, NewsKind.INSTRUCTIONS, NewsKind.RETURNED, NewsKind.GROUP, NewsKind.COMMENT -> CourseTab.TASKS
-        NewsKind.ATTENDANCE, NewsKind.ABSENT -> CourseTab.ATTENDANCE
+        NewsKind.ATTENDANCE, NewsKind.NO_POINTS -> CourseTab.ATTENDANCE
         else -> CourseTab.MATERIALS
     }
 

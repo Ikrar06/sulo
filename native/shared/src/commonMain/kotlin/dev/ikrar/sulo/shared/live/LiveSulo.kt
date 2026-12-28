@@ -22,6 +22,7 @@ import dev.ikrar.sulo.shared.CourseStore
 import dev.ikrar.sulo.shared.EntryFlow
 import dev.ikrar.sulo.shared.EntryStore
 import dev.ikrar.sulo.shared.FirstRead
+import dev.ikrar.sulo.shared.NewsStore
 import dev.ikrar.sulo.shared.PhoneKind
 import dev.ikrar.sulo.shared.ReadPart
 import dev.ikrar.sulo.shared.SuloClock
@@ -86,6 +87,10 @@ public class LiveSulo internal constructor(
         }, read = ::readPart)
 
     public val calendar: CalendarStore = CalendarStore(tasks, courses, clock, zone, academic = null, scope = scope)
+
+    public val news: NewsStore = NewsStore(tasks, courses, clock, zone, initial = null, scope = scope, keep = { ids, seen ->
+        write { core.edits.news { log -> log.map { if (it.id in ids) it.copy(seen = seen) else it } } }
+    })
 
     private var settling: Job? = null
 
@@ -188,6 +193,7 @@ public class LiveSulo internal constructor(
     private fun forgetShown() {
         tasks.forget()
         courses.forget()
+        news.forget()
     }
 
     private suspend fun clear(task: suspend () -> Boolean): Boolean {
@@ -315,6 +321,7 @@ public class LiveSulo internal constructor(
         val user = currentUser(store)?.takeIf { !core.isAsking() } ?: return
         val kept = readTasks(store, user)
         val parts = readParts(store, user, core.materials.saved())
+        val log = readUser(store, user, UserKeys.changes)
         val isMaterialsOn = areMaterialsAllowed(readRemoteConfig(store))
         // Someone left, or another came, while this was read.
         if (currentUser(store) != user || at != era) return
@@ -327,6 +334,7 @@ public class LiveSulo internal constructor(
         courses.allowMaterials(isMaterialsOn)
         courses.load(coursesOf(kept.courses).map { it.withParts(parts, kept) })
         tasks.load(tasksOf(kept), kept.readAt)
+        news.load(newsOf(log, kept, zone))
     }
 
     private fun write(task: suspend () -> Unit) {

@@ -31,7 +31,7 @@ internal fun sampleNews(now: Long, zone: TimeZone): List<News> {
         News("n7", NewsKind.COMMENT, day(1, 16, 10), "Logbook pekan 2", "Praktikum Lapangan", taskId = "i", seen = true),
         News("k1", NewsKind.PERIOD_CLOSES, day(3, 8, 0), "Pembatalan mata kuliah", due = day(-4, 23, 59), seen = true),
         News("k2", NewsKind.INSTRUCTIONS, day(4, 13, 20), "Survei topografi", "Praktikum Lapangan", taskId = "f", seen = true),
-        News("k3", NewsKind.ABSENT, day(4, 10, 5), "", "Hidrologi Terapan", seen = true),
+        News("k3", NewsKind.NO_POINTS, day(4, 10, 5), "", "Hidrologi Terapan", seen = true),
         News("k4", NewsKind.MATERIAL_CHANGED, day(5, 15, 40), "Modul 5", "Mekanika Fluida", seen = true),
         News("k5", NewsKind.ACTIVITY, day(5, 9, 30), "Seminar Keselamatan Kerja", seen = true),
         News("n8", NewsKind.MATERIAL, day(6, 9, 0), "Tabel kekasaran pipa", "Mekanika Fluida", seen = true),
