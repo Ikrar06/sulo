@@ -1,5 +1,6 @@
 package dev.ikrar.sulo.core.prefs
 
+import dev.ikrar.sulo.core.account.isWiping
 import dev.ikrar.sulo.core.json.asArray
 import dev.ikrar.sulo.core.json.asBoolean
 import dev.ikrar.sulo.core.json.asInteger
@@ -24,8 +25,9 @@ private val STANDARD = Prefs()
 /** A setting that cannot be read falls back alone; the others stay as the user chose them. */
 public suspend fun readPrefs(store: KeyValueStore): Prefs = prefsFrom(store.get(PREFS_KEY)?.let(::parseJson))
 
+/** Nothing is stored while everything is being deleted. */
 public suspend fun changePrefs(store: KeyValueStore, turn: StoreTurn, change: (Prefs) -> Prefs): Prefs = turn.run {
-    change(readPrefs(store)).also { store.set(PREFS_KEY, it.toJson().toString()) }
+    change(readPrefs(store)).also { if (!isWiping(store)) store.set(PREFS_KEY, it.toJson().toString()) }
 }
 
 private inline fun <reified T : Enum<T>> named(value: JsonElement?): T? =

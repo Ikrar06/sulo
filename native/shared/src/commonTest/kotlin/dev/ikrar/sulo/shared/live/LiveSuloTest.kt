@@ -12,6 +12,7 @@ import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.prefs.readPrefs
 import dev.ikrar.sulo.core.presensi.ScanAnswer
 import dev.ikrar.sulo.core.presensi.ScanResult
 import dev.ikrar.sulo.core.secret.Secret
@@ -30,6 +31,11 @@ import dev.ikrar.sulo.shared.SampleStart
 import dev.ikrar.sulo.shared.ScanSheetKind
 import dev.ikrar.sulo.shared.StudyShow
 import dev.ikrar.sulo.shared.StudyStore
+import dev.ikrar.sulo.shared.Account
+import dev.ikrar.sulo.shared.NewsCategory
+import dev.ikrar.sulo.shared.PhoneKind
+import dev.ikrar.sulo.shared.SuloStores
+import dev.ikrar.sulo.shared.ThemeChoice
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -321,6 +327,57 @@ class LiveSuloTest {
         assertTrue(sulo.wipe(stopSchedules = {}, clearNotifications = {}))
         assertTrue(store.keys("neosia:").isEmpty())
         assertTrue(sulo.courses.all().isEmpty())
+    }
+
+    private suspend fun TestScope.kamu(sulo: LiveSulo) = sulo.you(
+        SuloStores(sulo.tasks, sulo.courses, sulo.calendar, sulo.news, sulo.today(null), sulo.study, sulo.cover), PhoneKind.ANDROID, isKnown = true, sulo.settings(),
+    )
+
+    @Test
+    fun whatWasChosenIsStillChosenTheNextTime() = runTest {
+        val sulo = sulo().apply { start() }
+        val you = kamu(sulo)
+        you.theme(ThemeChoice.DARK)
+        you.lock(true)
+        you.quiet(false)
+        sulo.news.notify(NewsCategory.GRADES, false)
+        runCurrent()
+        val again = sulo()
+        val settings = kamu(again).state.value.settings
+        assertEquals(ThemeChoice.DARK, settings.theme)
+        assertTrue(settings.lock)
+        assertFalse(settings.reminders.quiet)
+        assertEquals(setOf(NewsCategory.GRADES), silentIn(readPrefs(store).news))
+    }
+
+    @Test
+    fun disconnectingDeletesWhatNeosiaSaidAndNothingElse() = runTest {
+        keepNeosia()
+        val sulo = sulo().apply { start() }
+        kamu(sulo).disconnect(Account.NEOSIA)
+        runCurrent()
+        assertTrue(store.keys("neosia:").isEmpty())
+        assertFalse(sessions.areOthersForgotten)
+        assertEquals("1", sulo.courses.all().single().id)
+    }
+
+    @Test
+    fun disconnectingSipakamaseForgetsItsSession() = runTest {
+        keepNeosia()
+        val sulo = sulo().apply { start() }
+        kamu(sulo).disconnect(Account.SIPAKAMASE)
+        runCurrent()
+        assertTrue(sessions.areOthersForgotten)
+        assertTrue(store.keys("neosia:").isNotEmpty())
+    }
+
+    @Test
+    fun aWipeForgetsTheChoicesToo() = runTest {
+        val sulo = sulo().apply { start() }
+        kamu(sulo).lock(true)
+        runCurrent()
+        assertTrue(sulo.wipe(stopSchedules = {}, clearNotifications = {}))
+        assertFalse(sulo().settings().lock)
     }
 
     /** The phone's own key can fail for a while: SIKOLA's pages go on without it. */

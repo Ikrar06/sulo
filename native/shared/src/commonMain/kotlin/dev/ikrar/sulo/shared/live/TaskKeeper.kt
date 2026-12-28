@@ -8,26 +8,39 @@ import dev.ikrar.sulo.core.tasks.OwnTask
 import dev.ikrar.sulo.core.tasks.of
 import dev.ikrar.sulo.core.tasks.removeOwnTask
 import dev.ikrar.sulo.core.tasks.updateOwnTask
+import dev.ikrar.sulo.core.write.OwnTaskEdit
+import dev.ikrar.sulo.core.write.ownTaskChanges
 import dev.ikrar.sulo.shared.SuloTask
 import dev.ikrar.sulo.core.model.TaskStep as KeptStep
+
+/** The student's own tick: neither SIKOLA's "done" nor handing in. */
+internal fun isTicked(before: SuloTask?, after: SuloTask): Boolean = before?.done != after.done && before?.handedInAt == after.handedInAt
 
 /** Writes down what the student changed on a task: only what differs, on top of the newest that is kept. */
 internal class TaskKeeper(private val edits: UserEdits, private val courses: suspend () -> List<CourseRecord>, private val now: () -> Long) {
     /** [before] null: a new task of their own; [after] null: it was removed. */
-    suspend fun keep(before: SuloTask?, after: SuloTask?) {
-        val id = (after ?: before)?.id?.toLongOrNull() ?: return
+    suspend fun keep(before: SuloTask?, after: SuloTask?): List<OwnTaskEdit> {
+        val id = (after ?: before)?.id?.toLongOrNull() ?: return emptyList()
         if (after == null) {
-            edits.ownTasks { removeOwnTask(it, id) }
+            val removed = own { removeOwnTask(it, id) }
             edits.taskState { it - id.toString() }
-            return
+            return removed
         }
-        if (after.own && (before == null || Titled(before) != Titled(after))) keepOwn(id, after, isNew = before == null)
+        val changed = if (after.own && (before == null || Titled(before) != Titled(after))) keepOwn(id, after, isNew = before == null) else emptyList()
         if (before == null || Noted(before) != Noted(after)) edits.taskState { all -> all + (id.toString() to noted(all.of(id), before, after)) }
+        return changed
     }
 
-    private suspend fun keepOwn(id: Long, task: SuloTask, isNew: Boolean) {
+    /** What the edit touched, for the student's own calendar at SIKOLA. */
+    private suspend fun own(change: (List<OwnTask>) -> List<OwnTask>): List<OwnTaskEdit> {
+        var touched = emptyList<OwnTaskEdit>()
+        edits.ownTasks { all -> change(all).also { touched = ownTaskChanges(all, it) } }
+        return touched
+    }
+
+    private suspend fun keepOwn(id: Long, task: SuloTask, isNew: Boolean): List<OwnTaskEdit> {
         val courseId = courses().firstOrNull { sikolaName(it) == task.course }?.id
-        edits.ownTasks { all ->
+        return own { all ->
             if (isNew) all + OwnTask(id, task.name, courseId, task.dueAt, createdAt = now()) else updateOwnTask(all, id, task.name, courseId, task.dueAt)
         }
     }
@@ -41,8 +54,6 @@ internal class TaskKeeper(private val edits: UserEdits, private val courses: sus
         note = after.note,
         customDueAt = after.personalDueAt,
     )
-
-    private fun isTicked(before: SuloTask?, after: SuloTask) = before?.done != after.done && before?.handedInAt == after.handedInAt
 
     private data class Titled(val name: String, val course: String, val dueAt: Long?) {
         constructor(task: SuloTask) : this(task.name, task.course, task.dueAt)

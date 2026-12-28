@@ -6,6 +6,7 @@ import dev.ikrar.sulo.core.materials.MaterialResult
 import dev.ikrar.sulo.core.model.SyncOutcome
 import dev.ikrar.sulo.core.model.SyncResult
 import dev.ikrar.sulo.core.platform.DownloadProgress
+import dev.ikrar.sulo.core.prefs.readPrefs
 import dev.ikrar.sulo.core.remote.areMaterialsAllowed
 import dev.ikrar.sulo.core.remote.isAttendanceScanAllowed
 import dev.ikrar.sulo.core.remote.readRemoteConfig
@@ -32,6 +33,7 @@ import dev.ikrar.sulo.shared.NoticeStore
 import dev.ikrar.sulo.shared.PhoneKind
 import dev.ikrar.sulo.shared.ReadPart
 import dev.ikrar.sulo.shared.ScanStore
+import dev.ikrar.sulo.shared.Settings
 import dev.ikrar.sulo.shared.StudyFacts
 import dev.ikrar.sulo.shared.StudyRecord
 import dev.ikrar.sulo.shared.StudyStore
@@ -75,10 +77,8 @@ public class LiveSulo internal constructor(
     parts: PhoneParts,
     private val scope: CoroutineScope,
     private val zone: TimeZone = TimeZone.currentSystemDefault(),
-    /** "Pantau tugas baru". */
-    isWatching: suspend () -> Boolean = { true },
 ) : FirstRead {
-    private val core = LiveCore(parts, isWatching)
+    private val core = LiveCore(parts)
     private val store = core.store
     public val clock: SuloClock = SuloClock { core.clock.nowSeconds() }
 
@@ -92,7 +92,10 @@ public class LiveSulo internal constructor(
     /** What is read while a tap is not written yet would undo it on the screen. */
     private var isStale = false
 
-    public val tasks: TaskListStore = TaskListStore(clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after -> write { taskKeeper.keep(before, after) } })
+    public val tasks: TaskListStore = TaskListStore(clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after ->
+        write { taskKeeper.keep(before, after).forEach { edit -> scope.launch { core.writes.updateCalendar(edit) } } }
+        if (before != null && after != null && !after.own && isTicked(before, after)) tellTick(after.id, after.done)
+    })
     public val courses: CourseStore =
         CourseStore(tasks, { _, file -> save(file) }, clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after ->
             write { courseKeeper.keep(before, after) }
@@ -129,7 +132,7 @@ public class LiveSulo internal constructor(
 
     public val news: NewsStore = NewsStore(tasks, courses, clock, zone, initial = null, scope = scope, keep = { ids, seen ->
         write { core.edits.news { log -> log.map { if (it.id in ids) it.copy(seen = seen) else it } } }
-    })
+    }, keepSilent = { categories -> write { core.silence(categories) } })
 
     private var settling: Job? = null
 
@@ -162,6 +165,26 @@ public class LiveSulo internal constructor(
         }
     }
 
+    /** On its way to SIKOLA, once it can no longer be undone here. */
+    private val ticks = mutableMapOf<String, Job>()
+
+    /** The core sends it only when the student switched that on, and asks nothing otherwise. */
+    private fun tellTick(id: String, isDone: Boolean) {
+        val event = id.toLongOrNull() ?: return
+        // Taken back in time: SIKOLA never heard of it.
+        ticks.remove(id)?.let { return it.cancel() }
+        val at = era
+        ticks[id] = scope.launch {
+            delay(TaskListStore.UNDO_MS)
+            ticks -= id
+            // On its own, so that a later tick never cuts the request short.
+            if (at == era) scope.launch { core.writes.markCompletion(event, isDone) }
+        }
+    }
+
+    /** What the student chose, before anything is drawn. */
+    public suspend fun settings(): Settings = core.settings()
+
     /** Somebody signed in here before. */
     public suspend fun isKnown(): Boolean = currentUser(store) != null && !core.isWiping()
 
@@ -182,12 +205,23 @@ public class LiveSulo internal constructor(
     }
 
     /** "Kamu" with who is signed in, before the pages are drawn. */
-    public fun you(stores: SuloStores, phone: PhoneKind, isKnown: Boolean): YouStore {
+    public fun you(stores: SuloStores, phone: PhoneKind, isKnown: Boolean, settings: Settings): YouStore {
         val accounts = Account.entries.associateWith { AccountStatus.NOT_CONNECTED } + (Account.SIKOLA to if (isKnown) AccountStatus.CONNECTED else AccountStatus.NOT_CONNECTED)
-        return YouStore(stores, phone, clock, zone, scope, YouStart(name = "", accounts = accounts)).also { you ->
+        return YouStore(stores, phone, clock, zone, scope, YouStart(name = "", accounts = accounts, settings = settings), keep = { before, now ->
+            write { core.keepSettings(before, now) }
+        }, drop = { site -> scope.launch { drop(site) } }).also { you ->
             onSessionEnded = { you.sessionEnded(Account.SIKOLA) }
             account = you
         }
+    }
+
+    /** What could not be deleted now is shown as connected again, so that it can be tapped once more. */
+    private suspend fun drop(site: Account) {
+        clear {
+            core.drop(site)
+            true
+        }
+        show()
     }
 
     /** "Hari ini", out of what the other pages know. */
@@ -399,6 +433,7 @@ public class LiveSulo internal constructor(
         val study = readStudyQuietly()
         val dates = core.calendar()
         val config = readRemoteConfig(store)
+        val silent = silentIn(readPrefs(store).news)
         // Someone left, or another came, while this was read.
         if (currentUser(store) != user || at != era) return
         // A tap may have come while this was read.
@@ -409,6 +444,8 @@ public class LiveSulo internal constructor(
         isStale = false
         courses.allowMaterials(areMaterialsAllowed(config))
         courses.allowScan(isAttendanceScanAllowed(config) && writeAllowed(config, WriteFeature.ATTENDANCE))
+        account?.allow(ticks = writeAllowed(config, WriteFeature.COMPLETION), own = writeAllowed(config, WriteFeature.CALENDAR))
+        news.silence(silent)
         tasks.allowSubmit(writeAllowed(config, WriteFeature.SUBMIT))
         val timetable = study?.let { timetableOf(it, kept.courses) }
         val shown = coursesOf(kept.courses).map { it.withParts(parts, kept) }

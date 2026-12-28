@@ -10,9 +10,14 @@ import dev.ikrar.sulo.core.calendar.AcademicCalendar
 import dev.ikrar.sulo.core.check.PhoneChecks
 import dev.ikrar.sulo.core.check.PhoneSites
 import dev.ikrar.sulo.core.materials.MaterialReads
+import dev.ikrar.sulo.core.neosia.NeosiaModule
 import dev.ikrar.sulo.core.neosia.NeosiaReads
 import dev.ikrar.sulo.core.neosia.setCourseLink
 import dev.ikrar.sulo.core.net.Scheduler
+import dev.ikrar.sulo.core.prefs.changeAppChoices
+import dev.ikrar.sulo.core.prefs.changePrefs
+import dev.ikrar.sulo.core.prefs.readAppChoices
+import dev.ikrar.sulo.core.prefs.readPrefs
 import dev.ikrar.sulo.core.presensi.AttendanceVisit
 import dev.ikrar.sulo.core.remote.PublicData
 import dev.ikrar.sulo.core.request.GateHost
@@ -22,6 +27,7 @@ import dev.ikrar.sulo.core.request.SikolaWriter
 import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.signin.AutoSignIn
+import dev.ikrar.sulo.core.sipakamase.SipakamaseModule
 import dev.ikrar.sulo.core.sipakamase.SipakamaseReads
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.UserEdits
@@ -33,13 +39,16 @@ import dev.ikrar.sulo.core.token.WebSession
 import dev.ikrar.sulo.core.token.WebSessionHost
 import dev.ikrar.sulo.core.watch.isUpdateRequired
 import dev.ikrar.sulo.core.write.UserWrites
+import dev.ikrar.sulo.shared.Account
+import dev.ikrar.sulo.shared.NewsCategory
+import dev.ikrar.sulo.shared.Settings
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
 private const val BEFORE_ASKING_AGAIN_MS = 3_000L
 
 /** The core, put together once for the whole app: one scheduler, one turn, one vault. */
-internal class LiveCore(private val parts: PhoneParts, isWatching: suspend () -> Boolean) {
+internal class LiveCore(private val parts: PhoneParts) {
     val store = parts.store
     val clock = parts.clock
     private val turn = StoreTurn()
@@ -72,13 +81,36 @@ internal class LiveCore(private val parts: PhoneParts, isWatching: suspend () ->
     val arrival = Arrival(tokens, webHost, turn)
     val reads: SikolaReads get() = sikola
     val materials = MaterialReads(tokens, store, clock, turn, parts.files)
-    val checks = PhoneChecks(PhoneSites(sikola, neosia, sipakamase, signIn, public), store, clock, turn, isWatching, parts.versionCode)
+    val checks = PhoneChecks(PhoneSites(sikola, neosia, sipakamase, signIn, public), store, clock, turn, { readAppChoices(store).watch }, parts.versionCode)
 
     /** The newer of what was downloaded and what this version was built with. */
     suspend fun calendar(): AcademicCalendar = public.calendar()
 
     /** The student said which course a class of NEOSIA belongs to; null: none. */
     suspend fun linkClass(key: String, courseId: Long?): Unit = setCourseLink(store, turn, key, courseId)
+
+    suspend fun settings(): Settings = settingsFrom(readPrefs(store), readAppChoices(store))
+
+    suspend fun keepSettings(before: Settings, now: Settings) {
+        changePrefs(store, turn) { it.after(before, now) }
+        if (choicesOf(before) != choicesOf(now)) changeAppChoices(store, turn) { choicesOf(now) }
+    }
+
+    suspend fun silence(categories: Set<NewsCategory>) {
+        changePrefs(store, turn) { it.copy(news = newsWithout(categories)) }
+    }
+
+    /** "Putuskan": the data, the password and the session of that site. */
+    suspend fun drop(account: Account) {
+        when (account) {
+            Account.SIKOLA -> return
+            Account.NEOSIA -> NeosiaModule(store, clock, turn).disconnect(secrets)
+            Account.SIPAKAMASE -> {
+                SipakamaseModule(store, clock, turn).disconnect(secrets)
+                parts.sessions.forgetOthers()
+            }
+        }
+    }
 
     suspend fun isWiping(): Boolean = isWiping(store)
     suspend fun isAsking(): Boolean = readPending(store) != null

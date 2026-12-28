@@ -52,7 +52,11 @@ public class YouStore(
     private val clock: SuloClock,
     private val zone: TimeZone,
     private val scope: CoroutineScope,
-    private val start: YouStart,
+    start: YouStart,
+    /** Writes down what was chosen. */
+    private val keep: (before: Settings, now: Settings) -> Unit = { _, _ -> },
+    /** Deletes what the phone holds of an account, its password too. */
+    private val drop: (Account) -> Unit = {},
 ) {
     private var settings = start.settings
     private var accounts = start.accounts
@@ -61,6 +65,8 @@ public class YouStore(
     private var sipakamaseAt = start.sipakamaseAt
     private var noticesOff = start.noticesOff
     private var held = start.held
+    private var canTick = start.canTick
+    private var canOwn = start.canOwn
     private var signedOut = false
     private var notice = ""
     private var noticeJob: Job? = null
@@ -94,6 +100,14 @@ public class YouStore(
         noticesOff = !notices
         held = !checks
         tellAll()
+    }
+
+    /** `write.completion.enabled` and `write.calendar.enabled` as they stand now. */
+    internal fun allow(ticks: Boolean, own: Boolean) {
+        if (ticks == canTick && own == canOwn) return
+        canTick = ticks
+        canOwn = own
+        look()
     }
 
     // The profile
@@ -175,6 +189,7 @@ public class YouStore(
 
     /** Everything that came from there leaves the phone. SIKOLA is where all the rest hangs on, so that is leaving. */
     public fun disconnect(account: Account) {
+        val before = settings
         when (account) {
             Account.SIKOLA -> return signOut()
             Account.NEOSIA -> {
@@ -193,6 +208,8 @@ public class YouStore(
         stores.study.forget(account)
         stores.today.forget(account)
         accounts = accounts + (account to AccountStatus.NOT_CONNECTED)
+        drop(account)
+        if (settings != before) keep(before, settings)
         tellAll()
         say(YouTexts.disconnected(account))
     }
@@ -235,6 +252,7 @@ public class YouStore(
             theme = kept.theme, language = kept.language, textSize = kept.textSize, motion = kept.motion, countdown = kept.countdown,
             reminders = kept.reminders, morningSummary = kept.morningSummary, watch = kept.watch, sound = kept.sound, appSounds = kept.appSounds, campus = kept.campus, lock = kept.lock,
         )
+        if (settings != kept) keep(kept, settings)
         tellAll()
         connected(Account.SIKOLA, name)
     }
@@ -299,7 +317,10 @@ public class YouStore(
     private fun reminders(how: (ReminderSettings) -> ReminderSettings): Unit = change { it.copy(reminders = how(it.reminders)) }
 
     private fun change(how: (Settings) -> Settings) {
-        settings = how(settings)
+        val before = settings
+        settings = how(before)
+        if (settings == before) return
+        keep(before, settings)
         tellAll()
     }
 
@@ -379,8 +400,8 @@ public class YouStore(
             quietLine = "${clockLabel(by.quietFrom)} sampai ${clockLabel(by.quietUntil)}",
             savedLine = if (saved.isEmpty()) YouTexts.NONE_SAVED else "${saved.size} berkas, ${sizeLabel(saved.sumOf { it.bytes ?: 0 })} di perangkat ini",
             hasSaved = saved.isNotEmpty(),
-            canTick = start.canTick,
-            canOwn = start.canOwn,
+            canTick = canTick,
+            canOwn = canOwn,
             noticesOff = noticesOff,
             refreshing = stores.tasks.current().refreshing || stores.courses.current().refreshing,
             signedOut = signedOut,

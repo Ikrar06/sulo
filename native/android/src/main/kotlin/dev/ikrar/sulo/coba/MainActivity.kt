@@ -97,7 +97,7 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     val study = sulo?.live?.study ?: StudyStore.sample(clock, start, cover)
     private val stores = SuloStores(store, courses, calendar, news, today, study, cover, submit, share, notices)
     private val isKnown = sulo?.isKnown() == true
-    val you = sulo?.live?.you(stores, phone, isKnown) ?: YouStore.sample(stores, phone, clock, start)
+    val you = sulo?.live?.you(stores, phone, isKnown, sulo.settings()) ?: YouStore.sample(stores, phone, clock, start)
     val entry = sulo?.live?.entry(stores, you, isKnown) ?: EntryStore.sample(stores, you, clock, start, entryAt)
 
     /** SIKOLA's own page; null in the trial, which opens none. */

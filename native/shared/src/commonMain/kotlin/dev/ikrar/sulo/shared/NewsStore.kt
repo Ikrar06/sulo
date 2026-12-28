@@ -34,6 +34,8 @@ public class NewsStore(
     private val markOn: Boolean = false,
     /** Writes down which are read, or not read any more. */
     private val keep: (ids: Set<String>, seen: Boolean) -> Unit = { _, _ -> },
+    /** Writes down which kinds may not notify. */
+    private val keepSilent: (Set<NewsCategory>) -> Unit = {},
 ) {
     private var loaded: List<News>? = initial
     private var sulo: List<News> = emptyList()
@@ -111,6 +113,12 @@ public class NewsStore(
 
     public fun notify(category: NewsCategory, on: Boolean) {
         silent = if (on) silent - category else silent + category
+        look()
+        keepSilent(silent)
+    }
+
+    internal fun silence(categories: Set<NewsCategory>) {
+        silent = categories
         look()
     }
 

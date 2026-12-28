@@ -115,7 +115,7 @@ struct TodayScreen: View {
         .overlay(alignment: .bottom) { 
             Group {
                 let said = calls.model.you.state.notice
-                if said.isEmpty { NewsNotice(model: calls.model.news) } else { NoticeBar(words: said, onUndo: nil) }
+                if said.isEmpty { TakeBackBar(model: calls.model) } else { NoticeBar(words: said, onUndo: nil) }
             }
             .padding(.horizontal, 22).padding(.bottom, 14)
         }
@@ -258,9 +258,22 @@ struct TodayBeside: View {
                 }
                 .refreshable { await calls.model.today.refresh() }
                 .background(Palette.page)
-                .overlay(alignment: .bottom) { NewsNotice(model: calls.model.news).padding(20) }
+                .overlay(alignment: .bottom) { TakeBackBar(model: calls.model).padding(20) }
                 .clipShape(.rect(cornerRadius: 32, style: .continuous))
             }
         }
+    }
+}
+
+/// A ticked task and a swiped row of news can be taken back here too. One bar for both, so that it comes and goes the same way.
+private struct TakeBackBar: View {
+    let model: TaskListModel
+
+    var body: some View {
+        let isTask = model.state.canUndo
+        NoticeBar(
+            words: isTask ? model.state.notice : model.news.state.notice,
+            onUndo: isTask ? { model.undo() } : model.news.state.canUndo ? { model.news.undo() } : nil
+        )
     }
 }

@@ -21,6 +21,7 @@ import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.signin.NeosiaClient
 import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_DATA_PREFIX
 import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_ORIGIN
+import dev.ikrar.sulo.shared.Settings
 import dev.ikrar.sulo.core.time.Clock
 import java.io.File
 import java.io.IOException
@@ -95,6 +96,9 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
      * A few small files, read before the first picture: they decide whether that is the way in or the pages.
      */
     public fun isKnown(): Boolean = runBlocking { live.isKnown() }
+
+    /** The look and the lock, before the first picture too. */
+    public fun settings(): Settings = runBlocking { live.settings() }
 
     /** A material that is on this phone, for the app that opens it. */
     public suspend fun savedFile(fileId: String): File? = live.savedName(fileId)?.let { shelf.fileOf(FileFolder.MATERIALS, it) }
