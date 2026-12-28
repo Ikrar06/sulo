@@ -51,6 +51,8 @@ public data class AttendanceOutcome(
     val retryAt: Long? = null,
     /** FAILED: a refusal or a transport failure, in code. */
     val reason: String? = null,
+    /** OK for one course: the page also says that the code just sent has been recorded. */
+    val isConfirmed: Boolean = false,
 )
 
 internal suspend fun readAttendance(store: KeyValueStore, userId: Long): AttendanceData =
@@ -153,8 +155,8 @@ internal class AttendanceService(
         return AttendanceOutcome(AttendanceResult.OK)
     }
 
-    /** One followed course's sessions, when its details are opened. */
-    suspend fun refreshCourse(courseId: Long, isForced: Boolean): AttendanceOutcome {
+    /** One followed course's sessions, when its details are opened, or around a scan: then without the short wait. */
+    suspend fun refreshCourse(courseId: Long, isForced: Boolean, isForScan: Boolean = false): AttendanceOutcome {
         if (courseId !in followed) return AttendanceOutcome(AttendanceResult.NOT_FOLLOWED)
         val now = clock.nowSeconds()
         val before = readAttendance(store, userId)
@@ -162,7 +164,7 @@ internal class AttendanceService(
             ?: attendanceActivities(readUser(store, userId, UserKeys.snapshots))[courseId]
             ?: return AttendanceOutcome(AttendanceResult.NO_ATTENDANCE)
         val key = cmId.toString()
-        holdBack(before.details[key]?.fetchedAt, before.detailRequestAt?.get(key), now, isForced)?.let { return it }
+        if (!isForScan) holdBack(before.details[key]?.fetchedAt, before.detailRequestAt?.get(key), now, isForced)?.let { return it }
         val data = before.copy(detailRequestAt = before.detailRequestAt.orEmpty() + (key to now))
         save(data)
         val page = page(cmId, "view=5")
@@ -176,7 +178,7 @@ internal class AttendanceService(
             return AttendanceOutcome(AttendanceResult.UNKNOWN_SHAPE)
         }
         save(data.copy(unknownShapeAt = null, details = data.details + (key to CourseSessions(now, sessions))))
-        return AttendanceOutcome(AttendanceResult.OK)
+        return AttendanceOutcome(AttendanceResult.OK, isConfirmed = saysRecorded(page.html))
     }
 
     private fun failed(page: OwnPage): AttendanceOutcome = when (page.status) {

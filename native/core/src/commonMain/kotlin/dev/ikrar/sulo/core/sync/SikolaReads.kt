@@ -70,6 +70,10 @@ public class SikolaReads(
     public suspend fun refreshAttendance(courseId: Long, isForced: Boolean): AttendanceOutcome =
         attendance { it.refreshCourse(courseId, isForced) }
 
+    /** The same just before and just after a scan, when every change in it counts. Only for the student's own scan. */
+    public suspend fun attendanceAroundScan(courseId: Long): AttendanceOutcome =
+        attendance { it.refreshCourse(courseId, isForced = true, isForScan = true) }
+
     /** "Lihat nilai" on a task. */
     public suspend fun taskGrade(cmId: Long, isAgain: Boolean): GradeOutcome = grade { it.taskGrade(cmId, isAgain) }
 

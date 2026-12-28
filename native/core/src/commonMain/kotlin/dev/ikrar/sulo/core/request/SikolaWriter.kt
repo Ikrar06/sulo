@@ -13,6 +13,8 @@ import dev.ikrar.sulo.core.net.parseForm
 import dev.ikrar.sulo.core.platform.FileUpload
 import dev.ikrar.sulo.core.platform.FormField
 import dev.ikrar.sulo.core.platform.HttpReply
+import dev.ikrar.sulo.core.presensi.ScanLink
+import dev.ikrar.sulo.core.presensi.readScanReply
 import dev.ikrar.sulo.core.remote.readRemoteConfig
 import dev.ikrar.sulo.core.storage.currentUser
 import dev.ikrar.sulo.core.write.DROP_PATH
@@ -38,12 +40,16 @@ public interface MoodleWriter {
 
     /** One request of a hand-in. */
     public suspend fun submitStep(step: SubmitStep, user: Long): GateOutcome
+
+    /** The one request that hands in a scanned attendance code. [onLeaving] is told just before the code itself goes out. */
+    public suspend fun sendScan(link: ScanLink, user: Long, onLeaving: () -> Unit): GateOutcome
 }
 
 /** Uses the gate's queue, budget and backoff, so a write waits its turn like any other request. Handing in has no quota. */
 public class SikolaWriter(private val gate: SikolaGate) : MoodleWriter {
     private val manual = RequestOptions()
     private val submit = RequestOptions(RequestSource.SUBMIT)
+    private val scan = RequestOptions(RequestSource.ATTENDANCE)
 
     override suspend fun callWrite(call: MoodleCall, user: Long): GateOutcome = gate.logged("write:${call.methodname}") {
         val body = writeBody(call)
@@ -59,6 +65,13 @@ public class SikolaWriter(private val gate: SikolaGate) : MoodleWriter {
         val feature = WriteFeature.SUBMIT.takeIf { isAllowed(step, user) }
         val outcome = guarded(feature, user, submit, asksWho = step !is SubmitStep.Read) { sesskey -> sendStep(step, sesskey) }
         if (outcome.kind == OutcomeKind.INVALID_SESSKEY) badResponse("invalid sesskey") else outcome
+    }
+
+    override suspend fun sendScan(link: ScanLink, user: Long, onLeaving: () -> Unit): GateOutcome = gate.logged("scan") {
+        guarded(WriteFeature.ATTENDANCE, user, scan) {
+            onLeaving()
+            send(Outgoing(link.url, "GET", trigger = scan.source.key), scan, ::readScanReply)
+        }
     }
 
     private suspend fun sendStep(step: SubmitStep, sesskey: String): GateOutcome = when (step) {

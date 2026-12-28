@@ -3,6 +3,10 @@ package dev.ikrar.sulo.core.write
 import dev.ikrar.sulo.core.net.SerialQueue
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.prefs.readPrefs
+import dev.ikrar.sulo.core.presensi.ScanAnswer
+import dev.ikrar.sulo.core.presensi.ScanLink
+import dev.ikrar.sulo.core.presensi.ScanResult
+import dev.ikrar.sulo.core.presensi.ScanSender
 import dev.ikrar.sulo.core.request.MoodleWriter
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.time.Clock
@@ -27,6 +31,7 @@ public class UserWrites(
     private val queue = SerialQueue(dispatcher)
     private val calendar = OwnCalendar(writer, store)
     private val handIns = OwnHandIns(writer, store, clock, webSession)
+    private val scans = ScanSender(writer, store, webSession)
 
     /** After the undo time of a done mark is over, or when the user takes the mark away. */
     public suspend fun markCompletion(eventId: Long, isDone: Boolean): WriteResult =
@@ -37,6 +42,9 @@ public class UserWrites(
 
     public suspend fun updateCalendar(edit: OwnTaskEdit): WriteResult =
         action(WriteResult.FAILED) { calendar.update(readPrefs(store).ownToSikolaCalendar, edit) }
+
+    /** Only for a code the camera has just read, once for each scan. What became of it is seen in SIKOLA's own list. */
+    public suspend fun sendScan(link: ScanLink): ScanAnswer = action(ScanAnswer(ScanResult.UNSURE)) { scans.send(link) }
 
     /** Reads the assignment's form and how it stands, for the confirmation. */
     public suspend fun prepareHandIn(cmId: Long): Preparation =
