@@ -277,6 +277,21 @@ public class TaskListStore(
     /** The files are there but not handed in, so the task stays open and its reminders go on. */
     internal fun drafted(id: String, files: List<PickedFile>, elsewhere: Boolean = false): Unit = edit(id) { it.copy(draft = files, draftElsewhere = elsewhere) }
 
+    /** Nothing is handed in any more: to do again, as if it never was. */
+    internal fun takenBack(id: String) {
+        edit(id) { it.copy(done = false, isDoneOnSikola = false, handedInAt = null, handedInFiles = emptyList(), draft = emptyList(), draftElsewhere = false) }
+        say(TakeBackTexts.DONE, undo = null)
+    }
+
+    /** One of the files is out; the others stay handed in. */
+    internal fun removed(id: String, left: List<TaskFile>, at: Long) {
+        handedIn(id, left, at)
+        say(TakeBackTexts.REMOVED, undo = null)
+    }
+
+    /** Whether what is handed in may still be changed or taken back from here. */
+    internal fun mayChange(id: String): Boolean = canSubmit(id) && task(id)?.mayChange(clock.now()) == true
+
     private fun task(id: String) = tasks.firstOrNull { it.id == id }
 
     /** The clock keeps it apart from an earlier run's, the counter from others of the same second. */

@@ -2,10 +2,10 @@ package dev.ikrar.sulo.shared
 
 import kotlinx.datetime.TimeZone
 
-public enum class SubmitStage { CHECKING, CONFIRM, NAMING, SENDING, DRAFT, PROBLEM }
+public enum class SubmitStage { CHECKING, ASKING, CONFIRM, NAMING, SENDING, DRAFT, PROBLEM }
 
 /** What a line of the confirmation is about, which decides its icon and colour. */
-public enum class PointKind { TASK, ON_TIME, LATE, LIMITS, BESIDE, GRADED, LOCKS }
+public enum class PointKind { TASK, ON_TIME, LATE, LIMITS, BESIDE, SWAP, STAYS, GRADED, LOCKS }
 
 /** One line of the confirmation; [strong] stands out between the other two. */
 public data class SubmitPoint(val kind: PointKind, val before: String, val strong: String = "", val after: String = "")
@@ -14,7 +14,7 @@ public data class SubmitPoint(val kind: PointKind, val before: String, val stron
  * What a button of the sheet does. Choosing a file, opening SIKOLA or its sign-in page and taking over the typed name ([NAME]) are the
  * phone's own work, the rest the store's.
  */
-public enum class SubmitAsk { SEND, SAVE_DRAFT, FINISH, AGREE, CHECK_AGAIN, DROP, RENAME, NAME, BACK, PICK, OPEN_SIKOLA, SIGN_IN, CLOSE }
+public enum class SubmitAsk { SEND, SAVE_DRAFT, FINISH, AGREE, CHECK_AGAIN, DROP, RENAME, NAME, BACK, PICK, OPEN_SIKOLA, SIGN_IN, TAKE_BACK, LOOK_AGAIN, CLOSE }
 
 public enum class ButtonLook { EMBER, SOFT, PLAIN }
 
@@ -87,14 +87,15 @@ public object SubmitSkeleton {
 }
 
 /** [saved]: the files are on SIKOLA already, so its limits are behind them. */
-internal fun pointsOf(task: SuloTask, rules: FormRules, now: Long, saved: Boolean = false): List<SubmitPoint> = listOfNotNull(
+internal fun pointsOf(task: SuloTask, rules: FormRules, now: Long, saved: Boolean = false, drop: TaskFile? = null): List<SubmitPoint> = listOfNotNull(
     SubmitPoint(PointKind.TASK, "Masuk ke ", task.name, ", ${task.course}"),
     task.dueAt?.let {
         if (it < now) SubmitPoint(PointKind.LATE, SubmitTexts.LATE)
         else SubmitPoint(PointKind.ON_TIME, "Tepat waktu, masih ${spanLabel(it - now)} lagi")
     },
     if (saved) null else SubmitPoint(PointKind.LIMITS, SubmitTexts.FITS),
-    if (rules.fileCount > 0 && !saved) SubmitPoint(PointKind.BESIDE, "Ditambahkan ke ${rules.fileCount} file yang sudah ada") else null,
+    if (drop != null) SubmitPoint(PointKind.SWAP, TakeBackTexts.IN_PLACE_OF, drop.name)
+    else if (rules.fileCount > 0 && !saved) SubmitPoint(PointKind.BESIDE, "Ditambahkan ke ${rules.fileCount} file yang sudah ada") else null,
     if (task.grade != null) SubmitPoint(PointKind.GRADED, SubmitTexts.GRADED) else null,
     when {
         rules.drafts -> SubmitPoint(PointKind.LOCKS, "Setelah dikirim, ", "tidak bisa diubah lagi")
@@ -103,8 +104,14 @@ internal fun pointsOf(task: SuloTask, rules: FormRules, now: Long, saved: Boolea
     },
 )
 
+/** Taking one file out of those that are handed in. */
+internal fun removalPoints(task: SuloTask, rules: FormRules): List<SubmitPoint> = listOf(
+    SubmitPoint(PointKind.TASK, "Dari ", task.name, ", ${task.course}"),
+    SubmitPoint(PointKind.STAYS, TakeBackTexts.othersStay(rules.fileCount)),
+)
+
 /** [bad]: how many files it is about; [others]: whether there are any it is not about. */
-internal fun buttonsOf(problem: SubmitProblem, bad: Int, others: Boolean): List<SubmitButton> {
+internal fun buttonsOf(problem: SubmitProblem, bad: Int, others: Boolean, removing: Boolean = false): List<SubmitButton> {
     fun ember(label: String, ask: SubmitAsk) = SubmitButton(label, ask, ButtonLook.EMBER)
     val toSikola = SubmitButton(Texts.OPEN_SIKOLA, SubmitAsk.OPEN_SIKOLA, ButtonLook.SOFT)
     val cancel = SubmitButton(Texts.CANCEL, SubmitAsk.CLOSE, ButtonLook.PLAIN)
@@ -119,7 +126,7 @@ internal fun buttonsOf(problem: SubmitProblem, bad: Int, others: Boolean): List<
             else listOf(otherFile, cancel)
         SubmitProblem.OVER_SULO -> listOf(otherFile, toSikola, cancel)
         SubmitProblem.TOO_MANY -> listOf(cancel)
-        SubmitProblem.FULL, SubmitProblem.CLOSED, SubmitProblem.HANDED_IN, SubmitProblem.UNSUPPORTED -> listOf(toSikola, close)
+        SubmitProblem.FULL, SubmitProblem.CLOSED, SubmitProblem.HANDED_IN, SubmitProblem.UNSUPPORTED, SubmitProblem.GONE -> listOf(toSikola, close)
         SubmitProblem.NOT_SAVED, SubmitProblem.UNCONFIRMED, SubmitProblem.DRAFT_ELSEWHERE -> listOf(ember(SubmitTexts.CHECK, SubmitAsk.OPEN_SIKOLA), close)
         SubmitProblem.DRAFT -> listOf(ember(SubmitTexts.SEND_NOW, SubmitAsk.FINISH), cancel.copy(label = SubmitTexts.LATER))
         SubmitProblem.SIGN_IN ->
@@ -127,7 +134,8 @@ internal fun buttonsOf(problem: SubmitProblem, bad: Int, others: Boolean): List<
         SubmitProblem.FAILED -> listOf(ember(SubmitTexts.TRY_AGAIN, SubmitAsk.CHECK_AGAIN), cancel)
         SubmitProblem.CUT_OFF -> listOf(
             ember(SubmitTexts.CHECK, SubmitAsk.OPEN_SIKOLA),
-            if (bad > 0) SubmitButton(SubmitTexts.SEND_AGAIN, SubmitAsk.CHECK_AGAIN, ButtonLook.SOFT)
+            if (removing) SubmitButton(TakeBackTexts.LOOK, SubmitAsk.CHECK_AGAIN, ButtonLook.SOFT)
+            else if (bad > 0) SubmitButton(SubmitTexts.SEND_AGAIN, SubmitAsk.CHECK_AGAIN, ButtonLook.SOFT)
             else SubmitButton(SubmitTexts.FILE_AGAIN, SubmitAsk.PICK, ButtonLook.SOFT),
             close,
         )
@@ -178,7 +186,7 @@ private fun nextLine(task: SuloTask, now: Long, zone: TimeZone): String {
 }
 
 /** Inside a sentence: "besok 23.59", "Rabu 17.00", "27 Nov 16.00". */
-private fun insideLabel(at: Long, now: Long, zone: TimeZone, today: String): String {
+internal fun insideLabel(at: Long, now: Long, zone: TimeZone, today: String): String {
     val clock = clockLabel(at, zone)
     if (isToday(at, now, zone)) return "$today$clock"
     return "${dueLabel(at, now, zone).replace("Besok", "besok")} $clock"

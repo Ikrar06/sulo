@@ -56,6 +56,10 @@ public data class SuloTask(
 
     /** The deadline Sulo works with. */
     public val due: Long? get() = dueAt ?: personalDueAt
+
+    /** Only before the deadline and before a grade (owner's decision, 27 Dec 2026), and only what Sulo can name. */
+    internal fun mayChange(now: Long): Boolean =
+        handIn == HandIn.UPLOAD && handedInFiles.isNotEmpty() && draft.isEmpty() && grade == null && !isPast && (dueAt == null || dueAt > now)
 }
 
 /** [start] until [end] of a text goes to [url]. */

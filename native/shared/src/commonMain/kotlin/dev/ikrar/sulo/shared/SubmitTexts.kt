@@ -95,6 +95,7 @@ public object SubmitTexts {
         SubmitProblem.CLOSED -> "Tugas ini sudah ditutup"
         SubmitProblem.UNSUPPORTED -> "Tugas ini dikumpulkan di SIKOLA"
         SubmitProblem.FAILED -> "Belum terkirim"
+        SubmitProblem.GONE -> "File ini tidak ada lagi di SIKOLA"
         SubmitProblem.CUT_OFF -> "Belum pasti terkirim"
     }
 
@@ -121,6 +122,7 @@ public object SubmitTexts {
             else "Tugas ini masih bisa menerima ${roomIn(rules)} file."
         SubmitProblem.EXISTS -> "Ganti dulu namanya, lalu kirim lagi."
         SubmitProblem.NOT_SAVED -> "Pastikan dulu filenya di SIKOLA, ya."
+        SubmitProblem.GONE -> "Daftar filenya sudah berubah. Cek dulu di SIKOLA, ya."
         SubmitProblem.CLOSED ->
             "Filemu belum terkirim. Coba hubungi dosenmu."
         SubmitProblem.UNSUPPORTED -> "Ada isian yang belum bisa diisi dari Sulo."

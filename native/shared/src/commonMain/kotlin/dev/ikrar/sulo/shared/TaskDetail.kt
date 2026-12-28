@@ -46,7 +46,14 @@ public data class TaskDetail(
     val link: String,
     val own: Boolean,
     val snoozed: Boolean,
+    /** What is handed in can be replaced, or taken back altogether. */
+    val canChange: Boolean = false,
+    /** There is room for one more file beside those handed in, as far as Sulo knows; the form is read before one is sent. */
+    val canAddFile: Boolean = false,
 ) {
+    /** Never the last one: that is taking everything back. */
+    public val canRemoveFile: Boolean get() = canChange && handedInFiles.size > 1
+
     /** A finished task shows what was written, but no longer asks for more. */
     public val showsSteps: Boolean get() = !done || steps.isNotEmpty()
     public val showsNote: Boolean get() = !done || note.isNotEmpty()
@@ -57,6 +64,7 @@ internal fun detailOf(task: SuloTask, now: Long, zone: TimeZone, submitOn: Boole
     val waiting = !task.done && due != null && due > now
     val snoozed = waiting && task.snoozedUntil != null && task.snoozedUntil > now && task.snoozedUntil < due
     val isDraft = task.draft.isNotEmpty()
+    val canChange = submitOn && task.mayChange(now)
     val canSnooze = waiting && by.on && (snoozed || snoozeOptions(due, now, zone, by).isNotEmpty())
     return TaskDetail(
         id = task.id,
@@ -104,6 +112,8 @@ internal fun detailOf(task: SuloTask, now: Long, zone: TimeZone, submitOn: Boole
         link = task.link,
         own = task.own,
         snoozed = snoozed,
+        canChange = canChange,
+        canAddFile = canChange && (task.limits == null || task.handedInFiles.size < task.limits.maxFiles),
     )
 }
 

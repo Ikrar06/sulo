@@ -122,6 +122,11 @@ internal class SampleGate(private val play: SampleSend) : SubmissionGate {
         return SendResult(verdictOf(SubmissionStatus(SubmissionStatus.SUBMITTED, emptyList()), emptyList()))
     }
 
+    override suspend fun takeBack(taskId: String): TakeBackAnswer {
+        delay(SAVE_MS + STATUS_MS)
+        return TakeBackAnswer.DONE
+    }
+
     /** The one that was cut off did not arrive. */
     override suspend fun check(taskId: String, files: List<PickedFile>): SendResult {
         delay(STATUS_MS)

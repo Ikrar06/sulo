@@ -78,6 +78,7 @@ import dev.ikrar.sulo.shared.SubmitSkeleton
 import dev.ikrar.sulo.shared.SubmitStage
 import dev.ikrar.sulo.shared.SubmitStore
 import dev.ikrar.sulo.shared.SubmitTexts
+import dev.ikrar.sulo.shared.TaskFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -100,6 +101,29 @@ fun rememberFilePicker(submit: SubmitStore, onMissing: (String) -> Unit, more: B
             } catch (_: ActivityNotFoundException) {
                 onMissing(SubmitTexts.NO_PICKER)
             }
+        }
+    }
+}
+
+/** The same for exactly one file: which one it is to replace is kept while the picker is open, even if Sulo is closed meanwhile. */
+@Composable
+fun rememberReplacing(submit: SubmitStore, taskId: String, onMissing: (String) -> Unit): (TaskFile) -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var old by rememberSaveable { mutableStateOf<List<String>>(emptyList()) }
+    fun place(files: List<PickedFile>) {
+        if (old.size == 3) submit.replace(taskId, TaskFile(old[0], old[1], old[2]), files)
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch { place(listOf(withContext(Dispatchers.IO) { context.readPicked(uri) })) }
+    }
+    return { file ->
+        old = listOf(file.name, file.kind, file.size)
+        val samples = submit.sample(more = false)
+        try {
+            if (samples.isNotEmpty()) place(samples) else picker.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            onMissing(SubmitTexts.NO_PICKER)
         }
     }
 }
@@ -129,6 +153,10 @@ fun SubmitSheets(submit: SubmitStore, taskId: String, wide: Boolean, onPick: () 
             SubmitStage.CHECKING, SubmitStage.CONFIRM ->
                 Arriving(sheet.stage == SubmitStage.CHECKING, bones = { PointBones() }) { Points(sheet.points) }
             SubmitStage.SENDING, SubmitStage.DRAFT, SubmitStage.PROBLEM -> Hint(sheet)
+            SubmitStage.ASKING -> {
+                Hint(sheet)
+                Points(sheet.points)
+            }
             SubmitStage.NAMING -> Unit
         }
         if (sheet.statement.isNotEmpty()) Statement(sheet.statement, sheet.agreed) { submit.ask(SubmitAsk.AGREE) }
@@ -175,7 +203,7 @@ private fun SheetFiles(sheet: SubmitSheet, onChange: () -> Unit, onAdd: () -> Un
             sheet.files.forEachIndexed { i, line ->
                 FileRow(i, line, sheet.boxed, { onRename(line.place) }.takeIf { line.canRename }) {
                     when {
-                        sheet.canChange -> TextEnd(SubmitTexts.CHANGE, onChange)
+                        sheet.canChange -> TextEnd(SubmitTexts.CHANGE, onClick = onChange)
                         line.canRemove -> CrossEnd(SubmitTexts.remove(line.file)) { onRemove(i) }
                         else -> Mark(line.mark)
                     }
@@ -267,13 +295,13 @@ private fun Statement(words: String, agreed: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-private fun TextEnd(label: String, onClick: () -> Unit) = Box(
-    Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp),
+internal fun TextEnd(label: String, says: String? = null, onClick: () -> Unit) = Box(
+    Modifier.clip(CircleShape).clickable(role = Role.Button, onClickLabel = says, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 12.dp),
     contentAlignment = Alignment.Center,
 ) { Text(label, style = Type.change, color = colors.link) }
 
 @Composable
-private fun CrossEnd(label: String, onClick: () -> Unit) = Box(
+internal fun CrossEnd(label: String, onClick: () -> Unit) = Box(
     Modifier.clip(CircleShape).clickable(role = Role.Button, onClickLabel = label, onClick = onClick).size(48.dp),
     contentAlignment = Alignment.Center,
 ) { Icon(Icons.close, contentDescription = label, tint = colors.muted, modifier = Modifier.size(18.dp)) }
@@ -332,6 +360,8 @@ private fun sign(kind: PointKind): Pair<ImageVector, Color> = when (kind) {
     PointKind.LATE -> Icons.clock to colors.late
     PointKind.LIMITS -> Icons.received to Fixed.point
     PointKind.BESIDE -> Icons.add to Fixed.point
+    PointKind.SWAP -> Icons.refresh to Fixed.point
+    PointKind.STAYS -> Icons.received to Fixed.point
     PointKind.GRADED -> Icons.info to colors.soon
     PointKind.LOCKS -> Icons.lock to colors.soon
 }

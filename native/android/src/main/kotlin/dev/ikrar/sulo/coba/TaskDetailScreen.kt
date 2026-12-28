@@ -45,6 +45,8 @@ import dev.ikrar.sulo.shared.DetailPanel
 import dev.ikrar.sulo.shared.MainAction
 import dev.ikrar.sulo.shared.SubmitStore
 import dev.ikrar.sulo.shared.SubmitTexts
+import dev.ikrar.sulo.shared.TakeBackTexts
+import dev.ikrar.sulo.shared.TaskFile
 import dev.ikrar.sulo.shared.TaskDetail
 import dev.ikrar.sulo.shared.TaskListStore
 import dev.ikrar.sulo.shared.Texts
@@ -53,10 +55,18 @@ import dev.ikrar.sulo.shared.Texts
 private val SkyBelowBar = 271.dp
 private val SkyBehindSheet = 152.dp
 
-/** Under this width the tablet's two columns would each be too thin to read. */
-
 /** What a detail can ask for; the screen and the tablet's panel answer it in the same way. */
-class DetailCalls(val store: TaskListStore, val task: TaskDetail, val open: (DetailSheet) -> Unit, val toSikola: () -> Unit, val submit: () -> Unit, val finish: () -> Unit)
+class DetailCalls(
+    val store: TaskListStore,
+    val task: TaskDetail,
+    val open: (DetailSheet) -> Unit,
+    val toSikola: () -> Unit,
+    val submit: () -> Unit,
+    val finish: () -> Unit,
+    val replace: (TaskFile) -> Unit,
+    val remove: (TaskFile) -> Unit,
+    val takeBack: () -> Unit,
+)
 
 /** A removed task keeps its last look while its page slides away. */
 @Composable
@@ -76,6 +86,9 @@ private fun rememberCalls(store: TaskListStore, submit: SubmitStore, task: TaskD
         toSikola = { if (task.link.isEmpty() || !context.openPage(task.link)) onMissing(Texts.OPEN_SIKOLA) },
         submit = rememberFilePicker(submit, onMissing) { submit.pick(task.id, it) },
         finish = { submit.finish(task.id) },
+        replace = rememberReplacing(submit, task.id, onMissing),
+        remove = { submit.removeHandedIn(task.id, it) },
+        takeBack = { submit.askTakeBack(task.id) },
     )
 }
 
@@ -113,6 +126,9 @@ fun TaskDetailScreen(store: TaskListStore, submit: SubmitStore, id: String, onBa
             }
         }
         PageBar(task.name, Texts.MORE, covered, onBack) { sheet = DetailSheet.MENU }
+        // What was taken back or removed is said here, where it happened. Undoing a tick stays with the list.
+        val list by store.state.collectAsState()
+        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(20.dp)) { NoticeBar(if (list.canUndo) "" else list.notice, canUndo = false, onUndo = {}) }
     }
     DetailSheets(sheet, calls, wide = false, { sheet = it }, onRemoved = onBack)
     SubmitSheets(submit, id, wide = false, calls.submit, onMissing, calls.toSikola)
@@ -175,8 +191,15 @@ private fun Given(calls: DetailCalls, wide: Boolean) {
     task.grade?.let { GradeCard(task.id, it) }
     Instructions(task, wide)
     task.files.forEachIndexed { i, file -> FileLine(if (i == 0) Texts.ATTACHMENT else null, file, Texts.saved(file, wide)) }
-    task.handedInFiles.forEachIndexed { i, file -> FileLine(if (i == 0) task.filesTitle else null, file, Texts.size(file)) }
+    task.handedInFiles.forEachIndexed { i, file -> FileLine(if (i == 0) task.filesTitle else null, file, Texts.size(file), if (task.canChange) ({ ChangeFile(calls, file) }) else null) }
     if (task.grade != null) CommentLine(calls.toSikola)
+}
+
+/** "Ganti", and a cross where others stay. */
+@Composable
+private fun ChangeFile(calls: DetailCalls, file: TaskFile) {
+    TextEnd(SubmitTexts.CHANGE, TakeBackTexts.replace(file)) { calls.replace(file) }
+    if (calls.task.canRemoveFile) CrossEnd(TakeBackTexts.remove(file)) { calls.remove(file) }
 }
 
 /** The student's own: deadline, reminder, steps. */
@@ -228,15 +251,17 @@ private fun MainButton(calls: DetailCalls, modifier: Modifier) {
 @Composable
 private fun PhoneActions(calls: DetailCalls) {
     val toggle = rememberToggle(calls)
-    val label = Texts.tick(calls.task.done)
+    // A tick cannot undo what SIKOLA holds; taking it back can.
+    val label = if (calls.task.canChange) TakeBackTexts.OPEN else Texts.tick(calls.task.done)
+    val press = if (calls.task.canChange) calls.takeBack else toggle
     if (calls.task.main == MainAction.ONLY_TICK) {
         SoftButton(label, Modifier.padding(top = 26.dp).fillMaxWidth(), onClick = toggle)
         return
     }
     MainButton(calls, Modifier.padding(top = 26.dp).fillMaxWidth())
-    if (calls.task.main == MainAction.FINISH) SoftButton(SubmitTexts.ADD, Modifier.padding(top = 10.dp).fillMaxWidth(), Icons.add, onClick = calls.submit)
+    if (calls.task.main == MainAction.FINISH || calls.task.canAddFile) SoftButton(SubmitTexts.ADD, Modifier.padding(top = 10.dp).fillMaxWidth(), Icons.add, onClick = calls.submit)
     Box(
-        Modifier.padding(top = 4.dp).fillMaxWidth().clip(CircleShape).clickable(role = Role.Button, onClick = toggle).heightIn(min = 48.dp),
+        Modifier.padding(top = 4.dp).fillMaxWidth().clip(CircleShape).clickable(role = Role.Button, onClick = press).heightIn(min = 48.dp),
         contentAlignment = Alignment.Center,
     ) { Text(label, style = Type.button, color = colors.text) }
 }
@@ -247,8 +272,9 @@ private fun PanelActions(calls: DetailCalls, inside: Dp) {
     val main = calls.task.main
     val buttons = buildList<@Composable (Modifier) -> Unit> {
         if (main != MainAction.ONLY_TICK) add { MainButton(calls, it) }
-        if (main == MainAction.FINISH) add { SoftButton(SubmitTexts.ADD, it, Icons.add, onClick = calls.submit) }
-        add { SoftButton(Texts.tick(calls.task.done), it, onClick = toggle) }
+        if (main == MainAction.FINISH || calls.task.canAddFile) add { SoftButton(SubmitTexts.ADD, it, Icons.add, onClick = calls.submit) }
+        if (calls.task.canChange) add { SoftButton(TakeBackTexts.OPEN, it, onClick = calls.takeBack) }
+        else add { SoftButton(Texts.tick(calls.task.done), it, onClick = toggle) }
     }
     if (DetailPanel.beside(inside.value.toDouble(), buttons.size)) {
         Row(Modifier.padding(top = 21.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DetailPanel.GAP.dp)) {

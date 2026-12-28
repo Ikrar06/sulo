@@ -91,6 +91,9 @@ public enum class SendAnswer {
     WRONG_TYPE,
     FULL,
     TOO_MANY,
+
+    /** The file to replace or remove is not in what is handed in any more. */
+    GONE,
 }
 
 /** [which]: the files it is about, by their places in what was sent; empty when it is about all of them. */
@@ -108,6 +111,8 @@ public data class SendOrder(
     val handIn: Boolean,
     /** SIKOLA's statement as the student saw and ticked it, word for word. Empty when they did not; never set for them. */
     val agreed: String,
+    /** What is handed in and has to go, by name: replaced by [files], or removed. Saved together with them, in one go. */
+    val drop: List<String> = emptyList(),
 )
 
 /**
@@ -134,6 +139,12 @@ public interface SubmissionGate {
      */
     public suspend fun check(taskId: String, files: List<PickedFile>): SendResult
 
+    /** Takes back everything that is handed in, and asks SIKOLA whether it is gone. */
+    public suspend fun takeBack(taskId: String): TakeBackAnswer = TakeBackAnswer.FAILED
+
+    /** Only asks whether an earlier [takeBack] did it. */
+    public suspend fun checkTakenBack(taskId: String): TakeBackAnswer = TakeBackAnswer.CUT_OFF
+
     /** Whether nobody saw how the last send of this task ended, because Sulo was closed in the middle. */
     public suspend fun wasInterrupted(taskId: String): Boolean = false
 
@@ -144,7 +155,7 @@ public interface SubmissionGate {
 /** Everything that can stand between a file and "Terkumpul". */
 internal enum class SubmitProblem {
     UNREADABLE, EMPTY, BAD_NAME, SAME_NAME, OVER_SULO, TOO_BIG, WRONG_TYPE, FULL, TOO_MANY, EXISTS, NOT_SAVED, UNCONFIRMED, DRAFT, DRAFT_ELSEWHERE,
-    HANDED_IN, CLOSED, UNSUPPORTED, SIGN_IN, FAILED, CUT_OFF
+    HANDED_IN, CLOSED, UNSUPPORTED, SIGN_IN, FAILED, CUT_OFF, GONE
 }
 
 /** What a send that did not arrive is called on the screen. */
@@ -167,6 +178,7 @@ internal fun problemOf(answer: SendAnswer): SubmitProblem = when (answer) {
     SendAnswer.UNSUPPORTED -> SubmitProblem.UNSUPPORTED
     SendAnswer.SIGN_IN -> SubmitProblem.SIGN_IN
     SendAnswer.FAILED -> SubmitProblem.FAILED
+    SendAnswer.GONE -> SubmitProblem.GONE
     // "Submitted" is no problem and is never asked about here; if it were, saying "not sure" does no harm.
     SendAnswer.CUT_OFF, SendAnswer.SUBMITTED -> SubmitProblem.CUT_OFF
 }
@@ -214,8 +226,9 @@ internal fun roomIn(rules: FormRules): Int = (rules.maxFiles - rules.fileCount).
 /** What stands in the way, and which of the files it is about, by their places. */
 internal data class Obstacle(val problem: SubmitProblem, val which: Set<Int>)
 
-/** One kind of trouble at a time. Without [rules] only what can be known before SIKOLA is asked anything. */
-internal fun obstacleOf(files: List<PickedFile>, rules: FormRules?): Obstacle? {
+/** One kind of trouble at a time. [isMade]: room is made by taking one out, so there may be none to send. Without [rules] only what can be known before SIKOLA is asked anything. */
+internal fun obstacleOf(files: List<PickedFile>, rules: FormRules?, isMade: Boolean = false): Obstacle? {
+    if (isMade && files.isEmpty()) return null
     val all = files.indices.toSet()
     if (rules != null && rules.fileCount >= rules.maxFiles) return Obstacle(SubmitProblem.FULL, all)
     val problems = files.map { problemOf(it) ?: rules?.let { form -> problemOf(it, form) } }

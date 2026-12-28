@@ -10,6 +10,7 @@ import dev.ikrar.sulo.core.write.HandInStep
 import dev.ikrar.sulo.core.write.Preparation
 import dev.ikrar.sulo.core.write.PreparedForm
 import dev.ikrar.sulo.core.write.StoredFile
+import dev.ikrar.sulo.core.write.WithdrawAnswer
 import dev.ikrar.sulo.shared.FormAnswer
 import dev.ikrar.sulo.shared.FormRules
 import dev.ikrar.sulo.shared.PickedFile
@@ -17,6 +18,7 @@ import dev.ikrar.sulo.shared.SendAnswer
 import dev.ikrar.sulo.shared.SendOrder
 import dev.ikrar.sulo.shared.SendResult
 import dev.ikrar.sulo.shared.SubmissionGate
+import dev.ikrar.sulo.shared.TakeBackAnswer
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -49,7 +51,7 @@ internal class LiveSubmission(private val core: LiveCore, private val makeRoom: 
             val steps = Channel<HandInStep>(Channel.UNLIMITED)
             val telling = launch { for (step in steps) tell(step, files.size, onStep) }
             try {
-                core.writes.handIn(cmId, HandInOrder(files, keepsDraft = !order.handIn, agreed = order.agreed), form) { steps.trySend(it) }
+                core.writes.handIn(cmId, HandInOrder(files, keepsDraft = !order.handIn, agreed = order.agreed, drop = order.drop), form) { steps.trySend(it) }
             } finally {
                 steps.close()
                 telling.join()
@@ -77,6 +79,15 @@ internal class LiveSubmission(private val core: LiveCore, private val makeRoom: 
         return kept(cmId, core.writes.checkHandIn(cmId, left.sent, left.gone))
     }
 
+    override suspend fun takeBack(taskId: String): TakeBackAnswer {
+        val cmId = cmIdOf(taskId) ?: return TakeBackAnswer.FAILED
+        makeRoom()
+        return takeBackAnswerOf(core.writes.withdraw(cmId))
+    }
+
+    override suspend fun checkTakenBack(taskId: String): TakeBackAnswer =
+        cmIdOf(taskId)?.let { takeBackAnswerOf(core.writes.checkWithdrawn(it)) } ?: TakeBackAnswer.CUT_OFF
+
     override suspend fun wasInterrupted(taskId: String): Boolean = cmIdOf(taskId)?.let { core.writes.wasInterrupted(it) } == true
 
     override suspend fun forgetInterrupted(taskId: String) {
@@ -94,6 +105,16 @@ internal class LiveSubmission(private val core: LiveCore, private val makeRoom: 
         val user = currentUser(core.store) ?: return null
         return readUser(core.store, user, UserKeys.tasks).firstOrNull { it.eventId == event }?.cmId
     }
+}
+
+internal fun takeBackAnswerOf(answer: WithdrawAnswer): TakeBackAnswer = when (answer) {
+    WithdrawAnswer.WITHDRAWN -> TakeBackAnswer.DONE
+    WithdrawAnswer.GROUP -> TakeBackAnswer.GROUP
+    WithdrawAnswer.GRADED -> TakeBackAnswer.GRADED
+    WithdrawAnswer.CLOSED -> TakeBackAnswer.CLOSED
+    WithdrawAnswer.SIGN_IN -> TakeBackAnswer.SIGN_IN
+    WithdrawAnswer.FAILED -> TakeBackAnswer.FAILED
+    WithdrawAnswer.CUT_OFF -> TakeBackAnswer.CUT_OFF
 }
 
 internal fun formAnswerOf(read: Preparation): FormAnswer {
@@ -137,6 +158,6 @@ private fun sendAnswerOf(problem: HandInProblem): SendAnswer = when (problem) {
     HandInProblem.SIGN_IN -> SendAnswer.SIGN_IN
     HandInProblem.NOT_SAVED -> SendAnswer.NOT_SAVED
     HandInProblem.UNCONFIRMED -> SendAnswer.UNCONFIRMED
-    // The files to replace changed in the meantime: nothing was sent.
-    HandInProblem.GONE, HandInProblem.FAILED -> SendAnswer.FAILED
+    HandInProblem.GONE -> SendAnswer.GONE
+    HandInProblem.FAILED -> SendAnswer.FAILED
 }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
@@ -104,18 +105,21 @@ fun Instructions(task: TaskDetail, wide: Boolean) {
 
 /** A file with its name and one line under it. Without a [title] it follows another file under the same one. */
 @Composable
-fun FileLine(title: String?, file: TaskFile, line: String) {
+fun FileLine(title: String?, file: TaskFile, line: String, end: (@Composable () -> Unit)? = null) {
     if (title != null) Heading(title, top = 15.dp)
     Row(
-        Modifier.padding(top = 11.dp).semantics(mergeDescendants = true) {},
+        // With something to press at its end, only the words are read as one.
+        Modifier.padding(top = 11.dp).then(if (end == null) Modifier.semantics(mergeDescendants = true) {} else Modifier),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FileIcon(icon = iconOf(file.look))
-        Column {
+        Column(if (end == null) Modifier else Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
             NameText(file.name, style = Type.heading, color = colors.text, maxLines = 2)
             Text(line, style = Type.caption, color = colors.muted)
         }
+        // The words end where the column does, not the ground around them that is pressed.
+        if (end != null) Row(Modifier.offset(x = 12.dp), verticalAlignment = Alignment.CenterVertically) { end() }
     }
 }
 
