@@ -229,12 +229,24 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     }
 
     /** Whenever Sulo comes to the screen: first what the phone holds, then what is new. */
-    fun cameToScreen() {
+    fun cameToScreen(context: Context) {
         val live = sulo?.live ?: return
-        viewModelScope.launch {
+        val opening = viewModelScope.launch {
             if (store.isLoading()) live.start()
             if (entry.state.value.open) live.opened()
         }
+        watching?.cancel()
+        watching = viewModelScope.launch {
+            opening.join()
+            sulo.whileOpen(context) { entry.state.value.open }
+        }
+    }
+
+    private var watching: Job? = null
+
+    fun leftScreen() {
+        watching?.cancel()
+        watching = null
     }
 
     /** The official page let someone in, and the web view holds [cookies]. */
@@ -468,11 +480,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        model.cameToScreen()
+        model.cameToScreen(applicationContext)
     }
 
     override fun onStop() {
         super.onStop()
+        model.leftScreen()
         OpeningHour.left(this, model.clock.now())
     }
 

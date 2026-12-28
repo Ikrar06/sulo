@@ -2,6 +2,8 @@ package dev.ikrar.sulo.shared.live
 
 import dev.ikrar.sulo.core.calendar.AcademicCalendar
 import dev.ikrar.sulo.core.check.CheckCause
+import dev.ikrar.sulo.core.check.PhoneState
+import dev.ikrar.sulo.core.check.nextCheckSeconds
 import dev.ikrar.sulo.core.feedback.noteStart
 import dev.ikrar.sulo.core.materials.MaterialResult
 import dev.ikrar.sulo.core.model.SkipReason
@@ -28,6 +30,7 @@ import dev.ikrar.sulo.core.write.writeAllowed
 import dev.ikrar.sulo.shared.Account
 import dev.ikrar.sulo.shared.AccountStatus
 import dev.ikrar.sulo.shared.AutoStore
+import dev.ikrar.sulo.shared.CalendarFilter
 import dev.ikrar.sulo.shared.CalendarStore
 import dev.ikrar.sulo.shared.Course
 import dev.ikrar.sulo.shared.CourseStore
@@ -121,7 +124,7 @@ public class LiveSulo internal constructor(
 
     public val calendar: CalendarStore = CalendarStore(tasks, courses, clock, zone, academic = null, scope = scope, keep = { key, course ->
         write { core.linkClass(key, course?.toLongOrNull()) }
-    })
+    }, keepFilter = { filter -> write { store.set(FILTER_KEY, filter.name) } })
 
     /** "Pindai presensi". */
     public val scan: ScanStore = ScanStore(
@@ -211,6 +214,8 @@ public class LiveSulo internal constructor(
     /** What is on the phone already, before anything is asked. What was cut short the last time is finished first. */
     public suspend fun start() {
         showCalendar()
+        val filter = store.get(FILTER_KEY)
+        calendar.restore(CalendarFilter.entries.firstOrNull { it.name == filter } ?: CalendarFilter.ALL)
         scan.introduce(store.get(SCAN_INTRODUCED) != null)
         if (!isSettled()) return
         // After "Keluar" nothing is written until someone signs in.
@@ -389,6 +394,7 @@ public class LiveSulo internal constructor(
         courses.forget()
         news.forget()
         calendar.forgetSchedule()
+        calendar.restore(CalendarFilter.ALL)
         study.load(StudyRecord())
         scan.close()
         scan.introduce(false)
@@ -469,6 +475,17 @@ public class LiveSulo internal constructor(
         if (round.sikola?.isGood == true) account?.answers(Account.SIKOLA)
         if (round.sikola?.status == SyncResult.SESSION_EXPIRED) onSessionEnded()
         return round.sikola
+    }
+
+    /**
+     * While Sulo is on the screen: another look every few minutes, less often when the battery is low. Runs until it is
+     * cancelled, which never cuts a look short that has begun.
+     */
+    internal suspend fun whileOpen(isIn: () -> Boolean, phone: () -> PhoneState) {
+        while (true) {
+            delay((nextCheckSeconds(phone()) ?: NO_NETWORK_SEC) * 1_000L)
+            if (isIn()) scope.launch { look(CheckCause.ON_SCREEN) }.join()
+        }
     }
 
     private fun welcomeEndOf(sikola: SyncOutcome?): WelcomeEnd = when {
@@ -612,6 +629,9 @@ public class LiveSulo internal constructor(
 
     private companion object {
         const val TICKS_SETTLE_MS = 2_500L
+
+        const val NO_NETWORK_SEC = 120
+        const val FILTER_KEY = "global:calendarFilter"
 
         /** Longer than a slow campus needs, and short enough not to seem stuck. */
         const val WELCOME_MS = 45_000L

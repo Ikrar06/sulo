@@ -1,5 +1,6 @@
 package dev.ikrar.sulo.shared.live
 
+import dev.ikrar.sulo.core.check.PhoneState
 import dev.ikrar.sulo.core.courses.parseCourseName
 import dev.ikrar.sulo.core.model.Change
 import dev.ikrar.sulo.core.model.ChangeKind
@@ -24,6 +25,7 @@ import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.UserEdits
 import dev.ikrar.sulo.core.tasks.OwnTask
 import dev.ikrar.sulo.core.time.Clock
+import dev.ikrar.sulo.shared.CalendarFilter
 import dev.ikrar.sulo.shared.DoorAnswer
 import dev.ikrar.sulo.shared.GradeCover
 import dev.ikrar.sulo.shared.NewsShow
@@ -543,6 +545,33 @@ class LiveSuloTest {
         assertTrue(sulo.tasks.current().refreshing)
         sulo.tasks.state.first { !it.refreshing }
         assertEquals(said, sulo.tasks.current().updated)
+    }
+
+    @Test
+    fun whileItIsOpenSuloLooksEveryTwoMinutes() = runTest {
+        val sulo = sulo().apply { start() }
+        var isIn = false
+        val job = backgroundScope.launch { sulo.whileOpen({ isIn }) { PhoneState(isOpen = true, isOnline = true, isUnmetered = false, isCharging = false, isSavingPower = false, batteryPercent = 80, minuteOfDay = 600) } }
+        delay(121_000)
+        assertEquals(0, store.checks, "not before the student is in")
+        isIn = true
+        delay(119_500)
+        assertEquals(1, store.checks)
+        job.cancel()
+        delay(600_000)
+        assertEquals(1, store.checks)
+    }
+
+    @Test
+    fun theCalendarKeepsItsFilterUntilEverythingIsDeleted() = runTest {
+        keepOne()
+        sulo().apply { start() }.calendar.select(CalendarFilter.EXAMS)
+        runCurrent()
+        val next = sulo().apply { start() }
+        assertEquals(CalendarFilter.EXAMS, next.calendar.current().filter)
+        assertTrue(next.wipe(stopSchedules = {}, clearNotifications = {}))
+        assertEquals(CalendarFilter.ALL, next.calendar.current().filter)
+        assertEquals(CalendarFilter.ALL, sulo().apply { start() }.calendar.current().filter)
     }
 
     /** Nobody answered before Sulo was closed. */

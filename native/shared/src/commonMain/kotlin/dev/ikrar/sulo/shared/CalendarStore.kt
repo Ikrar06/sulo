@@ -30,6 +30,7 @@ public class CalendarStore(
     private val scope: CoroutineScope,
     /** Writes down which course a class belongs to; null: it is not on SIKOLA. */
     private val keep: (classId: String, courseId: String?) -> Unit = { _, _ -> },
+    private val keepFilter: (CalendarFilter) -> Unit = {},
 ) {
     private var academic = academic
     private var looseClasses = loose
@@ -65,6 +66,13 @@ public class CalendarStore(
     }
 
     public fun select(filter: CalendarFilter) {
+        if (filter == this.filter) return
+        restore(filter)
+        keepFilter(filter)
+    }
+
+    /** What was chosen the last time. */
+    internal fun restore(filter: CalendarFilter) {
         this.filter = filter
         publish()
     }

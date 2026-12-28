@@ -1,7 +1,9 @@
 package dev.ikrar.sulo.shared.live
 
 import android.content.Context
+import android.os.BatteryManager
 import android.os.Build
+import android.os.PowerManager
 import android.webkit.CookieManager
 import android.webkit.WebStorage
 import dev.ikrar.sulo.core.device.FileStore
@@ -30,8 +32,10 @@ import dev.ikrar.sulo.core.time.Clock
 import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
+import java.time.LocalTime
 import java.util.TimeZone
 import kotlin.coroutines.resume
+import dev.ikrar.sulo.core.check.PhoneState
 import dev.ikrar.sulo.shared.NoticeStore
 import dev.ikrar.sulo.shared.PhoneKind
 import kotlinx.coroutines.CoroutineScope
@@ -124,6 +128,22 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
     public fun settings(): Settings = runBlocking { live.settings() }
 
     public fun notices(phone: PhoneKind): NoticeStore = runBlocking { live.notices(phone, live.isKnown()) }
+
+    /** Looks again and again while Sulo is on the screen, until it is cancelled. */
+    public suspend fun whileOpen(context: Context, isIn: () -> Boolean) {
+        val battery = context.getSystemService(BatteryManager::class.java)
+        val power = context.getSystemService(PowerManager::class.java)
+        live.whileOpen(isIn) {
+            PhoneState(
+                isOpen = true,
+                // Sulo does not ask to see the phone's connection. Without one the core waits by itself after the first try.
+                isOnline = true, isUnmetered = false,
+                isCharging = battery.isCharging, isSavingPower = power.isPowerSaveMode,
+                batteryPercent = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 },
+                minuteOfDay = LocalTime.now().let { it.hour * 60 + it.minute },
+            )
+        }
+    }
 
     /** Read once, before Sulo marks this opening. */
     public fun lastOpened(): Long? = runBlocking { live.lastOpened() }
