@@ -12,7 +12,7 @@ type Writer = Pick<MoodleWriter, 'submitStep'>;
 
 export type WithdrawAnswer =
   | 'withdrawn'
-  /** It may be a group's, or one of several attempts. */
+  /** It may be a group's. */
   | 'group'
   | 'graded'
   /** SIKOLA does not offer it (any more). */

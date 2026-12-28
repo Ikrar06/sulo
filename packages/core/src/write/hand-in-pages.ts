@@ -102,8 +102,17 @@ export interface StatusRead {
   /** SIKOLA offers "Remove submission". */
   canWithdraw: boolean;
   graded: boolean;
-  /** Surely the student's own: a group's name, or the number of an attempt, would stand above the status. */
+  /** Surely the student's own: a group's name would stand above the status. */
   alone: boolean;
+}
+
+/** SIKOLA's name for the row that counts the attempts. It looks like a group's row in everything but this. */
+const ATTEMPT_ROWS = new Set(['Attempt number', 'Jumlah upaya']);
+
+/** Nothing above the status, or only the count of attempts. Any other row, or a language not known here, is not sure. */
+function isAlone(aboveStatus: string): boolean {
+  const names = [...aboveStatus.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/gi)].map((m) => decodeEntities(m[1]!.replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim());
+  return names.length === 1 || (names.length === 2 && ATTEMPT_ROWS.has(names[0]!));
 }
 
 /** How the submission stands, from the assignment's own page; null when the page does not show it. */
@@ -112,14 +121,15 @@ export function readStatusPage(html: string): StatusRead | null {
   if (at < 0) return null;
   const table = html.slice(at);
   const STATUS = /class="[^"]*\bsubmissionstatus(submitted|draft|reopened)\b/;
-  const code = STATUS.exec(table)?.[1] as StatusRead['code'] | undefined;
+  const status = STATUS.exec(table);
+  const code = status?.[1] as StatusRead['code'] | undefined;
   const canHandIn = /<input\b(?=[^>]*\bname="action")(?=[^>]*\bvalue="submit")[^>]*>/i.test(html) || /\/mod\/assign\/view\.php\?id=\d+&(amp;)?action=submit["&]/.test(html);
   return {
     code: code ?? 'none',
     canHandIn,
     canWithdraw: /<input\b(?=[^>]*\bname="action")(?=[^>]*\bvalue="removesubmissionconfirm")[^>]*>/i.test(html) || /[?&;]action=removesubmissionconfirm\b/.test(html),
     graded: /class="[^"]*\bsubmissiongraded\b/.test(table),
-    alone: STATUS.test(table.slice(0, table.search(/<\/tr>/i) + 1)),
+    alone: status !== null && isAlone(table.slice(0, status.index)),
   };
 }
 

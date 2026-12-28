@@ -229,6 +229,19 @@ describe('taking all of it back', () => {
       expect(s.sikola.state.files).toEqual(files);
     }
   });
+  it('takes back one of several attempts, but only when that row is all there is above the status', async () => {
+    for (const attempts of ['Jumlah upaya', 'Attempt number', ' Attempt&nbsp;number\n']) {
+      const s = handedIn({ attempts });
+      expect(await s.withdraw()).toBe('withdrawn');
+      expect(s.sikola.state.files).toEqual([]);
+    }
+    // A group with attempts, a group by another name, and a language nobody here reads.
+    for (const o of [{ team: true, attempts: 'Attempt number' }, { attempts: 'Group' }, { attempts: 'Grup' }, { attempts: 'Nombre de tentatives' }]) {
+      const s = handedIn(o);
+      expect(await s.withdraw()).toBe('group');
+      expect(s.sikola.log).toEqual(['status']);
+    }
+  });
   it('tells a try that broke off from one that did it', async () => {
     const lost = handedIn();
     lost.sikola.faults.set('withdraw', 'lost');

@@ -113,7 +113,7 @@ public sealed interface HandInAnswer {
 public enum class WithdrawAnswer {
     WITHDRAWN,
 
-    /** It may be a group's, or one of several attempts. */
+    /** It may be a group's. */
     GROUP,
     GRADED,
 

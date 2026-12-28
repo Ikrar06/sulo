@@ -16,6 +16,8 @@ export interface FakeOptions {
   closed?: boolean;
   /** Other members of the group have to submit too. */
   team?: boolean;
+  /** The lecturer allows several attempts: what SIKOLA calls the row that counts them, in the student's language. */
+  attempts?: string;
   /** SIKOLA shows a grade. */
   graded?: boolean;
   extra?: string;
@@ -58,7 +60,7 @@ export function fakeAssignment(o: FakeOptions = {}) {
   function status() {
     const cell = state.status === 'new' ? 'cell c1 lastcol' : `submissionstatus${state.status} cell c1 lastcol`;
     const button = o.drafts && state.status === 'draft' && !o.closed && !(o.team && state.ticked > 0) ? `<form method="get" action="${ORIGIN}/mod/assign/view.php"><input type="hidden" name="id" value="${HAND_CMID}"><input type="hidden" name="action" value="submit"><button type="submit">Kumpulkan</button></form>` : '';
-    return html(`<h2>submissionstatussubmitted</h2><div class="submissionstatustable"><h3>Status</h3><div class="box submissionsummarytable"><table class="generaltable"><tbody>${o.team ? '<tr><th>Kelompok</th><td class="cell c1 lastcol">Kelompok 3</td></tr>' : ''}<tr><th>Status pengumpulan</th><td class="${cell}">teks apa pun</td></tr><tr><th>Penilaian</th><td class="submission${o.graded ? '' : 'not'}graded cell c1 lastcol">x</td></tr></tbody></table></div></div>${button}${state.status !== 'new' && !locked() ? `<form method="get" action="${ORIGIN}/mod/assign/view.php"><input type="hidden" name="id" value="${HAND_CMID}"><input type="hidden" name="action" value="removesubmissionconfirm"><button type="submit">x</button></form>` : ''}`);
+    return html(`<h2>submissionstatussubmitted</h2><div class="submissionstatustable"><h3>Status</h3><div class="box submissionsummarytable"><table class="generaltable"><tbody>${o.team ? '<tr><th>Kelompok</th><td class="cell c1 lastcol">Kelompok 3</td></tr>' : ''}${o.attempts ? `<tr class="">\n<th class="cell c0" style="" scope="row">${o.attempts}</th>\n<td class="cell c1 lastcol" style="">Upaya 1.</td>\n</tr>` : ''}<tr><th>Status pengumpulan</th><td class="${cell}">teks apa pun</td></tr><tr><th>Penilaian</th><td class="submission${o.graded ? '' : 'not'}graded cell c1 lastcol">x</td></tr></tbody></table></div></div>${button}${state.status !== 'new' && !locked() ? `<form method="get" action="${ORIGIN}/mod/assign/view.php"><input type="hidden" name="id" value="${HAND_CMID}"><input type="hidden" name="action" value="removesubmissionconfirm"><button type="submit">x</button></form>` : ''}`);
   }
 
   const confirm = () =>

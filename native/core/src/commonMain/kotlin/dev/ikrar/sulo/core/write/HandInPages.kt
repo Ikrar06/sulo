@@ -109,7 +109,7 @@ internal data class StatusRead(
     /** SIKOLA offers "Remove submission". */
     val canWithdraw: Boolean,
     val isGraded: Boolean,
-    /** Surely the student's own: a group's name, or the number of an attempt, would stand above the status. */
+    /** Surely the student's own: a group's name would stand above the status. */
     val isAlone: Boolean,
 ) {
     val isGone: Boolean get() = code == SubmissionCode.NONE || code == SubmissionCode.REOPENED
@@ -118,20 +118,29 @@ internal data class StatusRead(
 private val STATUS_TABLE = Regex("""class="[^"]*\bsubmissionstatustable\b""")
 private val STATUS = Regex("""class="[^"]*\bsubmissionstatus(submitted|draft|reopened)\b""")
 private val GRADED = Regex("""class="[^"]*\bsubmissiongraded\b""")
-private val ROW_END = Regex("""</tr>""", RegexOption.IGNORE_CASE)
+private val ROW_NAME = Regex("""<th\b[^>]*>([\s\S]*?)</th>""", RegexOption.IGNORE_CASE)
+
+/** SIKOLA's name for the row that counts the attempts. It looks like a group's row in everything but this. */
+private val ATTEMPT_ROWS = setOf("Attempt number", "Jumlah upaya")
 private val HAND_IN_LINK = Regex("""/mod/assign/view\.php\?id=[0-9]+&(amp;)?action=submit["&]""")
 private val WITHDRAW_LINK = Regex("""[?&;]action=removesubmissionconfirm\b""")
+
+/** Nothing above the status, or only the count of attempts. Any other row, or a language not known here, is not sure. */
+private fun isAlone(aboveStatus: String): Boolean {
+    val names = ROW_NAME.findAll(aboveStatus).map { decodeEntities(ANY_TAG.replace(it.groupValues[1], "")).collapseSpace() }.toList()
+    return names.size == 1 || names.size == 2 && names[0] in ATTEMPT_ROWS
+}
 
 /** How the submission stands, from the assignment's own page; null when the page does not show it. */
 internal fun readStatusPage(html: String): StatusRead? {
     val table = STATUS_TABLE.find(html)?.let { html.substring(it.range.first) } ?: return null
-    val firstRow = table.substring(0, ROW_END.find(table)?.range?.first ?: 0)
+    val status = STATUS.find(table)
     return StatusRead(
-        code = STATUS.find(table)?.let { SubmissionCode.valueOf(it.groupValues[1].uppercase()) } ?: SubmissionCode.NONE,
+        code = status?.let { SubmissionCode.valueOf(it.groupValues[1].uppercase()) } ?: SubmissionCode.NONE,
         canHandIn = hasInput(html, "action", "submit") || HAND_IN_LINK.containsMatchIn(html),
         canWithdraw = hasInput(html, "action", "removesubmissionconfirm") || WITHDRAW_LINK.containsMatchIn(html),
         isGraded = GRADED.containsMatchIn(table),
-        isAlone = STATUS.containsMatchIn(firstRow),
+        isAlone = status != null && isAlone(table.substring(0, status.range.first)),
     )
 }
 

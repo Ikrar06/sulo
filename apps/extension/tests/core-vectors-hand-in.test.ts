@@ -108,6 +108,9 @@ function stories(): Story[] {
 
     one('taken back, then handed in anew', withdraw, inIt([lama]), undefined, [withdraw, lookWithdrawn, send(['baru.pdf'])]),
     one('taking back: a group', withdraw, inIt([lama], { team: true })),
+    one('taking back: one of several attempts', withdraw, inIt([lama], { attempts: 'Jumlah upaya' })),
+    one('taking back: a group with attempts', withdraw, inIt([lama], { team: true, attempts: 'Attempt number' })),
+    one('taking back: a row nobody knows', withdraw, inIt([lama], { attempts: 'Nombre de tentatives' })),
     one('taking back: graded', withdraw, inIt([lama], { graded: true })),
     one('taking back: locked', withdraw, inIt([lama], { drafts: true })),
     one('taking back: a draft', withdraw, { status: 'draft', drafts: true, files: [lama] }),
@@ -220,6 +223,7 @@ async function pages() {
   const states: FakeOptions[] = [{}, { statement: true }, inIt([lama, dua]), inIt([lama], { graded: true }), inIt([lama], { team: true }), { status: 'draft', drafts: true, files: [lama] }, { userid: 8 }, { closed: true }];
   const edit = await pagesOf('&action=editsubmission', states);
   const status = await pagesOf('', states);
+  const rows = await pagesOf('', ['Jumlah upaya', 'Attempt number', ' <b>Attempt</b>&nbsp;number\n', 'attempt number', 'Attempt number x', 'Grup', ''].flatMap((attempts) => [inIt([lama], { attempts }), inIt([lama], { team: true, attempts })]));
   const confirm = await pagesOf('&action=submit', [{ files: [lama] }, { files: [lama], statement: true }, {}]);
   const [plain, asked, held] = edit as [string, string, string];
   const cut = (page: string, ...pairs: [string, string][]) => pairs.map(([from, to]) => page.replace(from, to));
@@ -232,7 +236,7 @@ async function pages() {
   ];
   const handed = status[2]!;
   const statuses = [
-    ...status, '', '<p>submissionstatussubmitted</p>', ...cut(handed, ['submissionstatustable', 'submissionstatustables'], ['class="submissionstatustable"', 'class="box submissionstatustable x"'], ['submissionstatussubmitted cell', 'submissionstatusreopened cell'], ['submissionstatussubmitted cell', 'submissionstatusmarked cell'], ['</tr>', ''], ['</tr>', '</TR>']),
+    ...status, ...rows, handed.replace(/<th>.*?<\/th>/g, ''), rows[2]!.replace('</th>', ''), '', '<p>submissionstatussubmitted</p>', ...cut(handed, ['submissionstatustable', 'submissionstatustables'], ['class="submissionstatustable"', 'class="box submissionstatustable x"'], ['submissionstatussubmitted cell', 'submissionstatusreopened cell'], ['submissionstatussubmitted cell', 'submissionstatusmarked cell'], ['</tr>', ''], ['</tr>', '</TR>']),
     ...cut(status[5]!, ['name="action" value="submit"', 'value="submit" name="action"'], ['value="submit"', 'value="other"'], ['<h2>', `<a href="/mod/assign/view.php?id=${ID}&amp;action=submit">x</a><h2>`], ['value="submit"', 'value="x"'], ['value="submit"', 'value="submitter"']),
     `<a href="view.php?id=1&amp;action=removesubmissionconfirm">x</a>${status[1]!}`, `<a href="/mod/assign/view.php?id=1&action=submit&x=1">x</a>${status[1]!}`, `<a href="/mod/assign/view.php?id=1&action=submits">x</a>${status[1]!}`,
   ];

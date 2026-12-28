@@ -66,6 +66,26 @@ class PracticeWriteTest {
         println("another kind: ${handIn(phone, five, "program.exe")}")
     }
 
+    /** Every assignment here allows several attempts, so SIKOLA counts them above the status, where a group stands too. */
+    @Test
+    fun onlyOnesOwnWorkIsTakenBack() = practice { admin, phone ->
+        for (language in listOf("id", "en")) {
+            admin.press("sesi.bahasa", "akun" to "mahasiswa1", "bahasa" to language)
+            phone.session.signIn()
+            val own = newTask(admin, "jenis" to "berkas")
+            val group = newTask(admin, "jenis" to "kelompok")
+            signedIn(phone, own, group)
+            for (cmId in listOf(own, group)) assertEquals(HandInAnswer.HandedIn, handIn(phone, cmId))
+            phone.clock.ahead += 900
+            assertEquals(WithdrawAnswer.WITHDRAWN, phone.writes.withdraw(own), language)
+            assertEquals(WithdrawAnswer.GROUP, phone.writes.withdraw(group), language)
+            println("$language: ${proof(admin, own)["status"]} ${proof(admin, own)["berkas"].jsonArray.size}, group ${proof(admin, group)["status"]} ${proof(admin, group)["berkas"].jsonArray.size}")
+            assertEquals(0, proof(admin, own)["berkas"].jsonArray.size)
+            assertEquals("submitted", proof(admin, group)["status"].text)
+            assertEquals(1, proof(admin, group)["berkas"].jsonArray.size)
+        }
+    }
+
     /** SIKOLA stored the file but the answer never came: Sulo must not send it again. */
     @Test
     fun aLostAnswerIsNeverSentAgain() = practice { admin, phone ->
