@@ -10,6 +10,7 @@ import dev.ikrar.sulo.core.platform.coreJson
 import dev.ikrar.sulo.core.presensi.AttendanceOutcome
 import dev.ikrar.sulo.core.request.GateHost
 import dev.ikrar.sulo.core.request.STEPS_OF_1_2_0
+import dev.ikrar.sulo.core.request.TAPS_PAST_A_LOST_LINE
 import dev.ikrar.sulo.core.request.SikolaGate
 import dev.ikrar.sulo.core.request.TestClock
 import dev.ikrar.sulo.core.request.reply
@@ -53,7 +54,7 @@ private class Student : HttpClient, GateHost {
     val sent = mutableListOf<JsonElement>()
     val stages = mutableListOf<String>()
     var answers = ArrayDeque<HttpReply>()
-    private val gate = SikolaGate(Scheduler(this, store, clock, { 1.0 }, dispatcher = Dispatchers.Unconfined, backoffMinutes = STEPS_OF_1_2_0), store, clock, this, dispatcher = Dispatchers.Unconfined)
+    private val gate = SikolaGate(Scheduler(this, store, clock, { 1.0 }, dispatcher = Dispatchers.Unconfined, backoffMinutes = STEPS_OF_1_2_0, sikolaTaps = TAPS_PAST_A_LOST_LINE), store, clock, this, dispatcher = Dispatchers.Unconfined)
     private val sikola = SikolaReads(gate, store, clock, turn, { 1.0 }, { "satu" }, Dispatchers.Unconfined)
 
     override suspend fun send(request: HttpRequest): HttpReply {

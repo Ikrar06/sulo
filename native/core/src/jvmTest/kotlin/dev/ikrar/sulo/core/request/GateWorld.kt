@@ -62,7 +62,7 @@ class GateWorld(private val setup: JsonElement) : HttpClient, GateHost {
     var waits = 0
     val ended = mutableListOf<String>()
 
-    private val scheduler = Scheduler(this, store, clock, { setup["random"].let { if (it is JsonNull) 1.0 else it.double } }, dispatcher = Dispatchers.Unconfined, backoffMinutes = STEPS_OF_1_2_0)
+    private val scheduler = Scheduler(this, store, clock, { setup["random"].let { if (it is JsonNull) 1.0 else it.double } }, dispatcher = Dispatchers.Unconfined, backoffMinutes = STEPS_OF_1_2_0, sikolaTaps = TAPS_PAST_A_LOST_LINE)
     private val gate = SikolaGate(
         scheduler, store, clock, this,
         GateSettings(

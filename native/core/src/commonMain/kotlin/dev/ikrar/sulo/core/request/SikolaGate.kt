@@ -67,6 +67,8 @@ public class GateSettings(
     public val tapReserve: Quota = Quota(0, 0),
     /** For trouble that only shows inside an answer; the same list as the scheduler's. */
     public val backoffMinutes: List<Int> = STEPS_OF_1_2_0,
+    /** What a wait made only of lost connections does not hold; the same list as the scheduler's. */
+    internal val tapsPastALostLine: Set<String> = TAPS_PAST_A_LOST_LINE,
 )
 
 /**
@@ -129,7 +131,7 @@ public class SikolaGate(
         host.updateRequired() -> ClientRefusal.UPDATE_REQUIRED
         !readRemoteConfig(store).enabled -> ClientRefusal.DISABLED_REMOTELY
         needsSession && readSession(store).state == SessionState.EXPIRED -> ClientRefusal.SESSION_EXPIRED
-        isHeld(readBackoff(store), clock.nowSeconds(), source.key) -> ClientRefusal.BACKING_OFF
+        isHeld(readBackoff(store), clock.nowSeconds(), source.key, settings.tapsPastALostLine) -> ClientRefusal.BACKING_OFF
         else -> null
     }
 

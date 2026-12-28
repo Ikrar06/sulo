@@ -9,6 +9,7 @@ import dev.ikrar.sulo.core.platform.coreJson
 import dev.ikrar.sulo.core.request.GateHost
 import dev.ikrar.sulo.core.request.GateSettings
 import dev.ikrar.sulo.core.request.STEPS_OF_1_2_0
+import dev.ikrar.sulo.core.request.TAPS_PAST_A_LOST_LINE
 import dev.ikrar.sulo.core.request.SikolaGate
 import dev.ikrar.sulo.core.request.SikolaWriter
 import dev.ikrar.sulo.core.request.TestClock
@@ -45,7 +46,7 @@ class WriteWorld(private val setup: JsonElement) : HttpClient, GateHost {
     private var prepared: PreparedForm? = null
 
     private val gate = SikolaGate(
-        Scheduler(this, store, clock, { 1.0 }, dispatcher = Dispatchers.Unconfined, backoffMinutes = STEPS_OF_1_2_0), store, clock, this,
+        Scheduler(this, store, clock, { 1.0 }, dispatcher = Dispatchers.Unconfined, backoffMinutes = STEPS_OF_1_2_0, sikolaTaps = TAPS_PAST_A_LOST_LINE), store, clock, this,
         GateSettings(confirmsLogin = setup["confirm"].bool), dispatcher = Dispatchers.Unconfined,
     )
     val writes = UserWrites(SikolaWriter(gate), store, clock, StoreTurn(), dispatcher = Dispatchers.Unconfined)

@@ -65,8 +65,14 @@ public fun holdsHandIn(state: BackoffState, now: Long): Boolean {
 /** Taps by the student that a wait made only of lost connections does not hold. */
 internal val TAPS_PAST_A_LOST_LINE: Set<String> = setOf(RequestSource.SUBMIT.key, RequestSource.SIGN_IN.key, RequestSource.MATERIAL.key)
 
-internal fun isHeld(state: BackoffState, now: Long, source: String): Boolean =
-    if (source in TAPS_PAST_A_LOST_LINE) holdsHandIn(state, now) else isBackingOff(state, now)
+/**
+ * On the phone also what is read because of a tap: pulling a page down, a course's tab, "Coba lagi", and scanning
+ * (owner's decision, 29 Dec 2026). For SIKOLA only. What Sulo reads by itself still waits.
+ */
+internal val PHONE_TAPS_PAST_A_LOST_LINE: Set<String> = TAPS_PAST_A_LOST_LINE + RequestSource.MANUAL.key + RequestSource.ATTENDANCE.key
+
+internal fun isHeld(state: BackoffState, now: Long, source: String, taps: Set<String> = TAPS_PAST_A_LOST_LINE): Boolean =
+    if (source in taps) holdsHandIn(state, now) else isBackingOff(state, now)
 
 public suspend fun readBackoff(store: KeyValueStore, key: String = BACKOFF_KEY): BackoffState =
     store.readJson<BackoffState>(key) ?: calm

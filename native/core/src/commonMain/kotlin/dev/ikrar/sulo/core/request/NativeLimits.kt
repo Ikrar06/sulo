@@ -53,5 +53,6 @@ public object NativeLimits {
         GateSettings(
             dailyBudget = DAILY_BUDGET, dailyCallBudget = DAILY_CALL_BUDGET, loopGuardPosts = LOOP_GUARD_POSTS, saverPosts = null,
             tapReserve = Quota(TAP_RESERVE_POSTS, TAP_RESERVE_CALLS), backoffMinutes = BACKOFF_STEPS_MIN,
+            tapsPastALostLine = PHONE_TAPS_PAST_A_LOST_LINE,
         )
 }

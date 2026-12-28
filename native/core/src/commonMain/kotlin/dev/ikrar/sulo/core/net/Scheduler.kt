@@ -12,6 +12,7 @@ import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.platform.UserAgent
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.request.NativeLimits
+import dev.ikrar.sulo.core.request.PHONE_TAPS_PAST_A_LOST_LINE
 import dev.ikrar.sulo.core.request.TAPS_PAST_A_LOST_LINE
 import dev.ikrar.sulo.core.request.isHeld
 import dev.ikrar.sulo.core.request.parseRetryAfter
@@ -82,6 +83,7 @@ public class Scheduler(
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
     /** Other than the phone's own only to compare with 1.2.0. */
     private val backoffMinutes: List<Int> = NativeLimits.BACKOFF_STEPS_MIN,
+    private val sikolaTaps: Set<String> = PHONE_TAPS_PAST_A_LOST_LINE,
 ) {
     private val queues = Domain.entries.associateWith { SerialQueue(dispatcher) }
 
@@ -93,13 +95,14 @@ public class Scheduler(
         val address = Address.parse(outgoing.url)
         if (address == null || !isAllowedOn(domain, address, outgoing)) return refused(ClientRefusal.NOT_ALLOWLISTED)
         val now = clock.nowSeconds()
-        if (isHeld(readBackoff(store, domain.backoffKey), now, outgoing.trigger)) return refused(ClientRefusal.BACKING_OFF)
+        val taps = if (domain == Domain.SIKOLA) sikolaTaps else TAPS_PAST_A_LOST_LINE
+        if (isHeld(readBackoff(store, domain.backoffKey), now, outgoing.trigger, taps)) return refused(ClientRefusal.BACKING_OFF)
         if (outgoing.reserve?.invoke() == false) return refused(ClientRefusal.BUDGET_EXHAUSTED)
 
         val reply = attempt(domain, outgoing)
         when {
-            // A hand-in, a sign-in or a download that lost its connection starts no wait: every try of it is a tap.
-            isLost(reply, outgoing) && outgoing.trigger in TAPS_PAST_A_LOST_LINE -> Unit
+            // A tap that lost its connection starts no wait: every try of it is another tap.
+            isLost(reply, outgoing) && outgoing.trigger in taps -> Unit
             reply.kind == HttpReplyKind.FILE_UNREADABLE || reply.kind == HttpReplyKind.STOPPED || reply.kind == HttpReplyKind.FILE_NOT_KEPT -> Unit
             // More time was given because the file is large: running out of it is the line, not trouble on SIKOLA.
             reply.kind == HttpReplyKind.TIMEOUT && outgoing.timeoutMs != null -> recordNetworkFailure(store, clock, random, domain.backoffKey, backoffMinutes)
