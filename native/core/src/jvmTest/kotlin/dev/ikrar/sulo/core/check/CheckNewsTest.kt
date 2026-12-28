@@ -148,8 +148,8 @@ class CheckNewsTest {
 
     @Test
     fun theGroupHandingInIsNewsWithoutAName() = inWorld({ work[21] = Work(isGroup = true); work[31] = Work() }) {
-        work.getValue(21).isHandedIn = true
-        work.getValue(31).isHandedIn = true
+        // Moodle writes the hand-in down for everyone in the group: the student has the mark of it too.
+        for (one in work.values) one.apply { isHandedIn = true; at = serverNow }
         soon()
         assertEquals(1, sikola.sent.size, "nothing more is asked for it")
         soon()
@@ -169,9 +169,28 @@ class CheckNewsTest {
 
     @Test
     fun theStudentHandingInForTheGroupIsNoNews() = inWorld({ work[21] = Work(isGroup = true) }) {
+        updateWrites(sikola.store, 7) { it.copy(handedIn = mapOf("21" to sikola.clock.now)) }
         work.getValue(21).apply { isHandedIn = true; at = serverNow }
         soon()
         assertEquals(emptyList(), news())
+        // Given back, and then the others handed it in: the earlier time says nothing about that.
+        later(DAY)
+        work.getValue(21).isHandedIn = false
+        soon()
+        work.getValue(21).apply { isHandedIn = true; at = serverNow }
+        soon()
+        assertEquals(setOf(ChangeKind.RETURNED, ChangeKind.GROUP_HANDED_IN), kinds().toSet())
+    }
+
+    /** One thing the lecturer did: the comment says why it is given back. */
+    @Test
+    fun aCommentWithWorkThatIsGivenBackIsOneNews() = inWorld({ work[21] = Work() }) {
+        work.getValue(21).apply { isHandedIn = true; at = serverNow }
+        soon()
+        work.getValue(21).apply { isHandedIn = false; at = serverNow }
+        mark(this).apply { comment = "JEBAKAN perbaiki"; at = serverNow }
+        soon(); soon()
+        assertEquals(listOf(ChangeKind.RETURNED), kinds())
     }
 
     @Test

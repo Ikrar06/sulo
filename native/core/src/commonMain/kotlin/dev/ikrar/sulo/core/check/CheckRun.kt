@@ -2,6 +2,7 @@ package dev.ikrar.sulo.core.check
 
 import dev.ikrar.sulo.core.account.isAccountPending
 import dev.ikrar.sulo.core.courses.activeCourseIds
+import dev.ikrar.sulo.core.model.ChangeKind
 import dev.ikrar.sulo.core.model.ClientRefusal
 import dev.ikrar.sulo.core.model.RadarMeta
 import dev.ikrar.sulo.core.model.SessionState
@@ -142,12 +143,14 @@ internal class CheckRun(private val tools: SyncTools, private val tokens: Sikola
         val told = head.radar.notificationsLastId?.let { last -> parseNotifications(first.results[1]).data?.let { scanNotifications(it, last, Limits.SIKOLA_ORIGIN) } }
         val news = CheckNews(readUser(store, head.userId, UserKeys.newsNotes).without(head.returning), told?.changes.orEmpty().mapNotNull { it.notification }, now)
         // Before the new setup: a course that is new here has nothing to compare with.
-        val handIns = compareHandIns(applied.previousTasks, applied.tasks, wanted.moved, news.notes.groupWork, readUser(store, head.userId, UserKeys.sikolaWrites).takenBack, now)
+        val handIns = compareHandIns(applied.previousTasks, applied.tasks, wanted.moved, news.notes.groupWork, readUser(store, head.userId, UserKeys.sikolaWrites), readUser(store, head.userId, UserKeys.sync).lastSyncAt ?: 0, now)
         val courses = contents.mapNotNull { (id, result) -> parseCourseContents(result).data?.let { id to it.items } }.toMap()
         if (courses.isNotEmpty()) news.readCourses(courses, parseForums(setups[0]).data, parseGroupWork(setups[1]).data)
         val log = readUser(store, head.userId, UserKeys.changes)
         val changes = grades.flatMap { (id, result) -> parseGradeBook(result, head.userId).data?.let { news.readGrades(id, it, log) }.orEmpty() }
-        logChanges(store, head.userId, handIns + changes, now)
+        // The lecturer's words about why it is given back are not news of their own.
+        val returned = handIns.filter { it.kind == ChangeKind.RETURNED }.map { it.cmId }.toSet()
+        logChanges(store, head.userId, handIns + changes.filterNot { it.kind == ChangeKind.COMMENT && it.cmId in returned }, now)
         writeUser(store, head.userId, UserKeys.newsNotes, news.notes)
         return news
     }

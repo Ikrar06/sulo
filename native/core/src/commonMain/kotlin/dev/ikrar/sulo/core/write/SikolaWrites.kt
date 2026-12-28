@@ -17,6 +17,8 @@ public data class SikolaWrites(
     val submitting: Submitting? = null,
     /** When the student took their work back in Sulo, by cmId. */
     val takenBack: Map<String, Long> = emptyMap(),
+    /** When they handed in through Sulo, by cmId. For the group's work SIKOLA does not say who did. */
+    val handedIn: Map<String, Long> = emptyMap(),
 )
 
 @Serializable

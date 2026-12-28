@@ -9,6 +9,7 @@ import dev.ikrar.sulo.core.moodle.Announcement
 import dev.ikrar.sulo.core.moodle.BookItem
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.tasks.ASSIGN_MODULE
+import dev.ikrar.sulo.core.write.SikolaWrites
 
 /** What to compare with next time, and what is news now. */
 internal class Compared<T>(val next: T, val changes: List<Change>)
@@ -43,9 +44,10 @@ internal fun compareGrades(before: Map<String, GradeNote>?, items: List<BookItem
 /**
  * What the calendar says about work handed in. Moodle takes an assignment off it once it is handed in, by the student or
  * by their group, and puts it back when it is given back; SIKOLA's marks of change tell those from the student's own
- * ticks. [takenBack]: when the student took their own work back in Sulo, by cmId.
+ * ticks. They never tell who of a group did it: Moodle writes the hand-in down for every member. So the group's work is
+ * news unless it went through Sulo, by [own], after [last], the check before this one.
  */
-internal fun compareHandIns(previous: List<Task>, next: List<Task>, moved: Map<Long, Moved>, groupWork: Map<String, GroupWork>, takenBack: Map<String, Long>, now: Long): List<Change> {
+internal fun compareHandIns(previous: List<Task>, next: List<Task>, moved: Map<Long, Moved>, groupWork: Map<String, GroupWork>, own: SikolaWrites, last: Long, now: Long): List<Change> {
     val before = previous.associateBy { it.eventId }
     return next.mapNotNull { task ->
         val old = before[task.eventId] ?: return@mapNotNull null
@@ -58,10 +60,11 @@ internal fun compareHandIns(previous: List<Task>, next: List<Task>, moved: Map<L
         val goneSince = old.missingSince
         val isBack = goneSince != null && old.pastWindow != true && task.missingSince == null
         val isGone = goneSince == null && task.missingSince != null && task.pastWindow != true
-        val isTakenBack = (takenBack[cmId.toString()] ?: 0) >= (goneSince ?: 0)
+        val isTakenBack = (own.takenBack[cmId.toString()] ?: 0) >= (goneSince ?: 0)
+        val isHandedIn = own.submitting?.cmid == cmId || own.handedIn[cmId.toString()]?.let { it >= last } == true
         val kind = when {
             isBack && !isTakenBack && (isMine || group != null && !isTicked) -> ChangeKind.RETURNED
-            isGone && group != null && !isMine && !isTicked -> ChangeKind.GROUP_HANDED_IN
+            isGone && group != null && !isHandedIn && !isTicked -> ChangeKind.GROUP_HANDED_IN
             else -> return@mapNotNull null
         }
         Change(kind, task.courseId, cmId, task.module, task.name, modulePage(ASSIGN_MODULE, cmId), since = goneSince ?: now)

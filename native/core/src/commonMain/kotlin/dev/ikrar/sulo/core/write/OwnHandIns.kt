@@ -41,7 +41,7 @@ internal class OwnHandIns(
         val user = ownerOf(cmId) ?: return Problem(HandInProblem.FAILED)
         if (order.drop.isNotEmpty() && !mayChange(user, cmId)) return Problem(HandInProblem.CLOSED)
         shut()?.let { return Problem(it) }
-        return marked(user, cmId, { it is CutOff }) { mark -> HandIn(writer, user, cmId).send(order, prepared, onStep, mark) }
+        return marked(user, cmId, { it is CutOff }) { mark -> noted(user, cmId, HandIn(writer, user, cmId).send(order, prepared, onStep, mark)) }
     }
 
     suspend fun finishDraft(cmId: Long, agreed: String): HandInAnswer {
@@ -49,14 +49,14 @@ internal class OwnHandIns(
         shut()?.let { return Problem(it) }
         return marked(user, cmId, { it is CutOff }) { mark ->
             mark()
-            unlessBroken(CutOff()) { HandIn(writer, user, cmId).finishDraft(agreed) }
+            noted(user, cmId, unlessBroken(CutOff()) { HandIn(writer, user, cmId).finishDraft(agreed) })
         }
     }
 
     /** Only reads. Once SIKOLA has answered, the mark of the earlier send goes. */
     suspend fun check(cmId: Long, sent: List<StoredFile>, gone: List<String>): HandInAnswer {
         val user = ownerOf(cmId) ?: return CutOff(sent, gone)
-        val answer = looking({ if (it == HandInProblem.SIGN_IN) Problem(it) else CutOff(sent, gone) }, { it is CutOff }) { HandIn(writer, user, cmId).verdict(sent, gone) }
+        val answer = looking({ if (it == HandInProblem.SIGN_IN) Problem(it) else CutOff(sent, gone) }, { it is CutOff }) { noted(user, cmId, HandIn(writer, user, cmId).verdict(sent, gone)) }
         if (answer !is CutOff && answer != Problem(HandInProblem.SIGN_IN)) forgetInterrupted(cmId)
         return answer
     }
@@ -77,12 +77,18 @@ internal class OwnHandIns(
     }
 
     /** So a check does not say that the lecturer gave it back. */
-    private suspend fun noted(user: Long, cmId: Long, answer: WithdrawAnswer): WithdrawAnswer {
-        if (answer == WithdrawAnswer.WITHDRAWN) {
-            val now = clock.nowSeconds()
-            quietly { updateWrites(store, user) { it.copy(takenBack = it.takenBack.filterValues { at -> now - at < KEPT_SEC } + ("$cmId" to now)) } }
-        }
-        return answer
+    private suspend fun noted(user: Long, cmId: Long, answer: WithdrawAnswer): WithdrawAnswer = answer.also {
+        if (answer == WithdrawAnswer.WITHDRAWN) quietly { updateWrites(store, user) { it.copy(takenBack = it.takenBack.withNow(cmId)) } }
+    }
+
+    /** So a check does not say that the group handed it in. */
+    private suspend fun noted(user: Long, cmId: Long, answer: HandInAnswer): HandInAnswer = answer.also {
+        if (answer == HandInAnswer.HandedIn) quietly { updateWrites(store, user) { it.copy(handedIn = it.handedIn.withNow(cmId)) } }
+    }
+
+    private fun Map<String, Long>.withNow(cmId: Long): Map<String, Long> {
+        val now = clock.nowSeconds()
+        return filterValues { now - it < KEPT_SEC } + ("$cmId" to now)
     }
 
     suspend fun wasInterrupted(cmId: Long): Boolean {

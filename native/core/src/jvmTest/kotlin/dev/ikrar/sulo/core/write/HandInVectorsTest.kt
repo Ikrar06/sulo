@@ -83,11 +83,13 @@ class HandInVectorsTest {
             assertEquals(step["mark"].bool, runBlocking { world.writes.wasInterrupted(step["action"]["cmid"].long) }, what)
             assertTrue("SESSKEY001" !in result.toString() + world.dump(), what)
         }
-        // Only the phone's app notes when work was taken back, and only when SIKOLA really did it.
+        // Only the phone's app notes when work was handed in or taken back, and only when SIKOLA really did it.
         val writes = world.dump()["u:7:sikolaWrites"] as? JsonObject
         val isWithdrawn = input["steps"].jsonArray.any { "withdrawn" in it["result"].toString() }
         assertEquals(isWithdrawn, writes?.get("takenBack") != null, input["name"].text)
-        val dump = writes?.let { JsonObject(world.dump().jsonObject + ("u:7:sikolaWrites" to JsonObject(it - "takenBack"))) } ?: world.dump()
+        val isHandedIn = input["steps"].jsonArray.any { (it["result"] as? JsonObject)?.get("kind").toString() == "\"handed_in\"" }
+        assertEquals(isHandedIn, writes?.get("handedIn") != null, input["name"].text)
+        val dump = writes?.let { JsonObject(world.dump().jsonObject + ("u:7:sikolaWrites" to JsonObject(it - setOf("takenBack", "handedIn")))) } ?: world.dump()
         assertEquals(out.withoutNulls(), dump.withoutNulls())
     }
 }
