@@ -37,6 +37,10 @@ class TakeBackTest {
         override suspend fun finish(taskId: String, agreed: String) = SendResult(SendAnswer.FAILED)
         override suspend fun check(taskId: String, files: List<PickedFile>) = SendResult(SendAnswer.SUBMITTED)
         override suspend fun takeBack(taskId: String): TakeBackAnswer { backs++; return back }
+        var isCutOff = false
+        override suspend fun wasInterrupted(taskId: String) = isCutOff
+        override suspend fun wasTakingBack(taskId: String) = isCutOff
+        override suspend fun forgetInterrupted(taskId: String) { isCutOff = false }
         override suspend fun checkTakenBack(taskId: String): TakeBackAnswer { looks++; return TakeBackAnswer.DONE }
     }
 
@@ -179,6 +183,24 @@ class TakeBackTest {
         assertEquals(MainAction.SUBMIT, after.main)
         assertEquals(emptyList(), after.handedInFiles)
         assertEquals("Pengumpulan sudah dibatalkan", list.state.value.notice)
+    }
+
+    @Test
+    fun suloClosedWhileTakingBackAsksAboutThatNotAboutASend() = runTest {
+        // Before a check has read it, and after one that found it gone.
+        for (seen in listOf(task, task.copy(done = false, isDoneOnSikola = false, handedInAt = null, handedInFiles = emptyList()))) {
+            val gate = Gate().apply { isCutOff = true }
+            val list = list(seen)
+            val s = submit(list, gate)
+            s.resume("t")
+            runCurrent()
+            assertEquals("Belum pasti dibatalkan", s.sheet?.title)
+            s.ask(SubmitAsk.LOOK_AGAIN)
+            runCurrent()
+            assertEquals(1 to 0, gate.looks to gate.backs)
+            assertNull(s.sheet)
+            assertTrue(list.names().isEmpty())
+        }
     }
 
     @Test

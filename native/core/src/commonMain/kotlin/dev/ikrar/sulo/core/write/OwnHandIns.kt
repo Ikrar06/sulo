@@ -75,7 +75,7 @@ internal class OwnHandIns(
         val user = ownerOf(cmId) ?: return WithdrawAnswer.FAILED
         if (!mayChange(user, cmId)) return WithdrawAnswer.CLOSED
         shut()?.let { return withdrawAnswer(it, WithdrawAnswer.FAILED) }
-        return marked(user, cmId, { it == WithdrawAnswer.CUT_OFF }) { mark -> noted(user, cmId, Withdraw(writer, user, cmId).run(mark)) }
+        return marked(user, cmId, { it == WithdrawAnswer.CUT_OFF }, isBack = true) { mark -> noted(user, cmId, Withdraw(writer, user, cmId).run(mark)) }
     }
 
     /** Only asks whether an earlier try took it back. */
@@ -117,6 +117,11 @@ internal class OwnHandIns(
     suspend fun wasInterrupted(cmId: Long): Boolean {
         val user = currentUser(store) ?: return false
         return readUser(store, user, UserKeys.sikolaWrites).submitting?.cmid == cmId
+    }
+
+    suspend fun wasTakingBack(cmId: Long): Boolean {
+        val user = currentUser(store) ?: return false
+        return readUser(store, user, UserKeys.sikolaWrites).submitting?.let { it.cmid == cmId && it.back == true } == true
     }
 
     suspend fun forgetInterrupted(cmId: Long) {
@@ -162,11 +167,11 @@ internal class OwnHandIns(
     }
 
     /** The mark is left from the first change on, and stays while nobody knows how it ended. */
-    private suspend fun <T> marked(user: Long, cmId: Long, isUnknown: (T) -> Boolean, run: suspend (mark: suspend () -> Unit) -> T): T {
+    private suspend fun <T> marked(user: Long, cmId: Long, isUnknown: (T) -> Boolean, isBack: Boolean = false, run: suspend (mark: suspend () -> Unit) -> T): T {
         var isLeft = false
         val answer = run {
             isLeft = true
-            updateWrites(store, user) { it.copy(submitting = Submitting(cmId, clock.nowSeconds())) }
+            updateWrites(store, user) { it.copy(submitting = Submitting(cmId, clock.nowSeconds(), true.takeIf { isBack })) }
         }
         if (isLeft && !isUnknown(answer)) quietly { updateWrites(store, user) { it.copy(submitting = null) } }
         return answer

@@ -22,7 +22,12 @@ public data class SikolaWrites(
 )
 
 @Serializable
-public data class Submitting(val cmid: Long, val at: Long)
+public data class Submitting(
+    val cmid: Long,
+    val at: Long,
+    /** It was being taken back, not handed in. */
+    val back: Boolean? = null,
+)
 
 internal suspend fun updateWrites(store: KeyValueStore, user: Long, change: (SikolaWrites) -> SikolaWrites) {
     writeUserIfCurrent(store, user, UserKeys.sikolaWrites, change(readUser(store, user, UserKeys.sikolaWrites)))

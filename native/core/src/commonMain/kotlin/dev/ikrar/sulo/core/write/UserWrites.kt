@@ -74,6 +74,9 @@ public class UserWrites(
     /** True when nobody saw how an earlier hand-in ended. Not queued, so it answers during one too. */
     public suspend fun wasInterrupted(cmId: Long): Boolean = handIns.wasInterrupted(cmId)
 
+    /** What was interrupted: true for taking back, false for handing in. */
+    public suspend fun wasTakingBack(cmId: Long): Boolean = handIns.wasTakingBack(cmId)
+
     public suspend fun forgetInterrupted(cmId: Long): Unit = queue.run { handIns.forgetInterrupted(cmId) }
 
     /** A storage or key error of the platform ends the action, not the app. */

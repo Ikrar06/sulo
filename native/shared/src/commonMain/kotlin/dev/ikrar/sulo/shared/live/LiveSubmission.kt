@@ -90,6 +90,8 @@ internal class LiveSubmission(private val core: LiveCore, private val makeRoom: 
 
     override suspend fun wasInterrupted(taskId: String): Boolean = cmIdOf(taskId)?.let { core.writes.wasInterrupted(it) } == true
 
+    override suspend fun wasTakingBack(taskId: String): Boolean = cmIdOf(taskId)?.let { core.writes.wasTakingBack(it) } == true
+
     override suspend fun forgetInterrupted(taskId: String) {
         cmIdOf(taskId)?.let { core.writes.forgetInterrupted(it) }
     }

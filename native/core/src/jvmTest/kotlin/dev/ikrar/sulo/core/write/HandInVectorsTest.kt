@@ -74,6 +74,7 @@ class HandInVectorsTest {
     @Test
     fun stories() = vectors.checkEach("stories") { input, out ->
         val world = WriteWorld(input)
+        var wasBack = false
         for (step in input["steps"].jsonArray) {
             val what = "${input["name"].text}, ${step["action"]["do"].text}"
             val result = world.act(step["action"], step["answers"])
@@ -81,6 +82,11 @@ class HandInVectorsTest {
             assertEquals(step["result"].withoutNulls(), result.withoutNulls(), what)
             assertEquals(step["told"], JsonArray(world.told), what)
             assertEquals(step["mark"].bool, runBlocking { world.writes.wasInterrupted(step["action"]["cmid"].long) }, what)
+            when (step["action"]["do"].text) {
+                "withdraw" -> wasBack = true
+                "handIn", "finish" -> wasBack = false
+            }
+            assertEquals(step["mark"].bool && wasBack, runBlocking { world.writes.wasTakingBack(step["action"]["cmid"].long) }, what)
             assertTrue("SESSKEY001" !in result.toString() + world.dump(), what)
         }
         // Only the phone's app notes when work was handed in or taken back, and only when SIKOLA really did it.
@@ -89,9 +95,14 @@ class HandInVectorsTest {
         assertEquals(isWithdrawn, writes?.get("takenBack") != null, input["name"].text)
         val isHandedIn = input["steps"].jsonArray.any { (it["result"] as? JsonObject)?.get("kind").toString() == "\"handed_in\"" }
         assertEquals(isHandedIn, writes?.get("handedIn") != null, input["name"].text)
-        val dump = writes?.let { JsonObject(world.dumpWithoutRecords() + ("u:7:sikolaWrites" to JsonObject(it - setOf("takenBack", "handedIn")))) } ?: world.dumpWithoutRecords()
+        val dump = writes?.let { JsonObject(world.dumpWithoutRecords() + ("u:7:sikolaWrites" to phoneless(it))) } ?: world.dumpWithoutRecords()
         assertEquals(out.withoutNulls(), dump.withoutNulls())
     }
+
+    /** As the extension stores it, without what only the phone's app notes. */
+    private fun phoneless(writes: JsonObject): JsonObject = JsonObject(
+        (writes - setOf("takenBack", "handedIn")).mapValues { (key, value) -> if (key == "submitting" && value is JsonObject) JsonObject(value - "back") else value },
+    )
 }
 
 internal fun form(value: JsonElement) = SubmissionForm(

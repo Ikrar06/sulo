@@ -255,8 +255,19 @@ public class SubmitStore(
         if (step != null || !tasks.canSubmit(taskId)) return
         if (unsure == taskId) return tellUnsure(taskId)
         looking = scope.launch {
-            if (asked(false) { gate.wasInterrupted(taskId) } && step == null) tellUnsure(taskId)
+            if (!asked(false) { gate.wasInterrupted(taskId) }) return@launch
+            val isBack = asked(false) { gate.wasTakingBack(taskId) }
+            if (step != null) return@launch
+            if (isBack) tellNotSureTakenBack(taskId) else tellUnsure(taskId)
         }
+    }
+
+    private fun tellNotSureTakenBack(taskId: String) {
+        this.taskId = taskId
+        files = emptyList()
+        drop = null
+        saved = false
+        go(Step.TakingBack(TakeBackAnswer.CUT_OFF))
     }
 
     private fun tellUnsure(taskId: String) {

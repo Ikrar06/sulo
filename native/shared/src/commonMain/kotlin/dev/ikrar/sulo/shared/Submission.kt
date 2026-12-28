@@ -148,6 +148,9 @@ public interface SubmissionGate {
     /** Whether nobody saw how the last send of this task ended, because Sulo was closed in the middle. */
     public suspend fun wasInterrupted(taskId: String): Boolean = false
 
+    /** After [wasInterrupted]: it was being taken back, not sent. */
+    public suspend fun wasTakingBack(taskId: String): Boolean = false
+
     /** The student was told. */
     public suspend fun forgetInterrupted(taskId: String) {}
 }

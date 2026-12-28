@@ -195,6 +195,7 @@ class UserWritesTest {
         store.set("u:7:sikolaWrites", """{"noCompletion":[55],"calendar":{},"submitting":{"cmid":30,"at":5}}""")
         val writes = writes(store) { error("nothing may be sent") }
         assertTrue(writes.wasInterrupted(30))
+        assertFalse(writes.wasTakingBack(30))
         writes.forgetInterrupted(31)
         assertTrue(writes.wasInterrupted(30))
         writes.forgetInterrupted(30)
