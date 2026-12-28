@@ -92,9 +92,9 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     val calendar = sulo?.live?.calendar ?: CalendarStore.sample(store, courses, clock, start)
     val news = sulo?.live?.news ?: NewsStore.sample(store, courses, clock, start)
     val notices = NoticeStore.sample(store, news, phone, clock, notice)
-    private val cover = GradeCover()
-    val today = TodayStore.sample(store, courses, calendar, news, clock, start, cover, notices)
-    val study = StudyStore.sample(clock, start, cover)
+    private val cover = sulo?.live?.cover ?: GradeCover()
+    val today = sulo?.live?.today(notices) ?: TodayStore.sample(store, courses, calendar, news, clock, start, cover, notices)
+    val study = sulo?.live?.study ?: StudyStore.sample(clock, start, cover)
     private val stores = SuloStores(store, courses, calendar, news, today, study, cover, submit, share, notices)
     private val isKnown = sulo?.isKnown() == true
     val you = sulo?.live?.you(stores, phone, isKnown) ?: YouStore.sample(stores, phone, clock, start)

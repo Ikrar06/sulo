@@ -73,6 +73,18 @@ private fun meetingsOf(row: JsonObject): List<ClassMeeting> {
     }
 }
 
+/** A course of this semester's KRS, also one without a timetable. */
+public data class EnrolledCourse(val key: String, val name: String, val credits: Double)
+
+public fun enrolledCourses(data: NeosiaData): List<EnrolledCourse> = data[NeosiaEndpoint.KRS].child("kartu_rencana_studi").rows("kelas_kuliahs")
+    .filterNot { it.isCancelled() }
+    .mapNotNull { row ->
+        val course = row.child("mata_kuliah")
+        val name = course.words("nama_resmi") ?: course.words("nama_singkat") ?: return@mapNotNull null
+        EnrolledCourse(linkKeyOf(course.words("kode"), name), name, row.amount("sks") ?: 0.0)
+    }
+    .distinctBy { it.key }
+
 private const val COURSE_MAP_KEY = "${NEOSIA_DATA_PREFIX}courseMap"
 
 /** What the student linked by hand: a class's [linkKey] to a SIKOLA course, or to null for "Tidak ada di SIKOLA". */

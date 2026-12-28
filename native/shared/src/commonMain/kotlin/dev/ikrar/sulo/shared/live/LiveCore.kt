@@ -9,7 +9,9 @@ import dev.ikrar.sulo.core.account.wipeAllData
 import dev.ikrar.sulo.core.calendar.AcademicCalendar
 import dev.ikrar.sulo.core.check.PhoneChecks
 import dev.ikrar.sulo.core.check.PhoneSites
+import dev.ikrar.sulo.core.materials.MaterialReads
 import dev.ikrar.sulo.core.neosia.NeosiaReads
+import dev.ikrar.sulo.core.neosia.setCourseLink
 import dev.ikrar.sulo.core.net.Scheduler
 import dev.ikrar.sulo.core.remote.PublicData
 import dev.ikrar.sulo.core.request.GateHost
@@ -18,7 +20,6 @@ import dev.ikrar.sulo.core.request.SikolaGate
 import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.signin.AutoSignIn
-import dev.ikrar.sulo.core.materials.MaterialReads
 import dev.ikrar.sulo.core.sipakamase.SipakamaseReads
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.UserEdits
@@ -28,8 +29,8 @@ import dev.ikrar.sulo.core.token.PracticeOnly
 import dev.ikrar.sulo.core.token.SikolaToken
 import dev.ikrar.sulo.core.token.WebSessionHost
 import dev.ikrar.sulo.core.watch.isUpdateRequired
-import kotlinx.coroutines.delay
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 
 private const val BEFORE_ASKING_AGAIN_MS = 3_000L
 
@@ -68,6 +69,9 @@ internal class LiveCore(private val parts: PhoneParts, isWatching: suspend () ->
 
     /** The newer of what was downloaded and what this version was built with. */
     suspend fun calendar(): AcademicCalendar = public.calendar()
+
+    /** The student said which course a class of NEOSIA belongs to; null: none. */
+    suspend fun linkClass(key: String, courseId: Long?): Unit = setCourseLink(store, turn, key, courseId)
 
     suspend fun isWiping(): Boolean = isWiping(store)
     suspend fun isAsking(): Boolean = readPending(store) != null

@@ -51,7 +51,7 @@ class YouStoreTest {
             clock, zone,
             StudyRecord(
                 neosiaAt = now, sipakamaseAt = now, gpa = 354, transcript = listOf(GradedCourse("a", "Statika", 3, "A-", "1")),
-                enrolled = listOf(Enrolment("1", "Mekanika Fluida", 3)), adviser = "Dr. Contoh Empat", mkpk = MkpkFacts(inTranscript = 8, notInNeosia = 2, notConverted = 4),
+                enrolled = listOf(Enrolment("1", "Mekanika Fluida", 3)), adviser = "Dr. Contoh Empat", mkpk = MkpkFacts(inTranscript = 8, notInNeosia = 2.0, notConverted = 4.0),
             ),
             run, cover,
         )

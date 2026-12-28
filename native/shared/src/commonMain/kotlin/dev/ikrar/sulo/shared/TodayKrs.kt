@@ -26,7 +26,8 @@ internal fun krsCard(krs: KrsFacts): TodayCard {
     val step = when {
         krs.paid == false -> "Bayar UKT dulu"
         krs.survey == false -> "Isi survei dosen di NEOSIA"
-        !krs.chosen -> "Pilih mata kuliah di NEOSIA"
+        krs.chosen == null -> "Cek KRS-mu di NEOSIA"
+        krs.chosen == false -> "Pilih mata kuliah di NEOSIA"
         !krs.sent -> "Ajukan KRS di NEOSIA"
         else -> return TodayCard(TodayIcon.CLOCK, "KRS sudah diajukan", "Menunggu persetujuan dosen PA")
     }
@@ -45,7 +46,7 @@ internal fun krsPart(krs: KrsFacts, f: TodayFacts): KrsPart {
         KrsStep("Survei dosen", when (krs.survey) { true -> "Sudah diisi"; false -> "Belum diisi"; null -> "Belum terbaca" }, state(krs.survey)),
         KrsStep(
             krs.credits?.let { "Kuota $it SKS" } ?: "Kuota SKS",
-            if (krs.credits == null) "Belum terbaca" else if (krs.chosen) "Mata kuliah sudah dipilih" else "Belum ada mata kuliah dipilih",
+            if (krs.credits == null || krs.chosen == null) "Belum terbaca" else if (krs.chosen) "Mata kuliah sudah dipilih" else "Belum ada mata kuliah dipilih",
             if (krs.credits == null) StepState.WAITING else StepState.DONE,
         ),
         KrsStep("Persetujuan dosen PA", listOf(krs.adviser, if (krs.sent) "menunggu" else "setelah KRS diisi").filter { it.isNotEmpty() }.joinToString(", ").replaceFirstChar { it.uppercase() }, StepState.WAITING),

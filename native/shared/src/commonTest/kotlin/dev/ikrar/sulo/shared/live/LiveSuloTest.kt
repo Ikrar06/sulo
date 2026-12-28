@@ -253,6 +253,46 @@ class LiveSuloTest {
         assertNull(sulo.tasks.detail("-5"))
     }
 
+    private suspend fun keepNeosia() {
+        UserEdits(store, StoreTurn()).courses { listOf(course(1, isFollowed = true)) }
+        store.set("global:neosia", """{"enabled":true,"changedAt":1}""")
+        store.set("neosia:snap:belanja_krs", """{"endpoint":"belanja_krs","v":2,"changedAt":1,"seenAt":1,"unknownShapeAt":null,"data":
+            {"kartu_rencana_studi":{"is_approved":false,"is_current":true,"kelas_kuliahs":[{"nama":"B","sks":2,"mata_kuliah":{"kode":"23D01110502","nama_resmi":"GEOLOGI"},
+            "jadwal_kuliahs":[{"day_of_week":1,"start_time":"13:00:00","end_time":"14:40:00","ruang":null}]}]}}}""")
+    }
+
+    @Test
+    fun aClassLinkedToACourseIsStillThereTheNextTime() = runTest {
+        keepNeosia()
+        val sulo = sulo().apply { start() }
+        assertTrue(sulo.courses.all().single().slots.isEmpty())
+        sulo.calendar.link("23D01110502", "1")
+        runCurrent()
+        assertEquals("""{"23D01110502":1}""", store.get("neosia:courseMap"))
+        assertEquals(1, sulo().apply { start() }.courses.all().single().slots.size)
+    }
+
+    @Test
+    fun aWipeTakesWhatNeosiaSaidAsWell() = runTest {
+        keepNeosia()
+        val sulo = sulo().apply { start() }
+        assertTrue(sulo.wipe(stopSchedules = {}, clearNotifications = {}))
+        assertTrue(store.keys("neosia:").isEmpty())
+        assertTrue(sulo.courses.all().isEmpty())
+    }
+
+    /** The phone's own key can fail for a while: SIKOLA's pages go on without it. */
+    @Test
+    fun whatCannotBeOpenedDoesNotTakeTheOtherPagesAlong() = runTest {
+        keepOne()
+        keepNeosia()
+        val locked = object : KeyValueStore by store {
+            override suspend fun get(key: String): String? = if (key.startsWith("neosia:")) error("locked") else store.get(key)
+        }
+        val sulo = sulo(locked).apply { start() }
+        assertEquals("Baca bab 3", sulo.tasks.detail("-5")!!.name)
+    }
+
     private suspend fun ask(): Unit = store.set("global:accountPending", """{"userId":8,"detectedAt":1,"lastCheckAt":1,"deferredAt":null}""")
 
     @Test

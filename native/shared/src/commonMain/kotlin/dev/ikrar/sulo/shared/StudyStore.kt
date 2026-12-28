@@ -192,8 +192,8 @@ public class StudyStore(
         lines = listOfNotNull(
             StudyLine("Di transkrip", "${m.inTranscript} SKS"),
             m.thisSemester?.let { StudyLine("Semester ini", "$it SKS") },
-            m.notInNeosia?.let { StudyLine("Belum di NEOSIA", "$it SKS") },
-            m.notConverted?.let { StudyLine("Belum dikonversi", "$it SKS") },
+            m.notInNeosia?.let { StudyLine("Belum di NEOSIA", "${creditLabel(it)} SKS") },
+            m.notConverted?.let { StudyLine("Belum dikonversi", "${creditLabel(it)} SKS") },
         ),
         offered = if (m.offered.isEmpty()) "" else "${m.offered.size} mata kuliah",
         offers = m.offered.map { StudyLine(it.name, "${it.credits} SKS") },

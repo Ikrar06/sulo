@@ -210,6 +210,14 @@ public class YouStore(
         look()
     }
 
+    /** What the phone holds of the two others. Without them they are simply not connected. */
+    internal fun holds(neosiaAt: Long?, neosia: AccountStatus, sipakamaseAt: Long?, sipakamase: AccountStatus) {
+        this.neosiaAt = neosiaAt
+        this.sipakamaseAt = sipakamaseAt
+        accounts = accounts + (Account.NEOSIA to neosia) + (Account.SIPAKAMASE to sipakamase)
+        look()
+    }
+
     /** The site wants the student to sign in again. What was read before stays. */
     internal fun sessionEnded(account: Account) {
         if (accounts[account] != AccountStatus.CONNECTED) return

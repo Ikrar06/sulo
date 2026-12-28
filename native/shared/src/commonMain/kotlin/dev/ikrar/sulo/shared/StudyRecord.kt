@@ -26,8 +26,8 @@ public data class MkpkFacts(
     val inTranscript: Int = 0,
     val thisSemester: Int? = null,
     /** Known to SIPAKAMASE, not yet to NEOSIA. */
-    val notInNeosia: Int? = null,
-    val notConverted: Int? = null,
+    val notInNeosia: Double? = null,
+    val notConverted: Double? = null,
     val offered: List<OfferedCourse> = emptyList(),
 )
 

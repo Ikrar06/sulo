@@ -28,6 +28,8 @@ public class CalendarStore(
     /** When NEOSIA's timetable was last read; null for everyone who has not connected it. */
     scheduleReadAt: Long? = null,
     private val scope: CoroutineScope,
+    /** Writes down which course a class belongs to; null: it is not on SIKOLA. */
+    private val keep: (classId: String, courseId: String?) -> Unit = { _, _ -> },
 ) {
     private var academic = academic
     private var looseClasses = loose
@@ -124,6 +126,7 @@ public class CalendarStore(
         }
         revision++
         publish()
+        keep(classId, courseId)
     }
 
     internal fun load(academic: AcademicCalendar) {

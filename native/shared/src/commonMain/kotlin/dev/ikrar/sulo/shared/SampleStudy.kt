@@ -20,7 +20,7 @@ internal fun sampleRecord(now: Long, start: SampleStart): StudyRecord {
             Enrolment("6", "Etika Profesi", 2), Enrolment("5", "Praktikum Lapangan", 3),
         ),
         adviser = "Dr. Contoh Empat, M.T.",
-        mkpk = MkpkFacts(load = 20, inTranscript = 8, thisSemester = 3, notInNeosia = 2, notConverted = 4, offered = OFFERED.map { OfferedCourse(it, if (it.length % 3 == 0) 3 else 2) }),
+        mkpk = MkpkFacts(load = 20, inTranscript = 8, thisSemester = 3, notInNeosia = 2.0, notConverted = 4.0, offered = OFFERED.map { OfferedCourse(it, if (it.length % 3 == 0) 3 else 2) }),
     )
     return if (start == SampleStart.LONG) record.farTooLong() else record
 }

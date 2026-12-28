@@ -1,13 +1,13 @@
 package dev.ikrar.sulo.shared.live
 
-import dev.ikrar.sulo.shared.CourseTab
-import dev.ikrar.sulo.core.remote.readRemoteConfig
-import dev.ikrar.sulo.core.remote.areMaterialsAllowed
-import dev.ikrar.sulo.core.platform.DownloadProgress
-import dev.ikrar.sulo.core.materials.MaterialResult
+import dev.ikrar.sulo.core.calendar.AcademicCalendar
 import dev.ikrar.sulo.core.check.CheckCause
+import dev.ikrar.sulo.core.materials.MaterialResult
 import dev.ikrar.sulo.core.model.SyncOutcome
 import dev.ikrar.sulo.core.model.SyncResult
+import dev.ikrar.sulo.core.platform.DownloadProgress
+import dev.ikrar.sulo.core.remote.areMaterialsAllowed
+import dev.ikrar.sulo.core.remote.readRemoteConfig
 import dev.ikrar.sulo.core.storage.UserKeys
 import dev.ikrar.sulo.core.storage.currentUser
 import dev.ikrar.sulo.core.storage.readUser
@@ -19,22 +19,30 @@ import dev.ikrar.sulo.shared.AccountStatus
 import dev.ikrar.sulo.shared.CalendarStore
 import dev.ikrar.sulo.shared.Course
 import dev.ikrar.sulo.shared.CourseStore
+import dev.ikrar.sulo.shared.CourseTab
 import dev.ikrar.sulo.shared.EntryFlow
 import dev.ikrar.sulo.shared.EntryStore
 import dev.ikrar.sulo.shared.FirstRead
+import dev.ikrar.sulo.shared.GradeCover
 import dev.ikrar.sulo.shared.NewsStore
+import dev.ikrar.sulo.shared.NoticeStore
 import dev.ikrar.sulo.shared.PhoneKind
 import dev.ikrar.sulo.shared.ReadPart
+import dev.ikrar.sulo.shared.StudyFacts
+import dev.ikrar.sulo.shared.StudyRecord
+import dev.ikrar.sulo.shared.StudyStore
 import dev.ikrar.sulo.shared.SuloClock
 import dev.ikrar.sulo.shared.SuloStores
 import dev.ikrar.sulo.shared.TaskListStore
+import dev.ikrar.sulo.shared.TodayStore
 import dev.ikrar.sulo.shared.YouStart
 import dev.ikrar.sulo.shared.YouStore
+import dev.ikrar.sulo.shared.localDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -86,7 +94,18 @@ public class LiveSulo internal constructor(
             if (after.followed && !before.followed) readFollowed()
         }, read = ::readPart)
 
-    public val calendar: CalendarStore = CalendarStore(tasks, courses, clock, zone, academic = null, scope = scope)
+    public val calendar: CalendarStore = CalendarStore(tasks, courses, clock, zone, academic = null, scope = scope, keep = { key, course ->
+        write { core.linkClass(key, course?.toLongOrNull()) }
+    })
+
+    /** One cover over every grade, here and in "Hari ini". */
+    public val cover: GradeCover = GradeCover()
+    public val study: StudyStore = StudyStore(clock, zone, initial = null, scope, cover)
+    private var facts = StudyFacts()
+
+    /** The pages that also tell of NEOSIA and SIPAKAMASE, from when they are there. */
+    private var today: TodayStore? = null
+    private var account: YouStore? = null
 
     public val news: NewsStore = NewsStore(tasks, courses, clock, zone, initial = null, scope = scope, keep = { ids, seen ->
         write { core.edits.news { log -> log.map { if (it.id in ids) it.copy(seen = seen) else it } } }
@@ -144,8 +163,15 @@ public class LiveSulo internal constructor(
     /** "Kamu" with who is signed in, before the pages are drawn. */
     public fun you(stores: SuloStores, phone: PhoneKind, isKnown: Boolean): YouStore {
         val accounts = Account.entries.associateWith { AccountStatus.NOT_CONNECTED } + (Account.SIKOLA to if (isKnown) AccountStatus.CONNECTED else AccountStatus.NOT_CONNECTED)
-        return YouStore(stores, phone, clock, zone, scope, YouStart(name = "", accounts = accounts)).also { you -> onSessionEnded = { you.sessionEnded(Account.SIKOLA) } }
+        return YouStore(stores, phone, clock, zone, scope, YouStart(name = "", accounts = accounts)).also { you ->
+            onSessionEnded = { you.sessionEnded(Account.SIKOLA) }
+            account = you
+        }
     }
+
+    /** "Hari ini", out of what the other pages know. */
+    public fun today(notices: NoticeStore?): TodayStore =
+        TodayStore(tasks, courses, calendar, clock, zone, facts, scope, news, cover, notices).also { today = it }
 
     /** The way in: only for who was never here. */
     public fun entry(stores: SuloStores, you: YouStore, isKnown: Boolean): EntryStore =
@@ -194,6 +220,14 @@ public class LiveSulo internal constructor(
         tasks.forget()
         courses.forget()
         news.forget()
+        calendar.forgetSchedule()
+        study.load(StudyRecord())
+        tellToday(StudyFacts())
+    }
+
+    private fun tellToday(next: StudyFacts) {
+        facts = next
+        today?.load(next)
     }
 
     private suspend fun clear(task: suspend () -> Boolean): Boolean {
@@ -322,6 +356,8 @@ public class LiveSulo internal constructor(
         val kept = readTasks(store, user)
         val parts = readParts(store, user, core.materials.saved())
         val log = readUser(store, user, UserKeys.changes)
+        val study = readStudyQuietly()
+        val dates = core.calendar()
         val isMaterialsOn = areMaterialsAllowed(readRemoteConfig(store))
         // Someone left, or another came, while this was read.
         if (currentUser(store) != user || at != era) return
@@ -332,9 +368,29 @@ public class LiveSulo internal constructor(
         }
         isStale = false
         courses.allowMaterials(isMaterialsOn)
-        courses.load(coursesOf(kept.courses).map { it.withParts(parts, kept) })
+        val timetable = study?.let { timetableOf(it, kept.courses) }
+        val shown = coursesOf(kept.courses).map { it.withParts(parts, kept) }
+        courses.load(if (timetable == null) shown else shown.map(timetable::on))
         tasks.load(tasksOf(kept), kept.readAt)
         news.load(newsOf(log, kept, zone))
+        if (study != null && timetable != null) show(study, timetable, dates)
+    }
+
+    private fun show(kept: KeptStudy, timetable: Timetable, dates: AcademicCalendar) {
+        val readAt = kept.neosia?.lastSeenAt
+        if (readAt == null) calendar.forgetSchedule() else calendar.load(timetable.loose, readAt)
+        study.load(recordOf(kept))
+        tellToday(factsOf(kept, dates, localDate(clock.now(), zone).toString()))
+        account?.holds(readAt, kept.neosiaStatus, kept.sipakamase.readAt, kept.sipakamaseStatus)
+    }
+
+    /** Null while the phone cannot open what is encrypted: the pages stay as they are, and SIKOLA's go on. */
+    private suspend fun readStudyQuietly(): KeptStudy? = try {
+        readStudy(store)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private fun write(task: suspend () -> Unit) {

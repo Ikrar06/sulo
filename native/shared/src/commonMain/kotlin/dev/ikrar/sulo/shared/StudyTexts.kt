@@ -1,5 +1,7 @@
 package dev.ikrar.sulo.shared
 
+import kotlin.math.roundToInt
+
 import kotlin.math.abs
 
 /** Words of "Studi dan nilai", for both phones. */
@@ -72,4 +74,11 @@ public object StudyTexts {
         simulated == now -> "Sama dengan IPK sekarang"
         else -> "${if (simulated > now) "Naik" else "Turun"} ${gradeLabel(abs(simulated - now))} dari IPK sekarang"
     }
+}
+
+/** 2.0 as "2", 1.75 as "1,75": SIPAKAMASE counts in parts of a credit. */
+internal fun creditLabel(credits: Double): String {
+    val hundredths = (credits * 100).roundToInt()
+    val rest = (hundredths % 100).toString().padStart(2, '0').trimEnd('0')
+    return "${hundredths / 100}" + if (rest.isEmpty()) "" else ",$rest"
 }

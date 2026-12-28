@@ -1,6 +1,5 @@
 package dev.ikrar.sulo.shared.live
 
-import dev.ikrar.sulo.core.platform.FileFolder
 import android.content.Context
 import android.os.Build
 import dev.ikrar.sulo.core.device.FileStore
@@ -8,9 +7,13 @@ import dev.ikrar.sulo.core.device.FolderShelf
 import dev.ikrar.sulo.core.device.PracticeAddresses
 import dev.ikrar.sulo.core.device.SealedCookies
 import dev.ikrar.sulo.core.device.SealedFiles
+import dev.ikrar.sulo.core.device.SealedStore
 import dev.ikrar.sulo.core.device.SealedVault
 import dev.ikrar.sulo.core.device.SiteCookies
 import dev.ikrar.sulo.core.device.SiteHttp
+import dev.ikrar.sulo.core.device.SplitStore
+import dev.ikrar.sulo.core.neosia.NEOSIA_DATA_PREFIX
+import dev.ikrar.sulo.core.platform.FileFolder
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.signin.NeosiaClient
@@ -103,14 +106,14 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
             val app = context.applicationContext
             // Outside every backup, whatever the manifest says.
             val root = File(app.noBackupFilesDir, "sulo")
-            val sealed = SealedFiles(File(root, "sealed"), KeystoreKey())
+            val sealed = SealedFiles(File(root, "sealed"), KeystoreKey("sulo.sealed"))
             val cookies = SiteCookies(SealedCookies(sealed))
             val shelf = FolderShelf(File(root, "files"))
             val random = SecureRandom()
             val live = LiveSulo(
                 PhoneParts(
                     http = SiteHttp(cookies, shelf, versionName, "Android ${Build.VERSION.RELEASE}", { app.contentResolver.openInputStream(android.net.Uri.parse(it)) }, practice),
-                    store = FileStore(File(root, "data")),
+                    store = SplitStore(FileStore(File(root, "data")), SealedStore(SealedFiles(File(root, "neosia"), KeystoreKey("sulo.neosia"))), NEOSIA_DATA_PREFIX),
                     vault = SealedVault(sealed),
                     files = shelf,
                     sessions = SealedSessions(sealed, cookies),

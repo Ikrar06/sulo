@@ -20,7 +20,7 @@ internal fun sampleStudy(now: Long, zone: TimeZone, start: SampleStart): StudyFa
         surveyMissing = true,
         loose = 2,
         krs = if (start == SampleStart.KRS) {
-            KrsFacts(today, today.plus(39, DateTimeUnit.DAY), paid = true, survey = false, credits = 24, adviser = "Dr. Contoh Empat", semester = "Semester Akhir 2026/2027")
+            KrsFacts(today, today.plus(39, DateTimeUnit.DAY), paid = true, survey = false, credits = 24, chosen = false, adviser = "Dr. Contoh Empat", semester = "Semester Akhir 2026/2027")
         } else {
             null
         },

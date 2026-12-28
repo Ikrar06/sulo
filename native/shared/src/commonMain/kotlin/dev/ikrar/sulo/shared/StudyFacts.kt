@@ -9,7 +9,8 @@ public data class KrsFacts(
     val paid: Boolean? = null,
     val survey: Boolean? = null,
     val credits: Int? = null,
-    val chosen: Boolean = false,
+    /** Null, here too: not said, so nothing may claim that it still has to be done. */
+    val chosen: Boolean? = null,
     val sent: Boolean = false,
     val approved: Boolean = false,
     val adviser: String = "",
