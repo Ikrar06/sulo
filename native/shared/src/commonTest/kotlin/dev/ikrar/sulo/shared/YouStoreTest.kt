@@ -234,6 +234,18 @@ class YouStoreTest {
     }
 
     @Test
+    fun theReportTellsTheLastThreeKindsOfFailure() = runTest {
+        val w = World(this)
+        val at = now
+        w.you.failed(listOf(Failure(at, "submit:form", "http_error 404"), Failure(at, "submit:form", "http_error 404"), Failure(at, "page", "timeout"), Failure(at, "token", "network"), Failure(at, "arrival", "network")))
+        val lines = w.you.report("Android 16")
+        assertEquals("5 galat tercatat, yang terakhir:", lines[3])
+        assertEquals(listOf("submit:form, http_error 404", "page, timeout", "token, network"), lines.drop(4).map { it.substringAfter(", ") })
+        w.you.signOut()
+        assertEquals("Tidak ada galat tercatat", w.you.report("Android 16").last())
+    }
+
+    @Test
     fun savedFilesLeaveThePhone() = runTest {
         val w = World(this)
         w.you.forgetSaved()

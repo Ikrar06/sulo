@@ -21,6 +21,9 @@ public enum class PhoneKind(internal val title: String, internal val yours: Stri
 /** What the phone itself asks for. An iPhone without Face ID or Touch ID set up still has its passcode; Sulo never has a code of its own. */
 public enum class LockWay { ANDROID, FACE_ID, TOUCH_ID, PASSCODE }
 
+/** A request that went wrong: codes only, never an address, an argument or an answer. */
+public data class Failure(val at: Long, val what: String, val how: String)
+
 /** [button] empty: nothing to press, the pill "Terhubung" stands there. */
 public data class AccountRow(
     val account: Account,

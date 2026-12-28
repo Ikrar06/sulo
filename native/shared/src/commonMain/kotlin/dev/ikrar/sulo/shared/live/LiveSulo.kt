@@ -5,6 +5,7 @@ import dev.ikrar.sulo.core.check.CheckCause
 import dev.ikrar.sulo.core.materials.MaterialResult
 import dev.ikrar.sulo.core.model.SyncOutcome
 import dev.ikrar.sulo.core.model.SyncResult
+import dev.ikrar.sulo.core.net.readTechLog
 import dev.ikrar.sulo.core.platform.DownloadProgress
 import dev.ikrar.sulo.core.neosia.NeosiaPage
 import dev.ikrar.sulo.core.neosia.isDone
@@ -493,6 +494,7 @@ public class LiveSulo internal constructor(
         val study = readStudyQuietly()
         val dates = core.calendar()
         val config = readRemoteConfig(store)
+        val failures = failuresIn(readTechLog(store))
         val silent = silentIn(readPrefs(store).news)
         // Someone left, or another came, while this was read.
         if (currentUser(store) != user || at != era) return
@@ -505,6 +507,7 @@ public class LiveSulo internal constructor(
         courses.allowMaterials(areMaterialsAllowed(config))
         courses.allowScan(isAttendanceScanAllowed(config) && writeAllowed(config, WriteFeature.ATTENDANCE))
         account?.allow(ticks = writeAllowed(config, WriteFeature.COMPLETION), own = writeAllowed(config, WriteFeature.CALENDAR))
+        account?.failed(failures)
         news.silence(silent)
         tasks.allowSubmit(writeAllowed(config, WriteFeature.SUBMIT))
         val timetable = study?.let { timetableOf(it, kept.courses) }

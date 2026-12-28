@@ -68,6 +68,7 @@ public class YouStore(
     private var canTick = start.canTick
     private var canOwn = start.canOwn
     private var signedOut = false
+    private var failures: List<Failure> = emptyList()
     private var notice = ""
     private var noticeJob: Job? = null
 
@@ -288,6 +289,7 @@ public class YouStore(
     public fun left(isAllGone: Boolean): Unit = say(if (isAllGone) YouTexts.LEFT else YouTexts.NOT_ALL_LEFT)
 
     private fun empty() {
+        failures = emptyList()
         stores.submit?.close()
         stores.share?.close()
         stores.news.forget()
@@ -314,8 +316,13 @@ public class YouStore(
             "Sulo ${YouTexts.VERSION}, $system",
             stores.tasks.current().updated.ifEmpty { "Belum pernah diperbarui" },
             if (connected.isEmpty()) "Belum ada akun terhubung" else "${listed(connected)} terhubung",
-            "Tidak ada galat tercatat",
-        )
+            if (failures.isEmpty()) "Tidak ada galat tercatat" else "${failures.size} galat tercatat, yang terakhir:",
+        ) + failures.distinctBy { it.what to it.how }.take(FAILURES_TOLD).map { "${dateLabel(it.at, zone)} ${clockLabel(it.at, zone)}, ${it.what}, ${it.how}" }
+    }
+
+    /** What the technical log holds of requests that went wrong, newest first. */
+    internal fun failed(all: List<Failure>) {
+        failures = all
     }
 
     private fun listed(words: List<String>) =
@@ -419,6 +426,7 @@ public class YouStore(
     public companion object {
         public const val MOST_NAME: Int = 24
         private const val YEARS = 8
+        private const val FAILURES_TOLD = 3
         private val TARGETS = 100..200
 
         /** The trial's page: a made-up student, and nothing is asked anywhere. */
