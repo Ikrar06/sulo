@@ -151,7 +151,7 @@ private struct Readiness: View {
         VStack(alignment: .leading, spacing: 0) {
             SectionLine(title: TodayTexts.shared.KRS, end: part.read).padding(.horizontal, edge).padding(.bottom, 6)
             ForEach(part.steps, id: \.title) { Step(step: $0).padding(.horizontal, edge) }
-            Text(TodayTexts.shared.KRS_NOTE).font(Face.caption).foregroundStyle(Palette.muted).padding(.horizontal, edge).padding(.top, 8)
+            Text(TodayTexts.shared.KRS_NOTE).font(Face.note).foregroundStyle(Palette.muted).padding(.horizontal, edge).padding(.top, 8)
             if !part.dates.isEmpty {
                 SectionLine(title: TodayTexts.shared.DATES).padding(.horizontal, edge).padding(.top, sectionGap).padding(.bottom, 4)
                 ForEach(part.dates, id: \.id) { DatedLine(row: $0, edge: edge) }

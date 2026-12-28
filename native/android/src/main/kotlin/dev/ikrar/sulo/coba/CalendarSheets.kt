@@ -90,7 +90,7 @@ fun AddSheet(question: AddQuestion, wide: Boolean, onClose: () -> Unit) {
             SheetRow(Icons.calendar, CalendarTexts.device(wide)) { leave { context.addToCalendar(question.event) } }
             SheetRow(Icons.external, CalendarTexts.GOOGLE) { leave { context.openPage(question.event.google) } }
         }
-        Text(CalendarTexts.ADD_NOTE, Modifier.padding(top = 10.dp), style = Type.caption, color = colors.muted)
+        Text(CalendarTexts.ADD_NOTE, Modifier.padding(top = 10.dp), style = Type.note, color = colors.muted)
         PlainButton(Texts.CANCEL, Modifier.padding(top = 12.dp)) { leave {} }
     }
 }
@@ -148,7 +148,7 @@ fun AcademicSheet(store: CalendarStore, wide: Boolean, onClose: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(state.source, Modifier.weight(1f, fill = false), style = Type.momentHint, color = colors.muted)
+                Text(state.source, Modifier.weight(1f, fill = false), style = Type.note, color = colors.muted)
                 Icon(Icons.external, contentDescription = null, tint = colors.muted, modifier = Modifier.size(16.dp))
             }
         }

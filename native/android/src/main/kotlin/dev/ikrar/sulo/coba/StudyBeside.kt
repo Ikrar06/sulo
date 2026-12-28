@@ -136,7 +136,7 @@ private fun GradeSheet(state: StudyState, store: StudyStore) {
         }
         Spacer(Modifier.height(if (state.covered) 18.dp else 6.dp))
         GradeChart(state, wide = true, store::choose, store::toggle)
-        if (state.chartNote.isNotEmpty()) Text(state.chartNote, Modifier.padding(top = 10.dp), style = Type.caption, color = colors.muted)
+        if (state.chartNote.isNotEmpty()) Text(state.chartNote, Modifier.padding(top = 10.dp), style = Type.note, color = colors.muted)
         state.open?.let { Column(Modifier.padding(top = 24.dp)) { GradesOf(it, columns = 2) } }
         state.loose?.let { Column(Modifier.padding(top = 24.dp)) { GradesOf(it, columns = 2) } }
     }
@@ -162,7 +162,7 @@ private fun SimulationPart(state: StudyState, store: StudyStore) {
     Text(StudyTexts.SIMULATION_HINT, Modifier.padding(top = 2.dp, bottom = 6.dp), style = Type.caption, color = colors.muted)
     SimulatedCourses(store, state.simulation, state.covered, wide = true)
     EstimateBox(state.simulation, Modifier.padding(top = 10.dp))
-    Text(state.simulation.note, Modifier.padding(top = 10.dp), style = Type.momentHint, color = colors.muted)
+    Text(state.simulation.note, Modifier.padding(top = 10.dp), style = Type.note, color = colors.muted)
 }
 
 @Composable

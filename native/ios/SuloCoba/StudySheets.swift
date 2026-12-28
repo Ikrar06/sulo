@@ -63,7 +63,7 @@ struct ImprovableRows: View {
                     .ruled(row.id != state.improvable.last?.id)
                     .accessibilityElement(children: .combine)
                 }
-                Text(StudyTexts.shared.IMPROVABLE_NOTE).font(Face.caption).foregroundStyle(Palette.muted).padding(.top, 10)
+                Text(StudyTexts.shared.IMPROVABLE_NOTE).font(Face.note).foregroundStyle(Palette.muted).padding(.top, 10)
             }
         }
     }

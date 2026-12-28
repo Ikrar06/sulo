@@ -74,7 +74,7 @@ struct ScanScreen: View {
             zoom.frame(maxWidth: .infinity).padding(.top, 20)
             Spacer(minLength: 16)
             Spacer(minLength: 0)
-            Text(words.NOT_KEPT).font(Face.caption).foregroundStyle(Palette.lensHint).frame(maxWidth: .infinity)
+            Text(words.NOT_KEPT).font(Face.note).foregroundStyle(Palette.lensHint).frame(maxWidth: .infinity)
             CodeButton(scan: scan, ground: .white, ink: Palette.lensInk).padding(.top, 16)
         }
         .padding(.horizontal, 24)
@@ -209,7 +209,7 @@ private struct ScanPanel: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             CodeButton(scan: scan, ground: Palette.card, ink: Palette.text).padding(.top, 14)
-            if !small { Text(words.NOT_KEPT).font(Face.caption).foregroundStyle(Palette.muted).frame(maxWidth: .infinity).padding(.top, 16) }
+            if !small { Text(words.NOT_KEPT).font(Face.note).foregroundStyle(Palette.muted).frame(maxWidth: .infinity).padding(.top, 16) }
         }
         .padding(small ? 20 : 28)
         .background(Palette.page, in: .rect(cornerRadius: 32, style: .continuous))

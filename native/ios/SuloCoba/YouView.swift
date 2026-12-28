@@ -163,7 +163,7 @@ private struct YouRows: View {
             PictureRow(title: texts.FEEDBACK, edge: edge) { openLink(texts.LINK_FEEDBACK) } picture: { GlassPicture(art: "feedback-glass") }
             PictureRow(title: texts.ABOUT, line: texts.VERSION_LINE, edge: edge, chosen: chosen == .about || chosen == .privacy) { calls.open(.about) } picture: { SuloTile() }
             SoftButton(label: texts.LEAVE, ink: Palette.late, height: 52) { calls.ask(.leave) }.padding(.horizontal, edge).padding(.top, 14)
-            Text(texts.UNOFFICIAL).font(Face.caption).foregroundStyle(Palette.muted).frame(maxWidth: .infinity).padding(.horizontal, edge).padding(.top, 12)
+            Text(texts.UNOFFICIAL).font(Face.note).foregroundStyle(Palette.muted).frame(maxWidth: .infinity).padding(.horizontal, edge).padding(.top, 12)
         }
     }
 

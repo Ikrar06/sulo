@@ -289,7 +289,7 @@ private struct GradesTab: View {
             .frame(minHeight: 56)
             .accessibilityElement(children: .combine)
         }
-        Text(grades.source).font(Face.caption).foregroundStyle(Palette.muted).padding(.top, 10)
+        Text(grades.source).font(Face.note).foregroundStyle(Palette.muted).padding(.top, 10)
     }
 
     @ViewBuilder

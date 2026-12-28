@@ -242,7 +242,7 @@ fun GradesTab(id: String, shows: PartShows, grades: CourseGrades?, onAgain: () -
         }
         SectionLine(CourseTexts.GRADES, grades.count, Modifier.padding(top = 18.dp, bottom = 2.dp))
         grades.rows.forEach { GradeLine(it, shown) }
-        Text(grades.source, Modifier.padding(top = 10.dp), style = Type.caption, color = colors.muted)
+        Text(grades.source, Modifier.padding(top = 10.dp), style = Type.note, color = colors.muted)
     }
 }
 

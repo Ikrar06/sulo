@@ -79,7 +79,7 @@ private fun StudyBody(state: StudyState, store: StudyStore, onSimulate: () -> Un
     Column {
         SectionLine(StudyTexts.CHART, state.dated, Modifier.padding(bottom = if (state.covered) 14.dp else 0.dp))
         GradeChart(state, wide = false, store::choose, store::toggle)
-        if (state.chartNote.isNotEmpty()) Text(state.chartNote, Modifier.padding(top = 10.dp), style = Type.caption, color = colors.muted)
+        if (state.chartNote.isNotEmpty()) Text(state.chartNote, Modifier.padding(top = 10.dp), style = Type.note, color = colors.muted)
         state.open?.let { Part { GradesOf(it) } }
         state.loose?.let { Part { GradesOf(it) } }
         state.mkpk?.let { Part { MkpkView(it, state.adviser, onOffers = { onSheet(StudySheet.OFFERS) }) } }

@@ -135,7 +135,7 @@ private fun YouRows(state: YouState, calls: YouCalls, edge: Dp, chosen: YouPage?
         Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) { SuloTile() }
     }
     SoftButton(YouTexts.LEAVE, inside.padding(top = 14.dp).fillMaxWidth(), ink = colors.late, height = 52.dp) { calls.ask(YouSheet.LEAVE) }
-    Text(YouTexts.UNOFFICIAL, inside.padding(top = 12.dp, bottom = 8.dp).fillMaxWidth(), style = Type.caption, color = colors.muted, textAlign = TextAlign.Center)
+    Text(YouTexts.UNOFFICIAL, inside.padding(top = 12.dp, bottom = 8.dp).fillMaxWidth(), style = Type.note, color = colors.muted, textAlign = TextAlign.Center)
 }
 
 /** Null: nothing to do about it, so it only says that it is connected. */

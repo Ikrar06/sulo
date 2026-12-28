@@ -66,7 +66,7 @@ struct AddSheet: View {
                 }
             }
             .padding(.top, 14)
-            Text(CalendarTexts.shared.ADD_NOTE).font(Face.caption).foregroundStyle(Palette.muted).padding(.top, 10)
+            Text(CalendarTexts.shared.ADD_NOTE).font(Face.note).foregroundStyle(Palette.muted).padding(.top, 10)
             PlainButton(label: Texts.shared.CANCEL) { dismiss() }.padding(.top, 12)
         }
     }
@@ -116,7 +116,7 @@ struct AcademicSheet: View {
             if !state.source.isEmpty {
                 Button { leave(for: state.official) } label: {
                     HStack(spacing: 6) {
-                        Text(state.source).font(Face.caption)
+                        Text(state.source).font(Face.note)
                         Image("external").resizable().frame(width: 16, height: 16).accessibilityHidden(true)
                     }
                     .foregroundStyle(Palette.muted)

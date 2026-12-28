@@ -120,7 +120,7 @@ struct NewsNoticesSheet: View {
                 .toggleStyle(SuloSwitch())
                 .frame(minHeight: 57)
             }
-            Text(NewsTexts.shared.NOTICES_NOTE).font(Face.caption).foregroundStyle(Palette.muted).padding(.top, 8)
+            Text(NewsTexts.shared.NOTICES_NOTE).font(Face.note).foregroundStyle(Palette.muted).padding(.top, 8)
             SoftButton(label: NewsTexts.shared.DONE, ground: Palette.sheetCard) { dismiss() }.padding(.top, 16)
         }
     }

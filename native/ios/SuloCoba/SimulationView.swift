@@ -15,7 +15,7 @@ struct SimulationScreen: View {
         } sheet: {
             SectionLine(title: texts.THIS_SEMESTER, end: simulation.credits).padding(.bottom, 2)
             SimulatedCourses(model: model, wide: false)
-            Text(simulation.note).font(Face.caption).lineSpacing(2).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 14)
+            Text(simulation.note).font(Face.note).lineSpacing(2).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 14)
         }
     }
 }

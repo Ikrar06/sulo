@@ -66,7 +66,7 @@ fun ImprovableRows(state: StudyState, onShow: () -> Unit) {
         state.improvable.isEmpty() -> Text(StudyTexts.IMPROVABLE_NONE, style = Type.body, color = colors.body)
         else -> {
             state.improvable.forEachIndexed { i, row -> ImprovableRow(row, last = i == state.improvable.lastIndex) }
-            Text(StudyTexts.IMPROVABLE_NOTE, Modifier.padding(top = 10.dp), style = Type.caption, color = colors.muted)
+            Text(StudyTexts.IMPROVABLE_NOTE, Modifier.padding(top = 10.dp), style = Type.note, color = colors.muted)
         }
     }
 }

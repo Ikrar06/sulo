@@ -44,7 +44,7 @@ struct StudyScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 SectionLine(title: texts.CHART, end: state.dated).padding(.bottom, state.covered ? 14 : 0)
                 GradeChart(state: state, wide: false, onChoose: model.choose, onShow: model.toggle)
-                if !state.chartNote.isEmpty { Text(state.chartNote).font(Face.caption).foregroundStyle(Palette.muted).padding(.top, 10) }
+                if !state.chartNote.isEmpty { Text(state.chartNote).font(Face.note).foregroundStyle(Palette.muted).padding(.top, 10) }
             }
             if let open = state.open { GradesOf(semester: open) }
             if let loose = state.loose { GradesOf(semester: loose) }

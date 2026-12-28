@@ -56,7 +56,7 @@ fun SimulationScreen(store: StudyStore, onBack: () -> Unit) {
     ) {
         SectionLine(StudyTexts.THIS_SEMESTER, simulation.credits, Modifier.padding(bottom = 2.dp))
         SimulatedCourses(store, simulation, state.covered, wide = false)
-        Text(simulation.note, Modifier.padding(top = 14.dp), style = Type.caption.copy(lineHeight = Type.body.lineHeight), color = colors.muted)
+        Text(simulation.note, Modifier.padding(top = 14.dp), style = Type.note, color = colors.muted)
     }
 }
 

@@ -149,7 +149,7 @@ private fun CreditRing(part: MkpkPart) {
 /** Where it comes from and whom to ask, with the way to a newer reading right under it. */
 @Composable
 fun SourceLines(source: String, onUpdate: () -> Unit) {
-    Text(source, Modifier.padding(top = 8.dp), style = Type.caption.copy(lineHeight = Type.body.lineHeight), color = colors.muted)
+    Text(source, Modifier.padding(top = 8.dp), style = Type.note, color = colors.muted)
     Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onUpdate).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
         Text(StudyTexts.UPDATE, style = Type.small, color = colors.link)
     }

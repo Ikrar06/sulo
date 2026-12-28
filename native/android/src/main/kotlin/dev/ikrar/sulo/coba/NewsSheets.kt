@@ -93,7 +93,7 @@ fun NewsNoticesSheet(state: NewsState, store: NewsStore, wide: Boolean, onClose:
                 SwitchFace(notice.on)
             }
         }
-        Text(NewsTexts.NOTICES_NOTE, Modifier.padding(top = 8.dp), style = Type.caption, color = colors.muted)
+        Text(NewsTexts.NOTICES_NOTE, Modifier.padding(top = 8.dp), style = Type.note, color = colors.muted)
         SoftButton(NewsTexts.DONE, Modifier.padding(top = 16.dp).fillMaxWidth(), ground = colors.sheetCard) { leave {} }
     }
 }

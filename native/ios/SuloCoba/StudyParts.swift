@@ -159,7 +159,7 @@ struct SourceLines: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(source).font(Face.caption).lineSpacing(2).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
+            Text(source).font(Face.note).lineSpacing(2).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true).padding(.top, 8)
             Button(action: onUpdate) { Text(StudyTexts.shared.UPDATE).font(Face.small).foregroundStyle(Palette.link).frame(minHeight: 48).contentShape(.rect) }
                 .buttonStyle(.plain)
         }

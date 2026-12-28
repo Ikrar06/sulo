@@ -174,6 +174,8 @@ enum Face {
     static let time = of(14.5, .semibold, .subheadline)
     static let timeDone = of(14.5, .medium, .subheadline)
     static let caption = of(14, .medium, .subheadline)
+    /// A remark under what it is about: where a figure is from, how old it is, whom to ask.
+    static let note = of(12, .medium, .footnote)
     static let pill = of(14, .semibold, .subheadline)
     static let tab = of(15, .semibold, .subheadline)
     static let toast = of(15.5, .medium, .body)

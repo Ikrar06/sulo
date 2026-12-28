@@ -324,6 +324,9 @@ object Type {
     val time = of(14.5, 600)
     val timeDone = of(14.5, 500)
     val caption = of(14.0, 500)
+
+    /** A remark under what it is about: where a figure is from, how old it is, whom to ask. */
+    val note = of(12.0, 500, 0.0, 16.5)
     val pill = of(14.0, 600)
     val tab = of(15.0, 600)
     val rail = of(12.0, 500)

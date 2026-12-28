@@ -160,7 +160,7 @@ private fun OnPhone(store: ScanStore, view: ScanView, lens: Lens, side: Dp, plac
         Hint(view, Type.lensHint, Modifier.padding(start = 24.dp, top = 36.dp, end = 24.dp))
         Zoom(lens, Modifier.align(Alignment.CenterHorizontally).padding(top = 20.dp))
         Spacer(Modifier.weight(0.63f))
-        Text(ScanTexts.NOT_KEPT, Modifier.fillMaxWidth().padding(horizontal = 24.dp), style = Type.caption, color = Fixed.lensHint, textAlign = TextAlign.Center)
+        Text(ScanTexts.NOT_KEPT, Modifier.fillMaxWidth().padding(horizontal = 24.dp), style = Type.note, color = Fixed.lensHint, textAlign = TextAlign.Center)
         CodeButton(store, Color.White, Fixed.lensInk, Modifier.padding(start = 22.dp, top = 16.dp, end = 22.dp))
     }
 }
@@ -241,7 +241,7 @@ private fun Panel(store: ScanStore, view: ScanView, small: Boolean, modifier: Mo
                 if (!small) Column(Modifier.padding(top = 25.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) { ScanTexts.steps.forEachIndexed { i, step -> Step(i + 1, step) } }
             }
             CodeButton(store, colors.card, colors.text, Modifier.padding(top = 14.dp))
-            if (!small) Text(ScanTexts.NOT_KEPT, Modifier.fillMaxWidth().padding(top = 16.dp), style = Type.caption, color = colors.muted, textAlign = TextAlign.Center)
+            if (!small) Text(ScanTexts.NOT_KEPT, Modifier.fillMaxWidth().padding(top = 16.dp), style = Type.note, color = colors.muted, textAlign = TextAlign.Center)
         }
     }
 }

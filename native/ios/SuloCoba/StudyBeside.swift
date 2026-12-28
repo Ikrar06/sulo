@@ -88,7 +88,7 @@ struct StudyBeside: View {
                 VStack(alignment: .leading, spacing: 0) {
                     summary.padding(.bottom, state.covered ? 18 : 6)
                     GradeChart(state: state, wide: true, onChoose: model.choose, onShow: model.toggle)
-                    if !state.chartNote.isEmpty { Text(state.chartNote).font(Face.caption).foregroundStyle(Palette.muted).padding(.top, 10) }
+                    if !state.chartNote.isEmpty { Text(state.chartNote).font(Face.note).foregroundStyle(Palette.muted).padding(.top, 10) }
                 }
                 if let open = state.open { GradesOf(semester: open, columns: 2) }
                 if let loose = state.loose { GradesOf(semester: loose, columns: 2) }
@@ -132,7 +132,7 @@ struct StudyBeside: View {
             Text(StudyTexts.shared.SIMULATION_HINT).font(Face.caption).foregroundStyle(Palette.muted).padding(.top, 2).padding(.bottom, 6)
             SimulatedCourses(model: model, wide: true)
             EstimateBox(simulation: state.simulation).padding(.vertical, 10)
-            Text(state.simulation.note).font(Face.dayName).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
+            Text(state.simulation.note).font(Face.note).foregroundStyle(Palette.muted).fixedSize(horizontal: false, vertical: true)
         }
     }
 

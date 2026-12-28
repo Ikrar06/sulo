@@ -136,7 +136,7 @@ private fun Readiness(part: KrsPart, edge: Dp) {
     Column(Modifier.padding(horizontal = edge)) {
         SectionLine(TodayTexts.KRS, part.read, Modifier.padding(bottom = 6.dp))
         part.steps.forEach { Step(it) }
-        Text(TodayTexts.KRS_NOTE, Modifier.padding(top = 8.dp), style = Type.caption, color = colors.muted)
+        Text(TodayTexts.KRS_NOTE, Modifier.padding(top = 8.dp), style = Type.note, color = colors.muted)
         if (part.dates.isNotEmpty()) {
             SectionLine(TodayTexts.DATES, "", Modifier.padding(top = SectionGap, bottom = 4.dp))
             part.dates.forEach { Dated(it, 0.dp) }
