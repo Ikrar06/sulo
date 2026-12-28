@@ -74,13 +74,15 @@ fun NeosiaPages(neosia: NeosiaWeb, model: TrialModel) {
                         settings.allowContentAccess = false
                         webViewClient = visit.Watcher()
                         visit.web = this
-                        loadUrl(neosia.login)
                     }
                 },
                 modifier = Modifier.fillMaxSize(),
                 onRelease = {
                     visit.stop()
+                    // What NEOSIA answered its page is not kept beside what Sulo keeps of it.
+                    it.clearCache(true)
                     it.destroy()
+                    neosia.left()
                 },
             )
             if (visit.failed || visit.loading || visit.isReading) {
@@ -88,7 +90,11 @@ fun NeosiaPages(neosia: NeosiaWeb, model: TrialModel) {
             }
         }
     }
-    LaunchedEffect(visit) { visit.listen() }
+    LaunchedEffect(visit) {
+        neosia.begin()
+        visit.web?.loadUrl(neosia.login)
+        visit.listen()
+    }
 }
 
 /** One time through NEOSIA's pages. Main thread only. */

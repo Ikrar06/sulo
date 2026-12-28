@@ -2,6 +2,7 @@ package dev.ikrar.sulo.shared.live
 
 import android.content.Context
 import android.os.Build
+import android.webkit.CookieManager
 import android.webkit.WebStorage
 import dev.ikrar.sulo.core.device.FileStore
 import dev.ikrar.sulo.core.device.FolderShelf
@@ -30,9 +31,11 @@ import java.io.File
 import java.io.IOException
 import java.security.SecureRandom
 import java.util.TimeZone
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
@@ -45,7 +48,7 @@ private object PhoneClock : Clock {
     override fun timeZone(): String = TimeZone.getDefault().id
 }
 
-private class SealedSessions(private val files: SealedFiles, private val cookies: SiteCookies, private val neosia: String) : SiteSessions {
+private class SealedSessions(private val files: SealedFiles, private val cookies: SiteCookies) : SiteSessions {
     override suspend fun sesskey(): String? = quietly { files.read(SESSKEY) }
     override suspend fun keepSesskey(sesskey: Secret): Unit = quietly { files.write(SESSKEY, sesskey.reveal()) }
 
@@ -54,8 +57,13 @@ private class SealedSessions(private val files: SealedFiles, private val cookies
         files.write(SESSKEY, null)
     }
 
-    /** Its page keeps the session in its own storage, which only the web view can empty. */
-    override suspend fun forgetNeosia(): Unit = withContext(Dispatchers.Main) { WebStorage.getInstance().deleteOrigin(neosia) }
+    /** Its page keeps the session in its own storage, which only the web view can empty. Nothing else Sulo needs lies there. */
+    override suspend fun forgetNeosia(): Unit = withContext(Dispatchers.Main) {
+        WebStorage.getInstance().deleteAllData()
+        val jar = CookieManager.getInstance()
+        suspendCancellableCoroutine { done -> jar.removeAllCookies { done.resume(Unit) } }
+        jar.flush()
+    }
     override suspend fun forgetSipakamase(): Unit = quietly { cookies.forget(SIPAKAMASE_HOST) }
 
     override suspend fun forgetAll() {
@@ -170,13 +178,14 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
             val shelf = FolderShelf(File(root, "files"))
             val random = SecureRandom()
             val neosia = practiceSites[Account.NEOSIA] ?: NEOSIA_ORIGIN
+            val sessions = SealedSessions(sealed, cookies)
             val live = LiveSulo(
                 PhoneParts(
                     http = SiteHttp(cookies, shelf, versionName, "Android ${Build.VERSION.RELEASE}", { app.contentResolver.openInputStream(android.net.Uri.parse(it)) }, practice),
                     store = storeIn(root),
                     vault = SealedVault(sealed),
                     files = shelf,
-                    sessions = SealedSessions(sealed, cookies, neosia),
+                    sessions = sessions,
                     clock = PhoneClock,
                     random = { count -> ByteArray(count).also(random::nextBytes) },
                     calendar = calendar,
@@ -189,7 +198,7 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
             return AndroidSulo(
                 live, OfficialPage(practiceSites[Account.SIKOLA] ?: Limits.SIKOLA_ORIGIN, Account.SIKOLA),
                 OfficialPage(practiceSites[Account.SIPAKAMASE] ?: SIPAKAMASE_ORIGIN, Account.SIPAKAMASE),
-                NeosiaWeb(live, neosia, neosiaScript), cookies, shelf,
+                NeosiaWeb(live, neosia, neosiaScript, sessions::forgetNeosia), cookies, shelf,
             )
         }
     }

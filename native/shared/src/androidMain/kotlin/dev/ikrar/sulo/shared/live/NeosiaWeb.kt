@@ -12,7 +12,12 @@ public class NeosiaStop internal constructor(internal val page: NeosiaPage, publ
  * for nothing: [script] passes on, already cut down to what is kept, what those pages asked for themselves. It never goes
  * into the sign-in page.
  */
-public class NeosiaWeb internal constructor(private val live: LiveSulo, public val origin: String, public val script: String) {
+public class NeosiaWeb internal constructor(
+    private val live: LiveSulo,
+    public val origin: String,
+    public val script: String,
+    private val forget: suspend () -> Unit,
+) {
     public val login: String get() = at(NeosiaPage.LOGIN)
 
     /** Nothing else is followed inside Sulo. */
@@ -28,6 +33,12 @@ public class NeosiaWeb internal constructor(private val live: LiveSulo, public v
     public fun accepts(from: String, isMainFrame: Boolean, pageUrl: String?, message: String?): Boolean =
         from.trimEnd('/') == origin && isMainFrame && isHere(pageUrl) && !isLogin(pageUrl) &&
             message != null && message.length <= MAX_CAPTURE_CHARS && message.startsWith("{") && "\"$CAPTURE_TYPE\"" in message
+
+    /** Before the sign-in page: a session left by someone before is not taken for this student's. */
+    public suspend fun begin(): Unit = live.neosiaBegins(forget)
+
+    /** The pages were closed. Who did not get as far as [signedIn] leaves no session behind, and this outlives the screen. */
+    public fun left(): Unit = live.neosiaLeft(forget)
 
     public suspend fun signedIn(): Unit = live.neosiaSignedIn()
     public suspend fun wantsSignIn(): Unit = live.neosiaWantsSignIn()

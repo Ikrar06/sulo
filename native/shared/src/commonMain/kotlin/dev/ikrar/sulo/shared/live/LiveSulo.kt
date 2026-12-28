@@ -23,6 +23,7 @@ import dev.ikrar.sulo.core.write.WriteFeature
 import dev.ikrar.sulo.core.write.writeAllowed
 import dev.ikrar.sulo.shared.Account
 import dev.ikrar.sulo.shared.AccountStatus
+import dev.ikrar.sulo.shared.AutoStore
 import dev.ikrar.sulo.shared.CalendarStore
 import dev.ikrar.sulo.shared.Course
 import dev.ikrar.sulo.shared.CourseStore
@@ -123,6 +124,9 @@ public class LiveSulo internal constructor(
         onAnswered = { scope.launch { show() } },
         onSessionEnded = { onSessionEnded() },
     )
+
+    /** "Masuk otomatis". */
+    public val auto: AutoStore = AutoStore(LiveAutoDoor(core), scope) { scope.launch { look(CheckCause.AFTER_ACTION) } }
 
     /** One cover over every grade, here and in "Hari ini". */
     public val cover: GradeCover = GradeCover()
@@ -236,6 +240,15 @@ public class LiveSulo internal constructor(
         if (!isGone) account?.left(isAllGone = false)
     }
 
+    /** Only who is connected may come back to the session NEOSIA's page still holds. */
+    internal suspend fun neosiaBegins(forget: suspend () -> Unit) {
+        if (!core.isNeosiaConnected()) forget()
+    }
+
+    internal fun neosiaLeft(forget: suspend () -> Unit) {
+        scope.launch { neosiaBegins(forget) }
+    }
+
     /** NEOSIA's own page let the student in. */
     internal suspend fun neosiaSignedIn(): Unit = core.connectNeosia()
 
@@ -324,6 +337,7 @@ public class LiveSulo internal constructor(
         scan.close()
         scan.introduce(false)
         tellToday(StudyFacts())
+        auto.look()
     }
 
     private fun tellToday(next: StudyFacts) {
@@ -496,6 +510,7 @@ public class LiveSulo internal constructor(
         tasks.load(tasksOf(kept), kept.readAt)
         news.load(newsOf(log, kept, zone))
         if (study != null && timetable != null) show(study, timetable, dates)
+        auto.look()
     }
 
     private fun show(kept: KeptStudy, timetable: Timetable, dates: AcademicCalendar) {

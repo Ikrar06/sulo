@@ -77,7 +77,7 @@ internal class LiveCore(private val parts: PhoneParts) {
     private val gate = SikolaGate(scheduler, store, clock, gateHost, NativeLimits.gateSettings())
     private val tokens = tokensAt(parts.practiceSite)
     private val sipakamase = SipakamaseReads(scheduler, store, clock, turn)
-    private val signIn = AutoSignIn(scheduler, tokens, sipakamase, parts.neosia, store, clock, secrets)
+    val signIn = AutoSignIn(scheduler, tokens, sipakamase, parts.neosia, store, clock, secrets)
     private val public = PublicData(scheduler, store, clock, { Random.nextDouble() }, parts.calendar, turn)
     private val neosia = NeosiaReads(scheduler, signIn, store, clock, turn) { public.calendar().events }
     private val sikola = SikolaReads(gate, store, clock, turn, { Random.nextDouble() }, ::newId, settings = NativeLimits.gateSettings(), tokens = tokens)
@@ -109,6 +109,8 @@ internal class LiveCore(private val parts: PhoneParts) {
     }
 
     private val inbox = NeosiaInbox(store, clock, turn)
+
+    suspend fun isNeosiaConnected(): Boolean = isNeosiaOn(store)
 
     /** NEOSIA's own page let the student in. Only from here on is anything of it kept. */
     suspend fun connectNeosia() {

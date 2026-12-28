@@ -1,5 +1,6 @@
 package dev.ikrar.sulo.core.remote
 
+import dev.ikrar.sulo.core.signin.SignInSite
 import kotlinx.serialization.json.JsonElement
 
 /** The keeper's pace: never faster than every three hours. */
@@ -33,6 +34,9 @@ public fun sourcesOf(config: RemoteConfig): SourceSwitches {
     if (config.enabled) return parsed
     return SourceSwitches(parsed.sipakamase.copy(enabled = false, keep = false), neosiaVisit = false)
 }
+
+/** The same for the screens: without it nothing of "Masuk otomatis" is shown for that site. */
+public fun isAutoSignInAllowed(config: RemoteConfig, site: SignInSite): Boolean = mayAutoSignIn(config, site.id)
 
 /** Whether Sulo may sign in to a site by itself. [site] is its name in the config. */
 internal fun mayAutoSignIn(config: RemoteConfig, site: String): Boolean =
