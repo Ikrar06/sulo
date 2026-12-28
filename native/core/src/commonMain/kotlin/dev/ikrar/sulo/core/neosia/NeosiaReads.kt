@@ -102,7 +102,7 @@ public class NeosiaReads(
     private val oneCheck = Mutex()
 
     /** After each check of SIKOLA, with its cause, so the phone never wakes up for this alone. */
-    public suspend fun check(cause: CheckCause): NeosiaCheck = oneCheck.withLock {
+    internal suspend fun check(cause: CheckCause): NeosiaCheck = oneCheck.withLock {
         val user = currentUser(store)
         if (user == null || !mayRead()) return@withLock NeosiaCheck(NeosiaCheckKind.OFF)
         val due = due(cause)

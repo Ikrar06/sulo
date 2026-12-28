@@ -21,6 +21,9 @@ public data class RemoteConfig(
     internal val sources: JsonElement? = null,
     internal val announcement: JsonElement? = null,
     internal val write: JsonElement? = null,
+    internal val broadcasts: JsonElement? = null,
+    internal val themes: JsonElement? = null,
+    internal val rollout: JsonElement? = null,
 )
 
 /** Nothing stored yet means on. Something stored that cannot be read means off: a broken switch is never permission. */

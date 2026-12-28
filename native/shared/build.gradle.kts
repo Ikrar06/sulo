@@ -24,6 +24,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            implementation(project(":core"))
             implementation(libs.coroutines.core)
             implementation(libs.datetime)
         }

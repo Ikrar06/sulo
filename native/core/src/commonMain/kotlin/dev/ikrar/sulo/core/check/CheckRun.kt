@@ -2,6 +2,7 @@ package dev.ikrar.sulo.core.check
 
 import dev.ikrar.sulo.core.account.isAccountPending
 import dev.ikrar.sulo.core.courses.activeCourseIds
+import dev.ikrar.sulo.core.model.Change
 import dev.ikrar.sulo.core.model.ChangeKind
 import dev.ikrar.sulo.core.model.ClientRefusal
 import dev.ikrar.sulo.core.model.RadarMeta
@@ -49,6 +50,9 @@ import dev.ikrar.sulo.core.sync.SyncTools
 import dev.ikrar.sulo.core.sync.brokenAt
 import dev.ikrar.sulo.core.sync.recap
 import dev.ikrar.sulo.core.sync.transportOutcome
+import dev.ikrar.sulo.core.tasks.compareTaskTexts
+import dev.ikrar.sulo.core.tasks.parseTaskDetails
+import dev.ikrar.sulo.core.tasks.withDetails
 import dev.ikrar.sulo.core.token.SikolaToken
 
 /** Grades SIKOLA would not give are asked again after a day. */
@@ -150,9 +154,22 @@ internal class CheckRun(private val tools: SyncTools, private val tokens: Sikola
         val changes = grades.flatMap { (id, result) -> parseGradeBook(result, head.userId).data?.let { news.readGrades(id, it, log) }.orEmpty() }
         // The lecturer's words about why it is given back are not news of their own.
         val returned = handIns.filter { it.kind == ChangeKind.RETURNED }.map { it.cmId }.toSet()
-        logChanges(store, head.userId, handIns + changes.filterNot { it.kind == ChangeKind.COMMENT && it.cmId in returned }, now)
+        val texts = setups.getOrNull(1)?.let { keepTexts(head, applied, wanted, it) }.orEmpty()
+        logChanges(store, head.userId, texts + handIns + changes.filterNot { it.kind == ChangeKind.COMMENT && it.cmId in returned }, now)
         writeUser(store, head.userId, UserKeys.newsNotes, news.notes)
         return news
+    }
+
+    /** What lecturers wrote about the assignments of the courses just read. Returns what changed in it. */
+    private suspend fun keepTexts(head: Head, applied: Applied, wanted: Wanted, setup: CallResult): List<Change> {
+        val userId = head.userId
+        val moved = wanted.moved.filterValues { it.contents }.keys.map { it.toString() }
+        val materials = readUser(store, userId, UserKeys.materials)
+        if (moved.any { it in materials }) writeUser(store, userId, UserKeys.materials, materials.mapValues { (id, kept) -> if (id in moved) kept.copy(at = 0) else kept })
+        val read = parseTaskDetails(setup, now) ?: return emptyList()
+        val before = readUser(store, userId, UserKeys.taskDetails)
+        writeUser(store, userId, UserKeys.taskDetails, withDetails(before, read, wanted.contents.toSet(), applied.courses.map { it.id }.toSet()))
+        return compareTaskTexts(before, read, applied.tasks).filterNot { it.courseId in head.returning }
     }
 
     private suspend fun head(userId: Long): Head {

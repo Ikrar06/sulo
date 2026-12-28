@@ -41,6 +41,8 @@ public data class HttpRequest(
     val accept: String? = null,
     /** Goes into "Authorization: Bearer …", only at NEOSIA's data addresses. The platform never logs or keeps it. */
     val bearer: Secret? = null,
+    /** The answer is a file to keep. */
+    val save: FileSave? = null,
 ) {
     /** The address and the body can carry session keys, tokens and passwords, so neither is ever printed. */
     override fun toString(): String = "HttpRequest($method ${url.substringBefore('?')})"
@@ -67,6 +69,12 @@ public enum class HttpReplyKind {
 
     /** The picked file cannot be opened (any more): nothing was sent. */
     FILE_UNREADABLE,
+
+    /** The user stopped the download. */
+    STOPPED,
+
+    /** The file that came cannot be kept, most likely because the device is full. */
+    FILE_NOT_KEPT,
 }
 
 public data class HttpReply(
@@ -74,6 +82,8 @@ public data class HttpReply(
     val status: Int = 0,
     val headers: Map<String, String> = emptyMap(),
     val body: String = "",
+    /** How much of [HttpRequest.save] was kept; null when the answer was no file. */
+    val savedBytes: Long? = null,
 ) {
     public fun header(name: String): String? = headers.entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
 
@@ -87,6 +97,7 @@ public data class HttpReply(
 /**
  * The device's network. Only the gate calls it, never two at a time for one domain. An implementation must let a
  * request finish even when nobody waits for it any more: SIKOLA ends the user's session when a request is cut off.
+ * Only a download may be stopped, by its [DownloadProgress]: it is signed with the token and touches no session.
  */
 public interface HttpClient {
     public suspend fun send(request: HttpRequest): HttpReply

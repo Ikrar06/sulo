@@ -3,6 +3,7 @@ package dev.ikrar.sulo.core.sipakamase
 import dev.ikrar.sulo.core.account.isAccountPending
 import dev.ikrar.sulo.core.check.CheckCause
 import dev.ikrar.sulo.core.check.isDaytime
+import dev.ikrar.sulo.core.net.Address
 import dev.ikrar.sulo.core.net.Domain
 import dev.ikrar.sulo.core.net.Outgoing
 import dev.ikrar.sulo.core.net.Scheduler
@@ -30,11 +31,16 @@ public fun sipakamaseAnswer(fragment: Fragment, reply: HttpReply): ReadKind = re
 
 internal fun readReply(fragment: Fragment, reply: HttpReply): PageRead = when {
     reply.kind != HttpReplyKind.ANSWER -> PageRead(ReadKind.FAILED)
+    // Without an address it is taken for the sign-in page; one that leads off the site is not the site's answer.
+    reply.isRedirect && leadsElsewhere(reply.header("location")) -> PageRead(ReadKind.FAILED)
     reply.isRedirect || reply.status == 401 || reply.status == 403 -> PageRead(ReadKind.LOGIN)
     reply.status != 200 -> PageRead(ReadKind.FAILED)
     reply.body.length > MAX_BODY -> PageRead(ReadKind.CHANGED)
     else -> readPage(fragment, reply.body)
 }
+
+private fun leadsElsewhere(location: String?): Boolean =
+    location != null && (location.startsWith("//") || !location.startsWith('/')) && Address.parse(location)?.origin != SIPAKAMASE_ORIGIN
 
 public class KeepResult internal constructor(/** Why nothing was sent; null when a page was asked for. */ public val wait: KeepWait?, public val answer: ReadKind? = null)
 
@@ -63,7 +69,7 @@ public class SipakamaseReads(private val scheduler: Scheduler, private val store
      * After each check of SIKOLA, with its cause, so the phone never wakes up for this alone. The activities in progress
      * come first; the other four follow when those changed, and once a day.
      */
-    public suspend fun check(cause: CheckCause): SipakamaseCheck = oneCheck.withLock {
+    internal suspend fun check(cause: CheckCause): SipakamaseCheck = oneCheck.withLock {
         val user = currentUser(store)
         val asked = mutableListOf<Fragment>()
         var step = turn.run { nextStep(cause, asked) }
@@ -95,7 +101,7 @@ public class SipakamaseReads(private val scheduler: Scheduler, private val store
             writeChecks(store, state.copy(pulledAt = now))
         }
         val minute = localParts(now, clock.timeZone()).minuteOfDay
-        val due = duePages(readSipakamaseData(store), state, cause, isDaytime(minute), ready.switches.keepIntervalMinutes, now)
+        val due = duePages(readSipakamaseData(store), state, Pace(cause, isDaytime(minute), ready.switches.keepIntervalMinutes, safeGap(readSipakamaseSessionLog(store), now)), now)
         return Step(SipakamaseCheckKind.FRESH, due.firstOrNull { it !in asked })
     }
 
@@ -159,6 +165,14 @@ public class SipakamaseReads(private val scheduler: Scheduler, private val store
     /** The app was closed for a week: nothing is read until the user asks. */
     public suspend fun pauseAfterIdle(): Unit = turn.run {
         if (isSipakamaseOn(store)) move(readConnection(store), ConnectionEvent.IDLE_DAYS)
+    }
+
+    /** On opening: a pause left by 1.2.0 ends without a tap. The first read tells whether the session still lives. */
+    internal suspend fun wakeUp() {
+        val connection = readConnection(store)
+        if (connection.state == ConnectionState.PAUSED_IDLE) {
+            writeConnection(store, Connection(ConnectionState.RESTING, clock.nowSeconds(), ConnectionEvent.CONNECT))
+        }
     }
 
     /** On opening the app, before [keep]. */

@@ -1,7 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    // Same version as Kotlin in the catalog; it writes the JSON code for @Serializable classes.
-    kotlin("plugin.serialization") version "2.5.0"
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -24,6 +23,7 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.coroutines.test)
         }
+        named("jvmTest") { languageSettings.optIn("dev.ikrar.sulo.core.token.PracticeOnly") }
     }
 }
 

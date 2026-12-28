@@ -59,19 +59,26 @@ public class SipakamaseCheck internal constructor(public val kind: SipakamaseChe
 
 internal fun limitFor(cause: CheckCause): Int = if (cause == CheckCause.PULLED) NativeLimits.CAMPUS_DAILY_READS else NativeLimits.CAMPUS_AUTO_READS
 
-/**
- * The pages to read now, in their order. [paceMin] is the config's interval: twice the usual one makes every wait twice
- * as long.
- */
-internal fun duePages(data: SipakamaseData, state: ChecksState, cause: CheckCause, isDay: Boolean, paceMin: Int, now: Long): List<Fragment> {
-    fun slowed(seconds: Long) = seconds * paceMin / NORMAL_PACE_MIN
+internal class Pace(
+    val cause: CheckCause,
+    val isDay: Boolean,
+    /** The config's interval: twice the usual one makes every wait twice as long. */
+    val configMin: Int,
+    /** From [safeGap]. */
+    val safeSec: Long?,
+)
+
+/** The pages to read now, in their order. */
+internal fun duePages(data: SipakamaseData, state: ChecksState, pace: Pace, now: Long): List<Fragment> {
+    fun slowed(seconds: Long) = seconds * pace.configMin / NORMAL_PACE_MIN
     // A clock that was set back must not keep anything waiting.
     fun isOlder(at: Long?, gap: Long) = at == null || now - at !in 0 until gap
     val runningGap = when {
-        cause == CheckCause.PULLED -> 0
-        cause == CheckCause.OPENED -> slowed(OPENED_GAP)
-        data.isWaiting && isDay -> slowed(HOUR) - SLACK
-        else -> slowed(3 * HOUR) - SLACK
+        pace.cause == CheckCause.PULLED -> 0
+        pace.cause == CheckCause.OPENED -> slowed(OPENED_GAP)
+        data.isWaiting && pace.isDay -> slowed(HOUR) - SLACK
+        // A session that ended sooner than this is asked for sooner, but never past the pace of the day.
+        else -> minOf(slowed(3 * HOUR), maxOf(slowed(HOUR), pace.safeSec ?: Long.MAX_VALUE)) - SLACK
     }
     val changedAt = data.changedAt[Fragment.RUNNING]
     return Fragment.entries.filter { page ->

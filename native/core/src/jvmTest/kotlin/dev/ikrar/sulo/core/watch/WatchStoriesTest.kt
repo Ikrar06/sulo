@@ -115,17 +115,20 @@ class WatchStoriesTest {
     private val day = 86_400L
 
     @Test
-    fun sevenDaysWithoutSulo() = runBlocking {
+    fun twoWeeksWithoutSulo() = runBlocking {
         val store = MemoryStore()
         assertFalse(pauseIfIdle(store, 100 * day), "never before a first opening")
         assertNull(markOpened(store, 0))
-        assertFalse(pauseIfIdle(store, 6 * day))
-        assertEquals(0L, markOpened(store, 6 * day))
-        assertFalse(pauseIfIdle(store, 13 * day - 1))
-        assertTrue(pauseIfIdle(store, 13 * day))
-        assertFalse(pauseIfIdle(store, 14 * day), "told once")
-        assertEquals(13 * day, readIdlePause(store))
-        assertEquals(6 * day, markOpened(store, 15 * day))
+        assertFalse(pauseIfIdle(store, 13 * day))
+        assertEquals(0L, markOpened(store, 13 * day))
+        assertFalse(pauseIfIdle(store, 27 * day - 1))
+        assertTrue(pauseIfIdle(store, 27 * day))
+        assertFalse(pauseIfIdle(store, 28 * day), "told once")
+        assertEquals(27 * day, readIdlePause(store))
+        assertEquals(13 * day, markOpened(store, 30 * day))
+        assertFalse(pauseIfIdle(store, 29 * day), "the clock was set back")
+        assertTrue(pauseIfIdle(store, 43 * day), "two weeks from then on")
+        markOpened(store, 43 * day)
         assertNull(readIdlePause(store))
     }
 

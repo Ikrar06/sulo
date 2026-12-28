@@ -1,4 +1,4 @@
-// Sulo 2.0.0: one Kotlin core (shared), a Compose app (android) and a SwiftUI app (ios, built by Xcode).
+// Sulo 2.0.0: the campus sites and storage (core), what the screens show (shared), a Compose app (android) and a SwiftUI app (ios, built by Xcode).
 pluginManagement {
     repositories {
         google()
@@ -14,4 +14,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "sulo-native"
-include(":shared", ":android")
+include(":core", ":shared", ":android")

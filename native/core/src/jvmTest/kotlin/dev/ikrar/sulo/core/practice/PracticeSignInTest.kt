@@ -1,8 +1,18 @@
 package dev.ikrar.sulo.core.practice
 
+import dev.ikrar.sulo.core.calendar.BUNDLED_CALENDAR
 import dev.ikrar.sulo.core.check.CheckCause
+import dev.ikrar.sulo.core.check.CheckRound
+import dev.ikrar.sulo.core.check.PhoneChecks
+import dev.ikrar.sulo.core.check.PhoneSites
+import dev.ikrar.sulo.core.check.RoundKind
+import dev.ikrar.sulo.core.device.MemoryCookies
+import dev.ikrar.sulo.core.device.PracticeAddresses
+import dev.ikrar.sulo.core.device.SiteCookies
+import dev.ikrar.sulo.core.device.SiteHttp
+import dev.ikrar.sulo.core.grades.transcriptOf
 import dev.ikrar.sulo.core.model.ChangeKind
-import dev.ikrar.sulo.core.neosia.NEOSIA_ORIGIN
+import dev.ikrar.sulo.core.model.SyncResult
 import dev.ikrar.sulo.core.neosia.NEOSIA_READ_PATHS
 import dev.ikrar.sulo.core.neosia.NeosiaCheck
 import dev.ikrar.sulo.core.neosia.NeosiaCheckKind
@@ -11,7 +21,6 @@ import dev.ikrar.sulo.core.neosia.NeosiaModule
 import dev.ikrar.sulo.core.neosia.NeosiaReads
 import dev.ikrar.sulo.core.neosia.classMeetings
 import dev.ikrar.sulo.core.neosia.readNeosiaWithGrades
-import dev.ikrar.sulo.core.grades.transcriptOf
 import dev.ikrar.sulo.core.net.Domain
 import dev.ikrar.sulo.core.net.Outgoing
 import dev.ikrar.sulo.core.net.Scheduler
@@ -19,6 +28,7 @@ import dev.ikrar.sulo.core.platform.HttpClient
 import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
+import dev.ikrar.sulo.core.remote.PublicData
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.request.NativeLimits
 import dev.ikrar.sulo.core.request.SikolaGate
@@ -32,6 +42,7 @@ import dev.ikrar.sulo.core.signin.SignInKind
 import dev.ikrar.sulo.core.signin.SignInSite
 import dev.ikrar.sulo.core.signin.SignInState
 import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_ORIGIN
+import dev.ikrar.sulo.core.sipakamase.SipakamaseCheckKind
 import dev.ikrar.sulo.core.sipakamase.SipakamaseModule
 import dev.ikrar.sulo.core.sipakamase.SipakamaseReads
 import dev.ikrar.sulo.core.storage.UserKeys
@@ -39,23 +50,18 @@ import dev.ikrar.sulo.core.storage.readUser
 import dev.ikrar.sulo.core.support.MemoryVault
 import dev.ikrar.sulo.core.support.get
 import dev.ikrar.sulo.core.support.text
+import dev.ikrar.sulo.core.sync.SikolaReads
 import dev.ikrar.sulo.core.token.SikolaToken
 import dev.ikrar.sulo.core.token.WebSession
 import dev.ikrar.sulo.core.token.WebSessionHost
 import dev.ikrar.sulo.core.token.WebSessionKind
 import dev.ikrar.sulo.core.token.WebSessionNeed
-import java.net.URI
-import java.net.http.HttpClient as JavaClient
-import java.net.http.HttpRequest as JavaRequest
-import java.net.http.HttpResponse as JavaResponse
 import java.security.SecureRandom
-import java.time.Duration
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 private const val API = "https://api.neosia.unhas.ac.id"
 
@@ -65,32 +71,33 @@ private const val PANEL_MS = 2100L
 /** All three practice sites behind one network, as on a phone. Cookies only for SIPAKAMASE; SIKOLA keeps its own. */
 private class CampusNetwork(private val sikola: PracticeSession) : HttpClient {
     private val sites = mapOf(API to "SULO_UJI_NEOSIA_API", SIPAKAMASE_ORIGIN to "SULO_UJI_SIPAKAMASE").mapValues { practiceAddress(it.value) }
-    private val client = JavaClient.newBuilder().followRedirects(JavaClient.Redirect.NEVER).version(JavaClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(10)).build()
-    private var cookie = ""
+    private val addresses = object : PracticeAddresses {
+        override fun outgoing(url: String): String = sites.entries.single { url.startsWith("${it.key}/") }.let { it.value + url.removePrefix(it.key) }
+        override fun incoming(text: String): String = sites.entries.fold(text) { all, (campus, practice) -> all.replace(practice, campus) }
+    }
+
+    /** The network of the Android app itself. */
+    private val phone = SiteHttp(SiteCookies(MemoryCookies()), sikola.shelf, "2.0.0", "uji inti", { null }, addresses)
     var asked = emptyList<String>()
 
     override suspend fun send(request: HttpRequest): HttpReply {
-        require(!request.followsRedirects)
         asked = asked + "${request.method} ${request.url.substringBefore('?')}"
+        // Sulo's public files are not on the practice server, and nothing real is asked.
+        if (request.url == Limits.REMOTE_CONFIG_URL) return HttpReply(HttpReplyKind.ANSWER, 200, mapOf("content-type" to "application/json"), """{"enabled":true,"minIntervalMinutes":180}""")
+        if (request.url == Limits.CALENDAR_URL) return HttpReply(HttpReplyKind.ANSWER, 404)
+        require(!request.followsRedirects)
         if (request.url.startsWith("${Limits.SIKOLA_ORIGIN}/")) return sikola.send(request)
-        val origin = sites.keys.single { request.url.startsWith("$it/") }
-        return exchange(request.method, sites.getValue(origin) + request.url.removePrefix(origin), request.body, request.contentType, request.accept, withCookies = request.sendsCookies, bearer = request.bearer?.reveal())
+        if (request.url == "$API/oauth/token") return door(request)
+        return phone.send(request)
     }
 
-    private suspend fun exchange(method: String, url: String, body: String?, type: String?, accept: String?, withCookies: Boolean = false, bearer: String? = null) = withContext(Dispatchers.IO) {
-        val publisher = body?.let(JavaRequest.BodyPublishers::ofString) ?: JavaRequest.BodyPublishers.noBody()
-        val request = JavaRequest.newBuilder(URI(url)).method(method, publisher).timeout(Duration.ofSeconds(30)).header("User-Agent", "Sulo/2.0.0 (uji inti)")
-        type?.let { request.header("Content-Type", it) }
-        accept?.let { request.header("Accept", it) }
-        bearer?.let { request.header("Authorization", "Bearer $it").header("Origin", NEOSIA_ORIGIN) }
-        if (withCookies && cookie.isNotEmpty()) request.header("Cookie", cookie)
-        try {
-            val got = client.send(request.build(), JavaResponse.BodyHandlers.ofString())
-            if (withCookies) got.headers().allValues("set-cookie").firstOrNull { it.startsWith("session=") }?.let { cookie = it.substringBefore(';') }
-            HttpReply(HttpReplyKind.ANSWER, got.statusCode(), got.headers().map().mapValues { it.value.first() }, got.body())
-        } catch (_: java.io.IOException) {
-            HttpReply(HttpReplyKind.NETWORK_ERROR)
-        }
+    /** Java on a computer gives no words with a 401 to what was sent this way. Android does. */
+    private fun door(request: HttpRequest): HttpReply {
+        val plain = java.net.http.HttpRequest.newBuilder(java.net.URI(addresses.outgoing(request.url)))
+            .header("User-Agent", "Sulo/2.0.0 (uji inti)").header("Content-Type", request.contentType.orEmpty())
+            .POST(java.net.http.HttpRequest.BodyPublishers.ofString(request.body.orEmpty())).build()
+        val answer = java.net.http.HttpClient.newHttpClient().send(plain, java.net.http.HttpResponse.BodyHandlers.ofString())
+        return HttpReply(HttpReplyKind.ANSWER, answer.statusCode(), body = answer.body())
     }
 }
 
@@ -110,6 +117,9 @@ class PracticeSignInTest {
         val reads = SipakamaseReads(scheduler, store, clock, phone.turn)
         val auto = AutoSignIn(scheduler, tokens, reads, NeosiaClient("0", Secret("JEBAKANklien")), store, clock, secrets)
         val neosia = NeosiaReads(scheduler, auto, store, clock, phone.turn) { emptyList() }
+        private val sikolaReads = SikolaReads(gate, store, clock, phone.turn, { 1.0 }, { "uji" }, settings = NativeLimits.gateSettings(), tokens = tokens)
+        private val public = PublicData(scheduler, store, clock, { 0.0 }, BUNDLED_CALENDAR.toString(), phone.turn)
+        val checks = PhoneChecks(PhoneSites(sikolaReads, neosia, reads, auto, public), store, clock, phone.turn, { true })
         val web = WebSession(tokens, object : WebSessionHost {
             override suspend fun onSessionOpened(sesskey: Secret) = session.use(sesskey.reveal())
             override suspend fun onSessionDiscarded() = session.dropCookies()
@@ -134,6 +144,42 @@ class PracticeSignInTest {
             val words = listOf("JEBAKAN", campus, sikola) + more + vault.data.values.mapNotNull { Regex("\"token\":\"([^\"]+)").find(it.reveal())?.groupValues?.get(1) }
             for (word in words) assertFalse(word in "${store.data} ${net.asked} ${vault.data}", "a secret outside the vault")
         }
+    }
+
+    /** The one entrance on all three sites: sessions end, Sulo signs in again, two weeks pass, and Sulo is back. */
+    @Test
+    fun theWholePhone() = practice(account = "mahasiswa6") { admin, _ ->
+        val student = Student("mahasiswa6").connect()
+        assertEquals(SignInKind.SIGNED_IN, student.turnOn(SignInSite.SIKOLA, student.sikola))
+        student.store.set("global:currentUser", "${assertNotNull(student.tokens.keys()).user}")
+        assertEquals(SignInKind.SIGNED_IN, student.turnOn(SignInSite.NEOSIA, student.campus))
+        assertEquals(SignInKind.SIGNED_IN, student.turnOn(SignInSite.SIPAKAMASE, student.campus))
+        val doors = listOf("$API/oauth/token", "$SIPAKAMASE_ORIGIN/login", "${Limits.SIKOLA_ORIGIN}/login/token.php")
+        suspend fun check(cause: CheckCause): CheckRound = student.checks.check(cause).also {
+            println("$cause ${it.kind} ${it.hold} ${it.sikola?.status} ${it.neosia?.kind} ${it.sipakamase?.kind} doors ${doors.map(student::knocks)}")
+        }
+        student.checks.opened()
+        val first = check(CheckCause.OPENED)
+        assertEquals(listOf<Any?>(SyncResult.OK, NeosiaCheckKind.READ, SipakamaseCheckKind.READ), listOf(first.sikola?.status, first.neosia?.kind, first.sipakamase?.kind))
+        assertEquals(listOf(1, 1, 1), doors.map(student::knocks))
+
+        admin.press("neosia.akhiri_sesi", "akun" to "mahasiswa6")
+        admin.press("sipakamase.akhiri_sesi", "akun" to "mahasiswa6")
+        Thread.sleep(PANEL_MS)
+        student.clock.ahead += 25 * 3600
+        val again = check(CheckCause.BACKGROUND)
+        assertEquals(listOf<Any?>(SyncResult.OK, NeosiaCheckKind.READ, SipakamaseCheckKind.READ), listOf(again.sikola?.status, again.neosia?.kind, again.sipakamase?.kind))
+        assertEquals(listOf(2, 2, 1), doors.map(student::knocks), "once each, and only where the session was over")
+
+        student.clock.ahead += 14 * 86_400
+        val before = student.net.asked.size
+        assertEquals(RoundKind.PAUSED to true, check(CheckCause.BACKGROUND).run { kind to isPauseNews })
+        assertEquals(RoundKind.PAUSED to false, check(CheckCause.BACKGROUND).run { kind to isPauseNews })
+        assertEquals(before, student.net.asked.size, "nothing was asked")
+        student.checks.opened()
+        val back = check(CheckCause.OPENED)
+        assertEquals(listOf<Any?>(SyncResult.OK, NeosiaCheckKind.READ, SipakamaseCheckKind.READ), listOf(back.sikola?.status, back.neosia?.kind, back.sipakamase?.kind))
+        student.assertNothingSecret()
     }
 
     @Test

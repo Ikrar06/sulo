@@ -100,7 +100,7 @@ public class AutoSignIn(
      * Before a check, in the background and on opening the app: signs in where the session ended. NEOSIA after four
      * days, SIPAKAMASE only after it asked for a sign-in, SIKOLA only when neither the token nor the web session is left.
      */
-    public suspend fun renewEnded(): Map<SignInSite, SignInResult> = queue.run {
+    internal suspend fun renewEnded(): Map<SignInSite, SignInResult> = queue.run {
         SignInSite.entries.filter { state(it) == SignInState.ON && hasEnded(it) }.associateWith { withStored(it, RequestSource.RELOGIN) }
     }
 

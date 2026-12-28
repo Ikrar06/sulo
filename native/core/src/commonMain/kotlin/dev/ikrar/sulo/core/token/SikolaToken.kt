@@ -4,10 +4,12 @@ import dev.ikrar.sulo.core.account.isAccountPending
 import dev.ikrar.sulo.core.json.asInteger
 import dev.ikrar.sulo.core.json.asObject
 import dev.ikrar.sulo.core.model.ClientRefusal
+import dev.ikrar.sulo.core.materials.isLecturersFile
 import dev.ikrar.sulo.core.model.RequestSource
 import dev.ikrar.sulo.core.net.Domain
 import dev.ikrar.sulo.core.net.Outgoing
 import dev.ikrar.sulo.core.net.formBody
+import dev.ikrar.sulo.core.platform.FileSave
 import dev.ikrar.sulo.core.platform.FormField
 import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.UserAgent
@@ -56,17 +58,24 @@ private const val REST_PATH = "/webservice/rest/server.php"
 internal const val FORM_TYPE: String = "application/x-www-form-urlencoded"
 private const val PASSPORT_BYTES = 16
 
+/** SIKOLA's door to its files for the token. */
+private const val FILE_DOOR = "/webservice"
+
+/** Nothing moved for this long. */
+private const val DOWNLOAD_STILL_MS = 60_000
+
 /**
  * Reading SIKOLA with the token of its app service, which outlives the web session. It shares the gate's queue, budget,
  * backoff and switches, so a token request waits its turn like any other. The token goes only in the body of a POST.
  */
-public class SikolaToken internal constructor(
+public class SikolaToken @PracticeOnly constructor(
     internal val gate: SikolaGate,
     internal val secrets: SecretKeeper,
     private val random: SecureRandomSource,
-    /** Part of SIKOLA's signature. Another value exists only in the tests against the practice server. */
+    /** Part of SIKOLA's signature. Another value exists only for the practice server. */
     private val site: String,
 ) {
+    @OptIn(PracticeOnly::class)
     public constructor(gate: SikolaGate, secrets: SecretKeeper, random: SecureRandomSource) : this(gate, secrets, random, Limits.SIKOLA_ORIGIN)
 
     private val store get() = gate.store
@@ -92,15 +101,33 @@ public class SikolaToken internal constructor(
     public suspend fun callBatch(calls: List<MoodleCall>, options: RequestOptions = RequestOptions()): GateOutcome =
         gate.logged("token:" + calls.joinToString("+") { it.methodname }, tellsSession = false) {
             if (calls.isEmpty() || !calls.all { MoodleCalls.isAllowedByToken(it.methodname) }) return@logged refused(ClientRefusal.NOT_ALLOWLISTED)
-            gate.closedReason(options.source, needsSession = false)?.let { return@logged refused(it) }
-            val first = keys()?.let { batch(it, calls, options) } ?: refused(ClientRefusal.NO_TOKEN)
-            val isGone = first.kind == OutcomeKind.TOKEN_ENDED || first.refusal == ClientRefusal.NO_TOKEN
-            if (!isGone || !mayRenew(options.source)) return@logged first
-            val (outcome, _) = fetch(options)
-            gate.tellSession(outcome)
-            if (outcome.kind != OutcomeKind.OK) return@logged if (outcome.kind == OutcomeKind.LOGIN_REQUIRED) outcome else first
-            keys()?.let { batch(it, calls, options) } ?: first
+            withKeys(options) { batch(it, calls, options) }
         }
+
+    /** One of the files lecturers put up ([isLecturersFile]), kept as [save]. */
+    internal suspend fun download(path: String, save: FileSave): GateOutcome = gate.logged("token:file", tellsSession = false) {
+        if (!isLecturersFile(path)) return@logged refused(ClientRefusal.NOT_ALLOWLISTED)
+        val options = RequestOptions(RequestSource.MATERIAL)
+        withKeys(options) { keys ->
+            val outgoing = Outgoing(
+                url = Limits.SIKOLA_ORIGIN + FILE_DOOR + path, method = "POST", contentType = FORM_TYPE, body = formBody(listOf(FormField("token", keys.token.reveal()))),
+                timeoutMs = DOWNLOAD_STILL_MS, trigger = options.source.key, calls = 1, withoutCookies = true, save = save,
+            )
+            val outcome = gate.send(outgoing, options, ::interpretFile)
+            if (outcome.doubtsToken) settle(outcome, keys, options) else outcome
+        }
+    }
+
+    private suspend fun withKeys(options: RequestOptions, ask: suspend (TokenKeys) -> GateOutcome): GateOutcome {
+        gate.closedReason(options.source, needsSession = false)?.let { return refused(it) }
+        val first = keys()?.let { ask(it) } ?: refused(ClientRefusal.NO_TOKEN)
+        val isGone = first.kind == OutcomeKind.TOKEN_ENDED || first.refusal == ClientRefusal.NO_TOKEN
+        if (!isGone || !mayRenew(options.source)) return first
+        val (outcome, _) = fetch(options)
+        gate.tellSession(outcome)
+        if (outcome.kind != OutcomeKind.OK) return if (outcome.kind == OutcomeKind.LOGIN_REQUIRED) outcome else first
+        return keys()?.let { ask(it) } ?: first
+    }
 
     /** The stored keys when they are the active account's. With another account waiting, nothing is asked. */
     internal suspend fun keys(): TokenKeys? {
@@ -124,7 +151,7 @@ public class SikolaToken internal constructor(
     private suspend fun mayRenew(source: RequestSource): Boolean {
         if (isAccountPending(store)) return false
         val failedAt = readTokenNote(store).failedAt ?: return true
-        return source == RequestSource.MANUAL || gate.clock.nowSeconds() - failedAt >= NativeLimits.TOKEN_RETRY_GAP_SEC
+        return source == RequestSource.MANUAL || source == RequestSource.MATERIAL || gate.clock.nowSeconds() - failedAt >= NativeLimits.TOKEN_RETRY_GAP_SEC
     }
 
     private suspend fun batch(keys: TokenKeys, calls: List<MoodleCall>, options: RequestOptions): GateOutcome {

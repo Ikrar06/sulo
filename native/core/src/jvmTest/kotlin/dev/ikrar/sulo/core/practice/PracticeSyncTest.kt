@@ -19,6 +19,7 @@ import dev.ikrar.sulo.core.storage.readUser
 import dev.ikrar.sulo.core.support.MemoryVault
 import dev.ikrar.sulo.core.sync.SyncRequest
 import dev.ikrar.sulo.core.tasks.GradeKind
+import dev.ikrar.sulo.core.support.MemoryShelf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -101,7 +102,7 @@ class PracticeSyncTest {
         phone.session.signIn("mahasiswa5")
         assertEquals(SyncResult.ACCOUNT_MISMATCH, phone.sync().status)
         assertEquals(outcome.userId, readPending(phone.store)?.userId)
-        assertTrue(useNewAccount(phone.store, phone.turn, SecretKeeper(MemoryVault())))
+        assertTrue(useNewAccount(phone.store, phone.turn, SecretKeeper(MemoryVault()), MemoryShelf()))
         phone.fine()
         assertTrue(phone.store.data.keys.none { it.startsWith("u:$first:") }, "the earlier account is gone")
     }

@@ -1,7 +1,7 @@
 package dev.ikrar.sulo.core.remote
 
-// Written out because common Kotlin has no digest. It only notices that a public file changed; nothing is protected
-// with it. 1.2.0 stored the same digest, so an updated app does not take an old file for a new one.
+// Written out because common Kotlin has no digest. It notices that a public file changed, and that a
+// picture of the sky is the one the config names. No secret is protected with it. 1.2.0 stored the same digest, so an updated app does not take an old file for a new one.
 
 private val START = longArrayOf(
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
@@ -20,8 +20,9 @@ private val ROUND = longArrayOf(
 
 private const val BLOCK = 64
 
-internal fun sha256Hex(text: String): String {
-    val bytes = text.encodeToByteArray()
+internal fun sha256Hex(text: String): String = sha256Hex(text.encodeToByteArray())
+
+internal fun sha256Hex(bytes: ByteArray): String {
     val state = IntArray(8) { START[it].toInt() }
     val padded = pad(bytes)
     for (start in padded.indices step BLOCK) addBlock(state, padded, start)

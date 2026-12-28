@@ -36,6 +36,9 @@ public enum class RequestSource(public val key: String) {
 
     /** "Simpan dan masuk" and "Coba lagi" of "Masuk otomatis"; what Sulo does by itself is [RELOGIN]. */
     SIGN_IN("sign-in"),
+
+    /** A file the student tapped. */
+    MATERIAL("material"),
 }
 
 @Serializable

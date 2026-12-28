@@ -53,6 +53,10 @@ public enum class OutcomeKind(public val key: String) {
 
     /** The picked file could not be opened: nothing was sent. */
     FILE_UNREADABLE("file_unreadable"),
+
+    // Downloads only.
+    STOPPED("stopped"),
+    FILE_NOT_KEPT("file_not_kept"),
 }
 
 /** The answer to one call of a batch: its data, or Moodle's error code. */

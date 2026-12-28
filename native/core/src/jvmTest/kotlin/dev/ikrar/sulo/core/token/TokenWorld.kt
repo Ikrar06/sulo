@@ -14,6 +14,7 @@ import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.request.NativeLimits
 import dev.ikrar.sulo.core.request.SikolaGate
 import dev.ikrar.sulo.core.request.TestClock
+import dev.ikrar.sulo.core.request.onSesskeyReceived
 import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.secret.md5Hex
@@ -67,7 +68,7 @@ class TokenWorld(site: String = Limits.SIKOLA_ORIGIN) : HttpClient, GateHost {
     var during: suspend (HttpRequest) -> Unit = {}
 
     private var currentSesskey: String? = OLD_SESSKEY
-    private val scheduler = Scheduler(this, store, clock, { 1.0 }, { log += it }, Dispatchers.Unconfined)
+    val scheduler = Scheduler(this, store, clock, { 1.0 }, { log += it }, Dispatchers.Unconfined)
     val gate = SikolaGate(scheduler, store, clock, this, NativeLimits.gateSettings(), dispatcher = Dispatchers.Unconfined)
     val tokens = SikolaToken(gate, secrets) { count -> ByteArray(count) { (it * 17).toByte() } }
     val web = WebSession(tokens, object : WebSessionHost {
@@ -152,6 +153,13 @@ class TokenWorld(site: String = Limits.SIKOLA_ORIGIN) : HttpClient, GateHost {
     override suspend fun updateRequired(): Boolean = false
     override suspend fun waitBeforeConfirming() = Unit
     override suspend fun onSessionEnded(why: String) { currentSesskey = null }
+
+    /** The student signed in on SIKOLA's own page. */
+    suspend fun startWeb() {
+        webAlive = true
+        currentSesskey = OLD_SESSKEY
+        onSesskeyReceived(store, clock)
+    }
 
     /** The web session is over and Sulo knows it. */
     suspend fun endWeb() {

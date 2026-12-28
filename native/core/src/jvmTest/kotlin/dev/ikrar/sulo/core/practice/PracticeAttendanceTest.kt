@@ -26,6 +26,11 @@ import kotlin.test.assertTrue
 
 /** A class with a real attendance activity: the lecturer opens a session, the student scans, SIKOLA records. */
 class PracticeAttendanceTest {
+    /** The panel refuses when there is none to delete. */
+    private fun PracticeSession.clearRecord() {
+        runCatching { press("presensi.hapus_catatan", "akun" to "mahasiswa1") }.onFailure { if ("Tidak ada catatan" !in it.message.orEmpty()) throw it }
+    }
+
     /** The server's day. The phone's clock runs ahead here and may already be past midnight. */
     private fun realNow(): Long = System.currentTimeMillis() / 1000
 
@@ -51,7 +56,7 @@ class PracticeAttendanceTest {
     fun aScannedCodeIsRecordedBySikola() = practice { admin, phone ->
         phone.ready()
         for (kind in listOf("presensi.buka_tetap", "presensi.buka_ganti")) {
-            admin.press("presensi.hapus_catatan", "akun" to "mahasiswa1")
+            admin.clearRecord()
             val opened = admin.press(kind, "akun" to "mahasiswa1")["data"]
             val code = opened["kode"].textOrNull ?: admin.changingCode(opened["sesi"].long)
             val link = assertNotNull(scanLink("${Limits.SIKOLA_ORIGIN}/mod/attendance/attendance.php?qrpass=$code&sessid=${opened["sesi"].long}"), kind)
@@ -69,7 +74,7 @@ class PracticeAttendanceTest {
     fun anOldCodeRecordsNothingAndAnotherAddressIsNotOpened() = practice { admin, phone ->
         phone.ready()
         assertNull(scanLink(phone.session.screen(admin.press("presensi.qr_salah", "akun" to "mahasiswa1", "jenis" to "bukan")["data"]["url"].text)))
-        admin.press("presensi.hapus_catatan", "akun" to "mahasiswa1")
+        admin.clearRecord()
         val old = assertNotNull(scanLink(phone.session.screen(admin.press("presensi.qr_salah", "akun" to "mahasiswa1", "jenis" to "kedaluwarsa")["data"]["url"].text)))
         val before = phone.today()
         phone.session.visit(old)

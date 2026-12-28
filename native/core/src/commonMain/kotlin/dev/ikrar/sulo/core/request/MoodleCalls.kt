@@ -82,6 +82,9 @@ public object MoodleCalls {
         },
     )
 
+    /** The same with every file's name, size and address. Large, so only when the student opens the course's materials. */
+    internal fun courseFiles(courseId: Long): MoodleCall = MoodleCall(CONTENTS, buildJsonObject { put("courseid", courseId) })
+
     /** The student's own grades in one course. Asked with their own number: without it SIKOLA would want everyone's. */
     public fun gradeItems(courseId: Long, userId: Long): MoodleCall = MoodleCall(
         GRADE_ITEMS,

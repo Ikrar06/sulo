@@ -15,6 +15,7 @@ import dev.ikrar.sulo.core.sipakamase.readConnection
 import dev.ikrar.sulo.core.sipakamase.readSipakamaseData
 import dev.ikrar.sulo.core.token.WebSessionKind
 import dev.ikrar.sulo.core.token.WebSessionNeed
+import dev.ikrar.sulo.core.support.MemoryShelf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -181,7 +182,7 @@ class AutoSignInTest {
             "all" to { secrets.forgetAll { } },
             "account" to {
                 store.set("global:accountPending", """{"userId":8,"detectedAt":1,"lastCheckAt":1,"deferredAt":null}""")
-                assertTrue(useNewAccount(store, turn, secrets))
+                assertTrue(useNewAccount(store, turn, secrets, MemoryShelf()))
             },
         )
         for (site in SITES) for ((what, delete) in deletions) for (isTyped in listOf(true, false)) inWorld {

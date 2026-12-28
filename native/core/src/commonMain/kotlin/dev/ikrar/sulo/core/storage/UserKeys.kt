@@ -2,6 +2,8 @@ package dev.ikrar.sulo.core.storage
 
 import dev.ikrar.sulo.core.check.CheckNotes
 import dev.ikrar.sulo.core.news.NewsNotes
+import dev.ikrar.sulo.core.materials.CourseMaterials
+import dev.ikrar.sulo.core.materials.SavedFile
 import dev.ikrar.sulo.core.model.ChangeLogEntry
 import dev.ikrar.sulo.core.model.CourseRecord
 import dev.ikrar.sulo.core.model.CourseSnapshot
@@ -16,6 +18,7 @@ import dev.ikrar.sulo.core.model.TaskLocalState
 import dev.ikrar.sulo.core.presensi.AttendanceData
 import dev.ikrar.sulo.core.presensi.NO_ATTENDANCE_DATA
 import dev.ikrar.sulo.core.tasks.OwnTask
+import dev.ikrar.sulo.core.tasks.TaskDetails
 import dev.ikrar.sulo.core.tasks.TaskGradeEntry
 import dev.ikrar.sulo.core.write.SikolaWrites
 import kotlinx.serialization.KSerializer
@@ -60,6 +63,16 @@ public object UserKeys {
 
     /** Reads of each course's grade report, by course id. */
     public val gradeReads: UserKey<Map<String, GradeRead>> = map("gradeReads", GradeRead.serializer())
+
+    /** What the lecturer wrote about each assignment, by its cmId. */
+    public val taskDetails: UserKey<Map<String, TaskDetails>> = map("taskDetails", TaskDetails.serializer())
+
+    /** Files and links of each course, by its id. */
+    public val materials: UserKey<Map<String, CourseMaterials>> = map("materials", CourseMaterials.serializer())
+
+    /** Files kept on this device, by their name in the MATERIALS folder. */
+    public val savedFiles: UserKey<Map<String, SavedFile>> = map("savedFiles", SavedFile.serializer())
+
     /** What the checks with the token looked at last. */
     internal val checks: UserKey<CheckNotes> = UserKey("checks", CheckNotes.serializer(), CheckNotes())
     internal val newsNotes: UserKey<NewsNotes> = UserKey("newsNotes", NewsNotes.serializer(), NewsNotes())

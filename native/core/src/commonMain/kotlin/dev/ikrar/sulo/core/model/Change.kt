@@ -44,6 +44,8 @@ public data class Change(
     val body: String? = null,
     /** ADDED and SHOWN: a forum whose settings ask for work. */
     val isTask: Boolean? = null,
+    /** TASK_TEXT: it was handed in already, so it is no reason to notify. */
+    val isHandedIn: Boolean? = null,
     /** NO_POINTS: the meetings recorded by then. */
     val taken: Int? = null,
     /** CALENDAR_MOVED: the new days; the last one is null when it is open. */

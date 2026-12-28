@@ -25,7 +25,7 @@ import kotlinx.serialization.json.long
 
 private val HTTP_DATE = DateTimeFormatter.ofPattern("EEE, dd MMM yyyy HH:mm:ss 'GMT'", Locale.US).withZone(ZoneOffset.UTC)
 
-class Module(val id: Long, val name: String, var changedAt: Long = 0, var isListed: Boolean = true, val type: String = "resource", var isComplete: Boolean = false)
+class Module(val id: Long, val name: String, var changedAt: Long = 0, var isListed: Boolean = true, val type: String = "resource", var isComplete: Boolean = false, var intro: String? = "<p>Baca bab dua.</p>", var settings: String = "")
 
 /** [mark]: when SIKOLA last noted a grade. [raw] null: none yet. */
 class Mark(val cmId: Long, var raw: Double?, var at: Long = 0, var isHidden: Boolean = false, var comment: String = "", val row: String = """"itemtype":"mod","itemmodule":"assign","itemnumber":0,"cmid":$cmId""")
@@ -135,7 +135,7 @@ class CheckWorld {
     }
 
     private fun assignments(course: Course) = course.modules.filter { it.type == "assign" }.joinToString(",", """{"id":${course.id},"fullname":"x","assignments":[""", "]}") {
-        """{"id":${it.id + 1000},"cmid":${it.id},"name":"Tugas","intro":"JEBAKAN petunjuk","teamsubmission":${if (work[it.id]?.isGroup == true) 1 else 0}}"""
+        """{"id":${it.id + 1000},"cmid":${it.id},"name":"Tugas",${it.intro?.let { text -> "\"intro\":${JsonPrimitive(text)}," }.orEmpty()}"message":"JEBAKAN","teamsubmission":${if (work[it.id]?.isGroup == true) 1 else 0}${it.settings}}"""
     }
 
     private fun contents(course: Course) = course.modules.filter { it.isListed }.joinToString(",", """[{"id":${course.id}00,"name":"Pekan 1","visible":1,"summary":"JEBAKAN ringkasan","section":1,"modules":[""", "]}]") {

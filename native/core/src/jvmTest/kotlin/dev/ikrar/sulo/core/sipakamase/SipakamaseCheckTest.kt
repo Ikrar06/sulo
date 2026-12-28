@@ -262,4 +262,11 @@ class SipakamaseCheckTest {
         assertEquals(RUNNING_ONLY, after(24 * HOUR), "it stops with the account")
         assertTrue(readUser(store, 6, UserKeys.changes).isEmpty() && news().isEmpty())
     }
+
+    /** One bad day does not make Sulo ask more for good. */
+    @Test
+    fun aShortSessionIsForgottenAfterAMonth() {
+        val log = SipakamaseSessionLog(null, null, 0, listOf(SessionEnd(0, 90, null), SessionEnd(20 * 86_400L, 300, null)))
+        assertEquals(listOf(1_800L, 6_000L, null), listOf(29, 31, 51).map { safeGap(log, it * 86_400L) })
+    }
 }

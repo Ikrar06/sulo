@@ -2,6 +2,7 @@ package dev.ikrar.sulo.core.net
 
 import dev.ikrar.sulo.core.model.ClientRefusal
 import dev.ikrar.sulo.core.platform.CachePolicy
+import dev.ikrar.sulo.core.platform.FileSave
 import dev.ikrar.sulo.core.platform.FileUpload
 import dev.ikrar.sulo.core.platform.HttpClient
 import dev.ikrar.sulo.core.platform.HttpReply
@@ -46,6 +47,7 @@ internal data class Outgoing(
     val accept: String? = null,
     /** Only for a domain that needs one. */
     val bearer: Secret? = null,
+    val save: FileSave? = null,
 ) {
     override fun toString(): String = "Outgoing($method ${url.substringBefore('?')})"
 }
@@ -96,12 +98,12 @@ public class Scheduler(
 
         val reply = attempt(domain, outgoing)
         when {
+            // A hand-in, a sign-in or a download that lost its connection starts no wait: every try of it is a tap.
+            isLost(reply, outgoing) && outgoing.trigger in TAPS_PAST_A_LOST_LINE -> Unit
+            reply.kind == HttpReplyKind.FILE_UNREADABLE || reply.kind == HttpReplyKind.STOPPED || reply.kind == HttpReplyKind.FILE_NOT_KEPT -> Unit
             // More time was given because the file is large: running out of it is the line, not trouble on SIKOLA.
-            reply.kind == HttpReplyKind.FILE_UNREADABLE -> Unit
             reply.kind == HttpReplyKind.TIMEOUT && outgoing.timeoutMs != null -> recordNetworkFailure(store, clock, random, domain.backoffKey, backoffMinutes)
             reply.kind == HttpReplyKind.TIMEOUT -> recordFailure(store, clock, null, random, domain.backoffKey, backoffMinutes)
-            // A hand-in or a sign-in that lost its connection starts no wait: every try of it is a tap.
-            reply.kind == HttpReplyKind.NETWORK_ERROR && outgoing.trigger in TAPS_PAST_A_LOST_LINE -> Unit
             reply.kind == HttpReplyKind.NETWORK_ERROR -> recordNetworkFailure(store, clock, random, domain.backoffKey, backoffMinutes)
             isServerFailure(reply) -> {
                 val wait = parseRetryAfter(reply.header("retry-after"), now)
@@ -138,6 +140,7 @@ public class Scheduler(
                 agent = outgoing.agent,
                 accept = outgoing.accept,
                 bearer = outgoing.bearer,
+                save = outgoing.save,
             ),
         )
     } catch (_: Exception) {
@@ -159,6 +162,10 @@ public class Scheduler(
 
     private fun refused(reason: ClientRefusal) = NetResult(reason, null)
 }
+
+/** A download that stands still is the line too. */
+private fun isLost(reply: HttpReply, outgoing: Outgoing): Boolean =
+    reply.kind == HttpReplyKind.NETWORK_ERROR || reply.kind == HttpReplyKind.TIMEOUT && outgoing.save != null
 
 /** The answers that mean "leave SIKOLA alone for a while". */
 internal fun isServerFailure(reply: HttpReply): Boolean =

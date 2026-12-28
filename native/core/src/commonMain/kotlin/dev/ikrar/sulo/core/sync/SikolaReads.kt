@@ -58,7 +58,7 @@ public class SikolaReads(
      * What the phone does by itself and on a pull: every followed course, with the token. Without a usable token it is
      * an ordinary [sync] with the web session. nextCheckSeconds says when the next one comes.
      */
-    public suspend fun check(cause: CheckCause, wantsCourseList: Boolean = false, listener: SyncListener? = null): SyncOutcome = syncs.run {
+    internal suspend fun check(cause: CheckCause, wantsCourseList: Boolean = false, listener: SyncListener? = null): SyncOutcome = syncs.run {
         tokens?.let { CheckRun(tools, it, cause, wantsCourseList, listener).run() }
             ?: SyncRun(tools, SyncRequest(cause.withSession, wantsCourseList = wantsCourseList), listener).run()
     }

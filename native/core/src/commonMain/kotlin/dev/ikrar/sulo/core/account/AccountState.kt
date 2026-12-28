@@ -1,7 +1,10 @@
 package dev.ikrar.sulo.core.account
 
 import dev.ikrar.sulo.core.model.SessionState
+import dev.ikrar.sulo.core.platform.FileFolder
+import dev.ikrar.sulo.core.platform.FileShelf
 import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.platform.clear
 import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.signin.SIGN_IN_NOTES_KEY
 import dev.ikrar.sulo.core.storage.StoreTurn
@@ -39,13 +42,14 @@ public fun firstScreen(account: AccountStatus, setup: SetupStatus): FirstScreen 
  * "Pakai akun ini": the earlier account's data is deleted now, because the user said so. True when there was another
  * account; then the app takes its notifications down and opens the setup.
  */
-public suspend fun useNewAccount(store: KeyValueStore, turn: StoreTurn, secrets: SecretKeeper): Boolean = turn.run {
+public suspend fun useNewAccount(store: KeyValueStore, turn: StoreTurn, secrets: SecretKeeper, files: FileShelf): Boolean = turn.run {
     val pending = readPending(store)?.takeIf { it.userId > 0 }
     if (pending != null) {
         // Around it all, so a token of the earlier account never meets the new one.
         secrets.forgetAll {
             switchUser(store, pending.userId)
             store.remove(listOf(ACCOUNT_PENDING_KEY, SIKOLA_TOKEN_KEY, SIGN_IN_NOTES_KEY))
+            files.clear(FileFolder.MATERIALS)
         }
     }
     pending != null
@@ -64,7 +68,7 @@ public interface WipeHost {
 }
 
 /** Deletes everything Sulo keeps. A sync that still runs is waited for, or it would write its data back. */
-public suspend fun wipeAllData(store: KeyValueStore, clock: Clock, turn: StoreTurn, secrets: SecretKeeper, host: WipeHost) {
+public suspend fun wipeAllData(store: KeyValueStore, clock: Clock, turn: StoreTurn, secrets: SecretKeeper, files: FileShelf, host: WipeHost) {
     var waited = 0
     while (waited < WIPE_WAIT_MS && isSyncRunning(store, clock.nowSeconds())) {
         delay(WIPE_POLL_MS)
@@ -78,6 +82,7 @@ public suspend fun wipeAllData(store: KeyValueStore, clock: Clock, turn: StoreTu
             host.forgetSessions()
         } finally {
             turn.run { store.remove(store.keys("")) }
+            FileFolder.entries.forEach { files.clear(it) }
         }
     }
 }

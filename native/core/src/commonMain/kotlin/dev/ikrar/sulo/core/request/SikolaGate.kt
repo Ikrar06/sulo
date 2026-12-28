@@ -157,6 +157,8 @@ public class SikolaGate(
             reply.kind == HttpReplyKind.NETWORK_ERROR -> GateOutcome(OutcomeKind.NETWORK_ERROR)
             reply.kind == HttpReplyKind.TIMEOUT -> GateOutcome(OutcomeKind.TIMEOUT)
             reply.kind == HttpReplyKind.FILE_UNREADABLE -> GateOutcome(OutcomeKind.FILE_UNREADABLE)
+            reply.kind == HttpReplyKind.STOPPED -> GateOutcome(OutcomeKind.STOPPED)
+            reply.kind == HttpReplyKind.FILE_NOT_KEPT -> GateOutcome(OutcomeKind.FILE_NOT_KEPT)
             isServerFailure(reply) -> httpError(reply.status)
             else -> read(reply)
         }

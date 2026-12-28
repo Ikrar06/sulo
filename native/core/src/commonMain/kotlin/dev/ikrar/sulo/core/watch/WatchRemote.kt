@@ -2,12 +2,14 @@ package dev.ikrar.sulo.core.watch
 
 import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
+import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.remote.KeepAlive
 import dev.ikrar.sulo.core.remote.RemoteConfig
 import dev.ikrar.sulo.core.remote.parseKeepAlive
 import dev.ikrar.sulo.core.remote.parseRelease
 import dev.ikrar.sulo.core.remote.parseRemoteConfig
 import dev.ikrar.sulo.core.remote.parseSources
+import dev.ikrar.sulo.core.remote.readRemoteConfig
 import kotlinx.serialization.Serializable
 
 private const val HOUR = 3600L
@@ -93,7 +95,7 @@ public fun decideWatch(state: RemoteState): WatchDecision {
     return WatchDecision(WatchAction.CHECK, pace = state.config?.keepAlive)
 }
 
-private fun holdReason(state: RemoteState): HoldReason? {
+internal fun holdReason(state: RemoteState): HoldReason? {
     val config = state.config
     return when {
         config == null || state.configOkAt <= 0 -> HoldReason.NO_CONFIG
@@ -109,3 +111,7 @@ private fun isUpdateRequired(config: WorkerConfig, state: RemoteState): Boolean 
     if (config.minVersionCode == null || state.installedCode == null) return false
     return state.installedCode < config.minVersionCode && state.now >= (config.minVersionFrom ?: 0)
 }
+
+/** True once a newer app is required: then nothing leaves for SIKOLA until the student has it. */
+public suspend fun isUpdateRequired(store: KeyValueStore, now: Long, installedCode: Int): Boolean =
+    isUpdateRequired(workerConfig(readRemoteConfig(store)), RemoteState(now, now, now, config = null, installedCode))

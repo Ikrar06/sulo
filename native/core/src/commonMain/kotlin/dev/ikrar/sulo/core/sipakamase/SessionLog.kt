@@ -12,6 +12,7 @@ import kotlinx.serialization.Serializable
 private const val SESSION_LOG_KEY = "${SIPAKAMASE_DATA_PREFIX}sessionLog"
 private const val MAX_ENDS = 30
 private const val SLOWEST_MIN = 720
+private const val ENDS_COUNT_SEC = 30 * 86_400L
 
 @Serializable
 public data class SessionEnd(
@@ -74,6 +75,13 @@ public fun keepPace(log: SipakamaseSessionLog, fastestMin: Int): KeepPace {
         else -> KeepPace(fastestMin, PaceBasis.CONFIG, isTooSlow = false)
     }
 }
+
+/**
+ * How long a session may be left alone, learned from the ones that ended: a third of the shortest silence that one did
+ * not survive, because a phone in a pocket wakes up later than asked. Null while none is known. A month later it is forgotten, so one bad day does not make Sulo ask more for good.
+ */
+internal fun safeGap(log: SipakamaseSessionLog, now: Long): Long? =
+    log.ends.filter { now - it.endedAt < ENDS_COUNT_SEC }.minOfOrNull { it.sinceLastOkMin }?.let { it * 60 / 3 }
 
 public suspend fun readSipakamaseSessionLog(store: KeyValueStore): SipakamaseSessionLog = store.readJson<SipakamaseSessionLog>(SESSION_LOG_KEY) ?: EMPTY_LOG
 

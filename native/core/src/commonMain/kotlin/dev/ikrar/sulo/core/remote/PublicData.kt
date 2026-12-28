@@ -21,6 +21,9 @@ internal const val CONFIG_FILE_KEY: String = "global:remoteFile:config"
 private const val CALENDAR_OPENED_GAP_H = 6
 private const val CONFIG_OPENED_GAP_H = 1
 
+/** While Sulo checks by itself, so a stop for everyone arrives the same day. */
+private const val CONFIG_WATCH_GAP_H = 6
+
 /** The days of the academic calendar are days here. */
 private const val CAMPUS_ZONE = "Asia/Makassar"
 
@@ -70,11 +73,14 @@ public class PublicData(
      * The config in force afterwards. A failed read or a file that is not valid leaves the last good one;
      * [RemoteConfig.fetchedAt] is the last try and [RemoteConfig.okAt] the last good read.
      */
-    public suspend fun refreshConfig(isOpened: Boolean): RemoteConfig {
+    public suspend fun refreshConfig(isOpened: Boolean): RemoteConfig = refreshConfig(if (isOpened) CONFIG_OPENED_GAP_H else DAILY_GAP_H)
+
+    internal suspend fun refreshWatchConfig(): RemoteConfig = refreshConfig(CONFIG_WATCH_GAP_H)
+
+    private suspend fun refreshConfig(gap: Int): RemoteConfig {
         val current = readRemoteConfig(store)
         // Never read, or what is stored cannot be read: read now, and as if new. The digest would answer "unchanged".
         if (current.fetchedAt == 0L) store.remove(listOf(CONFIG_FILE_KEY))
-        val gap = if (isOpened) CONFIG_OPENED_GAP_H else DAILY_GAP_H
         val answer = files.read(Limits.REMOTE_CONFIG_URL, CONFIG_FILE_KEY, "remote-config", gap)
         if (answer.kind == PublicRead.NOT_DUE) return current
         val now = clock.nowSeconds()

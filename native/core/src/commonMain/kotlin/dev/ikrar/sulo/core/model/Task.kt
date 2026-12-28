@@ -36,4 +36,6 @@ public data class TaskLocalState(
     val steps: List<TaskStep>,
     val note: String,
     val customDueAt: Long? = null,
+    /** When it was marked done; null for a mark from 1.2.0, which did not keep the time. */
+    val doneAt: Long? = null,
 )

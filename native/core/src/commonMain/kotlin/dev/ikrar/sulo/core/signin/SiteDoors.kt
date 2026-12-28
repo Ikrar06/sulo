@@ -23,6 +23,7 @@ import dev.ikrar.sulo.core.sipakamase.ReadKind
 import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_ORIGIN
 import dev.ikrar.sulo.core.sipakamase.SipakamaseReads
 import dev.ikrar.sulo.core.sipakamase.isLoginPage
+import dev.ikrar.sulo.core.sipakamase.isOwnLoginPage
 import dev.ikrar.sulo.core.token.FORM_TYPE
 import dev.ikrar.sulo.core.token.SikolaToken
 import dev.ikrar.sulo.core.token.TokenResultKind
@@ -133,7 +134,8 @@ internal suspend fun signInToSipakamase(scheduler: Scheduler, reads: SipakamaseR
     notReached(result)?.let { return it }
     val reply = checkNotNull(result.reply)
     return when {
-        reply.status == 401 || reply.isSuccess && isLoginPage(reply.body) -> Attempt(SignInKind.REFUSED, "http ${reply.status}")
+        reply.status == 401 || reply.isSuccess && isOwnLoginPage(reply.body) -> Attempt(SignInKind.REFUSED, "http ${reply.status}")
+        reply.isSuccess && isLoginPage(reply.body) -> Attempt(SignInKind.NOT_REACHED, "another sign-in page", isOdd = true)
         reply.isSuccess || reply.isRedirect && leadsInside(reply.header("location").orEmpty()) -> when (val seen = reads.confirmSession()) {
             // A page that reads differently is still one for someone signed in.
             ReadKind.OK, ReadKind.CHANGED -> Attempt(SignInKind.SIGNED_IN)

@@ -4,6 +4,7 @@ import dev.ikrar.sulo.core.account.WipeHost
 import dev.ikrar.sulo.core.account.useNewAccount
 import dev.ikrar.sulo.core.account.wipeAllData
 import dev.ikrar.sulo.core.storage.StoreTurn
+import dev.ikrar.sulo.core.support.MemoryShelf
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -25,11 +26,11 @@ class LateAnswerTest {
         override suspend fun forgetSessions() = Unit
     }
 
-    private suspend fun TokenWorld.wipe() = wipeAllData(store, clock, turn, secrets, Quiet)
+    private suspend fun TokenWorld.wipe() = wipeAllData(store, clock, turn, secrets, MemoryShelf(), Quiet)
 
     private suspend fun TokenWorld.changeAccount() {
         store.set("global:accountPending", """{"userId":8,"detectedAt":1,"lastCheckAt":1,"deferredAt":null}""")
-        useNewAccount(store, turn, secrets)
+        useNewAccount(store, turn, secrets, MemoryShelf())
     }
 
     private fun TokenWorld.atRequest(number: Int, task: suspend TokenWorld.() -> Unit) {
@@ -85,7 +86,7 @@ class LateAnswerTest {
             val host = object : WipeHost by Quiet {
                 override suspend fun forgetSessions() { during = world.tokens.obtain().kind }
             }
-            wipeAllData(world.store, world.clock, turn, world.secrets, host)
+            wipeAllData(world.store, world.clock, turn, world.secrets, MemoryShelf(), host)
             assertNotEquals(TokenResultKind.SAVED, during, "first $isFirst")
             assertEquals(emptyMap(), world.vault.data)
         }
@@ -104,7 +105,7 @@ class LateAnswerTest {
                 reading = async(start = CoroutineStart.UNDISPATCHED) { world.tokens.obtain() }
             }
         }
-        wipeAllData(world.store, world.clock, turn, world.secrets, host)
+        wipeAllData(world.store, world.clock, turn, world.secrets, MemoryShelf(), host)
         assertEquals(1, world.sent.size, "it was already asking")
         isWiped.complete(Unit)
         assertNotEquals(TokenResultKind.SAVED, reading.await().kind)

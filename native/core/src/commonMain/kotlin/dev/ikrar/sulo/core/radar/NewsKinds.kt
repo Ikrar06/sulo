@@ -10,7 +10,7 @@ public enum class NewsCategory { MATERIALS, DEADLINES, GRADES, FORUM, ATTENDANCE
 /** Null for news that is only logged. */
 public fun newsCategory(change: Change): NewsCategory? = when (change.kind) {
     ChangeKind.ADDED, ChangeKind.SHOWN, ChangeKind.TASK_ADDED -> NewsCategory.MATERIALS
-    ChangeKind.DUE_CHANGED, ChangeKind.RETURNED, ChangeKind.GROUP_HANDED_IN -> NewsCategory.DEADLINES
+    ChangeKind.DUE_CHANGED, ChangeKind.TASK_TEXT, ChangeKind.RETURNED, ChangeKind.GROUP_HANDED_IN -> NewsCategory.DEADLINES
     ChangeKind.GRADE_FEEDBACK, ChangeKind.NEOSIA_GRADE, ChangeKind.GRADE, ChangeKind.GRADE_CHANGED, ChangeKind.COMMENT -> NewsCategory.GRADES
     ChangeKind.FORUM, ChangeKind.ANNOUNCEMENT -> NewsCategory.FORUM
     ChangeKind.NO_POINTS -> NewsCategory.ATTENDANCE

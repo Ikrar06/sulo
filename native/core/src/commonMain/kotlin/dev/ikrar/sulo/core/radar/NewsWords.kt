@@ -30,7 +30,7 @@ public fun dueShift(from: Long?, to: Long?, timeZone: String): DueShift {
 
 /** Where a tap on a piece of news goes; null when there is no page to open. */
 public fun changeUrl(change: Change): String? = when (change.kind) {
-    ChangeKind.ADDED, ChangeKind.SHOWN, ChangeKind.RENAMED,
+    ChangeKind.ADDED, ChangeKind.SHOWN, ChangeKind.RENAMED, ChangeKind.TASK_TEXT,
     ChangeKind.GRADE, ChangeKind.GRADE_CHANGED, ChangeKind.COMMENT, ChangeKind.RETURNED, ChangeKind.GROUP_HANDED_IN, ChangeKind.ANNOUNCEMENT -> change.url
     ChangeKind.TASK_ADDED, ChangeKind.DUE_CHANGED -> change.url?.ifEmpty { null }
     ChangeKind.GRADE_FEEDBACK, ChangeKind.FORUM, ChangeKind.OTHER_NOTIFICATION -> change.notification?.contexturl

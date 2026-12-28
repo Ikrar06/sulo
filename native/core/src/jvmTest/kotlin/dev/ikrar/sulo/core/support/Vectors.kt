@@ -1,5 +1,10 @@
 package dev.ikrar.sulo.core.support
 
+import dev.ikrar.sulo.core.platform.FileFolder
+import dev.ikrar.sulo.core.platform.FileShelf
+import dev.ikrar.sulo.core.platform.HttpReply
+import dev.ikrar.sulo.core.platform.HttpReplyKind
+import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.secret.SecretSlot
@@ -101,4 +106,21 @@ class MemoryStore(initial: Map<String, String> = emptyMap()) : KeyValueStore {
     override suspend fun keys(prefix: String): List<String> = data.keys.filter { it.startsWith(prefix) }
 
     fun json(key: String): JsonElement = data[key]?.let(Json::parseToJsonElement) ?: JsonNull
+}
+
+class MemoryShelf : FileShelf {
+    val files = mutableMapOf<Pair<FileFolder, String>, ByteArray>()
+
+    override suspend fun names(folder: FileFolder): List<String> = files.keys.filter { it.first == folder }.map { it.second }
+    override suspend fun read(folder: FileFolder, name: String): ByteArray? = files[folder to name]
+    override suspend fun remove(folder: FileFolder, names: List<String>) = names.forEach { files.remove(folder to it) }
+
+    /** What the platform does with an answer that is a file. */
+    fun keep(request: HttpRequest, bytes: ByteArray, headers: Map<String, String> = emptyMap()): HttpReply {
+        val save = checkNotNull(request.save)
+        check(save.name.all { it.isLetterOrDigit() || it == '.' || it == '-' })
+        files[save.folder to save.name] = bytes
+        save.progress.report(bytes.size.toLong())
+        return HttpReply(HttpReplyKind.ANSWER, 200, headers, savedBytes = bytes.size.toLong())
+    }
 }

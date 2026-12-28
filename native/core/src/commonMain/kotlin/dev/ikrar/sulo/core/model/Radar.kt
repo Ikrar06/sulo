@@ -56,6 +56,9 @@ public enum class ChangeKind {
     @SerialName("shown") SHOWN,
     @SerialName("due_changed") DUE_CHANGED,
     @SerialName("task_added") TASK_ADDED,
+
+    /** What the lecturer wrote about an assignment, or a file with it, is not the same any more. */
+    @SerialName("task_text") TASK_TEXT,
     @SerialName("grade_feedback") GRADE_FEEDBACK,
     @SerialName("forum") FORUM,
     @SerialName("neosia_grade") NEOSIA_GRADE,

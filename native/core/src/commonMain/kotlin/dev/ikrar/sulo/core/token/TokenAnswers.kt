@@ -38,6 +38,20 @@ internal fun interpretToken(reply: HttpReply): GateOutcome {
     return GateOutcome(OutcomeKind.OK, data = json)
 }
 
+/** Some of the file came, not all of it. */
+internal const val CUT_SHORT: String = "file cut short"
+
+/** Kept whole, or SIKOLA's reason why there is no file. */
+internal fun interpretFile(reply: HttpReply): GateOutcome {
+    val expected = reply.header("content-length")?.toLongOrNull()
+    return when {
+        reply.isSuccess && reply.savedBytes != null && (expected == null || expected == reply.savedBytes) -> GateOutcome(OutcomeKind.OK)
+        reply.savedBytes != null -> badResponse(CUT_SHORT)
+        // Moodle also refuses with 403 or 404 and its code in the body.
+        else -> interpretToken(reply.copy(status = 200)).let { if (it.errorcode != null) it else if (reply.isSuccess) badResponse("no file") else httpError(reply.status) }
+    }
+}
+
 /** Codes are written to the technical log, so anything that does not look like one is not repeated. */
 private fun codeOf(value: JsonElement?): String =
     value.asText()?.takeIf { text -> text.length in 1..60 && text.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '_' } } ?: "unknown"

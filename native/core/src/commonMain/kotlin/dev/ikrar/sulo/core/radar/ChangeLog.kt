@@ -21,6 +21,7 @@ private const val MERGE_WINDOW_SECONDS = DAY
 internal fun entryId(change: Change): String = when (change.kind) {
     ChangeKind.TASK_ADDED -> "task:${change.eventId}:added"
     ChangeKind.DUE_CHANGED -> "task:${change.eventId}:due:${change.toDue ?: "none"}"
+    ChangeKind.TASK_TEXT -> "task:${change.cmId}:text:${change.since}"
     ChangeKind.GRADE_FEEDBACK, ChangeKind.FORUM, ChangeKind.OTHER_NOTIFICATION -> "note:${change.notification?.id}"
     ChangeKind.RENAMED -> "cm:${change.courseId}:${change.cmId}:renamed:${change.since}:${change.toName}"
     ChangeKind.NEOSIA_GRADE -> "neosia:grade:${change.key}"
@@ -56,6 +57,7 @@ private fun mayNotify(change: Change, log: List<ChangeLogEntry>, now: Long): Boo
         val isTold = change.cmId != null && log.any { it.notify && it.change.isNewActivity && it.change.cmId == change.cmId }
         !isFar && !isTold
     }
+    ChangeKind.TASK_TEXT -> change.isHandedIn != true
     ChangeKind.DUE_CHANGED, ChangeKind.GRADE_FEEDBACK, ChangeKind.FORUM, ChangeKind.NEOSIA_GRADE,
     ChangeKind.GRADE, ChangeKind.GRADE_CHANGED, ChangeKind.COMMENT, ChangeKind.RETURNED, ChangeKind.GROUP_HANDED_IN, ChangeKind.ANNOUNCEMENT,
     ChangeKind.NO_POINTS, ChangeKind.CALENDAR_MOVED, ChangeKind.SCHEDULE_CHANGED, ChangeKind.KRS_APPROVED,

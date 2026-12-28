@@ -66,7 +66,11 @@ public enum class CheckCause(
 
     /** In turns while Sulo is open. */
     ON_SCREEN(RequestSource.WATCH, SyncTrigger.POPUP),
+
+    /** Sulo is not on the screen. The only one that needs "Pantau tugas baru". */
     BACKGROUND(RequestSource.BACKGROUND, SyncTrigger.POPUP),
+
+    /** While Sulo is open. */
     ONLINE_AGAIN(RequestSource.WATCH, SyncTrigger.POPUP),
 
     /** An attendance screen was closed, or something was handed in: SIKOLA just changed. */

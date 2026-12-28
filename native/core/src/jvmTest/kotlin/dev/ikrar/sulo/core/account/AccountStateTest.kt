@@ -1,6 +1,7 @@
 package dev.ikrar.sulo.core.account
 
 import dev.ikrar.sulo.core.model.TaskLocalState
+import dev.ikrar.sulo.core.platform.FileFolder
 import dev.ikrar.sulo.core.platform.writeJson
 import dev.ikrar.sulo.core.request.TestClock
 import dev.ikrar.sulo.core.secret.Secret
@@ -10,6 +11,7 @@ import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.UserEdits
 import dev.ikrar.sulo.core.storage.UserKeys
 import dev.ikrar.sulo.core.storage.readUser
+import dev.ikrar.sulo.core.support.MemoryShelf
 import dev.ikrar.sulo.core.support.MemoryStore
 import dev.ikrar.sulo.core.support.MemoryVault
 import dev.ikrar.sulo.core.sync.SYNC_LOCK_KEY
@@ -37,14 +39,18 @@ class AccountStateTest {
         override suspend fun forgetSessions() { steps += "sessions"; if (breaks) error("no cookies") }
     }
 
+    private fun shelf() = MemoryShelf().apply { FileFolder.entries.forEach { files[it to "a.pdf"] = ByteArray(1) } }
+
     @Test
     fun wipingWaitsForTheSyncAndLeavesNothing() = runBlocking {
         store.set("global:currentUser", "7")
         store.set("u:7:tasks", "[]")
         store.writeJson(SYNC_LOCK_KEY, SyncLock("a", clock.now + 100))
         vault.write(SecretSlot.SIKOLA_TOKEN, Secret("7:JEBAKAN:"))
+        val shelf = shelf()
         launch { delay(700); store.set("u:7:courses", "[]"); store.remove(listOf(SYNC_LOCK_KEY)) }
-        wipeAllData(store, clock, turn, SecretKeeper(vault), Host())
+        wipeAllData(store, clock, turn, SecretKeeper(vault), shelf, Host())
+        assertEquals(emptySet(), shelf.files.keys)
         assertEquals(listOf("schedules, lock false", "notifications", "sessions"), steps)
         assertEquals(emptyMap(), vault.data)
         assertEquals(emptyMap(), store.data.toMap())
@@ -54,7 +60,7 @@ class AccountStateTest {
     fun aBrokenLogoutStillDeletesTheData() = runBlocking {
         store.set("global:currentUser", "7")
         vault.write(SecretSlot.SIKOLA_TOKEN, Secret("7:JEBAKAN:"))
-        assertTrue(runCatching { wipeAllData(store, clock, turn, SecretKeeper(vault), Host(breaks = true)) }.isFailure)
+        assertTrue(runCatching { wipeAllData(store, clock, turn, SecretKeeper(vault), MemoryShelf(), Host(breaks = true)) }.isFailure)
         assertEquals(emptyMap(), vault.data)
         assertEquals(emptyMap(), store.data.toMap())
     }
@@ -75,13 +81,15 @@ class AccountStateTest {
         store.set("global:currentUser", "7")
         store.set(ACCOUNT_PENDING_KEY, """{"userId":8}""")
         assertFalse(edits.news { error("not asked") })
-        assertFalse(useNewAccount(store, turn, SecretKeeper(vault)), "a broken note never deletes data")
+        assertFalse(useNewAccount(store, turn, SecretKeeper(vault), MemoryShelf()), "a broken note never deletes data")
         assertEquals("7", store.get("global:currentUser"))
         vault.write(SecretSlot.SIKOLA_TOKEN, Secret("7:JEBAKAN:"))
         markPending(store, 8, clock.now)
-        assertTrue(useNewAccount(store, turn, SecretKeeper(vault)))
+        val shelf = shelf()
+        assertTrue(useNewAccount(store, turn, SecretKeeper(vault), shelf))
+        assertEquals(setOf(FileFolder.SKY), shelf.files.keys.map { it.first }.toSet(), "the sky is nobody's")
         assertEquals("8", store.get("global:currentUser"))
         assertEquals(emptyMap(), vault.data)
-        assertFalse(useNewAccount(store, turn, SecretKeeper(vault)))
+        assertFalse(useNewAccount(store, turn, SecretKeeper(vault), MemoryShelf()))
     }
 }

@@ -13,6 +13,7 @@ private const val MESSAGE_MAX = 500
 /** Section, group and name of every switch that must be readable for the file to count at all. */
 private val SWITCHES = listOf(
     Triple("mobile", "backgroundKeepAlive", "enabled"),
+    Triple("mobile", "materials", "enabled"),
     Triple("extension", "backgroundWatch", "enabled"),
     Triple("sources", "sipakamase", "enabled"),
     Triple("sources", "sipakamase", "keep"),
@@ -40,6 +41,7 @@ internal fun parseRemoteConfig(text: String, readAt: Long): RemoteConfig? {
     return RemoteConfig(
         enabled, interval.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), message, fetchedAt = readAt, okAt = readAt,
         root["mobile"], root["sources"], root["announcement"], root["write"],
+        root["broadcasts"], root["themes"], root["rollout"],
     )
 }
 

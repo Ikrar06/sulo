@@ -59,6 +59,15 @@ internal fun isLoginPage(html: String): Boolean = isLoginPage(buildTree(html))
 
 private fun isLoginPage(page: HtmlNode): Boolean = page.elements("input").any { it.attributes["type"].orEmpty().lowercase() == "password" }
 
+/**
+ * SIPAKAMASE's own form, by its field for the name. Only this one can say that a password is wrong: a Wi-Fi's sign-in
+ * page wants a password too, and must not cost the student the stored one.
+ */
+internal fun isOwnLoginPage(html: String): Boolean {
+    val page = buildTree(html)
+    return isLoginPage(page) && page.elements("input").any { it.attributes["name"] == "username" || it.attributes["id"] == "username" }
+}
+
 private const val MAX_NAME = 160
 
 private fun shortened(text: String): String = if (text.length > MAX_NAME) text.take(MAX_NAME - 1) + "…" else text
