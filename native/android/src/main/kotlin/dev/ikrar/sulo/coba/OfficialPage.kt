@@ -83,6 +83,8 @@ fun OfficialPage(account: Account, page: OfficialPage, model: TrialModel) {
                 onRelease = {
                     web = null
                     it.destroy()
+                    // Left halfway, it may hold a session nobody took over.
+                    forgetWebCookies()
                 },
             )
             // Over the page, so that its own error page or the one after signing in is not looked at.
@@ -143,8 +145,7 @@ private class Watcher(
         isDone = true
         onLoading(true)
         view.stopLoading()
-        CookieManager.getInstance().removeAllCookies(null)
-        CookieManager.getInstance().flush()
+        forgetWebCookies()
         onSignedIn(cookies)
     }
 }

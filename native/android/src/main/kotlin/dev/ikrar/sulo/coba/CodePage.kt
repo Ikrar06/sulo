@@ -41,23 +41,36 @@ class CodeVisit {
         private set
     private val closed = CompletableDeferred<String?>()
 
+    /** From then on no cookie goes into the web view any more. */
+    var isClosed = false
+        private set
+
     /** The cookies the page left behind; null when SIKOLA asked to sign in. */
     suspend fun show(url: String, cookies: Map<String, String>): String? {
-        this.cookies = cookies
-        this.url = url
+        if (!isClosed) {
+            this.cookies = cookies
+            this.url = url
+        }
         return closed.await()
     }
 
+    /** However the visit ends, given up on by the core included. Only the first call counts. */
     fun close(isStillIn: Boolean) {
-        val shown = url
-        val manager = CookieManager.getInstance()
-        val now = if (shown == null) "" else manager.getCookie(shown).orEmpty()
-        if (shown != null) {
-            // The web view forgets the session, which is kept encrypted.
-            manager.removeAllCookies(null)
-            manager.flush()
+        if (isClosed) return
+        isClosed = true
+        val now = url?.let { shown ->
+            CookieManager.getInstance().getCookie(shown).orEmpty().also { forgetWebCookies() }
         }
-        closed.complete(if (isStillIn) now else null)
+        cookies = emptyMap()
+        closed.complete(if (isStillIn) now.orEmpty() else null)
+    }
+}
+
+/** The web view forgets the session, which is kept encrypted elsewhere. */
+fun forgetWebCookies() {
+    CookieManager.getInstance().run {
+        removeAllCookies(null)
+        flush()
     }
 }
 
@@ -91,6 +104,8 @@ fun CodePage(visit: CodeVisit, page: OfficialPage, onClose: (isStillIn: Boolean)
                             val manager = CookieManager.getInstance()
                             val ending = "; Path=/; HttpOnly" + if (url.startsWith("https:")) "; Secure" else ""
                             manager.removeAllCookies {
+                                // This answers later: the page may be gone by now, and with it the reason for the cookies.
+                                if (visit.isClosed) return@removeAllCookies
                                 visit.cookies.forEach { (name, value) -> manager.setCookie(url, "$name=$value$ending") }
                                 loadUrl(url)
                             }
@@ -140,13 +155,11 @@ private class CodeWatcher(
         return !page.isAttendance(url)
     }
 
+    /** Asked again here, because a form that is sent does not pass the question above. */
     override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-        if (url != null && page.isLogin(url)) {
-            view.stopLoading()
-            onLogin()
-        } else {
-            onLoading(true)
-        }
+        if (url != null && page.isAttendance(url)) return onLoading(true)
+        view.stopLoading()
+        if (url != null && page.isLogin(url)) onLogin() else onFailed()
     }
 
     override fun onPageFinished(view: WebView, url: String?) = onLoading(false)

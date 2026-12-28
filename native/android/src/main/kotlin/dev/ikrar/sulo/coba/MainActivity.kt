@@ -135,6 +135,7 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
             try {
                 sulo.typeCode(courseId, visit::show)
             } finally {
+                visit.close(isStillIn = true)
                 if (codeVisit == visit) codeVisit = null
             }
         }
