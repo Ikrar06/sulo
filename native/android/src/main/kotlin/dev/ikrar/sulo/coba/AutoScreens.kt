@@ -342,7 +342,7 @@ private fun OffSheet(account: Account, state: AutoState, model: TrialModel, wide
 @Composable
 fun AutoPage(calls: YouCalls) {
     val state by calls.model.auto.state.collectAsState()
-    val rows = state.rows.filter { it.isAllowed }
+    val rows = state.rows.filter { it.isShown }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.card).padding(horizontal = 14.dp, vertical = 4.dp)) {
         rows.forEachIndexed { i, row ->
             if (i > 0) Spacer(Modifier.padding(start = 55.dp).fillMaxWidth().height(1.dp).background(colors.muted.copy(alpha = 0.18f)))
@@ -377,7 +377,7 @@ private fun AutoNotice(auto: AutoStore, state: AutoState) {
 fun AutoLines(account: Account, calls: YouCalls) {
     val state by calls.model.auto.state.collectAsState()
     val row = state.row(account)
-    if (!row.isAllowed) return
+    if (!row.isShown) return
     SwitchLine(AutoTexts.TITLE, row.line, row.on) { calls.model.switchAuto(account, it) }
     if (row.canChange) ValueRow(AutoTexts.CHANGE, "") { calls.model.auto.open(account) }
     AutoNotice(calls.model.auto, state)

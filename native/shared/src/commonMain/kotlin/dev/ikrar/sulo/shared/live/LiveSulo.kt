@@ -322,6 +322,7 @@ public class LiveSulo internal constructor(
 
     /** "Keluar dan hapus data". False: not all of it could be deleted, which the next start does over. */
     public suspend fun wipe(stopSchedules: suspend () -> Unit, clearNotifications: suspend () -> Unit): Boolean = clear {
+        auto.forget()
         core.wipe(stopSchedules, clearNotifications)
         forgetShown()
         true
@@ -337,6 +338,7 @@ public class LiveSulo internal constructor(
         scan.close()
         scan.introduce(false)
         tellToday(StudyFacts())
+        auto.forget()
         auto.look()
     }
 

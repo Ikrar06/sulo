@@ -22,6 +22,7 @@ import dev.ikrar.sulo.core.sipakamase.ConnectionState
 import dev.ikrar.sulo.core.sipakamase.SipakamaseReads
 import dev.ikrar.sulo.core.sipakamase.isSipakamaseOn
 import dev.ikrar.sulo.core.sipakamase.readConnection
+import dev.ikrar.sulo.core.storage.currentUser
 import dev.ikrar.sulo.core.time.Clock
 import dev.ikrar.sulo.core.time.localDate
 import dev.ikrar.sulo.core.token.SikolaToken
@@ -175,6 +176,7 @@ public class AutoSignIn(
     /** What stops every sign-in there, also one the student asked for. */
     private suspend fun closedReason(site: SignInSite): String? = when {
         isAccountPending(store) -> "another account"
+        currentUser(store) == null -> "nobody"
         !mayAutoSignIn(readRemoteConfig(store), site.id) -> "switched off"
         site == SignInSite.NEOSIA && !isNeosiaOn(store) || site == SignInSite.SIPAKAMASE && !isSipakamaseOn(store) -> "not connected"
         else -> null

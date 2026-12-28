@@ -237,6 +237,16 @@ class AutoSignInTest {
     }
 
     @Test
+    fun afterSigningOutNoPasswordIsSent() = SITES.forEach { site ->
+        inWorld {
+            store.remove(listOf("global:currentUser"))
+            assertEquals(SignInKind.CLOSED, turnOn(site).kind)
+            assertEquals(0, sent.size)
+            assertEquals(SignInState.OFF, auto.state(site))
+        }
+    }
+
+    @Test
     fun aSessionThatEndsAgainAndAgainIsNotChased() = inWorld {
         turnOn(SignInSite.SIPAKAMASE)
         repeat(10) {

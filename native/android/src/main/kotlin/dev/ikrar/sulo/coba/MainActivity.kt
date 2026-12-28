@@ -110,7 +110,8 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     var turningOff by mutableStateOf<Account?>(null)
 
     fun switchAuto(account: Account, on: Boolean) {
-        if (on) auto.open(account) else turningOff = account
+        // Switched off from afar it can only be deleted.
+        if (on && auto.current().row(account).isAllowed) auto.open(account) else turningOff = account
     }
 
     /** "Masuk lagi": once on the site's own page, or from now on by Sulo. The first time it is always the page. */
@@ -283,6 +284,9 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     /** Everything goes, so there is nothing to come back to either. */
     fun leaveSulo() {
         val live = sulo?.live
+        turningOff = null
+        offersLock = false
+        auto.forget()
         if (live == null) {
             you.signOut()
         } else {

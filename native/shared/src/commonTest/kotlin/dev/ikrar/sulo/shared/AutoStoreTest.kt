@@ -101,6 +101,44 @@ class AutoStoreTest {
     }
 
     @Test
+    fun switchedOffFromAfarWhatIsKeptCanStillBeDeleted() = runTest {
+        door.kept = Account.entries.associateWith { AutoAccount(isAllowed = false) } +
+            (Account.SIKOLA to AutoAccount(AutoStands.UNCLEAR, "ikrar", isAllowed = false))
+        val store = store()
+        assertTrue(store.current().isThere)
+        assertEquals(listOf(Account.SIKOLA), store.current().rows.filter { it.isShown }.map { it.account })
+        assertFalse(store.current().row(Account.SIKOLA).canChange)
+        store.open(Account.SIKOLA)
+        assertEquals(AutoStep.NONE, store.current().step)
+        store.turnOff(Account.SIKOLA)
+        runCurrent()
+        assertEquals(AutoStands.OFF, store.current().row(Account.SIKOLA).stands)
+    }
+
+    @Test
+    fun signingOutLeavesNothingTypedOrTried() = runTest {
+        door.answer = CompletableDeferred()
+        val store = store()
+        var isNext = false
+        store.offer { isNext = true }
+        store.open(Account.NEOSIA)
+        store.save("ikrar", SECRET)
+        runCurrent()
+        assertEquals(AutoStep.TRYING, store.current().step)
+        store.forget()
+        door.answer?.complete(AutoAnswer.ON)
+        runCurrent()
+        val now = store.current()
+        assertEquals(AutoStep.NONE, now.step)
+        assertEquals("", now.username)
+        assertFalse(isNext || now.isThere)
+        assertTrue(told.isEmpty())
+        store.again()
+        runCurrent()
+        assertEquals(1, door.asked.size)
+    }
+
+    @Test
     fun aRefusalKeepsTheNameAndTheSwitchStaysOff() = runTest {
         door.next = AutoAnswer.REFUSED
         val store = formOf(Account.NEOSIA)

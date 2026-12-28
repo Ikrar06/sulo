@@ -23,7 +23,11 @@ public data class AutoAccount(val stands: AutoStands = AutoStands.OFF, val usern
 
 public data class AutoRow(val account: Account, val line: String, val on: Boolean, val stands: AutoStands, val isAllowed: Boolean) {
     /** NEOSIA's account is changed at NEOSIA. */
-    val canChange: Boolean get() = stands != AutoStands.OFF && line != AutoTexts.USES_NEOSIA
+    val canChange: Boolean get() = isAllowed && stands != AutoStands.OFF && line != AutoTexts.USES_NEOSIA
+
+    /** The phone may still hold something for it, which can always be deleted. */
+    val isKept: Boolean get() = stands != AutoStands.OFF && stands != AutoStands.REFUSED
+    val isShown: Boolean get() = isAllowed || isKept
 }
 
 public data class AutoState(
@@ -42,8 +46,8 @@ public data class AutoState(
 ) {
     public fun row(account: Account): AutoRow = rows.first { it.account == account }
 
-    /** The switch, the page and every offer are there only while the public settings allow it. */
-    val isThere: Boolean get() = rows.any { it.isAllowed }
+    /** Turning on is there only while the public settings allow it, turning off as long as something is kept. */
+    val isThere: Boolean get() = rows.any { it.isShown }
 }
 
 public enum class AutoAnswer { ON, REFUSED, OTHER_ACCOUNT, AWAY, ODD }
@@ -165,6 +169,23 @@ public class AutoStore(private val door: AutoDoor, private val scope: CoroutineS
             }
         }
         before()
+    }
+
+    /** Signed out, or another student: nothing typed, named or still being tried stays, and nothing is asked next. */
+    public fun forget() {
+        attempt += 1
+        trying?.cancel()
+        trying = null
+        typed = null
+        withNeosia = false
+        then = {}
+        step = AutoStep.NONE
+        problem = AutoProblem.NONE
+        neosiaRefused = false
+        name = ""
+        notice = ""
+        accounts = emptyMap()
+        publish()
     }
 
     /** After it was asked. */
