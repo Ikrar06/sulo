@@ -157,7 +157,7 @@ private fun DetailPanelBody(store: TaskListStore, submit: SubmitStore, id: Strin
                 PanelActions(calls, inside)
                 if (inTwo) {
                     Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(DetailPanel.GAP.dp)) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(if (task.canRemoveFile) WITH_CHANGES else 1f)) {
                             Given(calls, wide = true)
                             Note(calls)
                         }
@@ -183,6 +183,9 @@ private fun DetailPanelBody(store: TaskListStore, submit: SubmitStore, id: Strin
     DetailSheets(sheet, calls, wide = true, { sheet = it }, onRemoved)
     SubmitSheets(submit, id, wide = true, calls.submit, onMissing, calls.toSikola)
 }
+
+/** How much wider than the other column: a file with "Ganti" and a cross needs the room for its name. */
+private const val WITH_CHANGES = 1.35f
 
 /** From SIKOLA: the grade, the instructions and the files. */
 @Composable

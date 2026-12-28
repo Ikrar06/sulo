@@ -139,7 +139,8 @@ fun SoftButton(label: String, modifier: Modifier = Modifier, icon: ImageVector? 
 @Composable
 private fun WideBox(modifier: Modifier, label: String, ink: Color, icon: ImageVector?, enabled: Boolean, height: Dp, onClick: () -> Unit) {
     Row(
-        modifier.clickable(enabled, role = Role.Button, onClick = onClick).heightIn(min = height).padding(horizontal = 16.dp, vertical = 8.dp),
+        // The words stand in the middle, so the edge only counts for the longest of three side by side.
+        modifier.clickable(enabled, role = Role.Button, onClick = onClick).heightIn(min = height).padding(horizontal = 8.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
