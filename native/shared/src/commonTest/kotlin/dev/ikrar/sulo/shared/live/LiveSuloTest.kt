@@ -54,7 +54,8 @@ private class Shelf(user: String? = "7") : KeyValueStore {
     var reading: CompletableDeferred<Unit>? = null
     override suspend fun get(key: String): String? {
         val value = all[key]
-        if (key.startsWith("u:")) reading?.await()
+        // The last thing read about the tasks, so all of them are in hand by then.
+        if (key == "u:7:sync") reading?.await()
         return value
     }
     override suspend fun set(key: String, value: String) {
