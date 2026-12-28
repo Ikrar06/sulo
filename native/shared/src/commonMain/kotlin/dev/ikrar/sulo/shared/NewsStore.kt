@@ -31,7 +31,7 @@ public class NewsStore(
     private val scope: CoroutineScope,
     private val gate: NewsGate = NewsGate {},
     /** `write.notificationsRead.enabled` from Sulo's public data. Off unless it says otherwise. */
-    private val markOn: Boolean = false,
+    private var markOn: Boolean = false,
     /** Writes down which are read, or not read any more. */
     private val keep: (ids: Set<String>, seen: Boolean) -> Unit = { _, _ -> },
     /** Writes down which kinds may not notify. */
@@ -115,6 +115,11 @@ public class NewsStore(
         silent = if (on) silent - category else silent + category
         look()
         keepSilent(silent)
+    }
+
+    /** The public data was read. */
+    internal fun allowMark(on: Boolean) {
+        markOn = on
     }
 
     internal fun silence(categories: Set<NewsCategory>) {

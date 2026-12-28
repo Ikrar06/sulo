@@ -165,7 +165,7 @@ class TodayStoreTest {
         now = at("2026-11-16T12:25")
         val clock = SuloClock { now }
         val done = kotlinx.coroutines.CompletableDeferred<Unit>()
-        val list = TaskListStore(clock, zone, all, backgroundScope, submitOn = true, fetch = { done.await() })
+        val list = TaskListStore(clock, zone, all, backgroundScope, submitOn = true, fetch = { done.await(); true })
         val shelf = CourseStore(list, { _, _ -> true }, clock, zone, listOf(fluid), backgroundScope)
         val calendar = CalendarStore(list, shelf, clock, zone, campus, emptyList(), neosia.neosiaAt, backgroundScope)
         val s = TodayStore(list, shelf, calendar, clock, zone, neosia, backgroundScope)

@@ -2,6 +2,7 @@ package dev.ikrar.sulo.shared.live
 
 import dev.ikrar.sulo.core.calendar.AcademicCalendar
 import dev.ikrar.sulo.core.check.CheckCause
+import dev.ikrar.sulo.core.feedback.noteStart
 import dev.ikrar.sulo.core.materials.MaterialResult
 import dev.ikrar.sulo.core.model.SkipReason
 import dev.ikrar.sulo.core.model.SyncOutcome
@@ -105,7 +106,10 @@ public class LiveSulo internal constructor(
     /** What is read while a tap is not written yet would undo it on the screen. */
     private var isStale = false
 
-    public val tasks: TaskListStore = TaskListStore(clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after ->
+    public val tasks: TaskListStore = TaskListStore(clock, zone, initial = null, scope, fetch = {
+        look(CheckCause.PULLED)
+        false
+    }, keep = { before, after ->
         write { taskKeeper.keep(before, after).forEach { edit -> scope.launch { core.writes.updateCalendar(edit) } } }
         if (before != null && after != null && !after.own && isTicked(before, after)) tellTick(after.id, after.done)
     })
@@ -146,7 +150,7 @@ public class LiveSulo internal constructor(
     private var today: TodayStore? = null
     private var account: YouStore? = null
 
-    public val news: NewsStore = NewsStore(tasks, courses, clock, zone, initial = null, scope = scope, keep = { ids, seen ->
+    public val news: NewsStore = NewsStore(tasks, courses, clock, zone, initial = null, scope = scope, gate = { id -> scope.launch { core.writes.markNewsRead(id) } }, keep = { ids, seen ->
         write { core.edits.news { log -> log.map { if (it.id in ids) it.copy(seen = seen) else it } } }
     }, keepSilent = { categories -> write { core.silence(categories) } })
 
@@ -209,6 +213,8 @@ public class LiveSulo internal constructor(
         showCalendar()
         scan.introduce(store.get(SCAN_INTRODUCED) != null)
         if (!isSettled()) return
+        // After "Keluar" nothing is written until someone signs in.
+        if (currentUser(store) != null) noteStart(store, clock.now())
         try {
             core.finishDrops()
         } catch (e: CancellationException) {
@@ -289,6 +295,27 @@ public class LiveSulo internal constructor(
         }
     }
 
+    private var notices: NoticeStore? = null
+    private var told: LiveNotices? = null
+
+    /** Trouble, messages, versions and what else stands on "Hari ini", as the phone last heard of it. */
+    public suspend fun notices(phone: PhoneKind, isKnown: Boolean): NoticeStore {
+        val live = core.notices(phone.android)
+        told = live
+        return NoticeStore(tasks, news, phone, clock, zone, scope, live.facts(), live.memory(isKnown)) { before, now ->
+            write {
+                live.keep(before, now)
+                if (now.coursesSeen && !before.coursesSeen) core.confirmCourses()
+            }
+        }.also { notices = it }
+    }
+
+    private suspend fun tellNotices() {
+        val at = era
+        val facts = told?.facts() ?: return
+        if (at == era) notices?.load(facts)
+    }
+
     /** "Hari ini", out of what the other pages know. */
     public fun today(notices: NoticeStore?): TodayStore =
         TodayStore(tasks, courses, calendar, clock, zone, facts, scope, news, cover, notices).also { today = it }
@@ -315,7 +342,9 @@ public class LiveSulo internal constructor(
         try {
             if (!isSettled()) return
             core.checks.opened()
-            end = welcomeEndOf(look(CheckCause.OPENED))
+            val sikola = look(CheckCause.OPENED)
+            if (sikola?.isGood == true) core.confirmFirstCourses()
+            end = welcomeEndOf(sikola)
         } finally {
             openings.tryEmit(end)
         }
@@ -393,6 +422,7 @@ public class LiveSulo internal constructor(
     /** The first reading, part by part. */
     override suspend fun read(done: (ReadPart, String) -> Unit): Boolean {
         if (clearing?.isActive == true) return false
+        noteStart(store, clock.now())
         val at = era
         val stages = Channel<Pair<SyncStage, Boolean>>(Channel.UNLIMITED)
         val telling = scope.launch {
@@ -519,6 +549,7 @@ public class LiveSulo internal constructor(
             isStale = true
             return
         }
+        tellNotices()
         val at = era
         val user = currentUser(store)?.takeIf { !core.isAsking() } ?: return
         val kept = readTasks(store, user)
@@ -542,6 +573,7 @@ public class LiveSulo internal constructor(
         account?.allow(ticks = writeAllowed(config, WriteFeature.COMPLETION), own = writeAllowed(config, WriteFeature.CALENDAR))
         account?.failed(failures)
         news.silence(silent)
+        news.allowMark(writeAllowed(config, WriteFeature.NOTIFICATIONS_READ))
         tasks.allowSubmit(writeAllowed(config, WriteFeature.SUBMIT))
         val timetable = study?.let { timetableOf(it, kept.courses) }
         val shown = coursesOf(kept.courses).map { it.withParts(parts, kept) }

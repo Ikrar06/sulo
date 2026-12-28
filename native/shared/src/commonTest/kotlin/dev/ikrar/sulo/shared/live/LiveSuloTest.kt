@@ -533,6 +533,18 @@ class LiveSuloTest {
         assertEquals(NOW, sulo.lastOpened())
     }
 
+    @Test
+    fun pullingWithoutANetworkDoesNotClaimANewRead() = runTest {
+        keepOne()
+        store.set("u:7:sync", """{"lastSyncAt":${NOW - 3_600},"lastCourseListAt":${NOW - 3_600}}""")
+        val sulo = sulo().apply { start() }
+        val said = sulo.tasks.current().updated
+        sulo.tasks.refresh()
+        assertTrue(sulo.tasks.current().refreshing)
+        sulo.tasks.state.first { !it.refreshing }
+        assertEquals(said, sulo.tasks.current().updated)
+    }
+
     /** Nobody answered before Sulo was closed. */
     @Test
     fun anotherStudentsSessionDoesNotStayUnasked() = runTest {

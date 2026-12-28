@@ -49,6 +49,8 @@ public class NoticeStore(
     private val scope: CoroutineScope,
     private var facts: NoticeFacts = NoticeFacts(),
     memory: NoticeMemory = NoticeMemory(),
+    /** What the student just answered, to be kept on the phone. */
+    private val keep: (before: NoticeMemory, now: NoticeMemory) -> Unit = { _, _ -> },
 ) {
     public var memory: NoticeMemory = memory
         private set
@@ -79,6 +81,8 @@ public class NoticeStore(
 
     public fun load(next: NoticeFacts) {
         facts = next
+        // Told and looked at: the next ones are told again.
+        if (next.newCourses == 0) memory = memory.copy(coursesSeen = false)
         tellKabar()
         look()
     }
@@ -106,7 +110,7 @@ public class NoticeStore(
 
     /** The sheet was pulled away. */
     public fun leave() {
-        if (opened == NEWS) memory = memory.copy(whatsNewSeen = true)
+        if (opened == NEWS) answer(memory.copy(whatsNewSeen = true))
         opened = null
         look()
     }
@@ -120,23 +124,33 @@ public class NoticeStore(
         look()
     }
 
+    private fun answer(next: NoticeMemory) {
+        val before = memory
+        memory = next
+        if (next != before) keep(before, next)
+    }
+
     private fun later(id: String) {
         val now = clock.now()
-        memory = when (id) {
-            VERSION -> facts.version?.let { memory.copy(versionLater = it.code to now) } ?: memory
-            // The second time is the last.
-            ASK -> if (memory.askLater == null) memory.copy(askLater = now) else memory.copy(askDone = true)
-            else -> memory
-        }
+        answer(
+            when (id) {
+                VERSION -> facts.version?.let { memory.copy(versionLater = it.code to now) } ?: memory
+                // The second time is the last.
+                ASK -> if (memory.askLater == null) memory.copy(askLater = now) else memory.copy(askDone = true)
+                else -> memory
+            },
+        )
     }
 
     private fun close(id: String) {
-        memory = when (id) {
-            ASK -> memory.copy(askDone = true)
-            COURSES -> memory.copy(coursesSeen = true)
-            NEWS -> memory.copy(whatsNewSeen = true)
-            else -> memory.copy(closed = memory.closed + id)
-        }
+        answer(
+            when (id) {
+                ASK -> memory.copy(askDone = true)
+                COURSES -> memory.copy(coursesSeen = true)
+                NEWS -> memory.copy(whatsNewSeen = true)
+                else -> memory.copy(closed = memory.closed + id)
+            },
+        )
         tellKabar()
     }
 

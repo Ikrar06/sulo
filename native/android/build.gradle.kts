@@ -14,7 +14,7 @@ android {
         applicationId = "dev.ikrar.sulo.coba"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
+        versionCode = 20_000
         versionName = "2.0.0-coba"
     }
 

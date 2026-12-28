@@ -9,6 +9,7 @@ import dev.ikrar.sulo.core.account.wipeAllData
 import dev.ikrar.sulo.core.calendar.AcademicCalendar
 import dev.ikrar.sulo.core.check.PhoneChecks
 import dev.ikrar.sulo.core.check.PhoneSites
+import dev.ikrar.sulo.core.courses.newInProgressIds
 import dev.ikrar.sulo.core.materials.MaterialReads
 import dev.ikrar.sulo.core.neosia.NeosiaModule
 import dev.ikrar.sulo.core.sipakamase.isSipakamaseOn
@@ -39,6 +40,9 @@ import dev.ikrar.sulo.core.sipakamase.SipakamaseModule
 import dev.ikrar.sulo.core.sipakamase.SipakamaseReads
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.UserEdits
+import dev.ikrar.sulo.core.storage.UserKeys
+import dev.ikrar.sulo.core.storage.currentUser
+import dev.ikrar.sulo.core.storage.readUser
 import dev.ikrar.sulo.core.sync.SikolaReads
 import dev.ikrar.sulo.core.token.Arrival
 import dev.ikrar.sulo.core.token.PracticeOnly
@@ -107,6 +111,26 @@ internal class LiveCore(private val parts: PhoneParts) {
     suspend fun silence(categories: Set<NewsCategory>) {
         changePrefs(store, turn) { it.copy(news = newsWithout(categories)) }
     }
+
+    /** The courses of now are known: only later ones are "mata kuliah baru". */
+    suspend fun confirmCourses() {
+        val user = currentUser(store) ?: return
+        val courses = readUser(store, user, UserKeys.courses)
+        edits.onboarding {
+            it.copy(
+                completedAt = it.completedAt ?: clock.nowSeconds(),
+                confirmedInProgress = it.confirmedInProgress + newInProgressIds(courses, it.confirmedInProgress), reviewSuggested = emptyList(),
+            )
+        }
+    }
+
+    /** The first good look after the way in. Someone who is here already is asked about new ones instead. */
+    suspend fun confirmFirstCourses() {
+        val user = currentUser(store) ?: return
+        if (readUser(store, user, UserKeys.onboarding).completedAt == null) confirmCourses()
+    }
+
+    fun notices(isAndroid: Boolean) = LiveNotices(store, clock, parts.versionCode, isAndroid)
 
     private val inbox = NeosiaInbox(store, clock, turn)
 

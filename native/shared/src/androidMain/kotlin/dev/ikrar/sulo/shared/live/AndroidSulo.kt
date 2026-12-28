@@ -32,6 +32,8 @@ import java.io.IOException
 import java.security.SecureRandom
 import java.util.TimeZone
 import kotlin.coroutines.resume
+import dev.ikrar.sulo.shared.NoticeStore
+import dev.ikrar.sulo.shared.PhoneKind
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -120,6 +122,8 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
 
     /** The look and the lock, before the first picture too. */
     public fun settings(): Settings = runBlocking { live.settings() }
+
+    public fun notices(phone: PhoneKind): NoticeStore = runBlocking { live.notices(phone, live.isKnown()) }
 
     /** Read once, before Sulo marks this opening. */
     public fun lastOpened(): Long? = runBlocking { live.lastOpened() }

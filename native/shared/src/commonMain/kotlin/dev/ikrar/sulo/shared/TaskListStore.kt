@@ -27,7 +27,11 @@ public class TaskListStore(
     /** Null until the first read is done. */
     initial: List<SuloTask>?,
     private val scope: CoroutineScope,
-    private val fetch: suspend () -> Unit = { delay(SAMPLE_FETCH_MS) },
+    /** True: all of it was read just now. Whoever reads for real says when with [load], since a read can also fail. */
+    private val fetch: suspend () -> Boolean = {
+        delay(SAMPLE_FETCH_MS)
+        true
+    },
     /** `write.submit.enabled` from Sulo's public data. Off unless it says otherwise. */
     private var submitOn: Boolean = false,
     /** When SIKOLA was last read, for every page. */
@@ -190,8 +194,7 @@ public class TaskListStore(
         publish()
         refreshJob = scope.launch {
             try {
-                fetch()
-                readAt = clock.now()
+                if (fetch()) readAt = clock.now()
             } finally {
                 refreshing = false
                 publish()

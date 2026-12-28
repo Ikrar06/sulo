@@ -21,7 +21,7 @@ class TaskListStoreTest {
         SuloTask("free", "Tanpa tenggat", "C", null),
     )
 
-    private fun TestScope.store(fetch: suspend () -> Unit = {}) =
+    private fun TestScope.store(fetch: suspend () -> Boolean = { true }) =
         TaskListStore({ now }, TimeZone.UTC, tasks, backgroundScope, fetch)
 
     private fun TaskListStore.ids() = state.value.sections.flatMap { s -> s.rows.map { it.id } }
@@ -67,7 +67,7 @@ class TaskListStoreTest {
     fun oneRefreshAtATimeAndAFailureEndsIt() = runTest {
         var calls = 0
         val gate = CompletableDeferred<Unit>()
-        val s = store { calls++; gate.await() }
+        val s = store { calls++; gate.await(); true }
         s.refresh()
         s.refresh()
         runCurrent()
