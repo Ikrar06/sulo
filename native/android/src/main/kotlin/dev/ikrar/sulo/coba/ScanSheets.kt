@@ -54,7 +54,7 @@ class ScanCalls(val scan: (String) -> Unit, val code: (String) -> Unit)
 val LocalScan = staticCompositionLocalOf { ScanCalls({}, {}) }
 
 @Composable
-fun rememberScanCalls(store: ScanStore, missing: (String) -> Unit): ScanCalls {
+fun rememberScanCalls(store: ScanStore, typeCode: (String) -> Unit): ScanCalls {
     val haptics = LocalHapticFeedback.current
     return remember(store) {
         ScanCalls(
@@ -62,15 +62,14 @@ fun rememberScanCalls(store: ScanStore, missing: (String) -> Unit): ScanCalls {
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 store.scan(it)
             },
-            // The page itself comes with SIKOLA's session.
-            code = { if (it.isEmpty()) store.askCode() else missing(ScanTexts.PAGE) },
+            code = { if (it.isEmpty()) store.askCode() else typeCode(it) },
         )
     }
 }
 
 /** Everything a scan puts over the page it was started from. */
 @Composable
-fun ScanSpace(store: ScanStore, wide: Boolean, missing: (String) -> Unit) {
+fun ScanSpace(store: ScanStore, wide: Boolean, signIn: () -> Unit, typeCode: (String) -> Unit, missing: (String) -> Unit) {
     val state by store.state.collectAsState()
     val context = LocalContext.current
     // Kept for as long as the screen fades away.
@@ -83,7 +82,7 @@ fun ScanSpace(store: ScanStore, wide: Boolean, missing: (String) -> Unit) {
             ScanAction.SCAN -> store.again()
             ScanAction.CODE -> store.askCode()
             ScanAction.SIKOLA -> if (link.isEmpty() || !context.openPage(link)) missing(Texts.OPEN_SIKOLA)
-            ScanAction.SIGN_IN -> missing(ScanTexts.SIGN_IN)
+            ScanAction.SIGN_IN -> signIn()
             ScanAction.SETTINGS -> context.openOwnSettings()
             ScanAction.CLOSE -> Unit
         }
@@ -102,7 +101,7 @@ fun ScanSpace(store: ScanStore, wide: Boolean, missing: (String) -> Unit) {
         SuloSheet(sheet.title, wide, store::close) { leave ->
             when (sheet.kind) {
                 ScanSheetKind.INTRO -> Points()
-                ScanSheetKind.CLASSES -> Classes(sheet.classes) { leave { missing(ScanTexts.PAGE) } }
+                ScanSheetKind.CLASSES -> Classes(sheet.classes) { id -> leave { typeCode(id) } }
                 else -> Unit
             }
             Text(sheet.hint, Modifier.padding(bottom = 16.dp), style = Type.emptyHint, color = colors.muted)

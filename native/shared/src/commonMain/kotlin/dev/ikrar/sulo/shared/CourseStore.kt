@@ -27,7 +27,7 @@ public class CourseStore(
     private val scope: CoroutineScope,
     private val fetch: suspend () -> Unit = { delay(SAMPLE_FETCH_MS) },
     /** `mobile.attendanceScan.enabled` and `mobile.materials` from Sulo's public data. Off unless it says otherwise. */
-    private val scanOn: Boolean = false,
+    private var scanOn: Boolean = false,
     private var materialsOn: Boolean = false,
     /** Writes one change of the student's down. The screen does not wait for it. */
     private val keep: (before: Course, after: Course) -> Unit = { _, _ -> },
@@ -165,6 +165,14 @@ public class CourseStore(
     internal fun allowMaterials(isOn: Boolean) {
         if (materialsOn == isOn) return
         materialsOn = isOn
+        revision++
+        publish()
+    }
+
+    /** The same about "Pindai presensi". */
+    internal fun allowScan(isOn: Boolean) {
+        if (scanOn == isOn) return
+        scanOn = isOn
         revision++
         publish()
     }

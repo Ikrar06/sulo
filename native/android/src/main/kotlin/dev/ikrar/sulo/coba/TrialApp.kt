@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import dev.ikrar.sulo.shared.Account
+import dev.ikrar.sulo.shared.ScanTexts
 import dev.ikrar.sulo.shared.CourseTab
 import dev.ikrar.sulo.shared.CoursesShow
 import dev.ikrar.sulo.shared.EntryStep
@@ -151,17 +153,20 @@ private fun Everything(model: TrialModel) {
         val last = remember { arrayOfNulls<Receipt>(1) }.also { if (receipt != null) it[0] = receipt }
         val wide = maxWidth >= TwoPanels
         val scan = model.scan.state.collectAsState().value
-        val scanning = scan.camera != null || scan.moment != null
+        val scanning = scan.camera != null || scan.moment != null || model.codeVisit != null
+        val noPage = missing()
+        val typeCode: (String) -> Unit = remember(model, noPage) { { if (!model.typeCode(it)) noPage(ScanTexts.PAGE) } }
         StatusBarInk(onSky = wide || receipt != null || scan.moment != null || !LocalCovers.current.any, onCamera = scan.camera != null)
         // Under "Terkumpul" and the camera everything is still there, but a screen reader must not walk into it.
         Box(if (receipt == null && !scanning) Modifier else Modifier.clearAndSetSemantics {}) {
-            CompositionLocalProvider(LocalScan provides rememberScanCalls(model.scan, missing()),
+            CompositionLocalProvider(LocalScan provides rememberScanCalls(model.scan, typeCode),
                 LocalYou provides YouDoor(model.you.state.collectAsState().value.initial, model::openYou),
             ) {
                 if (wide) SideBySide(model, this@BoxWithConstraints.maxWidth) else OneAtATime(model)
             }
         }
-        ScanSpace(model.scan, wide, missing())
+        ScanSpace(model.scan, wide, { model.entry.openSignIn(Account.SIKOLA) }, typeCode, missing())
+        model.officialPage?.let { page -> model.codeVisit?.let { CodePage(it, page, model::closeCode) } }
         if (!scanning) ShareSheets(model.share, wide, model::openShared)
         // It brings itself on, from the sheet the file was sent in.
         AnimatedVisibility(receipt != null, enter = EnterTransition.None, exit = fadeOut(tween(LEAVE_MS))) {

@@ -53,6 +53,17 @@ public class SiteCookies(private val vault: CookieVault) {
     @Synchronized
     public fun forWebView(host: String): Map<String, String> = of(host)
 
+    /**
+     * After the site's own page in the app's web view: a session SIKOLA replaced meanwhile is the one to go on with. Nothing
+     * when the cookies here are no longer those that were [lent]: they were deleted, or are of someone else.
+     */
+    @Synchronized
+    public fun takeBack(host: String, lent: Map<String, String>, now: String) {
+        val after = parse(now).filterKeys { it in lent }
+        if (lent.isEmpty() || of(host) != lent || after.keys != lent.keys || after == lent) return
+        write(host, after)
+    }
+
     @Synchronized
     public fun forget(host: String) {
         begin(host)

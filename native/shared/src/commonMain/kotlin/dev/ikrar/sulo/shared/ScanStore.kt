@@ -24,6 +24,32 @@ public sealed interface DoorAnswer {
     /** Something else of Sulo's is talking to SIKOLA. */
     public data object Busy : DoorAnswer
     public data object Offline : DoorAnswer
+
+    /** SIKOLA already has something for this meeting, not always "hadir". */
+    public data object Already : DoorAnswer
+    public data object CodeChanged : DoorAnswer
+
+    /** The status is to be chosen by the student, which Sulo never does. */
+    public data object Choose : DoorAnswer
+    public data object NotYours : DoorAnswer
+
+    /** SIKOLA struggles; nothing was sent. */
+    public data object Later : DoorAnswer
+
+    /** Switched off from afar; nothing was sent. */
+    public data object Off : DoorAnswer
+
+    /** It may have arrived or not. */
+    public data object Unsure : DoorAnswer
+
+    // SIKOLA's own page for a typed code
+
+    /** SIKOLA could not be reached. */
+    public data object NoAnswer : DoorAnswer
+    public data object PageOff : DoorAnswer
+
+    /** The course has no attendance on SIKOLA. */
+    public data object NoPage : DoorAnswer
     public data object NotConnected : DoorAnswer
 }
 
@@ -59,6 +85,8 @@ public class ScanStore(
     private val isHoliday: () -> Boolean = { false },
     /** The trial's own code, held up by nobody: see [SampleScan]. */
     private val sample: String? = null,
+    /** Writes down that the first explanation has been read. */
+    private val keepIntroduced: () -> Unit = {},
 ) {
     /** The course whose page the button stood on; empty: the class going on. */
     private var courseId = ""
@@ -99,6 +127,7 @@ public class ScanStore(
     /** "Lanjut" under the first explanation. */
     public fun proceed() {
         introduced = true
+        keepIntroduced()
         openCamera()
     }
 
@@ -109,6 +138,11 @@ public class ScanStore(
         val now = runningId()
         val classes = courses.state.value.rows.map { ScanClass(it.id, it.name, it.initials, it.color, it.line, it.id == now) }
         show(ScanTexts.classes(classes.sortedByDescending { it.now }))
+    }
+
+    /** What the phone remembers about the first explanation. */
+    internal fun introduce(isDone: Boolean) {
+        introduced = isDone
     }
 
     public fun refusedPermission(): Unit = leaveCamera(ScanTexts.noPermission)
@@ -142,6 +176,11 @@ public class ScanStore(
         return ScanRead.TAKEN
     }
 
+    /** SIKOLA's page for a typed code did not open. */
+    internal fun pageFailed(answer: DoorAnswer) {
+        if (state.value == ScanState()) show(sheetOf(answer))
+    }
+
     /** Closes whatever is open. A visit under way is not waited for any more. */
     public fun close() {
         stop()
@@ -150,13 +189,8 @@ public class ScanStore(
 
     /** Sends the code, then asks SIKOLA's list whether it is there. */
     private suspend fun follow(url: String): ScanState {
-        val sent = when (val answer = orNull { door.send(url) } ?: DoorAnswer.Offline) {
-            is DoorAnswer.Sent -> answer
-            DoorAnswer.SignIn -> return ScanState(sheet = ScanTexts.signIn)
-            DoorAnswer.Busy -> return ScanState(sheet = ScanTexts.busy)
-            DoorAnswer.Offline -> return ScanState(sheet = ScanTexts.offline)
-            DoorAnswer.NotConnected -> return ScanState(sheet = ScanTexts.notConnected)
-        }
+        val answer = orNull { door.send(url) } ?: DoorAnswer.Offline
+        val sent = answer as? DoorAnswer.Sent ?: return ScanState(sheet = sheetOf(answer))
         mutable.value = ScanState(moment = ScanMoment(ScanTexts.CHECKING))
         val known = courses.followed().firstOrNull { it.id == sent.courseId }
         val before = known?.meetings
@@ -203,6 +237,8 @@ public class ScanStore(
 
     private fun openCamera() {
         stop()
+        // SIKOLA answers one request at a time, and a code on the screen does not wait for a file.
+        courses.cancelSave()
         val id = courseId.ifEmpty { runningId().orEmpty() }
         val course = courses.followed().firstOrNull { it.id == id }
         val room = course?.slots?.let { slots -> (slots.firstOrNull(::runs) ?: slots.singleOrNull())?.room }.orEmpty()
@@ -267,6 +303,23 @@ public class ScanStore(
             )
         }
     }
+}
+
+private fun sheetOf(answer: DoorAnswer): ScanSheet = when (answer) {
+    DoorAnswer.SignIn -> ScanTexts.signIn
+    DoorAnswer.Busy -> ScanTexts.busy
+    DoorAnswer.Offline -> ScanTexts.offline
+    DoorAnswer.NotConnected -> ScanTexts.notConnected
+    DoorAnswer.Already -> ScanTexts.already
+    DoorAnswer.CodeChanged -> ScanTexts.codeChanged
+    DoorAnswer.Choose -> ScanTexts.choose
+    DoorAnswer.NotYours -> ScanTexts.notYours
+    DoorAnswer.Later -> ScanTexts.later
+    DoorAnswer.Off -> ScanTexts.off
+    DoorAnswer.NoAnswer -> ScanTexts.noAnswer
+    DoorAnswer.PageOff -> ScanTexts.pageOff
+    DoorAnswer.NoPage -> ScanTexts.noPage
+    is DoorAnswer.Sent, DoorAnswer.Unsure -> ScanTexts.notRead(link = "")
 }
 
 /**

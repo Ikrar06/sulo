@@ -7,6 +7,7 @@ import dev.ikrar.sulo.core.model.SyncOutcome
 import dev.ikrar.sulo.core.model.SyncResult
 import dev.ikrar.sulo.core.platform.DownloadProgress
 import dev.ikrar.sulo.core.remote.areMaterialsAllowed
+import dev.ikrar.sulo.core.remote.isAttendanceScanAllowed
 import dev.ikrar.sulo.core.remote.readRemoteConfig
 import dev.ikrar.sulo.core.storage.UserKeys
 import dev.ikrar.sulo.core.storage.currentUser
@@ -14,6 +15,8 @@ import dev.ikrar.sulo.core.storage.readUser
 import dev.ikrar.sulo.core.sync.SyncListener
 import dev.ikrar.sulo.core.sync.SyncStage
 import dev.ikrar.sulo.core.token.ArrivalKind
+import dev.ikrar.sulo.core.write.WriteFeature
+import dev.ikrar.sulo.core.write.writeAllowed
 import dev.ikrar.sulo.shared.Account
 import dev.ikrar.sulo.shared.AccountStatus
 import dev.ikrar.sulo.shared.CalendarStore
@@ -28,6 +31,7 @@ import dev.ikrar.sulo.shared.NewsStore
 import dev.ikrar.sulo.shared.NoticeStore
 import dev.ikrar.sulo.shared.PhoneKind
 import dev.ikrar.sulo.shared.ReadPart
+import dev.ikrar.sulo.shared.ScanStore
 import dev.ikrar.sulo.shared.StudyFacts
 import dev.ikrar.sulo.shared.StudyRecord
 import dev.ikrar.sulo.shared.StudyStore
@@ -98,6 +102,14 @@ public class LiveSulo internal constructor(
         write { core.linkClass(key, course?.toLongOrNull()) }
     })
 
+    /** "Pindai presensi". */
+    public val scan: ScanStore = ScanStore(
+        courses, LiveDoor(core) { clearing?.isActive != true }, clock, zone, scope,
+        signedIn = { account?.isConnected(Account.SIKOLA) != false },
+        isHoliday = { calendar.facts().let { it.holiday(it.today) != null } },
+        keepIntroduced = { write { store.set(SCAN_INTRODUCED, "true") } },
+    )
+
     /** One cover over every grade, here and in "Hari ini". */
     public val cover: GradeCover = GradeCover()
     public val study: StudyStore = StudyStore(clock, zone, initial = null, scope, cover)
@@ -148,6 +160,7 @@ public class LiveSulo internal constructor(
     /** What is on the phone already, before anything is asked. What was cut short the last time is finished first. */
     public suspend fun start() {
         showCalendar()
+        scan.introduce(store.get(SCAN_INTRODUCED) != null)
         if (isSettled()) show()
     }
 
@@ -222,6 +235,8 @@ public class LiveSulo internal constructor(
         news.forget()
         calendar.forgetSchedule()
         study.load(StudyRecord())
+        scan.close()
+        scan.introduce(false)
         tellToday(StudyFacts())
     }
 
@@ -324,6 +339,22 @@ public class LiveSulo internal constructor(
         if (at == era) show()
     }
 
+    /**
+     * "Masukkan kode" for one course: [visit] opens SIKOLA's own page and comes back when it is closed, with false when it
+     * asked to sign in. Then the course's list is read again, where a new "hadir" would stand.
+     */
+    internal suspend fun typeCode(courseId: String, visit: suspend (path: String) -> Boolean) {
+        val course = courseId.toLongOrNull() ?: return
+        if (clearing?.isActive == true) return
+        courses.cancelSave()
+        val at = era
+        val wrong = doorAnswerOf(core.visit.open(course, visit))
+        if (at != era) return
+        if (wrong != null) return scan.pageFailed(wrong)
+        core.reads.attendanceAroundScan(course)
+        if (at == era) show()
+    }
+
     /** One file onto the phone, after a tap. "Batal" also stops what is on its way. */
     private suspend fun save(path: String): Boolean {
         val user = currentUser(store) ?: return false
@@ -358,7 +389,7 @@ public class LiveSulo internal constructor(
         val log = readUser(store, user, UserKeys.changes)
         val study = readStudyQuietly()
         val dates = core.calendar()
-        val isMaterialsOn = areMaterialsAllowed(readRemoteConfig(store))
+        val config = readRemoteConfig(store)
         // Someone left, or another came, while this was read.
         if (currentUser(store) != user || at != era) return
         // A tap may have come while this was read.
@@ -367,7 +398,8 @@ public class LiveSulo internal constructor(
             return
         }
         isStale = false
-        courses.allowMaterials(isMaterialsOn)
+        courses.allowMaterials(areMaterialsAllowed(config))
+        courses.allowScan(isAttendanceScanAllowed(config) && writeAllowed(config, WriteFeature.ATTENDANCE))
         val timetable = study?.let { timetableOf(it, kept.courses) }
         val shown = coursesOf(kept.courses).map { it.withParts(parts, kept) }
         courses.load(if (timetable == null) shown else shown.map(timetable::on))
@@ -405,5 +437,8 @@ public class LiveSulo internal constructor(
     private companion object {
         const val TICKS_SETTLE_MS = 2_500L
         const val READY = "Sudah siap"
+
+        /** Goes with everything else in "Keluar dan hapus data". */
+        const val SCAN_INTRODUCED = "global:scanIntroduced"
     }
 }

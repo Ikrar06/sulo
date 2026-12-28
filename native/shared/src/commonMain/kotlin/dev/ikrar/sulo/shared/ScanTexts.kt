@@ -70,13 +70,13 @@ public object ScanTexts {
 
     internal fun notSeen(link: String) = ScanSheet(
         ScanSheetKind.NOT_SEEN, "Kehadiranmu belum terlihat", "Kalau kodenya sudah berganti, pindai sekali lagi.",
-        listOf(main(AGAIN, ScanAction.SCAN), code, ScanButton(LOOK, ScanAction.SIKOLA, ScanButtonLook.PLAIN)), link = link,
+        listOfNotNull(main(AGAIN, ScanAction.SCAN), code, ScanButton(LOOK, ScanAction.SIKOLA, ScanButtonLook.PLAIN).takeIf { link.isNotEmpty() }), link = link,
     )
 
     /** The code went out, but the list could not be read afterwards: neither "tercatat" nor "belum" would be true. */
     internal fun notRead(link: String) = ScanSheet(
         ScanSheetKind.PROBLEM, "Cek presensimu di SIKOLA", "Sulo belum bisa membaca hasilnya.",
-        listOf(main(LOOK, ScanAction.SIKOLA), close), link = link,
+        if (link.isEmpty()) listOf(main(CLOSE, ScanAction.CLOSE)) else listOf(main(LOOK, ScanAction.SIKOLA), close), link = link,
     )
 
     internal val noPermission = ScanSheet(
@@ -96,6 +96,38 @@ public object ScanTexts {
     )
     internal val offline = ScanSheet(
         ScanSheetKind.PROBLEM, "Tidak ada koneksi", "Sambungkan internet, lalu pindai lagi.", listOf(main(AGAIN, ScanAction.SCAN), code, close),
+    )
+
+    internal val already = ScanSheet(
+        ScanSheetKind.PROBLEM, "Pertemuan ini sudah ada catatannya", "Lihat statusmu di halaman mata kuliahnya.", listOf(main(DONE, ScanAction.CLOSE)),
+    )
+    internal val codeChanged = ScanSheet(
+        ScanSheetKind.PROBLEM, "Kodenya sudah berganti", "Pindai kode terbaru dari dosenmu.", listOf(main(AGAIN, ScanAction.SCAN), code, close),
+    )
+    internal val choose = ScanSheet(
+        ScanSheetKind.PROBLEM, "Kamu perlu memilih statusmu", "Pilih sendiri di halaman SIKOLA.",
+        listOf(main("Buka SIKOLA", ScanAction.CODE), close),
+    )
+    internal val notYours = ScanSheet(
+        ScanSheetKind.PROBLEM, "Kode ini untuk kelas lain", "Kamu belum terdaftar di mata kuliah itu.", listOf(main(AGAIN, ScanAction.SCAN), close),
+    )
+    internal val later = ScanSheet(
+        ScanSheetKind.PROBLEM, "Presensimu belum terkirim", "SIKOLA belum bisa dihubungi. Coba sebentar lagi.",
+        listOf(main(AGAIN, ScanAction.SCAN), code, close),
+    )
+    internal val off = ScanSheet(
+        ScanSheetKind.PROBLEM, "Presensimu belum terkirim", "Pemindaian sedang dimatikan. Masukkan kodenya, ya.",
+        listOf(main(CourseTexts.CODE, ScanAction.CODE), close),
+    )
+
+    internal val noAnswer = ScanSheet(
+        ScanSheetKind.PROBLEM, "SIKOLA belum bisa dibuka", "Coba sebentar lagi, ya.", listOf(main(CLOSE, ScanAction.CLOSE)),
+    )
+    internal val pageOff = ScanSheet(
+        ScanSheetKind.PROBLEM, "Belum bisa dari Sulo", "Untuk sementara, isi presensimu langsung di SIKOLA.", listOf(main(CLOSE, ScanAction.CLOSE)),
+    )
+    internal val noPage = ScanSheet(
+        ScanSheetKind.PROBLEM, "Kelas ini belum punya presensi", "Dosenmu belum membukanya di SIKOLA.", listOf(main(CLOSE, ScanAction.CLOSE)),
     )
 
     /** The trial met a real code. Nobody may leave the room believing it was sent. */

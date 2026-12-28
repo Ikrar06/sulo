@@ -12,6 +12,8 @@ import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.presensi.ScanAnswer
+import dev.ikrar.sulo.core.presensi.ScanResult
 import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.secret.SecretSlot
 import dev.ikrar.sulo.core.secret.SecretVault
@@ -20,10 +22,12 @@ import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.UserEdits
 import dev.ikrar.sulo.core.tasks.OwnTask
 import dev.ikrar.sulo.core.time.Clock
+import dev.ikrar.sulo.shared.DoorAnswer
 import dev.ikrar.sulo.shared.GradeCover
 import dev.ikrar.sulo.shared.NewsShow
 import dev.ikrar.sulo.shared.NewsStore
 import dev.ikrar.sulo.shared.SampleStart
+import dev.ikrar.sulo.shared.ScanSheetKind
 import dev.ikrar.sulo.shared.StudyShow
 import dev.ikrar.sulo.shared.StudyStore
 import kotlin.test.AfterTest
@@ -128,6 +132,42 @@ class LiveSuloTest {
 
     private suspend fun keepOne() {
         UserEdits(store, StoreTurn()).ownTasks { listOf(OwnTask(-5, "Baca bab 3", courseId = null, dueAt = NOW + 90_000, createdAt = NOW)) }
+    }
+
+    private suspend fun allowScan(isOn: Boolean) = store.set(
+        "global:remoteConfig",
+        """{"enabled":true,"minIntervalMinutes":180,"message":"","fetchedAt":$NOW,"mobile":{"attendanceScan":{"enabled":true}},"write":{"attendance":{"enabled":$isOn}}}""",
+    )
+
+    @Test
+    fun scanningIsThereOnlyWhenBothSwitchesAreOn() = runTest {
+        for (isOn in listOf(true, false)) {
+            allowScan(isOn)
+            val sulo = sulo()
+            sulo.start()
+            assertEquals(isOn, sulo.courses.current().scanOn)
+        }
+    }
+
+    @Test
+    fun theFirstExplanationIsReadOnce() = runTest {
+        allowScan(true)
+        val first = sulo()
+        first.start()
+        first.scan.scan()
+        assertEquals(ScanSheetKind.INTRO, first.scan.current().sheet?.kind)
+        first.scan.proceed()
+        runCurrent()
+        val next = sulo()
+        next.start()
+        next.scan.scan()
+        assertTrue(next.scan.current().camera != null)
+    }
+
+    @Test
+    fun everyAnswerOfTheCoreHasItsOwnOnTheScreen() {
+        assertEquals(ScanResult.entries.size, ScanResult.entries.map { doorAnswerOf(ScanAnswer(it, courseId = 3)) }.toSet().size)
+        assertEquals(DoorAnswer.Unsure, doorAnswerOf(ScanAnswer(ScanResult.SENT)))
     }
 
     @Test

@@ -219,6 +219,8 @@ public class YouStore(
     }
 
     /** The site wants the student to sign in again. What was read before stays. */
+    internal fun isConnected(account: Account): Boolean = accounts[account] == AccountStatus.CONNECTED
+
     internal fun sessionEnded(account: Account) {
         if (accounts[account] != AccountStatus.CONNECTED) return
         accounts = accounts + (account to AccountStatus.ENDED)

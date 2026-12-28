@@ -87,19 +87,25 @@ fun OfficialPage(account: Account, page: OfficialPage, model: TrialModel) {
             )
             // Over the page, so that its own error page or the one after signing in is not looked at.
             if (failed || loading || model.arriving) {
-                Column(Modifier.fillMaxSize().background(colors.page).padding(22.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                    if (failed) {
-                        Text(EntryTexts.NO_PAGE, style = Type.emptyHint, color = colors.muted, textAlign = TextAlign.Center)
-                        PlainButton(EntryTexts.AGAIN, Modifier.padding(top = 10.dp)) {
-                            failed = false
-                            loading = true
-                            web?.loadUrl(page.address)
-                        }
-                    } else {
-                        CircularProgressIndicator(color = colors.text, strokeWidth = 2.5.dp)
-                    }
+                PageCover(failed) {
+                    failed = false
+                    loading = true
+                    web?.loadUrl(page.address)
                 }
             }
+        }
+    }
+}
+
+/** While a page of SIKOLA is on its way, or when it did not come. */
+@Composable
+fun PageCover(failed: Boolean, onAgain: () -> Unit) {
+    Column(Modifier.fillMaxSize().background(colors.page).padding(22.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+        if (failed) {
+            Text(EntryTexts.NO_PAGE, style = Type.emptyHint, color = colors.muted, textAlign = TextAlign.Center)
+            PlainButton(EntryTexts.AGAIN, Modifier.padding(top = 10.dp), onClick = onAgain)
+        } else {
+            CircularProgressIndicator(color = colors.text, strokeWidth = 2.5.dp)
         }
     }
 }

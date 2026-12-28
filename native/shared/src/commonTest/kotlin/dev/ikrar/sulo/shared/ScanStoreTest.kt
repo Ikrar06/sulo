@@ -247,9 +247,19 @@ class ScanStoreTest {
     fun whatGoesWrongHasItsOwnWords() = runTest {
         val answers = mapOf(
             DoorAnswer.SignIn to ScanTexts.signIn, DoorAnswer.Busy to ScanTexts.busy, DoorAnswer.Offline to ScanTexts.offline, DoorAnswer.NotConnected to ScanTexts.notConnected,
+            DoorAnswer.Already to ScanTexts.already, DoorAnswer.CodeChanged to ScanTexts.codeChanged, DoorAnswer.Choose to ScanTexts.choose,
+            DoorAnswer.NotYours to ScanTexts.notYours, DoorAnswer.Later to ScanTexts.later, DoorAnswer.Off to ScanTexts.off,
         )
         for ((answer, sheet) in answers) assertEquals(ScanState(sheet = sheet), scanned(store(Door { answer })))
         assertEquals(ScanTexts.offline, scanned(store(Door { error("no net") })).sheet)
+    }
+
+    /** Nothing says which course it was, so there is no page to lead to either. */
+    @Test
+    fun aCodeThatMayHaveArrivedPromisesNothing() = runTest {
+        val sheet = scanned(store(Door { DoorAnswer.Unsure })).sheet!!
+        assertEquals("Cek presensimu di SIKOLA", sheet.title)
+        assertEquals(listOf(ScanAction.CLOSE), sheet.buttons.map { it.action })
     }
 
     @Test

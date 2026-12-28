@@ -53,6 +53,8 @@ public data class AttendanceOutcome(
     val reason: String? = null,
     /** OK for one course: the page also says that the code just sent has been recorded. */
     val isConfirmed: Boolean = false,
+    /** OK for one course: what the page lists. */
+    val sessions: List<SessionRow>? = null,
 )
 
 internal suspend fun readAttendance(store: KeyValueStore, userId: Long): AttendanceData =
@@ -178,7 +180,7 @@ internal class AttendanceService(
             return AttendanceOutcome(AttendanceResult.UNKNOWN_SHAPE)
         }
         save(data.copy(unknownShapeAt = null, details = data.details + (key to CourseSessions(now, sessions))))
-        return AttendanceOutcome(AttendanceResult.OK, isConfirmed = saysRecorded(page.html))
+        return AttendanceOutcome(AttendanceResult.OK, isConfirmed = saysRecorded(page.html), sessions = sessions)
     }
 
     private fun failed(page: OwnPage): AttendanceOutcome = when (page.status) {

@@ -15,6 +15,7 @@ import dev.ikrar.sulo.core.device.SplitStore
 import dev.ikrar.sulo.core.neosia.NEOSIA_DATA_PREFIX
 import dev.ikrar.sulo.core.platform.FileFolder
 import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.presensi.AttendanceVisit
 import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.signin.NeosiaClient
@@ -74,6 +75,11 @@ public class OfficialPage(private val origin: String) {
     /** Nothing else is followed inside Sulo. */
     public fun isHere(url: String?): Boolean = url != null && url.startsWith("$origin/")
 
+    /** The attendance pages a typed code may lead to, and no others. */
+    public fun isAttendance(url: String): Boolean = AttendanceVisit.mayOpen(url, origin)
+    public fun isLogin(url: String): Boolean = AttendanceVisit.isLogin(url, origin)
+    internal fun at(path: String): String = origin + path
+
     /** Any page of SIKOLA that is not part of signing in. */
     public fun isSignedIn(url: String?): Boolean {
         if (url == null || !isHere(url)) return false
@@ -103,6 +109,18 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
         }
         return live.signedIn().also { if (it == SignedIn.AGAIN) withContext(Dispatchers.IO) { cookies.forget(SIKOLA_HOST) } }
     }
+
+    /**
+     * "Masukkan kode". [show] is given the page and the cookies to open it with, and comes back with those of the web view
+     * when the page is closed; null when SIKOLA asked to sign in.
+     */
+    public suspend fun typeCode(courseId: String, show: suspend (url: String, cookies: Map<String, String>) -> String?): Unit =
+        live.typeCode(courseId) { path ->
+            val lent = withContext(Dispatchers.IO) { cookies.forWebView(SIKOLA_HOST) }
+            val back = withContext(Dispatchers.Main) { show(page.at(path), lent) }
+            if (back != null) withContext(Dispatchers.IO) { cookies.takeBack(SIKOLA_HOST, lent, back) }
+            back != null
+        }
 
     public companion object {
         /** [practice] and [practiceSite]: only in an app built to try things out on a practice server. */

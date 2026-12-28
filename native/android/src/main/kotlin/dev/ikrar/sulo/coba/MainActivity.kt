@@ -119,7 +119,36 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
 
     /** "Mau kunci Sulo juga?" waits for the pages. */
     var offersLock by mutableStateOf(false)
-    val scan = ScanStore.sample(courses, calendar, clock, look, slowness = 1)
+    val scan = sulo?.live?.scan ?: ScanStore.sample(courses, calendar, clock, look, slowness = 1)
+
+    /** SIKOLA's page for a typed code, while it is open. */
+    var codeVisit by mutableStateOf<CodeVisit?>(null)
+        private set
+
+    /** False in the trial, which opens no page of SIKOLA. */
+    fun typeCode(courseId: String): Boolean {
+        val sulo = sulo ?: return false
+        if (codeVisit != null) return true
+        val visit = CodeVisit()
+        codeVisit = visit
+        viewModelScope.launch {
+            try {
+                sulo.typeCode(courseId, visit::show)
+            } finally {
+                if (codeVisit == visit) codeVisit = null
+            }
+        }
+        return true
+    }
+
+    fun closeCode(isStillIn: Boolean) {
+        codeVisit?.close(isStillIn)
+        codeVisit = null
+    }
+
+    /** SIKOLA is not kept waiting for a page nobody sees any more. */
+    override fun onCleared() = closeCode(isStillIn = true)
+
     var tab by mutableStateOf(firstTab)
     val places = mutableStateListOf<Any>(ListPlace)
 

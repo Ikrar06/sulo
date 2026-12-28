@@ -92,14 +92,15 @@ private fun materialsOf(item: SnapshotItem, read: CourseMaterials, saved: Map<St
 private fun materialOf(file: SikolaFile, name: String, saved: Map<String, SavedFile>) =
     Material(file.path, name, fileKindOf(file.name), file.size, saved = savedState(file, saved) == SavedState.SAVED, link = file.url)
 
-private fun meetingsOf(rows: List<SessionRow>): List<Meeting> {
+/** Numbered by when they are: SIKOLA lists the recorded ones first. A row without a readable date stays after the one before it. */
+internal fun meetingsOf(rows: List<SessionRow>): List<Meeting> {
     var last = rows.firstNotNullOfOrNull { it.at } ?: 0
-    return rows.mapIndexed { i, row ->
-        last = row.at ?: last
+    val dated = rows.map { row -> (row.at ?: last).also { last = it } to row }
+    return dated.sortedBy { it.first }.mapIndexed { i, (at, row) ->
         Meeting(
             id = "m$i",
             number = i + 1,
-            at = last,
+            at = at,
             status = statusOf(row),
             words = row.statusText,
             remark = row.remarks,
