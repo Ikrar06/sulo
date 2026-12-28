@@ -51,7 +51,12 @@ private class Shelf(user: String? = "7") : KeyValueStore {
     private val all = mutableMapOf<String, String>().apply { user?.let { put("global:currentUser", it) } }
     var isFull = false
     var hold: CompletableDeferred<Unit>? = null
-    override suspend fun get(key: String): String? = all[key]
+    var reading: CompletableDeferred<Unit>? = null
+    override suspend fun get(key: String): String? {
+        val value = all[key]
+        if (key.startsWith("u:")) reading?.await()
+        return value
+    }
     override suspend fun set(key: String, value: String) {
         hold?.await()
         check(!isFull) { "full" }
@@ -77,7 +82,8 @@ private class Sessions : SiteSessions {
     var isForgotten = false
     override suspend fun sesskey(): String? = null
     override suspend fun keepSesskey(sesskey: Secret) = Unit
-    override suspend fun forgetSikola() = Unit
+    var isSikolaForgotten = false
+    override suspend fun forgetSikola() { isSikolaForgotten = true }
     override suspend fun forgetAll() { isForgotten = true }
 }
 
@@ -161,9 +167,61 @@ class LiveSuloTest {
     fun wipingLeavesNobodyBehind() = runTest {
         keepOne()
         val sulo = sulo().apply { start() }
-        sulo.wipe(stopSchedules = {}, clearNotifications = {})
+        assertTrue(sulo.wipe(stopSchedules = {}, clearNotifications = {}))
         assertTrue(sessions.isForgotten)
         assertFalse(sulo.isKnown())
+    }
+
+    /** The screen that asked is gone at once, as when Sulo is swept away. */
+    @Test
+    fun aWipeOutlivesTheScreenThatAskedForIt() = runTest {
+        keepOne()
+        val sulo = sulo().apply { start() }
+        val slow = CompletableDeferred<Unit>()
+        val screen = launch { sulo.wipe(stopSchedules = { slow.await() }, clearNotifications = {}) }
+        runCurrent()
+        screen.cancel()
+        assertFalse(sulo.isKnown())
+        slow.complete(Unit)
+        runCurrent()
+        assertTrue(store.keys("").isEmpty())
+        assertNull(sulo.tasks.detail("-5"))
+    }
+
+    @Test
+    fun aWipeCutShortIsFinishedAtTheNextStart() = runTest {
+        keepOne()
+        store.set("global:wiping", "true")
+        val sulo = sulo()
+        assertFalse(sulo.isKnown())
+        sulo.start()
+        assertTrue(store.keys("").isEmpty() && sessions.isForgotten)
+        assertNull(sulo.tasks.detail("-5"))
+    }
+
+    @Test
+    fun whatWasReadBeforeLeavingIsNotShownAfter() = runTest {
+        keepOne()
+        val sulo = sulo().apply { start() }
+        store.reading = CompletableDeferred()
+        val late = launch { sulo.start() }
+        runCurrent()
+        val slow = store.reading!!.also { store.reading = null }
+        assertTrue(sulo.wipe(stopSchedules = {}, clearNotifications = {}))
+        slow.complete(Unit)
+        late.join()
+        assertNull(sulo.tasks.detail("-5"))
+    }
+
+    /** Nobody answered before Sulo was closed. */
+    @Test
+    fun anotherStudentsSessionDoesNotStayUnasked() = runTest {
+        keepOne()
+        store.set("global:accountPending", """{"userId":8,"detectedAt":1,"lastCheckAt":1,"deferredAt":null}""")
+        val sulo = sulo().apply { start() }
+        assertTrue(sessions.isSikolaForgotten)
+        assertNull(store.get("global:accountPending"))
+        assertEquals("Baca bab 3", sulo.tasks.detail("-5")!!.name)
     }
 
     /** The pages that do not read the real sites yet. */

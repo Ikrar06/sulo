@@ -109,7 +109,7 @@ private fun SamplePage(account: Account, again: Boolean, model: TrialModel) {
 @Composable
 private fun OtherAccount(model: TrialModel, wide: Boolean) {
     var uses by remember { mutableStateOf(false) }
-    SuloSheet(EntryTexts.OTHER, wide, { if (!uses) model.entry.keepOld() }) { leave ->
+    SuloSheet(EntryTexts.OTHER, wide, { if (!uses) model.keepEarlier() }) { leave ->
         YouWords(EntryTexts.otherLine(thisPhone()))
         EraseButton(EntryTexts.USE_OTHER) {
             uses = true

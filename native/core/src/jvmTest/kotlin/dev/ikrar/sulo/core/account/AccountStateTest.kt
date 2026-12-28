@@ -1,5 +1,8 @@
 package dev.ikrar.sulo.core.account
 
+import dev.ikrar.sulo.core.request.readSession
+import dev.ikrar.sulo.core.model.SessionState
+import kotlinx.coroutines.cancelAndJoin
 import dev.ikrar.sulo.core.model.TaskLocalState
 import dev.ikrar.sulo.core.platform.FileFolder
 import dev.ikrar.sulo.core.platform.writeJson
@@ -62,7 +65,37 @@ class AccountStateTest {
         vault.write(SecretSlot.SIKOLA_TOKEN, Secret("7:JEBAKAN:"))
         assertTrue(runCatching { wipeAllData(store, clock, turn, SecretKeeper(vault), MemoryShelf(), Host(breaks = true)) }.isFailure)
         assertEquals(emptyMap(), vault.data)
+        assertEquals(setOf("global:wiping"), store.data.keys.toSet())
+        // The next start does it over, and then nothing is left.
+        assertTrue(isWiping(store))
+        wipeAllData(store, clock, turn, SecretKeeper(vault), MemoryShelf(), Host())
         assertEquals(emptyMap(), store.data.toMap())
+    }
+
+    @Test
+    fun aWipeCutShortIsNotForgotten() = runBlocking {
+        store.set("global:currentUser", "7")
+        store.writeJson(SYNC_LOCK_KEY, SyncLock("a", clock.now + 100))
+        val wipe = launch { wipeAllData(store, clock, turn, SecretKeeper(vault), MemoryShelf(), Host()) }
+        delay(100)
+        wipe.cancelAndJoin()
+        assertTrue(isWiping(store))
+    }
+
+    @Test
+    fun keepingTheEarlierAccountDropsTheOthersSession() = runBlocking {
+        store.set("global:currentUser", "7")
+        store.set("u:7:tasks", "[]")
+        markPending(store, 8, clock.now)
+        vault.write(SecretSlot.SIKOLA_TOKEN, Secret("8:JEBAKAN:"))
+        var isForgotten = false
+        assertTrue(keepEarlierAccount(store, clock, turn, SecretKeeper(vault)) { isForgotten = true })
+        assertTrue(isForgotten)
+        assertEquals(emptyMap(), vault.data)
+        assertEquals(null, readPending(store))
+        assertEquals(SessionState.EXPIRED, readSession(store).state)
+        assertEquals("[]", store.get("u:7:tasks"))
+        assertEquals(false, keepEarlierAccount(store, clock, turn, SecretKeeper(vault)) { error("no question was open") })
     }
 
     @Test

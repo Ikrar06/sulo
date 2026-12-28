@@ -239,11 +239,18 @@ public class YouStore(
 
     /** Nothing of the student stays on the phone, their settings neither. */
     public fun signOut() {
+        leave()
+        left(isAllGone = true)
+    }
+
+    /** Off the screen at once; [left] says so once it is also off the phone. */
+    public fun leave() {
         empty()
         signedOut = true
         tellAll()
-        say(YouTexts.LEFT)
     }
+
+    public fun left(isAllGone: Boolean): Unit = say(if (isAllGone) YouTexts.LEFT else YouTexts.NOT_ALL_LEFT)
 
     private fun empty() {
         stores.submit?.close()

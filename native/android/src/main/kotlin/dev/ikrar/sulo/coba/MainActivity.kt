@@ -96,8 +96,9 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     val today = TodayStore.sample(store, courses, calendar, news, clock, start, cover, notices)
     val study = StudyStore.sample(clock, start, cover)
     private val stores = SuloStores(store, courses, calendar, news, today, study, cover, submit, share, notices)
-    val you = sulo?.live?.you(stores, phone, sulo.isKnown) ?: YouStore.sample(stores, phone, clock, start)
-    val entry = sulo?.live?.entry(stores, you, sulo.isKnown) ?: EntryStore.sample(stores, you, clock, start, entryAt)
+    private val isKnown = sulo?.isKnown() == true
+    val you = sulo?.live?.you(stores, phone, isKnown) ?: YouStore.sample(stores, phone, clock, start)
+    val entry = sulo?.live?.entry(stores, you, isKnown) ?: EntryStore.sample(stores, you, clock, start, entryAt)
 
     /** SIKOLA's own page; null in the trial, which opens none. */
     val officialPage: OfficialPage? get() = sulo?.page
@@ -192,15 +193,31 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     fun useOther() {
         val live = sulo?.live ?: return entry.useOther(EntryStore.SAMPLE_NAME)
         viewModelScope.launch {
-            live.useOther()
-            entry.useOther(name = "")
+            when {
+                live.useOther() -> entry.useOther(name = "")
+                live.isKnown() -> entry.keepOld()
+                // Half of it is gone, and what was to go must not stay.
+                else -> leaveSulo()
+            }
         }
+    }
+
+    /** "Batal": the other student's session does not stay on this phone. */
+    fun keepEarlier() {
+        entry.keepOld()
+        val live = sulo?.live ?: return
+        viewModelScope.launch { live.keepEarlier() }
     }
 
     /** Everything goes, so there is nothing to come back to either. */
     fun leaveSulo() {
-        sulo?.live?.let { live -> viewModelScope.launch { live.wipe(stopSchedules = {}, clearNotifications = {}) } }
-        you.signOut()
+        val live = sulo?.live
+        if (live == null) {
+            you.signOut()
+        } else {
+            you.leave()
+            viewModelScope.launch { you.left(live.wipe(stopSchedules = {}, clearNotifications = {})) }
+        }
         switchTo(Tab.TODAY)
         chosenNews = null
     }

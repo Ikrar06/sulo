@@ -204,6 +204,7 @@ public object YouTexts {
     public const val LEAVE_TITLE: String = "Keluar dan hapus data?"
     public const val LEAVE_LINE: String = "Sesi SIKOLA dan semua data Sulo di perangkat ini dihapus. Datamu di SIKOLA tidak tersentuh."
     public const val LEFT: String = "Semua data Sulo di perangkat ini sudah dihapus"
+    public const val NOT_ALL_LEFT: String = "Sebagian data belum terhapus. Buka ulang Sulo untuk melanjutkan"
 
     // Laporkan masalah
     public const val REPORT: String = "Laporkan masalah"

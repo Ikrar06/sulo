@@ -1,6 +1,9 @@
 package dev.ikrar.sulo.shared.live
 
 import dev.ikrar.sulo.core.account.WipeHost
+import dev.ikrar.sulo.core.account.isWiping
+import dev.ikrar.sulo.core.account.keepEarlierAccount
+import dev.ikrar.sulo.core.account.readPending
 import dev.ikrar.sulo.core.account.useNewAccount
 import dev.ikrar.sulo.core.account.wipeAllData
 import dev.ikrar.sulo.core.check.PhoneChecks
@@ -58,6 +61,12 @@ internal class LiveCore(private val parts: PhoneParts, isWatching: suspend () ->
     val edits = UserEdits(store, turn)
     val arrival = Arrival(tokens, webHost, turn)
     val checks = PhoneChecks(PhoneSites(sikola, neosia, sipakamase, signIn, public), store, clock, turn, isWatching, parts.versionCode)
+
+    suspend fun isWiping(): Boolean = isWiping(store)
+    suspend fun isAsking(): Boolean = readPending(store) != null
+
+    /** "Batal" on the same question. */
+    suspend fun keepEarlier(): Boolean = keepEarlierAccount(store, clock, turn, secrets) { parts.sessions.forgetSikola() }
 
     /** "Pakai akun ini". */
     suspend fun useOther(): Boolean = useNewAccount(store, turn, secrets, parts.files)

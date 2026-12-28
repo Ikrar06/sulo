@@ -1,7 +1,6 @@
 package dev.ikrar.sulo.shared.live
 
 import dev.ikrar.sulo.core.check.CheckCause
-import dev.ikrar.sulo.core.check.CheckRound
 import dev.ikrar.sulo.core.model.SyncOutcome
 import dev.ikrar.sulo.core.model.SyncResult
 import dev.ikrar.sulo.core.storage.UserKeys
@@ -26,6 +25,8 @@ import dev.ikrar.sulo.shared.YouStart
 import dev.ikrar.sulo.shared.YouStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
@@ -73,6 +74,12 @@ public class LiveSulo internal constructor(
     public val courses: CourseStore =
         CourseStore(tasks, { _, _ -> false }, clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after -> write { courseKeeper.keep(before, after) } })
 
+    /** Goes up whenever the account on this phone changes or leaves: what was asked for before is not shown after. */
+    private var era = 0
+
+    /** A deletion runs to its end whatever happens to the screen that asked for it, and one at a time. */
+    private var clearing: Deferred<Boolean>? = null
+
     /** SIKOLA wants the student to sign in again. */
     private var onSessionEnded: () -> Unit = {}
 
@@ -94,10 +101,20 @@ public class LiveSulo internal constructor(
     }
 
     /** Somebody signed in here before. */
-    public suspend fun isKnown(): Boolean = currentUser(store) != null
+    public suspend fun isKnown(): Boolean = currentUser(store) != null && !core.isWiping()
 
-    /** What is on the phone already, before anything is asked. */
-    public suspend fun start(): Unit = show()
+    /** What is on the phone already, before anything is asked. What was cut short the last time is finished first. */
+    public suspend fun start() {
+        if (!isReady()) return
+        if (core.isAsking()) keepEarlier()
+        show()
+    }
+
+    /** Nothing is being deleted any more. False: it could not be, so nobody may sign in on top of it. */
+    public suspend fun isReady(): Boolean {
+        clearing?.await()
+        return !core.isWiping() || wipe(stopSchedules = {}, clearNotifications = {})
+    }
 
     /** "Kamu" with who is signed in, before the pages are drawn. */
     public fun you(stores: SuloStores, phone: PhoneKind, isKnown: Boolean): YouStore {
@@ -111,11 +128,12 @@ public class LiveSulo internal constructor(
 
     /** Whenever Sulo comes to the screen. */
     public suspend fun opened() {
+        if (!isReady()) return
         core.checks.opened()
         look(CheckCause.OPENED)
     }
 
-    /** The phone's network holds the cookies of the official page now. */
+    /** Only after [isReady]. The phone's network holds the cookies of the official page now. */
     public suspend fun signedIn(): SignedIn = when (core.arrival.signedIn()) {
         ArrivalKind.READY -> SignedIn.READY
         ArrivalKind.OTHER_ACCOUNT -> SignedIn.OTHER_ACCOUNT
@@ -124,13 +142,43 @@ public class LiveSulo internal constructor(
     }
 
     /** "Pakai akun ini": the data of the one before is deleted. */
-    public suspend fun useOther(): Boolean = core.useOther()
+    public suspend fun useOther(): Boolean = clear { core.useOther() }
 
-    /** "Keluar dan hapus data". */
-    public suspend fun wipe(stopSchedules: suspend () -> Unit, clearNotifications: suspend () -> Unit): Unit = core.wipe(stopSchedules, clearNotifications)
+    /** "Batal": the one before stays, and signs in again. */
+    public suspend fun keepEarlier() {
+        clear { core.keepEarlier() }
+        onSessionEnded()
+    }
+
+    /** "Keluar dan hapus data". False: not all of it could be deleted, which the next start does over. */
+    public suspend fun wipe(stopSchedules: suspend () -> Unit, clearNotifications: suspend () -> Unit): Boolean = clear {
+        core.wipe(stopSchedules, clearNotifications)
+        tasks.forget()
+        courses.forget()
+        true
+    }
+
+    private suspend fun clear(task: suspend () -> Boolean): Boolean {
+        era += 1
+        val before = clearing
+        val now = scope.async {
+            before?.await()
+            try {
+                task()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+        }
+        clearing = now
+        return now.await()
+    }
 
     /** The first reading, part by part. */
     override suspend fun read(done: (ReadPart, String) -> Unit): Boolean {
+        if (clearing?.isActive == true) return false
+        val at = era
         val stages = Channel<Pair<SyncStage, Boolean>>(Channel.UNLIMITED)
         val telling = scope.launch {
             for ((stage, isOk) in stages) if (isOk) tell(stage, done)
@@ -141,6 +189,7 @@ public class LiveSulo internal constructor(
             stages.close()
         }
         telling.join()
+        if (at != era) return false
         show()
         val worked = round.sikola?.isGood == true
         if (worked) {
@@ -162,11 +211,13 @@ public class LiveSulo internal constructor(
         }
     }
 
-    private suspend fun look(cause: CheckCause): CheckRound {
+    private suspend fun look(cause: CheckCause) {
+        if (clearing?.isActive == true) return
+        val at = era
         val round = core.checks.check(cause)
+        if (at != era) return
         show()
         if (round.sikola?.status == SyncResult.SESSION_EXPIRED) onSessionEnded()
-        return round
     }
 
     /** Puts what the phone holds on the screen, once every tap before it is written down. */
@@ -175,8 +226,11 @@ public class LiveSulo internal constructor(
             isStale = true
             return
         }
+        val at = era
         val user = currentUser(store) ?: return
         val kept = readTasks(store, user)
+        // Someone left, or another came, while this was read.
+        if (currentUser(store) != user || at != era) return
         // A tap may have come while this was read.
         if (unwritten > 0) {
             isStale = true

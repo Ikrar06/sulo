@@ -67,12 +67,16 @@ public class OfficialPage(private val origin: String) {
 }
 
 /** Sulo on Android with the real sites behind it. One per process. */
-public class AndroidSulo private constructor(public val live: LiveSulo, public val page: OfficialPage, private val cookies: SiteCookies, private val known: Boolean) {
-    /** Somebody signed in here before. */
-    public val isKnown: Boolean get() = known
+public class AndroidSulo private constructor(public val live: LiveSulo, public val page: OfficialPage, private val cookies: SiteCookies) {
+    /**
+     * Somebody is signed in here. Asked anew for every screen that is built, because that can change while the app runs.
+     * A few small files, read before the first picture: they decide whether that is the way in or the pages.
+     */
+    public fun isKnown(): Boolean = runBlocking { live.isKnown() }
 
     /** The official page let the student in. [webCookies]: what the web view holds for SIKOLA, as "a=b; c=d". */
     public suspend fun arrived(webCookies: String): SignedIn {
+        if (!live.isReady()) return SignedIn.LATER
         try {
             withContext(Dispatchers.IO) { cookies.replace(SIKOLA_HOST, webCookies) }
         } catch (_: IOException) {
@@ -115,9 +119,7 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
                 ),
                 CoroutineScope(SupervisorJob() + Dispatchers.Main),
             )
-            // A few small files, read before the first picture: it decides whether that is the way in or the pages.
-            val known = runBlocking { live.isKnown() }
-            return AndroidSulo(live, OfficialPage(practiceSite ?: Limits.SIKOLA_ORIGIN), cookies, known)
+            return AndroidSulo(live, OfficialPage(practiceSite ?: Limits.SIKOLA_ORIGIN), cookies)
         }
     }
 }
