@@ -6,6 +6,7 @@ import dev.ikrar.sulo.core.account.keepEarlierAccount
 import dev.ikrar.sulo.core.account.readPending
 import dev.ikrar.sulo.core.account.useNewAccount
 import dev.ikrar.sulo.core.account.wipeAllData
+import dev.ikrar.sulo.core.calendar.AcademicCalendar
 import dev.ikrar.sulo.core.check.PhoneChecks
 import dev.ikrar.sulo.core.check.PhoneSites
 import dev.ikrar.sulo.core.neosia.NeosiaReads
@@ -64,6 +65,9 @@ internal class LiveCore(private val parts: PhoneParts, isWatching: suspend () ->
     val reads: SikolaReads get() = sikola
     val materials = MaterialReads(tokens, store, clock, turn, parts.files)
     val checks = PhoneChecks(PhoneSites(sikola, neosia, sipakamase, signIn, public), store, clock, turn, isWatching, parts.versionCode)
+
+    /** The newer of what was downloaded and what this version was built with. */
+    suspend fun calendar(): AcademicCalendar = public.calendar()
 
     suspend fun isWiping(): Boolean = isWiping(store)
     suspend fun isAsking(): Boolean = readPending(store) != null

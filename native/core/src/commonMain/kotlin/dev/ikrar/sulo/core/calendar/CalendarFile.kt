@@ -19,7 +19,8 @@ private val LEVELS = byStoredName(StudyLevel.serializer(), StudyLevel.entries)
 private val CHECKED = setOf("cocok_ics_pdf", "cocok_pdf", "cocok_skb", "perlu_cek").associateWith { it }
 private val ORIGINS = setOf("ics", "pdf").associateWith { it }
 private val SEMESTERS = setOf("awal", "akhir").associateWith { it }
-private val HOLIDAY_KINDS = setOf("libur_nasional", "cuti_bersama").associateWith { it }
+private const val JOINT_LEAVE = "cuti_bersama"
+private val HOLIDAY_KINDS = setOf("libur_nasional", JOINT_LEAVE).associateWith { it }
 
 @OptIn(ExperimentalSerializationApi::class)
 private fun <T : Enum<T>> byStoredName(serializer: KSerializer<T>, all: List<T>): Map<String, T> =
@@ -38,7 +39,7 @@ private fun FieldReader.calendar(): AcademicCalendar {
     if (integer("skema") != 1L) problem("skema")
     if (text("zona_waktu") != "Asia/Makassar") problem("zona_waktu")
     day("diperbarui")
-    day("diverifikasi_pada")
+    val verifiedOn = day("diverifikasi_pada")
     val source = child("sumber")
     source.words("judul")
     source.day("ics_diunduh_pada")
@@ -54,6 +55,7 @@ private fun FieldReader.calendar(): AcademicCalendar {
         year = text("tahun_ajaran").also { if (!isStudyYear(it)) problem("tahun_ajaran") },
         revision = integerFrom(1, "revisi"),
         validUntil = until,
+        verifiedOn = verifiedOn,
         decree = source.words("sk"),
         pdfUrl = source.webAddress("pdf_url"),
         pageUrl = source.webAddress("halaman_url"),
@@ -96,10 +98,10 @@ private fun FieldReader.otherDates() {
 }
 
 private fun FieldReader.holiday(): Holiday {
-    oneOf("jenis", HOLIDAY_KINDS)
+    val kind = oneOf("jenis", HOLIDAY_KINDS)
     oneOf("status_verifikasi", CHECKED)
     textIfPresent("catatan")
-    return Holiday(stableId(), words("nama"), day("mulai"), day("selesai")).also { checkRange(it.start, it.end, isOpen = false) }
+    return Holiday(stableId(), words("nama"), day("mulai"), day("selesai"), isJointLeave = kind == JOINT_LEAVE).also { checkRange(it.start, it.end, isOpen = false) }
 }
 
 private fun FieldReader.teachingWeeks(): TeachingWeeks {

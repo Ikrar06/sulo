@@ -23,12 +23,13 @@ public class CalendarStore(
     private val clock: SuloClock,
     private val zone: TimeZone,
     /** Null: the public file has not been read, so there are no weeks, exams or holidays. */
-    private val academic: AcademicCalendar?,
+    academic: AcademicCalendar?,
     loose: List<LooseClass> = emptyList(),
     /** When NEOSIA's timetable was last read; null for everyone who has not connected it. */
     scheduleReadAt: Long? = null,
     private val scope: CoroutineScope,
 ) {
+    private var academic = academic
     private var looseClasses = loose
     private var scheduleReadAt = scheduleReadAt
     private var view = CalendarView.MONTH
@@ -121,6 +122,13 @@ public class CalendarStore(
             looseClasses = looseClasses - loose
             courses.attach(courseId, loose.slots, loose.lecturer)
         }
+        revision++
+        publish()
+    }
+
+    internal fun load(academic: AcademicCalendar) {
+        if (academic == this.academic) return
+        this.academic = academic
         revision++
         publish()
     }
@@ -237,6 +245,7 @@ public class CalendarStore(
 
     /** Speaks of the day that is shown, so February does not carry December's week. */
     private fun lineOf(day: LocalDate, facts: CalendarFacts): String {
+        val academic = facts.academic
         val read = scheduleReadAt?.takeIf { facts.classes.isNotEmpty() }?.let { "jadwal per ${dateLabel(localDate(it, zone), facts.today)}" }
         val week = when {
             academic == null -> null

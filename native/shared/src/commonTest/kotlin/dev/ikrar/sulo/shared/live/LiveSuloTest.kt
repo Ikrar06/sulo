@@ -17,7 +17,6 @@ import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.UserEdits
 import dev.ikrar.sulo.core.tasks.OwnTask
 import dev.ikrar.sulo.core.time.Clock
-import dev.ikrar.sulo.shared.CalendarStore
 import dev.ikrar.sulo.shared.GradeCover
 import dev.ikrar.sulo.shared.NewsShow
 import dev.ikrar.sulo.shared.NewsStore
@@ -292,11 +291,18 @@ class LiveSuloTest {
     fun nothingMadeUpStandsBesideWhatIsReal() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val sulo = sulo().apply { start() }
-        val calendar = CalendarStore.sample(sulo.tasks, sulo.courses, sulo.clock, SampleStart.NOTHING)
         val news = NewsStore.sample(sulo.tasks, sulo.courses, sulo.clock, SampleStart.NOTHING)
         assertEquals(NewsShow.NONE_YET, news.state.value.shows)
         assertEquals(StudyShow.NONE_YET, StudyStore.sample(sulo.clock, SampleStart.NOTHING, GradeCover()).state.value.shows)
-        assertNull(calendar.facts().academic)
+    }
+
+    @Test
+    fun theCampusDatesNeedNoAccountAndStayWhenOneLeaves() = runTest {
+        val sulo = sulo(Shelf(user = null)).apply { start() }
+        val dates = sulo.calendar.facts().academic
+        assertEquals("https://contoh.test/", dates?.official)
+        sulo.wipe({}, {})
+        assertEquals(dates, sulo.calendar.facts().academic)
     }
 
     @Test

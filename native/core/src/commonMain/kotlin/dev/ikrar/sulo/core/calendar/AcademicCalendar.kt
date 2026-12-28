@@ -7,6 +7,8 @@ public data class AcademicCalendar(
     val revision: Long,
     /** After this day the file says nothing any more. */
     val validUntil: String,
+    /** The day the dates were last compared with the decree. */
+    val verifiedOn: String,
     /** The decree the dates come from. */
     val decree: String,
     val pdfUrl: String,
@@ -27,7 +29,11 @@ public data class AcademicCalendar(
         incoming.startYear > startYear || incoming.startYear == startYear && incoming.revision > revision
 }
 
-public data class Holiday(val id: String, val name: String, val start: String, val end: String)
+public data class Holiday(
+    val id: String, val name: String, val start: String, val end: String,
+    /** "Cuti bersama", not a national holiday itself. */
+    val isJointLeave: Boolean = false,
+)
 
 /** The numbered weeks of one semester. They are listed, never counted from a date: a holiday may shift them. */
 public data class TeachingWeeks(

@@ -16,6 +16,7 @@ import dev.ikrar.sulo.core.sync.SyncStage
 import dev.ikrar.sulo.core.token.ArrivalKind
 import dev.ikrar.sulo.shared.Account
 import dev.ikrar.sulo.shared.AccountStatus
+import dev.ikrar.sulo.shared.CalendarStore
 import dev.ikrar.sulo.shared.Course
 import dev.ikrar.sulo.shared.CourseStore
 import dev.ikrar.sulo.shared.EntryFlow
@@ -84,6 +85,8 @@ public class LiveSulo internal constructor(
             if (after.followed && !before.followed) readFollowed()
         }, read = ::readPart)
 
+    public val calendar: CalendarStore = CalendarStore(tasks, courses, clock, zone, academic = null, scope = scope)
+
     private var settling: Job? = null
 
     /** Goes up whenever the account on this phone changes or leaves: what was asked for before is not shown after. */
@@ -120,6 +123,7 @@ public class LiveSulo internal constructor(
 
     /** What is on the phone already, before anything is asked. What was cut short the last time is finished first. */
     public suspend fun start() {
+        showCalendar()
         if (isSettled()) show()
     }
 
@@ -217,6 +221,7 @@ public class LiveSulo internal constructor(
             stages.close()
         }
         telling.join()
+        showCalendar()
         if (at != era) return false
         show()
         val worked = round.sikola?.isGood == true
@@ -243,6 +248,7 @@ public class LiveSulo internal constructor(
         if (clearing?.isActive == true) return
         val at = era
         val round = core.checks.check(cause)
+        showCalendar()
         if (at != era) return
         // The session turned out to be someone else's.
         if (round.sikola?.status == SyncResult.ACCOUNT_MISMATCH) keepEarlier()
@@ -295,6 +301,9 @@ public class LiveSulo internal constructor(
 
     /** The name in the folder of a file that is on this phone. */
     public suspend fun savedName(fileId: String): String? = core.materials.saved().entries.firstOrNull { it.value.path == fileId }?.key
+
+    /** The campus's dates are the same for everyone: they need no account and stay when one leaves. */
+    private suspend fun showCalendar(): Unit = calendar.load(core.calendar().forScreen())
 
     /** Puts what the phone holds on the screen, once every tap before it is written down. */
     private suspend fun show() {
