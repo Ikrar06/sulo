@@ -55,9 +55,11 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.TimeZone
+import dev.ikrar.sulo.shared.WelcomeLook
 
 private const val NOW = 1_795_000_000L
 
@@ -511,6 +513,24 @@ class LiveSuloTest {
         sulo.opened()
         assertTrue(sessions.isSikolaForgotten)
         assertEquals("Baca bab 3", sulo.tasks.detail("-5")!!.name)
+    }
+
+    @Test
+    fun afterALongTimeAwayTheWelcomeWaitsForTheLookOfThatOpening() = runTest {
+        store.set("global:lastOpenedAt", (NOW - 17 * 86_400L).toString())
+        val sulo = sulo().apply { start() }
+        val you = kamu(sulo)
+        val stores = SuloStores(sulo.tasks, sulo.courses, sulo.calendar, sulo.news, sulo.today(null), sulo.study, sulo.cover)
+        val welcome = sulo.welcome(sulo.entry(stores, you, isKnown = true), sulo.lastOpened())
+        assertEquals(WelcomeLook.READING, welcome.current()?.look)
+        welcome.seen()
+        delay(5_000)
+        assertNull(welcome.current()?.act, "nothing was looked at yet")
+        sulo.opened()
+        runCurrent()
+        assertEquals(WelcomeLook.CALM, welcome.current()?.look)
+        assertTrue(welcome.current()?.act != null)
+        assertEquals(NOW, sulo.lastOpened())
     }
 
     /** Nobody answered before Sulo was closed. */

@@ -19,6 +19,9 @@ public suspend fun markOpened(store: KeyValueStore, now: Long): Long? {
     return previous
 }
 
+/** The last opening that was marked, or null before the first. */
+public suspend fun readLastOpened(store: KeyValueStore): Long? = store.readJson<Long>(LAST_OPEN_KEY)
+
 /** Since when everything is paused, or null. */
 public suspend fun readIdlePause(store: KeyValueStore): Long? = store.readJson<Long>(PAUSED_KEY)
 

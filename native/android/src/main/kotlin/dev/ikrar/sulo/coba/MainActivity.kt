@@ -150,7 +150,7 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
         private set
 
     /** "Selamat datang kembali", after a long time away. */
-    val welcome = WelcomeStore.sample(store, news, notices, entry, clock, pause)
+    val welcome = sulo?.let { it.live.welcome(entry, it.lastOpened()) } ?: WelcomeStore.sample(store, news, notices, entry, clock, pause)
     val lock = LockStore(you) { SystemClock.elapsedRealtime() / 1_000 }
 
     /** The whole film only at the very first start; after that the short one. */

@@ -121,6 +121,9 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
     /** The look and the lock, before the first picture too. */
     public fun settings(): Settings = runBlocking { live.settings() }
 
+    /** Read once, before Sulo marks this opening. */
+    public fun lastOpened(): Long? = runBlocking { live.lastOpened() }
+
     /** A material that is on this phone, for the app that opens it. */
     public suspend fun savedFile(fileId: String): File? = live.savedName(fileId)?.let { shelf.fileOf(FileFolder.MATERIALS, it) }
 

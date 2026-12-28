@@ -3,6 +3,7 @@ package dev.ikrar.sulo.shared.live
 import dev.ikrar.sulo.core.calendar.AcademicCalendar
 import dev.ikrar.sulo.core.check.CheckCause
 import dev.ikrar.sulo.core.materials.MaterialResult
+import dev.ikrar.sulo.core.model.SkipReason
 import dev.ikrar.sulo.core.model.SyncOutcome
 import dev.ikrar.sulo.core.model.SyncResult
 import dev.ikrar.sulo.core.net.readTechLog
@@ -20,6 +21,7 @@ import dev.ikrar.sulo.core.storage.readUser
 import dev.ikrar.sulo.core.sync.SyncListener
 import dev.ikrar.sulo.core.sync.SyncStage
 import dev.ikrar.sulo.core.token.ArrivalKind
+import dev.ikrar.sulo.core.watch.readLastOpened
 import dev.ikrar.sulo.core.write.WriteFeature
 import dev.ikrar.sulo.core.write.writeAllowed
 import dev.ikrar.sulo.shared.Account
@@ -47,6 +49,8 @@ import dev.ikrar.sulo.shared.SuloClock
 import dev.ikrar.sulo.shared.SuloStores
 import dev.ikrar.sulo.shared.TaskListStore
 import dev.ikrar.sulo.shared.TodayStore
+import dev.ikrar.sulo.shared.WelcomeEnd
+import dev.ikrar.sulo.shared.WelcomeStore
 import dev.ikrar.sulo.shared.YouStart
 import dev.ikrar.sulo.shared.YouStore
 import dev.ikrar.sulo.shared.localDate
@@ -55,9 +59,13 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 
 /** How signing in on SIKOLA's own page ended. */
@@ -289,11 +297,28 @@ public class LiveSulo internal constructor(
     public fun entry(stores: SuloStores, you: YouStore, isKnown: Boolean): EntryStore =
         EntryStore(stores, you, clock, zone, scope, this, connect = {}, EntryFlow.resume(saved = null, signedIn = isKnown, courses = 0)).also { isAsked = false }
 
+    /** How each look at an opening ended, for "Selamat datang kembali". */
+    private val openings = MutableSharedFlow<WelcomeEnd>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** "Selamat datang kembali" asks for nothing itself: it waits for the look that every opening brings. */
+    public fun welcome(entry: EntryStore, lastOpened: Long?): WelcomeStore =
+        WelcomeStore(tasks, news, clock, zone, scope, lastOpened, { entry.current().open }) {
+            withTimeoutOrNull(WELCOME_MS) { openings.first() } ?: WelcomeEnd.UNREACHABLE
+        }
+
+    /** When Sulo was last opened. To be read before [opened], which moves it. */
+    public suspend fun lastOpened(): Long? = readLastOpened(store)
+
     /** Whenever Sulo comes to the screen. */
     public suspend fun opened() {
-        if (!isSettled()) return
-        core.checks.opened()
-        look(CheckCause.OPENED)
+        var end = WelcomeEnd.UNREACHABLE
+        try {
+            if (!isSettled()) return
+            core.checks.opened()
+            end = welcomeEndOf(look(CheckCause.OPENED))
+        } finally {
+            openings.tryEmit(end)
+        }
     }
 
     /** Only after [isReady]. The phone's network holds the cookies of the official page now. */
@@ -402,17 +427,25 @@ public class LiveSulo internal constructor(
         }
     }
 
-    private suspend fun look(cause: CheckCause) {
-        if (clearing?.isActive == true) return
+    private suspend fun look(cause: CheckCause): SyncOutcome? {
+        if (clearing?.isActive == true) return null
         val at = era
         val round = core.checks.check(cause)
         showCalendar()
-        if (at != era) return
+        if (at != era) return null
         // The session turned out to be someone else's.
         if (round.sikola?.status == SyncResult.ACCOUNT_MISMATCH) keepEarlier()
         show()
         if (round.sikola?.isGood == true) account?.answers(Account.SIKOLA)
         if (round.sikola?.status == SyncResult.SESSION_EXPIRED) onSessionEnded()
+        return round.sikola
+    }
+
+    private fun welcomeEndOf(sikola: SyncOutcome?): WelcomeEnd = when {
+        sikola == null -> WelcomeEnd.UNREACHABLE
+        sikola.isGood || sikola.reason == SkipReason.FRESH -> WelcomeEnd.READ
+        sikola.status == SyncResult.SESSION_EXPIRED || sikola.status == SyncResult.ACCOUNT_MISMATCH || sikola.reason == SkipReason.SESSION_EXPIRED -> WelcomeEnd.SIGN_IN
+        else -> WelcomeEnd.UNREACHABLE
     }
 
     /** What a course holds is only read once it is followed: after the last of a few ticks, all of them in one check. */
@@ -547,6 +580,9 @@ public class LiveSulo internal constructor(
 
     private companion object {
         const val TICKS_SETTLE_MS = 2_500L
+
+        /** Longer than a slow campus needs, and short enough not to seem stuck. */
+        const val WELCOME_MS = 45_000L
         const val READY = "Sudah siap"
 
         /** Goes with everything else in "Keluar dan hapus data". */
