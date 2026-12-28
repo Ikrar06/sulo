@@ -37,8 +37,8 @@ import dev.ikrar.sulo.shared.EntryTexts
 import dev.ikrar.sulo.shared.live.OfficialPage
 
 /**
- * SIKOLA's own sign-in page. Sulo only watches which address it is on: nothing is added to the page, and what is typed
- * there stays between the student and SIKOLA.
+ * SIKOLA's or SIPAKAMASE's own sign-in page. Sulo only watches which address it is on: nothing is added to the page, and
+ * what is typed there stays between the student and the site.
  */
 @Composable
 fun OfficialPage(account: Account, page: OfficialPage, model: TrialModel) {
@@ -72,7 +72,7 @@ fun OfficialPage(account: Account, page: OfficialPage, model: TrialModel) {
                             },
                             onLoading = { on -> loading = on },
                             onFailed = { failed = true },
-                            onSignedIn = model::arrived,
+                            onSignedIn = { cookies -> model.arrived(account, cookies) },
                         )
                         // Nobody is signed in here from the time before.
                         CookieManager.getInstance().removeAllCookies { loadUrl(page.address) }
@@ -99,15 +99,16 @@ fun OfficialPage(account: Account, page: OfficialPage, model: TrialModel) {
     }
 }
 
-/** While a page of SIKOLA is on its way, or when it did not come. */
+/** While a page is on its way, or when it did not come. */
 @Composable
-fun PageCover(failed: Boolean, onAgain: () -> Unit) {
+fun PageCover(failed: Boolean, words: String = "", onAgain: () -> Unit) {
     Column(Modifier.fillMaxSize().background(colors.page).padding(22.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         if (failed) {
             Text(EntryTexts.NO_PAGE, style = Type.emptyHint, color = colors.muted, textAlign = TextAlign.Center)
             PlainButton(EntryTexts.AGAIN, Modifier.padding(top = 10.dp), onClick = onAgain)
         } else {
             CircularProgressIndicator(color = colors.text, strokeWidth = 2.5.dp)
+            if (words.isNotEmpty()) Text(words, Modifier.padding(top = 18.dp), style = Type.emptyHint, color = colors.muted, textAlign = TextAlign.Center)
         }
     }
 }
@@ -137,7 +138,7 @@ private class Watcher(
     }
 
     /**
-     * Before that page is loaded: Sulo's own first request must come first (token/Arrival.kt), and SIKOLA must not see two
+     * Before that page is loaded: Sulo's own first request must come first (token/Arrival.kt), and the site must not see two
      * at once. The web view then forgets the session, which from here on is kept encrypted.
      */
     private fun take(view: WebView) {

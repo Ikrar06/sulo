@@ -6,6 +6,9 @@ import dev.ikrar.sulo.core.materials.MaterialResult
 import dev.ikrar.sulo.core.model.SyncOutcome
 import dev.ikrar.sulo.core.model.SyncResult
 import dev.ikrar.sulo.core.platform.DownloadProgress
+import dev.ikrar.sulo.core.neosia.NeosiaPage
+import dev.ikrar.sulo.core.neosia.isDone
+import dev.ikrar.sulo.core.neosia.readNeosia
 import dev.ikrar.sulo.core.prefs.readPrefs
 import dev.ikrar.sulo.core.remote.areMaterialsAllowed
 import dev.ikrar.sulo.core.remote.isAttendanceScanAllowed
@@ -192,7 +195,15 @@ public class LiveSulo internal constructor(
     public suspend fun start() {
         showCalendar()
         scan.introduce(store.get(SCAN_INTRODUCED) != null)
-        if (isSettled()) show()
+        if (!isSettled()) return
+        try {
+            core.finishDrops()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The next start does it over.
+        }
+        show()
     }
 
     /** One account and no other's session: before anything is shown or asked. What could not be cleared is tried again the next time. */
@@ -217,11 +228,43 @@ public class LiveSulo internal constructor(
 
     /** What could not be deleted now is shown as connected again, so that it can be tapped once more. */
     private suspend fun drop(site: Account) {
-        clear {
+        val isGone = clear {
             core.drop(site)
             true
         }
         show()
+        if (!isGone) account?.left(isAllGone = false)
+    }
+
+    /** NEOSIA's own page let the student in. */
+    internal suspend fun neosiaSignedIn(): Unit = core.connectNeosia()
+
+    internal suspend fun neosiaWantsSignIn(): Unit = core.neosiaWantsSignIn()
+
+    /** The next of NEOSIA's pages that still holds something Sulo lacks; [opened] are not opened twice. */
+    internal suspend fun neosiaPage(opened: Set<NeosiaPage>): NeosiaPage? {
+        val data = readNeosia(store)
+        return NeosiaPage.CHECKLIST.firstOrNull { it !in opened && !data.isDone(it) }
+    }
+
+    /** True: that was the last thing [page] was opened for. */
+    internal suspend fun neosiaTold(page: NeosiaPage, message: String): Boolean {
+        core.takeNeosia(message)
+        return readNeosia(store).isDone(page)
+    }
+
+    /** What was read of NEOSIA or SIPAKAMASE goes onto the pages. */
+    internal suspend fun showRead(): Unit = show()
+
+    /** The phone's network holds SIPAKAMASE's cookies now. */
+    internal suspend fun sipakamaseSignedIn(): SignedIn {
+        val isIn = core.connectSipakamase()
+        show()
+        return when (isIn) {
+            true -> SignedIn.READY
+            false -> SignedIn.AGAIN
+            null -> SignedIn.LATER
+        }
     }
 
     /** "Hari ini", out of what the other pages know. */

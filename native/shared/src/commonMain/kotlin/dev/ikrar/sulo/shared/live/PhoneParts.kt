@@ -17,8 +17,9 @@ internal interface SiteSessions {
     /** SIKOLA's cookies and the key that belongs to them. */
     suspend fun forgetSikola()
 
-    /** NEOSIA and SIPAKAMASE. */
-    suspend fun forgetOthers()
+    /** NEOSIA keeps its session in the web view alone. */
+    suspend fun forgetNeosia()
+    suspend fun forgetSipakamase()
 
     /** All three. */
     suspend fun forgetAll()

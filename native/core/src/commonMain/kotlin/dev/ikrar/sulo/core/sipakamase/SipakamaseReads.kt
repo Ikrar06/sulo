@@ -154,6 +154,9 @@ public class SipakamaseReads(private val scheduler: Scheduler, private val store
     /** Right after a sign-in: whether SIPAKAMASE now shows a page of the student. */
     internal suspend fun confirmSession(): ReadKind = read(Fragment.RUNNING, currentUser(store), "sipakamase-sign-in")
 
+    /** The student signed in on SIPAKAMASE's own page: the first page tells whether that worked, then come all five. */
+    public suspend fun signedIn(): ReadKind = confirmSession().also { if (it == ReadKind.OK) refresh() }
+
     private suspend fun readAll(user: Long?): RefreshResult {
         for ((done, fragment) in Fragment.entries.withIndex()) {
             val answer = read(fragment, user, "sipakamase-refresh") { count(NativeLimits.CAMPUS_DAILY_READS) }

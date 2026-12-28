@@ -5,6 +5,7 @@ import dev.ikrar.sulo.core.model.Change
 import dev.ikrar.sulo.core.model.ChangeKind
 import dev.ikrar.sulo.core.model.ChangeLogEntry
 import dev.ikrar.sulo.core.model.CourseRecord
+import dev.ikrar.sulo.core.neosia.NeosiaPage
 import dev.ikrar.sulo.core.platform.FileFolder
 import dev.ikrar.sulo.core.platform.FileShelf
 import dev.ikrar.sulo.core.platform.HttpClient
@@ -32,6 +33,7 @@ import dev.ikrar.sulo.shared.ScanSheetKind
 import dev.ikrar.sulo.shared.StudyShow
 import dev.ikrar.sulo.shared.StudyStore
 import dev.ikrar.sulo.shared.Account
+import dev.ikrar.sulo.shared.AccountStatus
 import dev.ikrar.sulo.shared.NewsCategory
 import dev.ikrar.sulo.shared.PhoneKind
 import dev.ikrar.sulo.shared.SuloStores
@@ -108,8 +110,10 @@ private class Sessions : SiteSessions {
         check(!isStuck) { "stuck" }
         isSikolaForgotten = true
     }
-    var areOthersForgotten = false
-    override suspend fun forgetOthers() { areOthersForgotten = true }
+    var isNeosiaForgotten = false
+    var isSipakamaseForgotten = false
+    override suspend fun forgetNeosia() { isNeosiaForgotten = true }
+    override suspend fun forgetSipakamase() { isSipakamaseForgotten = true }
     override suspend fun forgetAll() { isForgotten = true }
 }
 
@@ -357,7 +361,8 @@ class LiveSuloTest {
         kamu(sulo).disconnect(Account.NEOSIA)
         runCurrent()
         assertTrue(store.keys("neosia:").isEmpty())
-        assertFalse(sessions.areOthersForgotten)
+        assertTrue(sessions.isNeosiaForgotten)
+        assertFalse(sessions.isSipakamaseForgotten)
         assertEquals("1", sulo.courses.all().single().id)
     }
 
@@ -367,8 +372,31 @@ class LiveSuloTest {
         val sulo = sulo().apply { start() }
         kamu(sulo).disconnect(Account.SIPAKAMASE)
         runCurrent()
-        assertTrue(sessions.areOthersForgotten)
+        assertTrue(sessions.isSipakamaseForgotten)
         assertTrue(store.keys("neosia:").isNotEmpty())
+    }
+
+    @Test
+    fun nothingOfNeosiaIsKeptBeforeTheStudentSignedInThere() = runTest {
+        val message = """{"type":"sulo:capture:v1","endpoint":"maks_sks","status":"ok","data":{"maks_sks":24}}"""
+        val sulo = sulo().apply { start() }
+        sulo.neosiaTold(NeosiaPage.KRS, message)
+        assertTrue(store.keys("neosia:snap:").isEmpty())
+        val you = kamu(sulo)
+        sulo.neosiaSignedIn()
+        assertEquals(NeosiaPage.HOME, sulo.neosiaPage(emptySet()))
+        assertEquals(NeosiaPage.KRS, sulo.neosiaPage(setOf(NeosiaPage.HOME, NeosiaPage.GRADES)))
+        assertNull(sulo.neosiaPage(NeosiaPage.CHECKLIST.toSet()))
+        sulo.showRead()
+        assertEquals(AccountStatus.CONNECTED, you.state.value.row(Account.NEOSIA).status)
+    }
+
+    @Test
+    fun withoutAnAnswerSipakamaseIsNotSaidToBeConnected() = runTest {
+        val sulo = sulo().apply { start() }
+        val you = kamu(sulo)
+        assertEquals(SignedIn.LATER, sulo.sipakamaseSignedIn())
+        assertEquals(AccountStatus.ENDED, you.state.value.row(Account.SIPAKAMASE).status)
     }
 
     @Test
@@ -411,7 +439,7 @@ class LiveSuloTest {
         assertTrue(sulo.useOther())
         runCurrent()
         assertTrue(store.keys("neosia:").isEmpty() && store.get("global:neosia") == null)
-        assertTrue(sessions.areOthersForgotten && !sessions.isForgotten, "the new account's own session stays")
+        assertTrue(sessions.isSipakamaseForgotten && !sessions.isForgotten, "the new account's own session stays")
     }
 
     /** Sulo stayed open in the background, or the first try failed. */

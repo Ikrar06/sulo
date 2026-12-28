@@ -26,6 +26,7 @@ import dev.ikrar.sulo.shared.TextSize
 import dev.ikrar.sulo.shared.YouStore
 import androidx.compose.runtime.collectAsState
 import dev.ikrar.sulo.shared.Account
+import dev.ikrar.sulo.shared.AccountStatus
 import dev.ikrar.sulo.shared.CalendarStore
 import dev.ikrar.sulo.shared.CalendarView
 import dev.ikrar.sulo.shared.CourseStore
@@ -51,6 +52,7 @@ import dev.ikrar.sulo.shared.SubmitStore
 import dev.ikrar.sulo.shared.TaskListStore
 import dev.ikrar.sulo.shared.TodayStore
 import dev.ikrar.sulo.shared.live.AndroidSulo
+import dev.ikrar.sulo.shared.live.NeosiaWeb
 import dev.ikrar.sulo.shared.live.OfficialPage
 import dev.ikrar.sulo.shared.live.SignedIn
 import java.io.File
@@ -100,8 +102,16 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     val you = sulo?.live?.you(stores, phone, isKnown, sulo.settings()) ?: YouStore.sample(stores, phone, clock, start)
     val entry = sulo?.live?.entry(stores, you, isKnown) ?: EntryStore.sample(stores, you, clock, start, entryAt)
 
-    /** SIKOLA's own page; null in the trial, which opens none. */
-    val officialPage: OfficialPage? get() = sulo?.page
+    /** The site's own page; null in the trial, which opens none, and for NEOSIA, which has [neosiaWeb]. */
+    fun officialPage(account: Account): OfficialPage? = when (account) {
+        Account.SIKOLA -> sulo?.page
+        Account.NEOSIA -> null
+        Account.SIPAKAMASE -> sulo?.sipakamase
+    }
+
+    val neosiaWeb: NeosiaWeb? get() = sulo?.neosia
+
+    fun hasConnected(account: Account): Boolean = you.state.value.accounts.first { it.account == account }.status != AccountStatus.NOT_CONNECTED
 
     /** A material on this phone; null in the trial, which has none. */
     val savedFile: (suspend (String) -> File?)? = sulo?.let { it::savedFile }
@@ -198,14 +208,14 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
         }
     }
 
-    /** SIKOLA's page let someone in, and the web view holds [cookies]. */
-    fun arrived(cookies: String) {
+    /** The official page let someone in, and the web view holds [cookies]. */
+    fun arrived(account: Account, cookies: String) {
         val sulo = sulo ?: return
         if (arriving) return
         arriving = true
         viewModelScope.launch {
             val result = try {
-                sulo.arrived(cookies)
+                if (account == Account.SIPAKAMASE) sulo.arrivedAtSipakamase(cookies) else sulo.arrived(cookies)
             } finally {
                 arriving = false
             }
@@ -213,7 +223,7 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
                 SignedIn.READY -> {
                     val comesBack = entry.state.value.open
                     entry.signedIn(name = "", sameStudent = true)
-                    if (comesBack) sulo.live.opened()
+                    if (comesBack && account == Account.SIKOLA) sulo.live.opened()
                 }
                 SignedIn.OTHER_ACCOUNT -> entry.signedIn(name = "", sameStudent = false)
                 SignedIn.AGAIN -> entry.closeSignIn()

@@ -168,7 +168,7 @@ private fun Everything(model: TrialModel) {
             }
         }
         ScanSpace(model.scan, wide, signIn, typeCode, missing())
-        model.officialPage?.let { page -> model.codeVisit?.let { CodePage(it, page, model::closeCode) } }
+        model.officialPage(Account.SIKOLA)?.let { page -> model.codeVisit?.let { CodePage(it, page, model::closeCode) } }
         if (!scanning) ShareSheets(model.share, wide, model::openShared)
         // It brings itself on, from the sheet the file was sent in.
         AnimatedVisibility(receipt != null, enter = EnterTransition.None, exit = fadeOut(tween(LEAVE_MS))) {

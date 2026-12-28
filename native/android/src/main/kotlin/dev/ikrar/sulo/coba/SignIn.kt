@@ -51,13 +51,19 @@ private const val RISE_MS = 340
 @Composable
 fun SignIn(model: TrialModel, state: EntryState, wide: Boolean) {
     val account = state.signIn
-    // Of the two that are optional it is said first what is read. SIKOLA's own page comes at once.
-    var agreed by rememberSaveable(account) { mutableStateOf(account == Account.SIKOLA) }
+    // Of the two that are optional it is said first what is read. SIKOLA's own page comes at once, and so does
+    // that of a site which is connected already.
+    var agreed by rememberSaveable(account) { mutableStateOf(account == null || account == Account.SIKOLA || model.hasConnected(account)) }
     val last = remember { arrayOf(Account.SIKOLA) }.also { if (account != null) it[0] = account }
     val slide = tween<androidx.compose.ui.unit.IntOffset>(RISE_MS, easing = FastOutSlowInEasing)
     AnimatedVisibility(account != null && agreed, enter = slideInVertically(slide) { it }, exit = slideOutVertically(slide) { it }) {
-        val page = model.officialPage
-        if (page == null) SamplePage(last[0], again = state.open, model) else OfficialPage(last[0], page, model)
+        val page = model.officialPage(last[0])
+        val neosia = model.neosiaWeb.takeIf { last[0] == Account.NEOSIA }
+        when {
+            neosia != null -> NeosiaPages(neosia, model)
+            page != null -> OfficialPage(last[0], page, model)
+            else -> SamplePage(last[0], again = state.open, model)
+        }
     }
     if (account != null && !agreed) {
         key(account) { Consent(account, wide, onAgree = { agreed = true }) { if (!agreed) model.entry.closeSignIn() } }

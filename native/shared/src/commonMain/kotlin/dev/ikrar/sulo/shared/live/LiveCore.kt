@@ -11,6 +11,14 @@ import dev.ikrar.sulo.core.check.PhoneChecks
 import dev.ikrar.sulo.core.check.PhoneSites
 import dev.ikrar.sulo.core.materials.MaterialReads
 import dev.ikrar.sulo.core.neosia.NeosiaModule
+import dev.ikrar.sulo.core.sipakamase.isSipakamaseOn
+import dev.ikrar.sulo.core.sipakamase.ReadKind
+import dev.ikrar.sulo.core.signin.SignInSite
+import dev.ikrar.sulo.core.neosia.recordNeosiaNews
+import dev.ikrar.sulo.core.neosia.isNeosiaOn
+import dev.ikrar.sulo.core.neosia.SeenBy
+import dev.ikrar.sulo.core.neosia.PageResult
+import dev.ikrar.sulo.core.neosia.NeosiaInbox
 import dev.ikrar.sulo.core.neosia.NeosiaReads
 import dev.ikrar.sulo.core.neosia.setCourseLink
 import dev.ikrar.sulo.core.net.Scheduler
@@ -100,16 +108,54 @@ internal class LiveCore(private val parts: PhoneParts) {
         changePrefs(store, turn) { it.copy(news = newsWithout(categories)) }
     }
 
+    private val inbox = NeosiaInbox(store, clock, turn)
+
+    /** NEOSIA's own page let the student in. Only from here on is anything of it kept. */
+    suspend fun connectNeosia() {
+        val module = NeosiaModule(store, clock, turn)
+        module.connect()
+        module.note(PageResult.SIGNED_IN, SeenBy.TAP)
+    }
+
+    suspend fun neosiaWantsSignIn(): Unit = NeosiaModule(store, clock, turn).note(PageResult.NEEDS_LOGIN, SeenBy.TAP)
+
+    /** What a page of NEOSIA was told, already cut down to what is kept. */
+    suspend fun takeNeosia(message: String) {
+        val stored = inbox.take(listOf(message))
+        if (stored.isNotEmpty()) recordNeosiaNews(store, turn, stored, clock.nowSeconds())
+    }
+
+    /** True: SIPAKAMASE shows the student's own page. Null: no answer. */
+    suspend fun connectSipakamase(): Boolean? {
+        SipakamaseModule(store, clock, turn).connect()
+        return when (sipakamase.signedIn()) {
+            ReadKind.OK, ReadKind.CHANGED -> true
+            ReadKind.LOGIN -> false
+            else -> null
+        }
+    }
+
     /** "Putuskan": the data, the password and the session of that site. */
     suspend fun drop(account: Account) {
         when (account) {
             Account.SIKOLA -> return
-            Account.NEOSIA -> NeosiaModule(store, clock, turn).disconnect(secrets)
-            Account.SIPAKAMASE -> {
+            Account.NEOSIA -> try {
+                NeosiaModule(store, clock, turn).disconnect(secrets)
+            } finally {
+                parts.sessions.forgetNeosia()
+            }
+            Account.SIPAKAMASE -> try {
                 SipakamaseModule(store, clock, turn).disconnect(secrets)
-                parts.sessions.forgetOthers()
+            } finally {
+                parts.sessions.forgetSipakamase()
             }
         }
+    }
+
+    /** A disconnection that could not delete the password is done over; until then nothing signs in with it. */
+    suspend fun finishDrops() {
+        if (!isNeosiaOn(store) && signIn.username(SignInSite.NEOSIA) != null) drop(Account.NEOSIA)
+        if (!isSipakamaseOn(store) && signIn.username(SignInSite.SIPAKAMASE) != null) drop(Account.SIPAKAMASE)
     }
 
     suspend fun isWiping(): Boolean = isWiping(store)
@@ -119,7 +165,13 @@ internal class LiveCore(private val parts: PhoneParts) {
     suspend fun keepEarlier(): Boolean = keepEarlierAccount(store, clock, turn, secrets) { parts.sessions.forgetSikola() }
 
     /** "Pakai akun ini". */
-    suspend fun useOther(): Boolean = useNewAccount(store, turn, secrets, parts.files) { parts.sessions.forgetOthers() }
+    suspend fun useOther(): Boolean = useNewAccount(store, turn, secrets, parts.files) {
+        try {
+            parts.sessions.forgetNeosia()
+        } finally {
+            parts.sessions.forgetSipakamase()
+        }
+    }
 
     /** "Keluar dan hapus data". */
     suspend fun wipe(stopSchedules: suspend () -> Unit, clearNotifications: suspend () -> Unit): Unit =
