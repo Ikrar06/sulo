@@ -4,7 +4,7 @@ private const val DAY = 86_400L
 
 /** Made-up grades whose averages are the drawn ones. */
 internal fun sampleRecord(now: Long, start: SampleStart): StudyRecord {
-    if (start == SampleStart.UNCONNECTED || start == SampleStart.NONE_YET) return StudyRecord()
+    if (start == SampleStart.UNCONNECTED || start == SampleStart.NONE_YET || start == SampleStart.NOTHING) return StudyRecord()
     val transcript = if (start == SampleStart.TEN) tenSemesters() else fourSemesters()
     val record = StudyRecord(
         neosiaAt = now - 2 * DAY,

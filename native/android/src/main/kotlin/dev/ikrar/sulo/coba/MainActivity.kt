@@ -324,7 +324,9 @@ class MainActivity : ComponentActivity() {
                     "tugas" -> Tab.TASKS
                     else -> Tab.TODAY
                 }
-                TrialModel(SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai")), SampleNotice.of(intent.getStringExtra("sulo")), SampleWelcome.of(intent.getStringExtra("kembali")), EntryStep.entries.firstOrNull { "masuk-${it.name.lowercase()}" == intent.getStringExtra("tempat") }, OpeningHour.started(applicationContext), resources.configuration.phone, openSulo(applicationContext)).apply {
+                val sulo = openSulo(applicationContext)
+                // Beside the real tasks nothing made up may stand.
+                TrialModel(if (sulo != null) SampleStart.NOTHING else SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai")), SampleNotice.of(intent.getStringExtra("sulo")), SampleWelcome.of(intent.getStringExtra("kembali")), EntryStep.entries.firstOrNull { "masuk-${it.name.lowercase()}" == intent.getStringExtra("tempat") }, OpeningHour.started(applicationContext), resources.configuration.phone, sulo).apply {
                     TextSize.entries.firstOrNull { it.label.lowercase().replace(' ', '-') == intent.getStringExtra("teks") }?.let(you::textSize)
                     if (intent.getStringExtra("kunci") == "nyala") {
                         you.lock(true)

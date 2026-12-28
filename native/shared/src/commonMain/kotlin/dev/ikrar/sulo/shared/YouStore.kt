@@ -378,7 +378,7 @@ public class YouStore(
 
         /** The trial's page: a made-up student, and nothing is asked anywhere. */
         public fun sample(stores: SuloStores, phone: PhoneKind, clock: SuloClock, start: SampleStart): YouStore {
-            val bare = start == SampleStart.UNCONNECTED || start == SampleStart.NONE_YET
+            val bare = start == SampleStart.UNCONNECTED || start == SampleStart.NONE_YET || start == SampleStart.NOTHING
             val now = clock.now()
             return YouStore(
                 stores, phone, clock, TimeZone.currentSystemDefault(), MainScope(),

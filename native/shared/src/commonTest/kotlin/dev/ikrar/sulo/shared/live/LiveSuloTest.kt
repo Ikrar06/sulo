@@ -15,16 +15,29 @@ import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.UserEdits
 import dev.ikrar.sulo.core.tasks.OwnTask
 import dev.ikrar.sulo.core.time.Clock
+import dev.ikrar.sulo.shared.CalendarStore
+import dev.ikrar.sulo.shared.GradeCover
+import dev.ikrar.sulo.shared.NewsShow
+import dev.ikrar.sulo.shared.NewsStore
+import dev.ikrar.sulo.shared.SampleStart
+import dev.ikrar.sulo.shared.StudyShow
+import dev.ikrar.sulo.shared.StudyStore
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.TimeZone
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 private const val NOW = 1_795_000_000L
@@ -88,6 +101,9 @@ class LiveSuloTest {
         backgroundScope, TimeZone.UTC,
     )
 
+    @AfterTest
+    fun tidy() = Dispatchers.resetMain()
+
     private suspend fun keepOne() {
         UserEdits(store, StoreTurn()).ownTasks { listOf(OwnTask(-5, "Baca bab 3", courseId = null, dueAt = NOW + 90_000, createdAt = NOW)) }
     }
@@ -148,6 +164,18 @@ class LiveSuloTest {
         sulo.wipe(stopSchedules = {}, clearNotifications = {})
         assertTrue(sessions.isForgotten)
         assertFalse(sulo.isKnown())
+    }
+
+    /** The pages that do not read the real sites yet. */
+    @Test
+    fun nothingMadeUpStandsBesideWhatIsReal() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val sulo = sulo().apply { start() }
+        val calendar = CalendarStore.sample(sulo.tasks, sulo.courses, sulo.clock, SampleStart.NOTHING)
+        val news = NewsStore.sample(sulo.tasks, sulo.courses, sulo.clock, SampleStart.NOTHING)
+        assertEquals(NewsShow.NONE_YET, news.state.value.shows)
+        assertEquals(StudyShow.NONE_YET, StudyStore.sample(sulo.clock, SampleStart.NOTHING, GradeCover()).state.value.shows)
+        assertNull(calendar.facts().academic)
     }
 
     @Test

@@ -244,7 +244,7 @@ public class NewsStore(
             val all = sampleNews(clock.now(), zone)
             val news = when (start) {
                 SampleStart.LOADING, SampleStart.ARRIVING -> null
-                SampleStart.NONE_YET -> emptyList()
+                SampleStart.NONE_YET, SampleStart.NOTHING -> emptyList()
                 SampleStart.LONG -> all.map { it.farTooLong() }
                 else -> all
             }

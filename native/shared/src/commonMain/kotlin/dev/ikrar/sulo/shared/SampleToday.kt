@@ -8,7 +8,7 @@ import kotlinx.datetime.toInstant
 
 /** Made-up numbers, as drawn. */
 internal fun sampleStudy(now: Long, zone: TimeZone, start: SampleStart): StudyFacts {
-    if (start == SampleStart.UNCONNECTED) return StudyFacts()
+    if (start == SampleStart.UNCONNECTED || start == SampleStart.NOTHING) return StudyFacts()
     val today = localDate(now, zone)
     return StudyFacts(
         neosiaAt = now - 2 * 86_400,

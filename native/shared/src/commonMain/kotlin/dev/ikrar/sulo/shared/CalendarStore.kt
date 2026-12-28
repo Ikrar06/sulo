@@ -272,9 +272,9 @@ public class CalendarStore(
             val zone = TimeZone.currentSystemDefault()
             val now = clock.now()
             return CalendarStore(
-                tasks, courses, clock, zone, sampleAcademic(localDate(now, zone), start),
-                if (start == SampleStart.UNCONNECTED || start == SampleStart.KRS) emptyList() else sampleLoose(),
-                scheduleReadAt = (now - 2 * 86_400).takeIf { start != SampleStart.UNCONNECTED }, scope = MainScope(),
+                tasks, courses, clock, zone, if (start == SampleStart.NOTHING) null else sampleAcademic(localDate(now, zone), start),
+                if (start == SampleStart.UNCONNECTED || start == SampleStart.KRS || start == SampleStart.NOTHING) emptyList() else sampleLoose(),
+                scheduleReadAt = (now - 2 * 86_400).takeIf { start != SampleStart.UNCONNECTED && start != SampleStart.NOTHING }, scope = MainScope(),
             )
         }
     }

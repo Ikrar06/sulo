@@ -23,6 +23,9 @@ public enum class SampleStart(internal val word: String) {
     /** Loading, and a moment later everything is there: to see one give way to the other. */
     ARRIVING("datang"),
     NONE_YET("kosong"),
+
+    /** Nothing made up at all, for the pages that do not read the real sites yet beside those that do. */
+    NOTHING("nihil"),
     ALL_CLEAR("beres"),
 
     /** Everything, with today's class running right now. */

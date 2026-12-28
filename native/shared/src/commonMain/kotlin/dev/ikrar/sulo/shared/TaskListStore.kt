@@ -395,7 +395,7 @@ public class TaskListStore(
             val all = sampleTasks(clock.now(), zone)
             val tasks = when (start) {
                 SampleStart.LOADING, SampleStart.ARRIVING -> null
-                SampleStart.NONE_YET -> emptyList()
+                SampleStart.NONE_YET, SampleStart.NOTHING -> emptyList()
                 SampleStart.ALL_CLEAR -> all.map { it.copy(done = true) }
                 SampleStart.LONG -> all.map { it.farTooLong() }
                 else -> all

@@ -360,6 +360,7 @@ public class CourseStore(
             val all = sampleCourses(clock.now(), zone, running = start == SampleStart.IN_CLASS, meetsToday = start != SampleStart.FREE)
             val courses = when (start) {
                 SampleStart.LOADING, SampleStart.ARRIVING -> null
+                SampleStart.NOTHING -> emptyList()
                 SampleStart.NONE_YET -> all.map { it.copy(followed = false) }
                 SampleStart.UNCONNECTED, SampleStart.KRS -> all.map { it.copy(slots = emptyList()) }
                 SampleStart.LONG -> all.map { it.farTooLong() }
