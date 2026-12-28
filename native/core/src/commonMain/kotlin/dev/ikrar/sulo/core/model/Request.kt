@@ -33,6 +33,9 @@ public enum class RequestSource(public val key: String) {
     ATTENDANCE("attendance"),
     ASSIGN("assign"),
     RELOGIN("relogin"),
+
+    /** "Simpan dan masuk" and "Coba lagi" of "Masuk otomatis"; what Sulo does by itself is [RELOGIN]. */
+    SIGN_IN("sign-in"),
 }
 
 @Serializable

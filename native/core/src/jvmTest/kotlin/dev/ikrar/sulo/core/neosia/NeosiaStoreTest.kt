@@ -13,8 +13,10 @@ import dev.ikrar.sulo.core.reminders.Nudge
 import dev.ikrar.sulo.core.reminders.nudgePeriods
 import dev.ikrar.sulo.core.reminders.readCampusDates
 import dev.ikrar.sulo.core.request.TestClock
+import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.support.MemoryStore
+import dev.ikrar.sulo.core.support.MemoryVault
 import dev.ikrar.sulo.core.support.coreVectors
 import dev.ikrar.sulo.core.support.get
 import dev.ikrar.sulo.core.support.text
@@ -157,7 +159,7 @@ class NeosiaStoreTest {
         setCourseLink(store, turn, "23D12100002", null)
         assertEquals(mapOf("23D12100001" to 15L, "23D12100002" to null), readCourseLinks(store))
         assertTrue(isNeosiaOn(store))
-        module.disconnect()
+        module.disconnect(SecretKeeper(MemoryVault()))
         assertFalse(isNeosiaOn(store))
         assertTrue(store.data.keys.none { it.startsWith(NEOSIA_DATA_PREFIX) })
         assertTrue("u:5:courses" in store.data)
@@ -204,7 +206,7 @@ class NeosiaStoreTest {
         assertTrue(dates.holidays.isNotEmpty())
         store.set("global:prefs", """{"calendar":{"krs":false}}""")
         assertTrue(readCampusDates(store, calendar).krsWindows.isEmpty())
-        NeosiaModule(store, clock, turn).disconnect()
+        NeosiaModule(store, clock, turn).disconnect(SecretKeeper(MemoryVault()))
         val without = readCampusDates(store, calendar)
         assertEquals(calendar.events, without.events)
         assertTrue(without.krsWindows.isEmpty() && without.nudges.isEmpty() && without.classes.isEmpty())

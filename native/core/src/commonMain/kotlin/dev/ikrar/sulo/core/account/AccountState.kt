@@ -3,6 +3,7 @@ package dev.ikrar.sulo.core.account
 import dev.ikrar.sulo.core.model.SessionState
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.secret.SecretKeeper
+import dev.ikrar.sulo.core.signin.SIGN_IN_NOTES_KEY
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.switchUser
 import dev.ikrar.sulo.core.sync.isSyncRunning
@@ -44,7 +45,7 @@ public suspend fun useNewAccount(store: KeyValueStore, turn: StoreTurn, secrets:
         // Around it all, so a token of the earlier account never meets the new one.
         secrets.forgetAll {
             switchUser(store, pending.userId)
-            store.remove(listOf(ACCOUNT_PENDING_KEY, SIKOLA_TOKEN_KEY))
+            store.remove(listOf(ACCOUNT_PENDING_KEY, SIKOLA_TOKEN_KEY, SIGN_IN_NOTES_KEY))
         }
     }
     pending != null

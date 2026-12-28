@@ -16,8 +16,10 @@ import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.remote.SipakamaseSwitches
 import dev.ikrar.sulo.core.request.TestClock
+import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.support.MemoryStore
+import dev.ikrar.sulo.core.support.MemoryVault
 import dev.ikrar.sulo.core.support.NAMES
 import dev.ikrar.sulo.core.support.coreVectors
 import dev.ikrar.sulo.core.support.get
@@ -64,7 +66,7 @@ class SipakamaseReadsTest {
     @Test
     fun anAnswerThatComesAfterDisconnectingIsDropped() = runBlocking<Unit> {
         module.connect()
-        whileAsking = { module.disconnect() }
+        whileAsking = { module.disconnect(SecretKeeper(MemoryVault())) }
         reads.refresh()
         assertEquals(emptyList(), store.keys(SIPAKAMASE_DATA_PREFIX))
         assertEquals(Connection.OFF, readConnection(store))
@@ -247,7 +249,7 @@ class SipakamaseReadsTest {
         store.remove(listOf(key))
         assertEquals(summary, readMkpkTranscript(store), "made again from the transcript")
         assertTrue(key in store.data)
-        NeosiaModule(store, clock, turn).disconnect()
+        NeosiaModule(store, clock, turn).disconnect(SecretKeeper(MemoryVault()))
         assertNull(readMkpkTranscript(store))
     }
 

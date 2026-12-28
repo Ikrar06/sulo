@@ -5,6 +5,7 @@ import dev.ikrar.sulo.core.json.asInteger
 import dev.ikrar.sulo.core.json.asObject
 import dev.ikrar.sulo.core.model.ClientRefusal
 import dev.ikrar.sulo.core.model.RequestSource
+import dev.ikrar.sulo.core.net.Domain
 import dev.ikrar.sulo.core.net.Outgoing
 import dev.ikrar.sulo.core.net.formBody
 import dev.ikrar.sulo.core.platform.FormField
@@ -23,6 +24,7 @@ import dev.ikrar.sulo.core.request.httpError
 import dev.ikrar.sulo.core.request.loginRequired
 import dev.ikrar.sulo.core.request.quietly
 import dev.ikrar.sulo.core.request.refused
+import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.secret.SecretSlot
 import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.secret.SecureRandomSource
@@ -48,7 +50,8 @@ public class TokenResult internal constructor(
     public val why: String? = null,
 )
 
-private const val LAUNCH_PATH = "/admin/tool/mobile/launch.php?service=moodle_mobile_app&urlscheme=sulo&passport="
+private const val APP_SERVICE = "moodle_mobile_app"
+private const val LAUNCH_PATH = "/admin/tool/mobile/launch.php?service=$APP_SERVICE&urlscheme=sulo&passport="
 private const val REST_PATH = "/webservice/rest/server.php"
 internal const val FORM_TYPE: String = "application/x-www-form-urlencoded"
 private const val PASSPORT_BYTES = 16
@@ -105,6 +108,9 @@ public class SikolaToken internal constructor(
         val keys = stored() ?: return null
         return keys.takeIf { currentUser(store).let { user -> user == null || user == keys.user } }
     }
+
+    /** Whether a token of the active account is stored; it may still turn out to be over. */
+    internal suspend fun hasToken(): Boolean = keys() != null
 
     private suspend fun stored(): TokenKeys? = TokenKeys.unpack(secrets.read(SecretSlot.SIKOLA_TOKEN))
 
@@ -173,6 +179,41 @@ public class SikolaToken internal constructor(
             }
             else -> GateOutcome(OutcomeKind.TOKEN_UNCONFIRMED, detail = why)
         }
+    }
+
+    /**
+     * "Masuk otomatis": a token for a name and a password, from the address Moodle has for that. The password goes only
+     * in the body, and the token is kept only when it is the active account's.
+     */
+    internal suspend fun signIn(username: String, password: Secret, source: RequestSource): Pair<GateOutcome, TokenResult> {
+        val options = RequestOptions(source)
+        var result = TokenResult(TokenResultKind.FAILED)
+        val outcome = gate.logged("sign-in", tellsSession = false) {
+            val (outcome, got) = tokenFor(username, password, options)
+            result = got
+            outcome
+        }
+        return outcome to result
+    }
+
+    private suspend fun tokenFor(username: String, password: Secret, options: RequestOptions): Pair<GateOutcome, TokenResult> {
+        gate.closedReason(options.source, needsSession = false)?.let { return refused(it) to TokenResult(TokenResultKind.FAILED, why = it.name) }
+        if (isAccountPending(store)) return GateOutcome(OutcomeKind.ACCOUNT_MISMATCH) to TokenResult(TokenResultKind.OTHER_ACCOUNT)
+        val since = secrets.generation()
+        val expected = currentUser(store)
+        val fields = listOf(FormField("username", username), FormField("password", password.reveal()), FormField("service", APP_SERVICE))
+        val outgoing = Outgoing(
+            url = checkNotNull(Domain.SIKOLA.signInUrl), method = "POST", contentType = FORM_TYPE, body = formBody(fields),
+            trigger = options.source.key, withoutCookies = true, isSignIn = true,
+        )
+        var given: GivenToken? = null
+        val answer = gate.send(outgoing, options) { reply ->
+            val read = interpretToken(reply)
+            given = read.data.asObject()?.let(::tokenInAnswer)
+            if (read.kind == OutcomeKind.OK && given == null) badResponse("no token") else GateOutcome(read.kind, status = read.status, detail = read.detail, errorcode = read.errorcode)
+        }
+        val got = given ?: return answer to failed(answer)
+        return keep(got, expected, since, options)
     }
 
     private suspend fun fetch(options: RequestOptions): Pair<GateOutcome, TokenResult> {

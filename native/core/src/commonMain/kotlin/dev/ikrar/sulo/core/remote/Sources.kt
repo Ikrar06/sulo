@@ -33,3 +33,7 @@ public fun sourcesOf(config: RemoteConfig): SourceSwitches {
     if (config.enabled) return parsed
     return SourceSwitches(parsed.sipakamase.copy(enabled = false, keep = false), neosiaVisit = false)
 }
+
+/** Whether Sulo may sign in to a site by itself. [site] is its name in the config. */
+internal fun mayAutoSignIn(config: RemoteConfig, site: String): Boolean =
+    config.enabled && config.sources.child(site).switch("autoSignIn", default = true) && (site != "sipakamase" || sourcesOf(config).sipakamase.enabled)

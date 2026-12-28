@@ -99,15 +99,17 @@ public class WebSession(private val token: SikolaToken, private val host: WebSes
         noteToken(store) { it.copy(webKeyAt = now) }
         val asked = token.ask(keys, KEY_FUNCTION, listOf(FormField("privatetoken", privateToken.reveal())), options, agent = UserAgent.MOODLE_COMPATIBLE)
         if (asked.kind == OutcomeKind.NETWORK_ERROR) noteToken(store) { it.copy(webKeyAt = last) }
-        if (asked.kind != OutcomeKind.OK) return keyRefused(asked, keys, since, options)
+        if (asked.kind != OutcomeKind.OK) return keyRefused(asked, keys, since, options, last)
         val key = asked.data.asObject()?.get("key").asText()?.takeIf(::isTokenText)
             ?: return badResponse("no sign-in key").let { it to signIn(it) }
         return enter(keys.user, Secret(key), since, options)
     }
 
-    private suspend fun keyRefused(asked: GateOutcome, keys: TokenKeys, since: Long, options: RequestOptions): Pair<GateOutcome, WebSessionResult> {
+    private suspend fun keyRefused(asked: GateOutcome, keys: TokenKeys, since: Long, options: RequestOptions, last: Long?): Pair<GateOutcome, WebSessionResult> {
         if (asked.errorcode == INVALID_PRIVATE_TOKEN) token.dropPrivateToken(keys, since)
         val outcome = if (asked.doubtsToken) token.settle(asked, keys, options) else asked
+        // A dead token never reached the part of SIKOLA that counts keys, so a token from a new sign-in need not wait.
+        if (outcome.kind == OutcomeKind.TOKEN_ENDED) noteToken(store) { it.copy(webKeyAt = last) }
         return outcome to if (isTrouble(outcome)) later(outcome.logLine) else signIn(outcome)
     }
 

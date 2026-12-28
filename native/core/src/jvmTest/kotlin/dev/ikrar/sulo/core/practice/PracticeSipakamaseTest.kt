@@ -134,7 +134,7 @@ class PracticeSipakamaseTest {
         student.noteCookie()
         println("cookie ${readSipakamaseSessionLog(student.store).cookie}")
 
-        val quiet = """{"reminders":{"quiet":{"enabled":false}}}"""
+        val quiet = """{"reminders":{"quiet":{"enabled":false,"startMin":0,"endMin":1}}}"""
         student.store.set("global:prefs", quiet)
         assertEquals(emptyList(), student.notices())
         admin.press("sipakamase.tambah_kegiatan", "akun" to "mahasiswa1", "nama" to "Uji inti kampus", "basis" to "Kompetisi", "status" to "Terencana", "pendamping" to "0")
@@ -195,16 +195,17 @@ class PracticeSipakamaseTest {
 
     /**
      * The server marks a page that is not one of the five, parameters, two reads at once, and more than ten a day.
-     * Only the last may show here: every run of these tests is another student who starts afresh.
+     * Only the last may show here: every run of these tests is another student who starts afresh. And "bentuk berubah",
+     * the trouble another test here switches on.
      */
     @Test
     fun theServerSawNothingWrong() = practice { admin, _ ->
         connected("mahasiswa1")
         Thread.sleep(PANEL_MS)
-        val rows = admin.look("jejak", "aplikasi" to "Sulo", "batas" to "2000")["baris"].jsonArray
+        val rows = admin.look("jejak", "aplikasi" to "Sulo", "batas" to "2000")["baris"].jsonArray.filter { it["jalur"].text == "sipakamase" }
         assertTrue(rows.any { it["path"].text == SIPAKAMASE_READ_PATHS.last() }, "the reads are in the log")
-        val marked = rows.filter { "tanda" in it.jsonObject && it["tanda"].text.isNotEmpty() }.map { it["catatan"].text }
+        val marked = rows.filter { "tanda" in it.jsonObject && it["tanda"].text.isNotEmpty() }.flatMap { it["catatan"].text.split(", ") }
         println("${marked.size} marked of ${rows.size}")
-        assertEquals(emptyList(), marked.filterNot { it.startsWith("bacaan ke-") })
+        assertEquals(emptyList(), marked.filterNot { it.startsWith("bacaan ke-") || it == "bentuk berubah" })
     }
 }

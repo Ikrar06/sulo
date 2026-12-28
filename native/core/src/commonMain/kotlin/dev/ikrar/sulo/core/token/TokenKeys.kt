@@ -1,5 +1,6 @@
 package dev.ikrar.sulo.core.token
 
+import dev.ikrar.sulo.core.json.asText
 import dev.ikrar.sulo.core.model.SessionState
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.platform.readJson
@@ -9,6 +10,7 @@ import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.secret.md5Hex
 import kotlin.io.encoding.Base64
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 public const val SIKOLA_TOKEN_KEY: String = "global:sikolaToken"
 
@@ -63,6 +65,12 @@ internal fun isTokenText(text: String): Boolean =
 
 /** The pair as SIKOLA gave it, before it is known whose it is. */
 internal class GivenToken(val token: Secret, val privateToken: Secret?)
+
+/** The pair as SIKOLA's sign-in address gives it. */
+internal fun tokenInAnswer(fields: JsonObject): GivenToken? {
+    val token = fields["token"].asText()?.takeIf(::isTokenText) ?: return null
+    return GivenToken(Secret(token), fields["privatetoken"].asText()?.takeIf(::isTokenText)?.let(::Secret))
+}
 
 /** SIKOLA answers with the scheme "moodlemobile" even when asked for "sulo". */
 private val tokenAddress = Regex("(?:sulo|moodlemobile)://token=([A-Za-z0-9+/]+={0,2})")

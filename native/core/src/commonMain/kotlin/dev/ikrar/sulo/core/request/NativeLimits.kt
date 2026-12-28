@@ -20,6 +20,15 @@ public object NativeLimits {
     /** After a new token could not be had, automatic reads leave it alone this long. */
     public const val TOKEN_RETRY_GAP_SEC: Int = 60 * 60
 
+    /** NEOSIA's token lives five days; signing in after four leaves a day in reserve (owner's decision, 25 Dec 2026). */
+    public const val NEOSIA_RENEW_SEC: Int = 4 * 24 * 60 * 60
+
+    /** After a sign-in that led nowhere, or data that stays closed although it worked. */
+    public const val SIGN_IN_RETRY_GAP_SEC: Int = 6 * 60 * 60
+
+    /** Per site, for what Sulo does by itself: a guard against a session that ends again and again. */
+    public const val SIGN_INS_PER_DAY: Int = 6
+
     /** Two quick openings or pulls in a row need no second look. */
     public const val CHECK_GAP_SEC: Int = 120
 

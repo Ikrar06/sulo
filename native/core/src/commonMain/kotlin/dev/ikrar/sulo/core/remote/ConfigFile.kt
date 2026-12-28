@@ -17,6 +17,9 @@ private val SWITCHES = listOf(
     Triple("sources", "sipakamase", "enabled"),
     Triple("sources", "sipakamase", "keep"),
     Triple("sources", "neosia", "scheduledVisit"),
+    Triple("sources", "neosia", "autoSignIn"),
+    Triple("sources", "sipakamase", "autoSignIn"),
+    Triple("sources", "sikola", "autoSignIn"),
 )
 
 /** Absent is fine. A switch that is there but not true or false is never permission: it spoils the whole file. */

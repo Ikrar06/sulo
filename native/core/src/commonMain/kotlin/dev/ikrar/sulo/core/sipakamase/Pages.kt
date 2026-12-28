@@ -55,6 +55,8 @@ private fun partOf(fragment: Fragment, page: HtmlNode): SipakamaseParts = when (
     Fragment.CONVERSIONS -> SipakamaseParts(conversions = conversions(page))
 }
 
+internal fun isLoginPage(html: String): Boolean = isLoginPage(buildTree(html))
+
 private fun isLoginPage(page: HtmlNode): Boolean = page.elements("input").any { it.attributes["type"].orEmpty().lowercase() == "password" }
 
 private const val MAX_NAME = 160

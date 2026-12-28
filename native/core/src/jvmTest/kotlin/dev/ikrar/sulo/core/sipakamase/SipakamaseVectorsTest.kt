@@ -28,8 +28,10 @@ import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.prefs.MkpkLoad
 import dev.ikrar.sulo.core.request.TestClock
+import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.support.MemoryStore
+import dev.ikrar.sulo.core.support.MemoryVault
 import dev.ikrar.sulo.core.support.NAMES
 import dev.ikrar.sulo.core.support.assertSame
 import dev.ikrar.sulo.core.support.bool
@@ -221,7 +223,7 @@ class SipakamaseVectorsTest {
             site.asked = emptyList()
             when (step["do"].text) {
                 "connect" -> module.connect()
-                "disconnect" -> module.disconnect()
+                "disconnect" -> module.disconnect(SecretKeeper(MemoryVault()))
                 "wait" -> clock.now += step["seconds"].long
                 "server" -> site.answers = step["answers"]
                 "config" -> store.set("global:remoteConfig", "${step["config"]}")

@@ -55,8 +55,11 @@ public fun holdsHandIn(state: BackoffState, now: Long): Boolean {
     return isBackingOff(state, now) && !isOnlyTheLine
 }
 
+/** Taps by the student that a wait made only of lost connections does not hold. */
+internal val TAPS_PAST_A_LOST_LINE: Set<String> = setOf(RequestSource.SUBMIT.key, RequestSource.SIGN_IN.key)
+
 internal fun isHeld(state: BackoffState, now: Long, source: String): Boolean =
-    if (source == RequestSource.SUBMIT.key) holdsHandIn(state, now) else isBackingOff(state, now)
+    if (source in TAPS_PAST_A_LOST_LINE) holdsHandIn(state, now) else isBackingOff(state, now)
 
 public suspend fun readBackoff(store: KeyValueStore, key: String = BACKOFF_KEY): BackoffState =
     store.readJson<BackoffState>(key) ?: calm

@@ -6,6 +6,9 @@ import dev.ikrar.sulo.core.net.roundHalfUp
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.platform.readJson
 import dev.ikrar.sulo.core.platform.writeJson
+import dev.ikrar.sulo.core.secret.SecretKeeper
+import dev.ikrar.sulo.core.signin.SignInSite
+import dev.ikrar.sulo.core.signin.forgetSignIn
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.time.Clock
 import dev.ikrar.sulo.core.time.addDays
@@ -58,8 +61,16 @@ public data class NeosiaSessionEntry(val at: Long, val event: NeosiaSessionEvent
 public class NeosiaModule(private val store: KeyValueStore, private val clock: Clock, private val turn: StoreTurn) {
     public suspend fun connect(): Unit = turn.run { store.writeJson(MODULE_KEY, ModuleState(enabled = true, changedAt = clock.nowSeconds())) }
 
-    /** Deletes everything from NEOSIA. The app clears the cookies of its web view itself. */
-    public suspend fun disconnect(): Unit = turn.run {
+    /** Deletes everything from NEOSIA, its password too. The app clears the cookies of its web view itself. */
+    public suspend fun disconnect(secrets: SecretKeeper) {
+        try {
+            forgetSignIn(secrets, SignInSite.NEOSIA)
+        } finally {
+            forgetData()
+        }
+    }
+
+    private suspend fun forgetData(): Unit = turn.run {
         val keys = store.keys(NEOSIA_DATA_PREFIX)
         if (keys.isNotEmpty()) store.remove(keys)
         store.writeJson(MODULE_KEY, ModuleState(enabled = false, changedAt = clock.nowSeconds()))

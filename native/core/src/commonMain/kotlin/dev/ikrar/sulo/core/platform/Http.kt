@@ -35,6 +35,8 @@ public data class HttpRequest(
     /** Sent as multipart/form-data instead of [body]. */
     val upload: FileUpload? = null,
     val agent: UserAgent = UserAgent.SULO,
+    /** The Accept header, when the site answers differently without it. */
+    val accept: String? = null,
 ) {
     /** The address and the body can carry session keys, tokens and passwords, so neither is ever printed. */
     override fun toString(): String = "HttpRequest($method ${url.substringBefore('?')})"

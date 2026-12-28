@@ -88,6 +88,9 @@ public class SipakamaseReads(private val scheduler: Scheduler, private val store
         return refused ?: readAll(user)
     }
 
+    /** Right after a sign-in: whether SIPAKAMASE now shows a page of the student. */
+    internal suspend fun confirmSession(): ReadKind = read(Fragment.RUNNING, currentUser(store), "sipakamase-sign-in")
+
     private suspend fun readAll(user: Long?): RefreshResult {
         for ((done, fragment) in Fragment.entries.withIndex()) {
             val answer = read(fragment, user, "sipakamase-refresh")

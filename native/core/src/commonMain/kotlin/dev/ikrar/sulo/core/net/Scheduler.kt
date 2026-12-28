@@ -1,7 +1,7 @@
 package dev.ikrar.sulo.core.net
 
 import dev.ikrar.sulo.core.model.ClientRefusal
-import dev.ikrar.sulo.core.model.RequestSource
+import dev.ikrar.sulo.core.platform.CachePolicy
 import dev.ikrar.sulo.core.platform.FileUpload
 import dev.ikrar.sulo.core.platform.HttpClient
 import dev.ikrar.sulo.core.platform.HttpReply
@@ -10,6 +10,7 @@ import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.platform.UserAgent
 import dev.ikrar.sulo.core.request.Limits
+import dev.ikrar.sulo.core.request.TAPS_PAST_A_LOST_LINE
 import dev.ikrar.sulo.core.request.isHeld
 import dev.ikrar.sulo.core.request.parseRetryAfter
 import dev.ikrar.sulo.core.request.readBackoff
@@ -38,6 +39,9 @@ internal data class Outgoing(
     /** A request signed with the token goes without the web session's cookies. */
     val withoutCookies: Boolean = false,
     val agent: UserAgent = UserAgent.SULO,
+    /** Carries a password: only to the domain's own sign-in address. */
+    val isSignIn: Boolean = false,
+    val accept: String? = null,
 ) {
     override fun toString(): String = "Outgoing($method ${url.substringBefore('?')})"
 }
@@ -77,7 +81,7 @@ public class Scheduler(
         queues.getValue(domain).run { send(domain, outgoing) }
 
     private suspend fun send(domain: Domain, outgoing: Outgoing): NetResult {
-        if (!domain.allowsRequests) return refused(ClientRefusal.DOMAIN_DENIED)
+        if (!domain.allowsRequests && !outgoing.isSignIn) return refused(ClientRefusal.DOMAIN_DENIED)
         val address = Address.parse(outgoing.url)
         if (address == null || !isAllowedOn(domain, address, outgoing)) return refused(ClientRefusal.NOT_ALLOWLISTED)
         val now = clock.nowSeconds()
@@ -90,8 +94,8 @@ public class Scheduler(
             reply.kind == HttpReplyKind.FILE_UNREADABLE -> Unit
             reply.kind == HttpReplyKind.TIMEOUT && outgoing.timeoutMs != null -> recordNetworkFailure(store, clock, random, domain.backoffKey)
             reply.kind == HttpReplyKind.TIMEOUT -> recordFailure(store, clock, null, random, domain.backoffKey)
-            // A hand-in that lost its connection starts no wait: every try of it is a tap.
-            reply.kind == HttpReplyKind.NETWORK_ERROR && outgoing.trigger == RequestSource.SUBMIT.key -> Unit
+            // A hand-in or a sign-in that lost its connection starts no wait: every try of it is a tap.
+            reply.kind == HttpReplyKind.NETWORK_ERROR && outgoing.trigger in TAPS_PAST_A_LOST_LINE -> Unit
             reply.kind == HttpReplyKind.NETWORK_ERROR -> recordNetworkFailure(store, clock, random, domain.backoffKey)
             isServerFailure(reply) -> {
                 val wait = parseRetryAfter(reply.header("retry-after"), now)
@@ -105,6 +109,8 @@ public class Scheduler(
 
     private fun isAllowedOn(domain: Domain, address: Address, outgoing: Outgoing): Boolean {
         if (address.origin !in domain.origins) return false
+        if (outgoing.isSignIn) return outgoing.url == domain.signInUrl && outgoing.method == "POST" && outgoing.body != null && outgoing.upload == null
+        if (address.origin + address.path == domain.signInUrl) return false
         val paths = domain.readOnlyPaths ?: return true
         return isAllowedReadOnly(address, outgoing.method, outgoing.body != null || outgoing.upload != null, paths)
     }
@@ -119,11 +125,12 @@ public class Scheduler(
                 body = outgoing.body,
                 sendsCookies = domain.sendsCookies && !outgoing.withoutCookies,
                 followsRedirects = domain.followsRedirects,
-                cache = domain.cache,
+                cache = if (outgoing.isSignIn) CachePolicy.NO_STORE else domain.cache,
                 timeoutMs = outgoing.timeoutMs ?: Limits.REQUEST_TIMEOUT_MS,
                 freshConnection = outgoing.freshConnection,
                 upload = outgoing.upload,
                 agent = outgoing.agent,
+                accept = outgoing.accept,
             ),
         )
     } catch (_: Exception) {

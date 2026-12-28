@@ -18,6 +18,8 @@ public enum class Domain(
     internal val cache: CachePolicy,
     /** When set: only these exact paths, without a query, and only GET. */
     internal val readOnlyPaths: List<String>?,
+    /** The one address a password may go to, and nothing else may (owner's decision, 25 Dec 2026). */
+    internal val signInUrl: String? = null,
 ) {
     SIKOLA(
         id = "sikola",
@@ -28,6 +30,7 @@ public enum class Domain(
         followsRedirects = false,
         cache = CachePolicy.DEFAULT,
         readOnlyPaths = null,
+        signInUrl = "${Limits.SIKOLA_ORIGIN}/login/token.php",
     ),
 
     /** The public data repository: no cookies and nothing that names the user. */
@@ -50,9 +53,10 @@ public enum class Domain(
         followsRedirects = false,
         cache = CachePolicy.NO_STORE,
         readOnlyPaths = SIPAKAMASE_READ_PATHS,
+        signInUrl = "$SIPAKAMASE_ORIGIN/login",
     ),
 
-    /** Never asked anything: its data only comes from what the NEOSIA app itself requested. */
+    /** Asked for nothing but a sign-in: its data only comes from what the NEOSIA app itself requested. */
     NEOSIA(
         id = "neosia",
         origins = listOf("https://neosia.unhas.ac.id", "https://api.neosia.unhas.ac.id"),
@@ -62,6 +66,7 @@ public enum class Domain(
         followsRedirects = false,
         cache = CachePolicy.DEFAULT,
         readOnlyPaths = null,
+        signInUrl = "https://api.neosia.unhas.ac.id/oauth/token",
     ),
 }
 
