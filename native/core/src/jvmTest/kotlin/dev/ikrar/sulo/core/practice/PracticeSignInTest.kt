@@ -1,7 +1,19 @@
 package dev.ikrar.sulo.core.practice
 
+import dev.ikrar.sulo.core.check.CheckCause
+import dev.ikrar.sulo.core.model.ChangeKind
 import dev.ikrar.sulo.core.neosia.NEOSIA_ORIGIN
+import dev.ikrar.sulo.core.neosia.NEOSIA_READ_PATHS
+import dev.ikrar.sulo.core.neosia.NeosiaCheck
+import dev.ikrar.sulo.core.neosia.NeosiaCheckKind
+import dev.ikrar.sulo.core.neosia.NeosiaEndpoint
 import dev.ikrar.sulo.core.neosia.NeosiaModule
+import dev.ikrar.sulo.core.neosia.NeosiaReads
+import dev.ikrar.sulo.core.neosia.classMeetings
+import dev.ikrar.sulo.core.neosia.readNeosiaWithGrades
+import dev.ikrar.sulo.core.grades.transcriptOf
+import dev.ikrar.sulo.core.net.Domain
+import dev.ikrar.sulo.core.net.Outgoing
 import dev.ikrar.sulo.core.net.Scheduler
 import dev.ikrar.sulo.core.platform.HttpClient
 import dev.ikrar.sulo.core.platform.HttpReply
@@ -22,6 +34,8 @@ import dev.ikrar.sulo.core.signin.SignInState
 import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_ORIGIN
 import dev.ikrar.sulo.core.sipakamase.SipakamaseModule
 import dev.ikrar.sulo.core.sipakamase.SipakamaseReads
+import dev.ikrar.sulo.core.storage.UserKeys
+import dev.ikrar.sulo.core.storage.readUser
 import dev.ikrar.sulo.core.support.MemoryVault
 import dev.ikrar.sulo.core.support.get
 import dev.ikrar.sulo.core.support.text
@@ -60,12 +74,8 @@ private class CampusNetwork(private val sikola: PracticeSession) : HttpClient {
         asked = asked + "${request.method} ${request.url.substringBefore('?')}"
         if (request.url.startsWith("${Limits.SIKOLA_ORIGIN}/")) return sikola.send(request)
         val origin = sites.keys.single { request.url.startsWith("$it/") }
-        return exchange(request.method, sites.getValue(origin) + request.url.removePrefix(origin), request.body, request.contentType, request.accept, withCookies = request.sendsCookies)
+        return exchange(request.method, sites.getValue(origin) + request.url.removePrefix(origin), request.body, request.contentType, request.accept, withCookies = request.sendsCookies, bearer = request.bearer?.reveal())
     }
-
-    /** NEOSIA's data with the token; the core's own reader comes with module 20. */
-    suspend fun neosiaData(token: Secret): HttpReply =
-        exchange("GET", sites.getValue(API) + "/api/mahasiswa/dashboard", null, null, "application/json", bearer = token.reveal())
 
     private suspend fun exchange(method: String, url: String, body: String?, type: String?, accept: String?, withCookies: Boolean = false, bearer: String? = null) = withContext(Dispatchers.IO) {
         val publisher = body?.let(JavaRequest.BodyPublishers::ofString) ?: JavaRequest.BodyPublishers.noBody()
@@ -94,11 +104,12 @@ class PracticeSignInTest {
         val clock = phone.clock
         val vault = MemoryVault()
         val secrets = SecretKeeper(vault)
-        private val scheduler = Scheduler(net, store, clock, { 1.0 })
+        val scheduler = Scheduler(net, store, clock, { 1.0 })
         private val gate = SikolaGate(scheduler, store, clock, phone, NativeLimits.gateSettings())
         val tokens = SikolaToken(gate, secrets, { ByteArray(it).also(SecureRandom()::nextBytes) }, session.site)
         val reads = SipakamaseReads(scheduler, store, clock, phone.turn)
         val auto = AutoSignIn(scheduler, tokens, reads, NeosiaClient("0", Secret("JEBAKANklien")), store, clock, secrets)
+        val neosia = NeosiaReads(scheduler, auto, store, clock, phone.turn) { emptyList() }
         val web = WebSession(tokens, object : WebSessionHost {
             override suspend fun onSessionOpened(sesskey: Secret) = session.use(sesskey.reveal())
             override suspend fun onSessionDiscarded() = session.dropCookies()
@@ -114,7 +125,9 @@ class PracticeSignInTest {
 
         suspend fun turnOn(site: SignInSite, password: String) = auto.turnOn(site, account, Secret(password)).also { println("$site ${it.kind} ${it.why.orEmpty()}") }.kind
         suspend fun renew(site: SignInSite) = auto.renewEnded()[site]?.also { println("again $site ${it.kind} ${it.why.orEmpty()}") }?.kind
-        suspend fun read() = auto.readNeosia { net.neosiaData(it) }.also { println("read ${it.kind} ${it.reply?.status}") }
+        suspend fun read() = auto.readNeosia { token ->
+            scheduler.request(Domain.NEOSIA, Outgoing(NeosiaEndpoint.SEMESTERS.url, "GET", trigger = "uji", accept = "application/json", bearer = token)).reply
+        }.also { println("read ${it.kind} ${it.reply?.status}") }
         fun knocks(path: String) = net.asked.count { it == "POST $path" }
 
         fun assertNothingSecret(vararg more: String) {
@@ -157,6 +170,53 @@ class PracticeSignInTest {
         Thread.sleep(PANEL_MS)
         student.clock.ahead += 6 * 3600
         assertEquals(200, student.read().reply?.status)
+        student.assertNothingSecret()
+    }
+
+    @Test
+    fun whatNeosiaChangesBecomesNews() = practice { admin, _ ->
+        // The one whose class still runs when the server was left at the end of a semester.
+        val student = Student("mahasiswa6").connect()
+        assertEquals(NeosiaCheckKind.OFF, student.neosia.check(CheckCause.PULLED).kind)
+        assertEquals(SignInKind.SIGNED_IN, student.turnOn(SignInSite.NEOSIA, student.campus))
+        student.store.set("global:currentUser", "5")
+        val me = "akun" to "mahasiswa6"
+        suspend fun pull(): NeosiaCheck {
+            Thread.sleep(PANEL_MS)
+            student.clock.ahead += 120
+            return student.neosia.check(CheckCause.PULLED).also { println("pull ${it.kind} ${it.read.map { end -> end.id }} news ${it.news}") }
+        }
+        suspend fun kinds() = readUser(student.store, 5, UserKeys.changes).map { it.change.kind }
+
+        admin.press("neosia.krs_status", me, "keadaan" to "belum")
+        val first = pull()
+        assertEquals(listOf(NeosiaCheckKind.READ, 4, 0), listOf(first.kind, first.read.size, first.news))
+        val data = readNeosiaWithGrades(student.store)
+        assertTrue(data.changedShape.isEmpty(), "${data.changedShape}")
+        assertTrue(classMeetings(data).isNotEmpty())
+        assertTrue(transcriptOf(data).isNotEmpty())
+
+        admin.press("neosia.nilai_akhir", me, "huruf" to "B+")
+        assertEquals(1, pull().news)
+        admin.press("neosia.pindah_kelas", me, "apa" to "ruang", "ruang" to "UJI 9")
+        assertEquals(1, pull().news)
+        admin.press("neosia.krs_status", me, "keadaan" to "disetujui")
+        assertEquals(1, pull().news)
+        assertEquals(0, pull().news, "nothing new, nothing told")
+        assertEquals(listOf(ChangeKind.KRS_APPROVED, ChangeKind.SCHEDULE_CHANGED, ChangeKind.NEOSIA_GRADE), kinds())
+
+        val kept = readNeosiaWithGrades(student.store).snapshots.mapValues { it.value.data }
+        for (trouble in listOf(arrayOf("jenis" to "bentuk", "bentuk" to "1"), arrayOf("jenis" to "potong"), arrayOf("jenis" to "putus"), arrayOf("jenis" to "error", "kode" to "503"))) {
+            admin.press("neosia.ganggu", *trouble)
+            pull()
+            admin.press("gangguan.matikan")
+            student.clock.ahead += 86_400
+            assertEquals(kept, readNeosiaWithGrades(student.store).snapshots.mapValues { it.value.data }, trouble.first().second)
+        }
+        assertEquals(NeosiaCheckKind.READ, pull().kind)
+        assertEquals(3, kinds().size)
+        val never = student.net.asked.filter { it.startsWith("GET $API") }.toSet() - NEOSIA_READ_PATHS.map { "GET $API$it" }.toSet()
+        assertEquals(emptySet(), never)
         student.assertNothingSecret()
     }
 

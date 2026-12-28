@@ -31,6 +31,7 @@ import dev.ikrar.sulo.core.token.WebSession
 import dev.ikrar.sulo.core.token.WebSessionHost
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
 
@@ -111,7 +112,7 @@ class SignInWorld : HttpClient, GateHost {
         }
     }
 
-    private fun answer(request: HttpRequest): HttpReply = when (request.url) {
+    private fun answer(request: HttpRequest): HttpReply = if (request.url.startsWith("https://api.neosia.unhas.ac.id/api/")) neosiaPage(request) else when (request.url) {
         NEOSIA_DOOR -> neosiaDoor(request)
         SIPAKAMASE_DOOR -> {
             val fields = parseForm(request.body!!)
@@ -139,7 +140,17 @@ class SignInWorld : HttpClient, GateHost {
         return json("""{"token_type":"Bearer","expires_in":432000,"access_token":"$liveToken","refresh_token":"JEBAKANsegar"}""")
     }
 
-    /** What NEOSIA's data answers; the core's module 20 will send the request itself. */
+    /** What NEOSIA has of the student, by the end of the address. */
+    var neosiaHas = mapOf("getTranskripMahasiswa" to "{}", "belanja_krs" to "{}", "checkJadwalBelanjaKRS" to "{}", "semester" to "{}")
+    val neosiaAsked: List<String> get() = sent.filter { "/api/mahasiswa/" in it.url }.map { it.url.substringAfterLast('/') }
+
+    private fun neosiaPage(request: HttpRequest): HttpReply {
+        assertEquals(listOf<Any?>("GET", null, false, false, CachePolicy.NO_STORE, UserAgent.SULO, "application/json"),
+            listOf(request.method, request.body, request.sendsCookies, request.followsRedirects, request.cache, request.agent, request.accept))
+        val opened = neosiaData(assertNotNull(request.bearer))
+        return if (opened.status == 200) json(neosiaHas.getValue(request.url.substringAfterLast('/'))) else opened
+    }
+
     var dataReads = 0
     fun neosiaData(token: Secret): HttpReply {
         dataReads += 1

@@ -1,6 +1,8 @@
 package dev.ikrar.sulo.core.sipakamase
 
 import dev.ikrar.sulo.core.account.isAccountPending
+import dev.ikrar.sulo.core.model.Change
+import dev.ikrar.sulo.core.model.ChangeKind
 import dev.ikrar.sulo.core.net.Domain
 import dev.ikrar.sulo.core.net.Outgoing
 import dev.ikrar.sulo.core.net.Scheduler
@@ -8,6 +10,7 @@ import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.platform.writeJson
+import dev.ikrar.sulo.core.radar.logNews
 import dev.ikrar.sulo.core.remote.SipakamaseSwitches
 import dev.ikrar.sulo.core.remote.readRemoteConfig
 import dev.ikrar.sulo.core.remote.sourcesOf
@@ -155,6 +158,7 @@ public class SipakamaseReads(private val scheduler: Scheduler, private val store
                 store.writeJson(SIPAKAMASE_DATA_KEY, after)
                 val news = statusNews(before, after, now)
                 if (news.isNotEmpty()) writeNews(store, readNews(store) + news)
+                logNews(store, news.map { Change(ChangeKind.ACTIVITY_STATUS, name = it.name, toName = it.to, key = "${it.at}:${it.name}") }, now)
                 changeSessionLog(store) { it.signedIn(now) }
                 move(connection, ConnectionEvent.READ_OK, now, after.isWaiting)
             }

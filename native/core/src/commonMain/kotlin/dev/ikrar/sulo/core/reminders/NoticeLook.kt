@@ -34,7 +34,7 @@ public fun noticeMood(notice: Notice, now: Long): NoticeMood {
     }
 }
 
-public enum class NewsPart { TASKS, MATERIALS, DEADLINES, GRADES, FORUM, HAND_INS }
+public enum class NewsPart { TASKS, MATERIALS, DEADLINES, GRADES, FORUM, HAND_INS, ATTENDANCE, CAMPUS }
 
 /**
  * One course's news by kind, in the order it came. A grade never goes with its value or subject: say only that there
@@ -45,6 +45,8 @@ public fun newsParts(news: List<Change>): Map<NewsPart, List<Change>> = news.gro
         NewsCategory.DEADLINES -> if (change.kind == ChangeKind.DUE_CHANGED) NewsPart.DEADLINES else NewsPart.HAND_INS
         NewsCategory.GRADES -> NewsPart.GRADES
         NewsCategory.FORUM -> NewsPart.FORUM
+        NewsCategory.ATTENDANCE -> NewsPart.ATTENDANCE
+        NewsCategory.CAMPUS -> NewsPart.CAMPUS
         else -> if (change.kind == ChangeKind.TASK_ADDED || isNewTaskActivity(change)) NewsPart.TASKS else NewsPart.MATERIALS
     }
 }

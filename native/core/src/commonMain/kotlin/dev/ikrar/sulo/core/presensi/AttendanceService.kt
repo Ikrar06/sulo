@@ -7,6 +7,7 @@ import dev.ikrar.sulo.core.model.CourseSnapshot
 import dev.ikrar.sulo.core.model.RequestSource
 import dev.ikrar.sulo.core.moodle.parseCourseState
 import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.radar.logNews
 import dev.ikrar.sulo.core.radar.storeCourseState
 import dev.ikrar.sulo.core.request.ATTENDANCE_PAGE
 import dev.ikrar.sulo.core.request.MoodleCalls
@@ -147,7 +148,7 @@ internal class AttendanceService(
             knownCmids = remember(data.knownCmids, rows.map { it.cmid }),
             lastOutcome = found.note(now, AttendanceResult.OK.key, "${all.size} rows, ${rows.size} followed"),
         )
-        save(next)
+        if (save(next)) turn.run { logNews(store, noPoints(data.recap?.rows.orEmpty(), rows), now) }
         return AttendanceOutcome(AttendanceResult.OK)
     }
 

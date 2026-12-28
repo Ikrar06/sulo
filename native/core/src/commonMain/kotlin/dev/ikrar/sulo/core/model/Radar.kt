@@ -74,4 +74,17 @@ public enum class ChangeKind {
     @SerialName("group_handed_in") GROUP_HANDED_IN,
     @SerialName("announcement") ANNOUNCEMENT,
     @SerialName("other_notification") OTHER_NOTIFICATION,
+
+    /** A meeting was recorded and brought no points. Never "absent": leave may bring none either. */
+    @SerialName("no_points") NO_POINTS,
+
+    /** A date of the academic calendar that matters to students moved. */
+    @SerialName("calendar_moved") CALENDAR_MOVED,
+
+    /** The day, hours or room of a class changed in NEOSIA, within one semester. */
+    @SerialName("schedule_changed") SCHEDULE_CHANGED,
+    @SerialName("krs_approved") KRS_APPROVED,
+
+    /** SIPAKAMASE names another status for an activity. */
+    @SerialName("activity_status") ACTIVITY_STATUS,
 }

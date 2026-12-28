@@ -125,6 +125,15 @@ private fun projectFields(kept: Kept.Fields, value: JsonObject, depth: Int): Jso
 private val WRAPPERS = listOf("data", "result", "results")
 
 /**
+ * Whether a list that was there [before] is gone from its place: NEOSIA then changed, although other fields are still
+ * known. A whole part that is gone is no such change, for a new semester starts without a KRS.
+ */
+internal fun hasLostList(before: JsonObject, now: JsonObject): Boolean = before.any { (name, old) ->
+    val new = now[name]
+    old is JsonArray && new !is JsonArray || old is JsonObject && new is JsonObject && hasLostList(old, new)
+}
+
+/**
  * The kept part of a whole answer, which may sit under "data" or "result", two levels down at most. Null when none of
  * the known fields is there: then NEOSIA changed, and nothing of the answer is kept.
  */

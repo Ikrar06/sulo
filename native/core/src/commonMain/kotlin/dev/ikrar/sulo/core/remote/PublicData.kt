@@ -1,12 +1,16 @@
 package dev.ikrar.sulo.core.remote
 
 import dev.ikrar.sulo.core.calendar.AcademicCalendar
+import dev.ikrar.sulo.core.calendar.movedDates
 import dev.ikrar.sulo.core.calendar.parseCalendar
 import dev.ikrar.sulo.core.net.Scheduler
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.platform.writeJson
+import dev.ikrar.sulo.core.radar.logNews
 import dev.ikrar.sulo.core.request.Limits
+import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.time.Clock
+import dev.ikrar.sulo.core.time.localDateKey
 
 public const val CALENDAR_KEY: String = "global:calendar"
 internal const val CALENDAR_FILE_KEY: String = "global:remoteFile:calendar"
@@ -16,6 +20,9 @@ internal const val CONFIG_FILE_KEY: String = "global:remoteFile:config"
 // An app that is opened reads again after this many hours, instead of once a day.
 private const val CALENDAR_OPENED_GAP_H = 6
 private const val CONFIG_OPENED_GAP_H = 1
+
+/** The days of the academic calendar are days here. */
+private const val CAMPUS_ZONE = "Asia/Makassar"
 
 public enum class CalendarRefresh {
     NOT_DUE,
@@ -38,6 +45,7 @@ public class PublicData(
     private val clock: Clock,
     random: () -> Double,
     bundledCalendar: String,
+    private val turn: StoreTurn,
 ) {
     private val files = PublicFiles(scheduler, store, clock, random)
     private val bundled = requireNotNull(parseCalendar(bundledCalendar)) { "the calendar built into the app is not valid" }
@@ -79,7 +87,12 @@ public class PublicData(
     private suspend fun keep(text: String): CalendarRefresh {
         val incoming = parseCalendar(text) ?: return CalendarRefresh.INVALID
         if (!calendar().isReplacedBy(incoming)) return CalendarRefresh.KEPT
-        store.set(CALENDAR_KEY, text)
+        val before = calendar()
+        val now = clock.nowSeconds()
+        turn.run {
+            store.set(CALENDAR_KEY, text)
+            logNews(store, movedDates(before, incoming, localDateKey(now, CAMPUS_ZONE)), now)
+        }
         return CalendarRefresh.ACCEPTED
     }
 }

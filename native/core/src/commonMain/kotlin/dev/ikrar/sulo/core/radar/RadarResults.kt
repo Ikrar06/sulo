@@ -1,6 +1,7 @@
 package dev.ikrar.sulo.core.radar
 
 import dev.ikrar.sulo.core.model.Change
+import dev.ikrar.sulo.core.model.ChangeKind
 import dev.ikrar.sulo.core.model.CourseAccess
 import dev.ikrar.sulo.core.model.CourseSnapshot
 import dev.ikrar.sulo.core.model.RadarNews
@@ -18,6 +19,7 @@ import dev.ikrar.sulo.core.request.Limits
 import dev.ikrar.sulo.core.request.MoodleCalls
 import dev.ikrar.sulo.core.request.NOT_RUN
 import dev.ikrar.sulo.core.storage.UserKeys
+import dev.ikrar.sulo.core.storage.currentUser
 import dev.ikrar.sulo.core.storage.readUser
 import dev.ikrar.sulo.core.storage.writeUser
 
@@ -41,6 +43,21 @@ internal suspend fun storeCourseState(store: KeyValueStore, userId: Long, course
 internal suspend fun logChanges(store: KeyValueStore, userId: Long, changes: List<Change>, now: Long) {
     if (changes.isEmpty()) return
     writeUser(store, userId, UserKeys.changes, appendChanges(readUser(store, userId, UserKeys.changes), changes, now))
+}
+
+/** For the account in use, from wherever the news came. Call it inside the store's turn. How many there were. */
+internal suspend fun logNews(store: KeyValueStore, changes: List<Change>, now: Long): Int {
+    val userId = currentUser(store) ?: return 0
+    logChanges(store, userId, changes, now)
+    return changes.size
+}
+
+/** A source that is disconnected takes its news along. Call it inside the store's turn. */
+internal suspend fun dropNews(store: KeyValueStore, kinds: Set<ChangeKind>) {
+    val userId = currentUser(store) ?: return
+    val log = readUser(store, userId, UserKeys.changes)
+    val left = log.filter { it.change.kind !in kinds }
+    if (left.size != log.size) writeUser(store, userId, UserKeys.changes, left)
 }
 
 internal class RadarOutcome(

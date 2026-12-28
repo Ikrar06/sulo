@@ -2,6 +2,11 @@ package dev.ikrar.sulo.core.neosia
 
 public const val NEOSIA_ORIGIN: String = "https://neosia.unhas.ac.id"
 internal const val NEOSIA_API_HOST = "api.neosia.unhas.ac.id"
+private const val STUDENT_API = "/api/mahasiswa/"
+
+/** The only addresses Sulo ever asks itself, and only with "Masuk otomatis": exactly these, GET, without a query. */
+internal val NEOSIA_READ_PATHS =
+    listOf("transkrip/getTranskripMahasiswa", "belanja_krs", "belanja_krs/checkJadwalBelanjaKRS", "semester").map { STUDENT_API + it }
 
 /** Raised whenever a projection changes; what an older one kept has other fields and is ignored. */
 internal const val CAPTURE_VERSION = 2L
@@ -51,8 +56,8 @@ private val TRANSCRIPT_ROW =
     plain("kode_mata_kuliah", "nama_mata_kuliah", "sks", "nilai_huruf", "id_semester", "is_used", "is_alih_kredit", "is_manual", "is_locked")
 
 /**
- * The answers of NEOSIA that Sulo may keep a part of, from the owner's observation of 18 Nov 2026. Sulo asks for none
- * of them: it only reads what NEOSIA's own pages already asked for.
+ * The answers of NEOSIA that Sulo may keep a part of, from the owner's observation of 18 Nov 2026. NEOSIA's own pages
+ * ask for them; Sulo itself asks only for [NEOSIA_READ_PATHS].
  */
 public enum class NeosiaEndpoint(internal val id: String, path: String, named: Map<String, Kept>) {
     KRS(
@@ -104,6 +109,7 @@ public enum class NeosiaEndpoint(internal val id: String, path: String, named: M
     );
 
     internal val path: List<String> = listOf("api", "mahasiswa") + path.split('/')
+    internal val url: String = "https://$NEOSIA_API_HOST/${this.path.joinToString("/")}"
     internal val kept: Kept.Fields = Kept.Fields(named)
 
     /** Grades or the GPA: only a screen that shows grades may read them. */

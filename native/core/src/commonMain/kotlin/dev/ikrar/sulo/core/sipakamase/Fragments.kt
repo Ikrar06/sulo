@@ -1,5 +1,6 @@
 package dev.ikrar.sulo.core.sipakamase
 
+import dev.ikrar.sulo.core.model.ChangeKind
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.platform.readJson
 import dev.ikrar.sulo.core.platform.writeJson
@@ -12,6 +13,9 @@ public const val SIPAKAMASE_DATA_PREFIX: String = "sipakamase:"
 internal const val SIPAKAMASE_DATA_KEY = "${SIPAKAMASE_DATA_PREFIX}data"
 private const val NEWS_KEY = "${SIPAKAMASE_DATA_PREFIX}news"
 private const val NEWS_MAX = 20
+
+/** What goes away when SIPAKAMASE is disconnected. */
+internal val SIPAKAMASE_NEWS = setOf(ChangeKind.ACTIVITY_STATUS)
 
 /** The five pages Sulo reads, in the order it reads them: what changes most comes first. */
 @Serializable

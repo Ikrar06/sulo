@@ -6,6 +6,7 @@ import dev.ikrar.sulo.core.net.roundHalfUp
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.platform.readJson
 import dev.ikrar.sulo.core.platform.writeJson
+import dev.ikrar.sulo.core.radar.dropNews
 import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.signin.SignInSite
 import dev.ikrar.sulo.core.signin.forgetSignIn
@@ -73,6 +74,7 @@ public class NeosiaModule(private val store: KeyValueStore, private val clock: C
     private suspend fun forgetData(): Unit = turn.run {
         val keys = store.keys(NEOSIA_DATA_PREFIX)
         if (keys.isNotEmpty()) store.remove(keys)
+        dropNews(store, NEOSIA_NEWS)
         store.writeJson(MODULE_KEY, ModuleState(enabled = false, changedAt = clock.nowSeconds()))
     }
 

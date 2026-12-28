@@ -18,6 +18,7 @@ import dev.ikrar.sulo.core.request.readBackoff
 import dev.ikrar.sulo.core.request.recordFailure
 import dev.ikrar.sulo.core.request.recordNetworkFailure
 import dev.ikrar.sulo.core.request.recordSuccess
+import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.time.Clock
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,8 @@ internal data class Outgoing(
     /** Carries a password: only to the domain's own sign-in address. */
     val isSignIn: Boolean = false,
     val accept: String? = null,
+    /** Only for a domain that needs one. */
+    val bearer: Secret? = null,
 ) {
     override fun toString(): String = "Outgoing($method ${url.substringBefore('?')})"
 }
@@ -63,7 +66,7 @@ public data class RequestLogEntry(
 )
 
 /**
- * The only place that uses the network. For every request, in order: the domain takes requests, the address is on
+ * The only place that uses the network. For every request, in order: the domain takes it, the address is on
  * it, it is not backing off, the budget allows it. Then one request, and its result feeds that domain's backoff.
  * There must be one scheduler per app: two would mean two queues, and so two requests at the same time.
  */
@@ -84,7 +87,7 @@ public class Scheduler(
         queues.getValue(domain).run { send(domain, outgoing) }
 
     private suspend fun send(domain: Domain, outgoing: Outgoing): NetResult {
-        if (!domain.allowsRequests && !outgoing.isSignIn) return refused(ClientRefusal.DOMAIN_DENIED)
+        if (domain.needsBearer && outgoing.bearer == null && !outgoing.isSignIn) return refused(ClientRefusal.DOMAIN_DENIED)
         val address = Address.parse(outgoing.url)
         if (address == null || !isAllowedOn(domain, address, outgoing)) return refused(ClientRefusal.NOT_ALLOWLISTED)
         val now = clock.nowSeconds()
@@ -111,7 +114,7 @@ public class Scheduler(
     }
 
     private fun isAllowedOn(domain: Domain, address: Address, outgoing: Outgoing): Boolean {
-        if (address.origin !in domain.origins) return false
+        if (address.origin !in domain.origins || outgoing.bearer != null && (outgoing.isSignIn || !domain.needsBearer)) return false
         if (outgoing.isSignIn) return outgoing.url == domain.signInUrl && outgoing.method == "POST" && outgoing.body != null && outgoing.upload == null
         if (address.origin + address.path == domain.signInUrl) return false
         val paths = domain.readOnlyPaths ?: return true
@@ -134,6 +137,7 @@ public class Scheduler(
                 upload = outgoing.upload,
                 agent = outgoing.agent,
                 accept = outgoing.accept,
+                bearer = outgoing.bearer,
             ),
         )
     } catch (_: Exception) {

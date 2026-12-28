@@ -34,5 +34,6 @@ public fun changeUrl(change: Change): String? = when (change.kind) {
     ChangeKind.GRADE, ChangeKind.GRADE_CHANGED, ChangeKind.COMMENT, ChangeKind.RETURNED, ChangeKind.GROUP_HANDED_IN, ChangeKind.ANNOUNCEMENT -> change.url
     ChangeKind.TASK_ADDED, ChangeKind.DUE_CHANGED -> change.url?.ifEmpty { null }
     ChangeKind.GRADE_FEEDBACK, ChangeKind.FORUM, ChangeKind.OTHER_NOTIFICATION -> change.notification?.contexturl
-    ChangeKind.REMOVED, ChangeKind.HIDDEN, ChangeKind.NEOSIA_GRADE -> null
+    ChangeKind.REMOVED, ChangeKind.HIDDEN, ChangeKind.NEOSIA_GRADE, ChangeKind.NO_POINTS, ChangeKind.CALENDAR_MOVED,
+    ChangeKind.SCHEDULE_CHANGED, ChangeKind.KRS_APPROVED, ChangeKind.ACTIVITY_STATUS -> null
 }

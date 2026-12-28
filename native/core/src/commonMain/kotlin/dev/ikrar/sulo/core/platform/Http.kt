@@ -1,5 +1,7 @@
 package dev.ikrar.sulo.core.platform
 
+import dev.ikrar.sulo.core.secret.Secret
+
 /** How the platform's own cache may take part. */
 public enum class CachePolicy { DEFAULT, REVALIDATE, NO_STORE }
 
@@ -37,6 +39,8 @@ public data class HttpRequest(
     val agent: UserAgent = UserAgent.SULO,
     /** The Accept header, when the site answers differently without it. */
     val accept: String? = null,
+    /** Goes into "Authorization: Bearer …", only at NEOSIA's data addresses. The platform never logs or keeps it. */
+    val bearer: Secret? = null,
 ) {
     /** The address and the body can carry session keys, tokens and passwords, so neither is ever printed. */
     override fun toString(): String = "HttpRequest($method ${url.substringBefore('?')})"

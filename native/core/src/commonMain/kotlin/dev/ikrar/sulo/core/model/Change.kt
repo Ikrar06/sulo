@@ -3,6 +3,7 @@ package dev.ikrar.sulo.core.model
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.KeepGeneratedSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -25,7 +26,7 @@ public data class Change(
     val eventId: Long? = null,
     /** TASK_ADDED. */
     val dueAt: Long? = null,
-    /** RENAMED. */
+    /** RENAMED; ACTIVITY_STATUS has only the new one, in SIPAKAMASE's own words. */
     val fromName: String? = null,
     val toName: String? = null,
     /** DUE_CHANGED; null means without a due time. */
@@ -35,7 +36,7 @@ public data class Change(
     val notification: KeptNotification? = null,
     /**
      * NEOSIA_GRADE: course code and semester, never the letter. GRADE, GRADE_CHANGED and COMMENT: the grade book's id.
-     * ANNOUNCEMENT: the discussion's id.
+     * ANNOUNCEMENT: the discussion's id. The news from NEOSIA, SIPAKAMASE and the calendar: what makes it one of a kind.
      */
     val key: String? = null,
     /** ANNOUNCEMENT: the lecturer's name, and the message as plain text. */
@@ -43,6 +44,11 @@ public data class Change(
     val body: String? = null,
     /** ADDED and SHOWN: a forum whose settings ask for work. */
     val isTask: Boolean? = null,
+    /** NO_POINTS: the meetings recorded by then. */
+    val taken: Int? = null,
+    /** CALENDAR_MOVED: the new days; the last one is null when it is open. */
+    @SerialName("start") val startDay: String? = null,
+    @SerialName("end") val endDay: String? = null,
 )
 
 /** Stored as 1.2.0 does: "from" and "to" hold names in one kind and times in another. */
@@ -53,8 +59,8 @@ internal object ChangeSerializer : JsonTransformingSerializer<Change>(generated(
 
     override fun transformDeserialize(element: JsonElement): JsonElement {
         if (element !is JsonObject) return element
-        val renamed = (element["kind"] as? JsonPrimitive)?.content == "renamed"
-        val fields = if (renamed) names else times
+        val hasNames = (element["kind"] as? JsonPrimitive)?.content in listOf("renamed", "activity_status")
+        val fields = if (hasNames) names else times
         return JsonObject(element.mapKeys { fields[it.key] ?: it.key })
     }
 

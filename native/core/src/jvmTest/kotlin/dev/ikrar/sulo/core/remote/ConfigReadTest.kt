@@ -6,6 +6,7 @@ import dev.ikrar.sulo.core.platform.CachePolicy
 import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.request.TestClock
+import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.support.MemoryStore
 import dev.ikrar.sulo.core.support.assertSame
 import dev.ikrar.sulo.core.support.bool
@@ -40,7 +41,7 @@ class ConfigReadTest {
     private class Phone(val store: MemoryStore = MemoryStore(), random: Double = 0.0) {
         val clock = TestClock(START)
         val server = PublicServer()
-        val data = PublicData(Scheduler(server, store, clock, { 1.0 }), store, clock, { random }, BUNDLED_CALENDAR.toString())
+        val data = PublicData(Scheduler(server, store, clock, { 1.0 }), store, clock, { random }, BUNDLED_CALENDAR.toString(), StoreTurn())
     }
 
     @Test

@@ -1,5 +1,6 @@
 package dev.ikrar.sulo.core.net
 
+import dev.ikrar.sulo.core.neosia.NEOSIA_READ_PATHS
 import dev.ikrar.sulo.core.platform.CachePolicy
 import dev.ikrar.sulo.core.request.BACKOFF_KEY
 import dev.ikrar.sulo.core.request.Limits
@@ -10,8 +11,6 @@ import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_READ_PATHS
 public enum class Domain(
     public val id: String,
     internal val origins: List<String>,
-    /** False: refused before anything is sent. */
-    internal val allowsRequests: Boolean,
     internal val backoffKey: String,
     internal val sendsCookies: Boolean,
     internal val followsRedirects: Boolean,
@@ -20,11 +19,12 @@ public enum class Domain(
     internal val readOnlyPaths: List<String>?,
     /** The one address a password may go to, and nothing else may (owner's decision, 25 Dec 2026). */
     internal val signInUrl: String? = null,
+    /** Data only for who switched "Masuk otomatis" on: without the token of that sign-in nothing is sent. */
+    internal val needsBearer: Boolean = false,
 ) {
     SIKOLA(
         id = "sikola",
         origins = listOf(Limits.SIKOLA_ORIGIN),
-        allowsRequests = true,
         backoffKey = BACKOFF_KEY,
         sendsCookies = true,
         followsRedirects = false,
@@ -37,7 +37,6 @@ public enum class Domain(
     SULO_DATA(
         id = "sulo-data",
         origins = listOf("https://ikrar06.github.io"),
-        allowsRequests = true,
         backoffKey = "global:backoff:sulo-data",
         sendsCookies = false,
         followsRedirects = true,
@@ -47,7 +46,6 @@ public enum class Domain(
     SIPAKAMASE(
         id = "sipakamase",
         origins = listOf(SIPAKAMASE_ORIGIN),
-        allowsRequests = true,
         backoffKey = "global:backoff:sipakamase",
         sendsCookies = true,
         followsRedirects = false,
@@ -56,17 +54,17 @@ public enum class Domain(
         signInUrl = "$SIPAKAMASE_ORIGIN/login",
     ),
 
-    /** Asked for nothing but a sign-in: its data only comes from what the NEOSIA app itself requested. */
+    /** Read directly only with "Masuk otomatis" (owner's decision, 25 Dec 2026); else its data comes from its own pages. */
     NEOSIA(
         id = "neosia",
         origins = listOf("https://neosia.unhas.ac.id", "https://api.neosia.unhas.ac.id"),
-        allowsRequests = false,
         backoffKey = "global:backoff:neosia",
         sendsCookies = false,
         followsRedirects = false,
-        cache = CachePolicy.DEFAULT,
-        readOnlyPaths = null,
+        cache = CachePolicy.NO_STORE,
+        readOnlyPaths = NEOSIA_READ_PATHS,
         signInUrl = "https://api.neosia.unhas.ac.id/oauth/token",
+        needsBearer = true,
     ),
 }
 

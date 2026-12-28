@@ -212,7 +212,7 @@ class NeosiaVectorsTest {
                 clock.now += step["wait"].long
                 val stored = inbox.take(step["messages"].jsonArray.map { "$it" })
                 assertJson(seen["results"], stored.map { listOf(it.endpoint.id, it.isChanged, it.isFirst) }, "results")
-                assertEquals(seen["news"].int, recordNewGrades(store, turn, stored, clock.now), "news")
+                assertEquals(seen["news"].int, recordNeosiaNews(store, turn, stored, clock.now), "news")
                 seen["kept"].jsonObject.forEach { (id, kept) -> assertEquals(kept.plain(), store.json("neosia:snap:$id").plain(), id) }
                 assertEquals(seen["log"].plain(), store.json("u:5:changes").plain(), "log")
             }

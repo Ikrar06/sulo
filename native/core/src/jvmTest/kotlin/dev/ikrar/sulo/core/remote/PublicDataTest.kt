@@ -8,6 +8,7 @@ import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.request.TestClock
+import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.support.MemoryStore
 import dev.ikrar.sulo.core.support.bool
 import dev.ikrar.sulo.core.support.checkEach
@@ -48,7 +49,7 @@ class PublicDataTest {
         val store = MemoryStore()
         val clock = TestClock(1_800_000_000)
         val server = PublicServer()
-        val data = PublicData(Scheduler(server, store, clock, { 1.0 }), store, clock, { story["random"].double }, BUNDLED_CALENDAR.toString())
+        val data = PublicData(Scheduler(server, store, clock, { 1.0 }), store, clock, { story["random"].double }, BUNDLED_CALENDAR.toString(), StoreTurn())
         runBlocking {
             for ((step, expected) in story["steps"].jsonArray.zip(out.jsonArray)) {
                 clock.now += step["wait"].long
@@ -76,7 +77,7 @@ class PublicDataTest {
         for (stored in listOf(older, current, "{}", "broken")) {
             val store = MemoryStore(mapOf(CALENDAR_KEY to stored))
             val clock = TestClock()
-            val data = PublicData(Scheduler(PublicServer(), store, clock, { 1.0 }), store, clock, { 0.0 }, current)
+            val data = PublicData(Scheduler(PublicServer(), store, clock, { 1.0 }), store, clock, { 0.0 }, current, StoreTurn())
             assertEquals("2026/2027", data.calendar().year)
         }
     }
