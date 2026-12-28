@@ -31,7 +31,7 @@ final class ShareModel {
         taking = Task {
             let items = (try? await SharedFiles.take(port: port, key: key)) ?? []
             guard !Task.isCancelled else { return }
-            store.receive(files: items.map { PickedFile(name: ($0.name as NSString).lastPathComponent, bytes: $0.bytes.map { KotlinLong(value: Int64($0)) }) })
+            store.receive(files: items.map { PickedFile(name: ($0.name as NSString).lastPathComponent, bytes: $0.bytes.map { KotlinLong(value: Int64($0)) }, type: "", source: "") })
         }
         return true
     }

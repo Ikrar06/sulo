@@ -38,14 +38,19 @@ class SubmitStoreTest {
         var finishes = 0
         var finishAnswer: suspend () -> SendAnswer = { SendAnswer.SUBMITTED }
         var status: suspend () -> SubmissionStatus? = { SubmissionStatus("new", emptyList()) }
-        override suspend fun check(taskId: String, files: List<PickedFile>): SendAnswer = verdictOf(status(), files)
+        override suspend fun check(taskId: String, files: List<PickedFile>) = SendResult(verdictOf(status(), files))
         override suspend fun send(taskId: String, order: SendOrder, onStep: (Int, Boolean) -> Unit): SendResult {
             sends++
             this.order = order
             sent = order.files.map { it.name }
-            return answer().let { SendResult(it, 0.takeIf { _ -> it == SendAnswer.EXISTS }) }
+            return answer().let { SendResult(it, if (it == SendAnswer.EXISTS) setOf(0) else emptySet(), statement) }
         }
-        override suspend fun finish(taskId: String, agreed: Boolean): SendAnswer { finishes++; return finishAnswer() }
+        override suspend fun finish(taskId: String, agreed: String): SendResult { finishes++; this.agreed = agreed; return SendResult(finishAnswer()) }
+        var agreed: String? = null
+        var statement = ""
+        var interrupted = mutableSetOf<String>()
+        override suspend fun wasInterrupted(taskId: String) = taskId in interrupted
+        override suspend fun forgetInterrupted(taskId: String) { interrupted -= taskId }
     }
 
     private fun TestScope.list(vararg tasks: SuloTask, on: Boolean = true) =
@@ -102,7 +107,7 @@ class SubmitStoreTest {
         s.pick("today", listOf(pdf)); runCurrent(); s.ask(SubmitAsk.SEND); runCurrent()
         val receipt = assertNotNull(s.state.value.receipt)
         assertEquals("SIKOLA menerimanya pukul 17.41", receipt.received)
-        assertEquals("20.50, masih 3 jam lagi", receipt.due)
+        assertEquals("20.50, masih 3 jam", receipt.due)
         assertTrue(receipt.onTime)
         assertEquals(NextTask("quiz", "Kuis pekan 5, besok 23.59"), receipt.next)
         val detail = list.detail("today")!!
@@ -533,7 +538,8 @@ class SubmitStoreTest {
         s.ask(SubmitAsk.AGREE)
         assertTrue(s.sheet!!.agreed && s.sheet!!.buttons.first().enabled)
         s.ask(SubmitAsk.SEND); runCurrent()
-        assertTrue(gate.order!!.agreed)
+        assertEquals(s.sheet?.statement ?: gate.order!!.agreed, gate.order!!.agreed)
+        assertTrue(gate.order!!.agreed.isNotEmpty())
         // The next one is asked again.
         s.leaveReceipt(); s.pick("today", listOf(doc)); runCurrent()
         assertFalse(s.sheet!!.agreed)
@@ -593,5 +599,91 @@ class SubmitStoreTest {
         assertEquals("Nama ini sudah dipakai file lain.", submit(list(report), gate).let { other ->
             other.pick("today", listOf(pdf, photo)); runCurrent(); other.startRename(1); other.nameHint("laporan")
         })
+    }
+
+    @Test
+    fun anEndedSessionLeadsToSigningInAndKeepsTheFiles() = runTest {
+        var ended = 0
+        val gate = Gate(form = { FormAnswer.SignIn })
+        val s = SubmitStore(list(report), gate, { now }, zone, backgroundScope, onSessionEnded = { ended++ })
+        s.pick("today", listOf(pdf)); runCurrent()
+        assertEquals(1, ended)
+        assertEquals(listOf(SubmitAsk.SIGN_IN, SubmitAsk.CHECK_AGAIN, SubmitAsk.CLOSE), s.asks())
+        gate.form = { FormAnswer.Ready(FormRules()) }
+        s.ask(SubmitAsk.CHECK_AGAIN); runCurrent()
+        assertEquals(listOf("laporan.pdf"), s.sheet!!.files.map { it.file.name })
+        assertEquals(SubmitStage.CONFIRM, s.sheet!!.stage)
+    }
+
+    @Test
+    fun whatSikolaDoesNotConfirmIsNeverCalledHandedIn() = runTest {
+        for (answer in SendAnswer.entries - SendAnswer.SUBMITTED) {
+            val list = list(report)
+            val s = submit(list, Gate(answer = { answer }))
+            s.pick("today", listOf(pdf)); runCurrent(); s.ask(SubmitAsk.SEND); runCurrent()
+            assertNull(s.state.value.receipt, "$answer")
+            assertFalse(list.detail("today")!!.done, "$answer")
+            assertNotNull(s.sheet, "$answer")
+        }
+    }
+
+    /** Words the student has not seen are never agreed to for them. */
+    @Test
+    fun aDraftWithNewWordsAsksForThemFirst() = runTest {
+        val gate = Gate(answer = { SendAnswer.DRAFT }).apply { statement = "Ini karyaku sendiri." }
+        val s = submit(list(report), gate)
+        s.pick("today", listOf(pdf)); runCurrent(); s.ask(SubmitAsk.SEND); runCurrent()
+        s.ask(SubmitAsk.FINISH); runCurrent()
+        assertEquals(0, gate.finishes)
+        assertEquals("Ini karyaku sendiri.", s.sheet!!.statement)
+        s.ask(SubmitAsk.AGREE); s.ask(SubmitAsk.SEND); runCurrent()
+        assertEquals("Ini karyaku sendiri.", gate.agreed)
+        assertNotNull(s.state.value.receipt)
+    }
+
+    @Test
+    fun aGroupsDraftIsFinishedOnSikola() = runTest {
+        val list = list(report)
+        val s = submit(list, Gate(answer = { SendAnswer.DRAFT_ELSEWHERE }))
+        s.pick("today", listOf(pdf)); runCurrent(); s.ask(SubmitAsk.SEND); runCurrent()
+        assertEquals(listOf(SubmitAsk.OPEN_SIKOLA, SubmitAsk.CLOSE), s.asks())
+        assertEquals(MainAction.HAND_IN_ON_SIKOLA, list.detail("today")!!.main)
+        s.close(); s.finish("today"); runCurrent()
+        assertNull(s.sheet)
+    }
+
+    @Test
+    fun aSendSuloDidNotSeeTheEndOfIsToldOnce() = runTest {
+        val gate = Gate().apply { interrupted += "today" }
+        val s = submit(list(report, quiz), gate)
+        s.resume("quiz"); runCurrent()
+        assertNull(s.sheet)
+        s.resume("today"); runCurrent()
+        assertEquals("Belum pasti terkirim", s.sheet?.title)
+        s.close(); runCurrent()
+        assertTrue(gate.interrupted.isEmpty())
+        s.resume("today"); runCurrent()
+        assertNull(s.sheet)
+    }
+
+    @Test
+    fun handingInFollowsTheSwitch() = runTest {
+        val list = list(report, on = false)
+        assertEquals(MainAction.HAND_IN_ON_SIKOLA, list.detail("today")!!.main)
+        list.allowSubmit(true)
+        assertEquals(MainAction.SUBMIT, list.detail("today")!!.main)
+        list.allowSubmit(false)
+        val gate = Gate()
+        submit(list, gate).pick("today", listOf(pdf)); runCurrent()
+        assertEquals(0, gate.forms)
+    }
+
+    @Test
+    fun nothingIsLeftAfterTheStudentLeft() = runTest {
+        val s = submit(list(report), Gate(answer = { SendAnswer.CUT_OFF }))
+        s.pick("today", listOf(pdf)); runCurrent(); s.ask(SubmitAsk.SEND); runCurrent()
+        s.forget()
+        s.resume("today"); runCurrent()
+        assertEquals(SubmitState(), s.state.value)
     }
 }

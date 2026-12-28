@@ -42,10 +42,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -80,10 +84,10 @@ import dev.ikrar.sulo.shared.StarTone
 import dev.ikrar.sulo.shared.SubmitTexts
 import dev.ikrar.sulo.shared.TakeOff
 import dev.ikrar.sulo.shared.TaskFile
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** On a tablet the ticket is drawn 1.28 times as large, the mascot 1.65 times. */
 private const val WIDE_TICKET = 1.28f
@@ -323,16 +327,21 @@ private fun wideWay(mood: SkyMood) = when (mood) {
     SkyMood.AFTERNOON_DARK -> Way(R.drawable.sky_wide_afternoon_dark, R.drawable.deck_wide_afternoon_dark, R.drawable.start_wide_afternoon_dark)
 }
 
+/** What goes on below the button fades out there instead of being cut by a line. */
+private fun Modifier.softEdge() = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithCache {
+    val fade = Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = size.height - 40.dp.toPx(), endY = size.height)
+    onDrawWithContent {
+        drawContent()
+        drawRect(fade, blendMode = BlendMode.DstOut)
+    }
+}
+
 @Composable
 private fun Narrow(receipt: Receipt, now: () -> Double, onMissing: (String) -> Unit, onNext: (String) -> Unit, onHome: () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        Column(
-            // The status bar is inside: what falls in from above must not be cut off under it.
-            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = maxHeight).statusBarsPadding().navigationBarsPadding().padding(top = 8.dp, bottom = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            // The button keeps to the lower edge while there is room.
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
+    Column(Modifier.fillMaxSize().navigationBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+        // The status bar is inside: what falls in from above must not be cut off under it.
+        val scroll = rememberScrollState()
+        Box(Modifier.weight(1f).fillMaxWidth().then(if (scroll.canScrollForward) Modifier.softEdge() else Modifier).verticalScroll(scroll).statusBarsPadding().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
             Box(contentAlignment = Alignment.TopCenter) {
                 Stars(1f, now)
                 // Behind the ticket until it has jumped out from there, before it from then on.
@@ -343,8 +352,9 @@ private fun Narrow(receipt: Receipt, now: () -> Double, onMissing: (String) -> U
                 }
                 Sulo(1f, BEHIND, now) { !Landing.behind(it) }
             }
-            EmberButton(SubmitTexts.HOME, Modifier.appears(now).padding(start = 22.dp, top = 24.dp, end = 22.dp).widthIn(max = 420.dp).fillMaxWidth(), onClick = onHome)
         }
+        // Always in sight: with long names the ticket scrolls, not the way out.
+        EmberButton(SubmitTexts.HOME, Modifier.appears(now).padding(start = 22.dp, top = 14.dp, end = 22.dp, bottom = 12.dp).widthIn(max = 420.dp).fillMaxWidth(), onClick = onHome)
     }
 }
 

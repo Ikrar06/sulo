@@ -34,6 +34,8 @@ public object SubmitTexts {
 
     internal const val LATE = "Lewat tenggat, bisa tercatat terlambat"
     internal const val FITS = "Sesuai batas dari dosen"
+    internal const val MAY_LOCK = "Pastikan filenya benar, mungkin tidak bisa diubah lagi"
+    internal const val SIGN_IN = "Masuk ke SIKOLA"
     internal const val GRADED =
         "Sudah dinilai, nanti menunggu dinilai ulang"
 
@@ -76,7 +78,10 @@ public object SubmitTexts {
     /** [count]: how many files it is about; [wanted]: a draft is what the student asked for. */
     internal fun title(problem: SubmitProblem, count: Int, wanted: Boolean = false): String = when (problem) {
         SubmitProblem.DRAFT -> if (wanted) "Tersimpan sebagai draf" else "Masih draf, belum terkirim"
+        SubmitProblem.DRAFT_ELSEWHERE -> "Masih draf, belum terkirim"
         SubmitProblem.HANDED_IN -> "Tugas ini sudah terkumpul"
+        SubmitProblem.UNCONFIRMED -> if (count > 1) "Filenya sudah ada di SIKOLA" else "File ini sudah ada di SIKOLA"
+        SubmitProblem.SIGN_IN -> "Masuk ke SIKOLA dulu, ya"
         SubmitProblem.UNREADABLE -> "${these(count)} belum bisa dibuka"
         SubmitProblem.EMPTY -> "${these(count)} kosong"
         SubmitProblem.BAD_NAME -> if (count > 1) "Nama $count file perlu diganti" else "Nama filenya perlu diganti"
@@ -98,6 +103,9 @@ public object SubmitTexts {
     /** [count]: how many files were chosen; none when an earlier send is told about. */
     internal fun hint(problem: SubmitProblem, rules: FormRules, count: Int, saved: Boolean = false): String = when (problem) {
         SubmitProblem.DRAFT -> "Belum terkumpul sampai kamu mengirimnya."
+        SubmitProblem.DRAFT_ELSEWHERE -> "Mungkin menunggu anggota kelompokmu. Cek di SIKOLA, ya."
+        SubmitProblem.UNCONFIRMED -> "Sulo belum bisa memastikan sudah terkumpul."
+        SubmitProblem.SIGN_IN -> "Belum ada yang terkirim. Setelah masuk, coba lagi."
         SubmitProblem.HANDED_IN -> "Yang sudah dikirim tidak bisa diubah lagi."
         SubmitProblem.UNREADABLE -> "Kalau filenya ada di Drive, unduh dulu, lalu pilih lagi."
         SubmitProblem.EMPTY -> "Coba buka dulu filenya, atau pilih file lain."

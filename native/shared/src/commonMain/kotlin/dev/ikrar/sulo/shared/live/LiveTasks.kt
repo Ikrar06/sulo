@@ -16,13 +16,16 @@ import dev.ikrar.sulo.core.tasks.OwnTask
 import dev.ikrar.sulo.core.tasks.TaskDetails
 import dev.ikrar.sulo.core.tasks.isOwnTask
 import dev.ikrar.sulo.core.tasks.withOwnTasks
+import dev.ikrar.sulo.core.write.recordOf
 import dev.ikrar.sulo.shared.FormRules
 import dev.ikrar.sulo.shared.HandIn
+import dev.ikrar.sulo.shared.PickedFile
 import dev.ikrar.sulo.shared.SuloTask
 import dev.ikrar.sulo.shared.TaskFile
 import dev.ikrar.sulo.shared.TaskStep
 import dev.ikrar.sulo.shared.TextLink
 import dev.ikrar.sulo.shared.Texts
+import dev.ikrar.sulo.shared.asTaskFile
 import dev.ikrar.sulo.shared.extensionOf
 import dev.ikrar.sulo.shared.sizeLabel
 
@@ -63,6 +66,8 @@ private fun asSuloTask(task: Task, course: String, state: TaskLocalState?, detai
     val isPast = task.pastWindow == true
     val isDoneOnSikola = task.missingSince != null && !isPast
     val isTicked = state?.doneManually == true
+    val record = recordOf(state, task)
+    val files = record?.files.orEmpty().map { PickedFile(it.name, it.size) }
     val written = writtenOf(details?.text.orEmpty())
     return SuloTask(
         id = task.eventId.toString(),
@@ -79,6 +84,10 @@ private fun asSuloTask(task: Task, course: String, state: TaskLocalState?, detai
         note = state?.note.orEmpty(),
         steps = state?.steps.orEmpty().map { TaskStep(it.id, it.text, it.done) },
         snoozedUntil = state?.snoozedUntil,
+        handedInAt = record?.at?.takeIf { !record.draft },
+        handedInFiles = if (record?.draft == false) files.map { it.asTaskFile() } else emptyList(),
+        draft = if (record?.draft == true) files else emptyList(),
+        draftElsewhere = record?.let { it.draft && it.elsewhere } == true,
         tickedAt = state?.doneAt?.takeIf { isTicked },
         grade = grade?.takeIf { it.kind == GradeKind.GRADED }?.text,
         limits = details?.limits?.let(::rulesOf),

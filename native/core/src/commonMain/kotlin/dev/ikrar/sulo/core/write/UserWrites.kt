@@ -30,7 +30,7 @@ public class UserWrites(
 ) {
     private val queue = SerialQueue(dispatcher)
     private val calendar = OwnCalendar(writer, store)
-    private val handIns = OwnHandIns(writer, store, clock, webSession)
+    private val handIns = OwnHandIns(writer, store, clock, webSession, HandInRecords(store, turn))
     private val scans = ScanSender(writer, store, webSession)
 
     /** After the undo time of a done mark is over, or when the user takes the mark away. */

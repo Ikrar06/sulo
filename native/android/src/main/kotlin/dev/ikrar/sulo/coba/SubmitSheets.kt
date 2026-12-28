@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,11 +104,15 @@ fun rememberFilePicker(submit: SubmitStore, onMissing: (String) -> Unit, more: B
     }
 }
 
+/** Opens SIKOLA's sign-in page over whatever is there. */
+val LocalSignIn = staticCompositionLocalOf<() -> Unit> { {} }
+
 /** The one sheet that goes with the files from "chosen" to "Terkumpul", or to what stands in the way. */
 @Composable
 fun SubmitSheets(submit: SubmitStore, taskId: String, wide: Boolean, onPick: () -> Unit, onMissing: (String) -> Unit, onSikola: () -> Unit) {
     val state by submit.state.collectAsState()
     LaunchedEffect(taskId) { submit.resume(taskId) }
+    val signIn = LocalSignIn.current
     val onAdd = rememberFilePicker(submit, onMissing, more = true, submit::add)
     val sheet = state.sheet?.takeIf { it.taskId == taskId } ?: return
     if (sheet.stage == SubmitStage.SENDING) LoadSkyAhead(wide)
@@ -136,6 +141,7 @@ fun SubmitSheets(submit: SubmitStore, taskId: String, wide: Boolean, onPick: () 
                         SubmitAsk.PICK -> onPick()
                         // The sheet stays, so what to do next is still there on the way back.
                         SubmitAsk.OPEN_SIKOLA -> onSikola()
+                        SubmitAsk.SIGN_IN -> signIn()
                         SubmitAsk.CLOSE -> leave {}
                         SubmitAsk.NAME -> submit.rename(typed)
                         else -> submit.ask(button.ask)

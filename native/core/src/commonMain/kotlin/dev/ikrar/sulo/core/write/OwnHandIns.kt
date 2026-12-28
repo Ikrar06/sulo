@@ -1,5 +1,6 @@
 package dev.ikrar.sulo.core.write
 
+import dev.ikrar.sulo.core.model.KeptFile
 import dev.ikrar.sulo.core.model.SessionState
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.remote.readRemoteConfig
@@ -29,6 +30,7 @@ internal class OwnHandIns(
     private val store: KeyValueStore,
     private val clock: Clock,
     private val webSession: WebSession?,
+    private val records: HandInRecords,
 ) {
     suspend fun prepare(cmId: Long): Preparation {
         val user = ownerOf(cmId) ?: return Preparation(problem = HandInProblem.FAILED)
@@ -41,7 +43,12 @@ internal class OwnHandIns(
         val user = ownerOf(cmId) ?: return Problem(HandInProblem.FAILED)
         if (order.drop.isNotEmpty() && !mayChange(user, cmId)) return Problem(HandInProblem.CLOSED)
         shut()?.let { return Problem(it) }
-        return marked(user, cmId, { it is CutOff }) { mark -> noted(user, cmId, HandIn(writer, user, cmId).send(order, prepared, onStep, mark)) }
+        return marked(user, cmId, { it is CutOff }) { mark ->
+            // The form's own list is newer than what Sulo remembers.
+            val before = prepared?.files?.kept() ?: records.filesOf(user, cmId)
+            val there = filesTogether(before.filter { it.name !in order.drop }, order.files.map { KeptFile(it.name, it.size) })
+            noted(user, cmId, HandIn(writer, user, cmId).send(order, prepared, onStep, mark), there)
+        }
     }
 
     suspend fun finishDraft(cmId: Long, agreed: String): HandInAnswer {
@@ -49,14 +56,17 @@ internal class OwnHandIns(
         shut()?.let { return Problem(it) }
         return marked(user, cmId, { it is CutOff }) { mark ->
             mark()
-            noted(user, cmId, unlessBroken(CutOff()) { HandIn(writer, user, cmId).finishDraft(agreed) })
+            noted(user, cmId, unlessBroken(CutOff()) { HandIn(writer, user, cmId).finishDraft(agreed) }, records.filesOf(user, cmId))
         }
     }
 
     /** Only reads. Once SIKOLA has answered, the mark of the earlier send goes. */
     suspend fun check(cmId: Long, sent: List<StoredFile>, gone: List<String>): HandInAnswer {
         val user = ownerOf(cmId) ?: return CutOff(sent, gone)
-        val answer = looking({ if (it == HandInProblem.SIGN_IN) Problem(it) else CutOff(sent, gone) }, { it is CutOff }) { noted(user, cmId, HandIn(writer, user, cmId).verdict(sent, gone)) }
+        val answer = looking({ if (it == HandInProblem.SIGN_IN) Problem(it) else CutOff(sent, gone) }, { it is CutOff }) {
+            val there = filesTogether(records.filesOf(user, cmId).filter { it.name !in gone }, sent.kept().orEmpty())
+            noted(user, cmId, HandIn(writer, user, cmId).verdict(sent, gone), there)
+        }
         if (answer !is CutOff && answer != Problem(HandInProblem.SIGN_IN)) forgetInterrupted(cmId)
         return answer
     }
@@ -78,13 +88,26 @@ internal class OwnHandIns(
 
     /** So a check does not say that the lecturer gave it back. */
     private suspend fun noted(user: Long, cmId: Long, answer: WithdrawAnswer): WithdrawAnswer = answer.also {
-        if (answer == WithdrawAnswer.WITHDRAWN) quietly { updateWrites(store, user) { it.copy(takenBack = it.takenBack.withNow(cmId)) } }
+        if (answer == WithdrawAnswer.WITHDRAWN) {
+            quietly { updateWrites(store, user) { it.copy(takenBack = it.takenBack.withNow(cmId)) } }
+            quietly { records.takenBack(user, cmId) }
+        }
     }
 
-    /** So a check does not say that the group handed it in. */
-    private suspend fun noted(user: Long, cmId: Long, answer: HandInAnswer): HandInAnswer = answer.also {
-        if (answer == HandInAnswer.HandedIn) quietly { updateWrites(store, user) { it.copy(handedIn = it.handedIn.withNow(cmId)) } }
+    /** So a check does not say that the group handed it in, and the screens still know [files] later. */
+    private suspend fun noted(user: Long, cmId: Long, answer: HandInAnswer, files: List<KeptFile>): HandInAnswer = answer.also {
+        when (answer) {
+            HandInAnswer.HandedIn -> {
+                quietly { updateWrites(store, user) { it.copy(handedIn = it.handedIn.withNow(cmId)) } }
+                quietly { records.handedIn(user, cmId, files, clock.nowSeconds()) }
+            }
+            is HandInAnswer.Draft -> quietly { records.drafted(user, cmId, files, answer.elsewhere, clock.nowSeconds()) }
+            else -> Unit
+        }
     }
+
+    /** Only a list that can be shown whole. */
+    private fun List<StoredFile>.kept(): List<KeptFile>? = mapNotNull { file -> file.size?.let { KeptFile(file.name, it) } }.takeIf { it.size == size }
 
     private fun Map<String, Long>.withNow(cmId: Long): Map<String, Long> {
         val now = clock.nowSeconds()

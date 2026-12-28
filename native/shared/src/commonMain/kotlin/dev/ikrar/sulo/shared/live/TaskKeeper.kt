@@ -33,14 +33,16 @@ internal class TaskKeeper(private val edits: UserEdits, private val courses: sus
     }
 
     private fun noted(kept: TaskLocalState, before: SuloTask?, after: SuloTask): TaskLocalState = kept.copy(
-        // SIKOLA's own "done" is not the student's tick.
-        doneManually = if (before?.done != after.done) after.done else kept.doneManually,
-        doneAt = if (before?.done != after.done) after.tickedAt ?: after.handedInAt else kept.doneAt,
+        // SIKOLA's own "done" is not the student's tick, and neither is handing in: the core writes that down itself.
+        doneManually = if (isTicked(before, after)) after.done else kept.doneManually,
+        doneAt = if (isTicked(before, after)) after.tickedAt else kept.doneAt,
         snoozedUntil = after.snoozedUntil,
         steps = after.steps.map { KeptStep(it.id, it.text, it.done) },
         note = after.note,
         customDueAt = after.personalDueAt,
     )
+
+    private fun isTicked(before: SuloTask?, after: SuloTask) = before?.done != after.done && before?.handedInAt == after.handedInAt
 
     private data class Titled(val name: String, val course: String, val dueAt: Long?) {
         constructor(task: SuloTask) : this(task.name, task.course, task.dueAt)

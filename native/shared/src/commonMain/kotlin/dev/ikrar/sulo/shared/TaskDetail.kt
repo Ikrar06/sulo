@@ -91,7 +91,7 @@ internal fun detailOf(task: SuloTask, now: Long, zone: TimeZone, submitOn: Boole
         grade = task.grade,
         main = when {
             task.own -> MainAction.ONLY_TICK
-            isDraft -> if (submitOn) MainAction.FINISH else MainAction.HAND_IN_ON_SIKOLA
+            isDraft -> if (submitOn && !task.draftElsewhere) MainAction.FINISH else MainAction.HAND_IN_ON_SIKOLA
             task.done -> MainAction.OPEN_ON_SIKOLA
             task.handIn == HandIn.ON_SIKOLA || !submitOn -> MainAction.HAND_IN_ON_SIKOLA
             else -> MainAction.SUBMIT

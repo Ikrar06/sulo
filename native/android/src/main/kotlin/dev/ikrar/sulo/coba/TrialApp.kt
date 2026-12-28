@@ -108,7 +108,8 @@ private fun Layers(model: TrialModel) {
         CompositionLocalProvider(LocalLocked provides (locked || gate != null || welcomed)) {
             // Nothing under the lock may be read out either.
             Box(if (locked || official || gate != null || welcomed) Modifier.clearAndSetSemantics {} else Modifier) {
-                CompositionLocalProvider(LocalInk provides ink) {
+                // A sheet would stand over SIKOLA's own page; it is there again afterwards.
+                CompositionLocalProvider(LocalInk provides ink, LocalLocked provides (LocalLocked.current || official)) {
                     Crossfade(entry.open, animationSpec = tween(OPEN_MS), label = "open") { open -> if (open) Everything(model) else EntryScreen(model, wide, ready) }
                 }
             }
@@ -154,18 +155,19 @@ private fun Everything(model: TrialModel) {
         val wide = maxWidth >= TwoPanels
         val scan = model.scan.state.collectAsState().value
         val scanning = scan.camera != null || scan.moment != null || model.codeVisit != null
+        val signIn: () -> Unit = remember(model) { { model.entry.openSignIn(Account.SIKOLA) } }
         val noPage = missing()
         val typeCode: (String) -> Unit = remember(model, noPage) { { if (!model.typeCode(it)) noPage(ScanTexts.PAGE) } }
         StatusBarInk(onSky = wide || receipt != null || scan.moment != null || !LocalCovers.current.any, onCamera = scan.camera != null)
         // Under "Terkumpul" and the camera everything is still there, but a screen reader must not walk into it.
         Box(if (receipt == null && !scanning) Modifier else Modifier.clearAndSetSemantics {}) {
-            CompositionLocalProvider(LocalScan provides rememberScanCalls(model.scan, typeCode),
+            CompositionLocalProvider(LocalScan provides rememberScanCalls(model.scan, typeCode), LocalSignIn provides signIn,
                 LocalYou provides YouDoor(model.you.state.collectAsState().value.initial, model::openYou),
             ) {
                 if (wide) SideBySide(model, this@BoxWithConstraints.maxWidth) else OneAtATime(model)
             }
         }
-        ScanSpace(model.scan, wide, { model.entry.openSignIn(Account.SIKOLA) }, typeCode, missing())
+        ScanSpace(model.scan, wide, signIn, typeCode, missing())
         model.officialPage?.let { page -> model.codeVisit?.let { CodePage(it, page, model::closeCode) } }
         if (!scanning) ShareSheets(model.share, wide, model::openShared)
         // It brings itself on, from the sheet the file was sent in.

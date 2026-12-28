@@ -80,6 +80,8 @@ private fun Context.isOwn(uri: Uri): Boolean {
  */
 fun Context.readPicked(uri: Uri): PickedFile {
     var name = uri.lastPathSegment.orEmpty()
+    // What the phone calls its kind; without one, SIKOLA goes by the name.
+    val type = runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty()
     return try {
         var size: Long? = null
         contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { row ->
@@ -90,10 +92,10 @@ fun Context.readPicked(uri: Uri): PickedFile {
         }
         // Some apps leave the size out; the open file knows it, or says -1.
         val opened = size ?: contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length }?.takeIf { it >= 0 }
-        PickedFile(name, opened)
+        PickedFile(name, opened, type, uri.toString())
     } catch (_: Exception) {
         // The app holding the file may answer with anything, and all of it means the same here.
-        PickedFile(name, null)
+        PickedFile(name, null, type, uri.toString())
     }
 }
 

@@ -11,10 +11,10 @@ public enum class PointKind { TASK, ON_TIME, LATE, LIMITS, BESIDE, GRADED, LOCKS
 public data class SubmitPoint(val kind: PointKind, val before: String, val strong: String = "", val after: String = "")
 
 /**
- * What a button of the sheet does. Choosing a file, opening SIKOLA and taking over the typed name ([NAME]) are the
+ * What a button of the sheet does. Choosing a file, opening SIKOLA or its sign-in page and taking over the typed name ([NAME]) are the
  * phone's own work, the rest the store's.
  */
-public enum class SubmitAsk { SEND, SAVE_DRAFT, FINISH, AGREE, CHECK_AGAIN, DROP, RENAME, NAME, BACK, PICK, OPEN_SIKOLA, CLOSE }
+public enum class SubmitAsk { SEND, SAVE_DRAFT, FINISH, AGREE, CHECK_AGAIN, DROP, RENAME, NAME, BACK, PICK, OPEN_SIKOLA, SIGN_IN, CLOSE }
 
 public enum class ButtonLook { EMBER, SOFT, PLAIN }
 
@@ -96,7 +96,11 @@ internal fun pointsOf(task: SuloTask, rules: FormRules, now: Long, saved: Boolea
     if (saved) null else SubmitPoint(PointKind.LIMITS, SubmitTexts.FITS),
     if (rules.fileCount > 0 && !saved) SubmitPoint(PointKind.BESIDE, "Ditambahkan ke ${rules.fileCount} file yang sudah ada") else null,
     if (task.grade != null) SubmitPoint(PointKind.GRADED, SubmitTexts.GRADED) else null,
-    if (rules.drafts) SubmitPoint(PointKind.LOCKS, "Setelah dikirim, ", "tidak bisa diubah lagi") else null,
+    when {
+        rules.drafts -> SubmitPoint(PointKind.LOCKS, "Setelah dikirim, ", "tidak bisa diubah lagi")
+        rules.mayLock && !saved -> SubmitPoint(PointKind.LOCKS, SubmitTexts.MAY_LOCK)
+        else -> null
+    },
 )
 
 /** [bad]: how many files it is about; [others]: whether there are any it is not about. */
@@ -116,8 +120,10 @@ internal fun buttonsOf(problem: SubmitProblem, bad: Int, others: Boolean): List<
         SubmitProblem.OVER_SULO -> listOf(otherFile, toSikola, cancel)
         SubmitProblem.TOO_MANY -> listOf(cancel)
         SubmitProblem.FULL, SubmitProblem.CLOSED, SubmitProblem.HANDED_IN, SubmitProblem.UNSUPPORTED -> listOf(toSikola, close)
-        SubmitProblem.NOT_SAVED -> listOf(ember(SubmitTexts.CHECK, SubmitAsk.OPEN_SIKOLA), close)
+        SubmitProblem.NOT_SAVED, SubmitProblem.UNCONFIRMED, SubmitProblem.DRAFT_ELSEWHERE -> listOf(ember(SubmitTexts.CHECK, SubmitAsk.OPEN_SIKOLA), close)
         SubmitProblem.DRAFT -> listOf(ember(SubmitTexts.SEND_NOW, SubmitAsk.FINISH), cancel.copy(label = SubmitTexts.LATER))
+        SubmitProblem.SIGN_IN ->
+            listOf(ember(SubmitTexts.SIGN_IN, SubmitAsk.SIGN_IN), SubmitButton(SubmitTexts.TRY_AGAIN, SubmitAsk.CHECK_AGAIN, ButtonLook.SOFT), cancel)
         SubmitProblem.FAILED -> listOf(ember(SubmitTexts.TRY_AGAIN, SubmitAsk.CHECK_AGAIN), cancel)
         SubmitProblem.CUT_OFF -> listOf(
             ember(SubmitTexts.CHECK, SubmitAsk.OPEN_SIKOLA),
@@ -151,7 +157,7 @@ internal fun receiptOf(task: SuloTask, files: List<PickedFile>, at: Long, others
         course = task.course,
         due = when {
             due == null -> Texts.NO_DUE
-            onTime -> "${insideLabel(due, at, zone, today = "")}, masih ${spanLabel(due - at)} lagi"
+            onTime -> "${insideLabel(due, at, zone, today = "")}, masih ${spanLabel(due - at)}"
             else -> "${dateLabel(due, zone)}, lewat ${spanLabel(at - due)}"
         },
         onTime = onTime,

@@ -43,6 +43,9 @@ fun NameText(words: String, modifier: Modifier = Modifier, style: TextStyle, col
     Layout(modifier.semantics { text = AnnotatedString(words) }.drawBehind { laid?.let { drawText(it) } }, policy)
 }
 
+private val DASH = Regex("[-_]")
+private const val BREAKS_AFTER = " \u00a0\u200b-_/\n"
+
 private class NamePolicy(
     private val words: String,
     private val face: TextStyle,
@@ -52,9 +55,22 @@ private class NamePolicy(
 ) : MeasurePolicy {
     private fun lay(text: String, room: Constraints) = measurer.measure(text, face, maxLines = maxLines, constraints = room)
 
+    /** "laporan-hidrolika.pd" over "f" reads as two names. */
+    private fun splitsWord(laid: TextLayoutResult): Boolean {
+        val text = laid.layoutInput.text
+        return (0 until laid.lineCount - 1).any { line ->
+            val end = laid.getLineEnd(line)
+            end in 1 until text.length && text[end - 1] !in BREAKS_AFTER && !text[end].isWhitespace()
+        }
+    }
+
     private fun shown(room: Constraints): TextLayoutResult {
         val whole = lay(words, room)
-        return if (whole.hasVisualOverflow) lay(cutMiddle(words) { !lay(it, room).hasVisualOverflow }, room) else whole
+        if (whole.hasVisualOverflow) return lay(cutMiddle(words) { !lay(it, room).hasVisualOverflow }, room)
+        if (!splitsWord(whole)) return whole
+        // File names have no spaces: they may go on after their own dashes.
+        val softer = lay(words.replace(DASH, "$0\u200b"), room)
+        return if (softer.hasVisualOverflow || splitsWord(softer)) whole else softer
     }
 
     override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {

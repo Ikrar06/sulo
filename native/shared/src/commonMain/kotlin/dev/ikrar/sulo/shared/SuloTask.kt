@@ -45,6 +45,8 @@ public data class SuloTask(
     val limits: FormRules? = null,
     /** Saved on SIKOLA but not handed in yet, whether through Sulo or on SIKOLA itself. */
     val draft: List<PickedFile> = emptyList(),
+    /** Only SIKOLA itself can hand that draft in. */
+    val draftElsewhere: Boolean = false,
     /** Due so long ago that SIKOLA lists it no more, and nobody can say whether it was handed in: neither open nor done. */
     val isPast: Boolean = false,
     /** SIKOLA itself counts it as finished, so a tick here cannot open it again. */

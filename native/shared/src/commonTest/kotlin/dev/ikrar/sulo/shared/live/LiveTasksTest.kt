@@ -3,6 +3,8 @@ package dev.ikrar.sulo.shared.live
 import dev.ikrar.sulo.core.courses.parseCourseName
 import dev.ikrar.sulo.core.html.TextRun
 import dev.ikrar.sulo.core.model.CourseRecord
+import dev.ikrar.sulo.core.model.HandInRecord
+import dev.ikrar.sulo.core.model.KeptFile
 import dev.ikrar.sulo.core.model.Task
 import dev.ikrar.sulo.core.model.TaskLocalState
 import dev.ikrar.sulo.core.platform.KeyValueStore
@@ -158,5 +160,31 @@ class LiveTasksTest {
         phone.list.setNote("5", "Nilainya bagus")
         runCurrent()
         assertEquals(false, phone.raw().states.getValue("5").doneManually)
+    }
+
+    /** After Sulo was closed and opened again. */
+    @Test
+    fun whatWasHandedInIsStillKnownLater() {
+        fun state(draft: Boolean, elsewhere: Boolean = false) =
+            TaskLocalState(5, false, null, emptyList(), "", handIn = HandInRecord(NOW, draft, elsewhere, listOf(KeptFile("laporan.pdf", 3_250_586))))
+        val arrived = shown(task(5).copy(missingSince = NOW), state(draft = false))
+        assertEquals(NOW, arrived.handedInAt)
+        assertEquals(listOf("laporan.pdf"), arrived.handedInFiles.map { it.name })
+        val draft = shown(task(5), state(draft = true, elsewhere = true))
+        assertTrue(!draft.done && draft.draftElsewhere)
+        assertEquals(listOf("laporan.pdf"), draft.draft.map { it.name })
+        // SIKOLA has it open again, so it is not handed in any more.
+        assertNull(shown(task(5), state(draft = false)).handedInAt)
+    }
+
+    /** Else it would stay ticked after it was taken back. */
+    @Test
+    fun handingInIsNotTheStudentsTick() = runTest {
+        val store = Memory()
+        val keeper = TaskKeeper(UserEdits(store, StoreTurn()), { emptyList() }) { NOW }
+        val open = shown(task(5))
+        keeper.keep(open.copy(snoozedUntil = NOW + 60), open.copy(done = true, handedInAt = NOW))
+        val kept = readTasks(store, 7).states.getValue("5")
+        assertTrue(!kept.doneManually && kept.doneAt == null && kept.snoozedUntil == null)
     }
 }

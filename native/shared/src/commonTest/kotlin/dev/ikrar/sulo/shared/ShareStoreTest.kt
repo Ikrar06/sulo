@@ -28,8 +28,8 @@ class ShareStoreTest {
         var calls = 0
         override suspend fun prepare(taskId: String): FormAnswer { calls++; return FormAnswer.Ready(FormRules()) }
         override suspend fun send(taskId: String, order: SendOrder, onStep: (Int, Boolean) -> Unit): SendResult { calls++; return SendResult(answer()) }
-        override suspend fun finish(taskId: String, agreed: Boolean): SendAnswer = answer()
-        override suspend fun check(taskId: String, files: List<PickedFile>): SendAnswer = SendAnswer.CUT_OFF
+        override suspend fun finish(taskId: String, agreed: String): SendResult = SendResult(answer())
+        override suspend fun check(taskId: String, files: List<PickedFile>): SendResult = SendResult(SendAnswer.CUT_OFF)
     }
 
     private class Trio(val tasks: TaskListStore, val submit: SubmitStore, val share: ShareStore)

@@ -35,6 +35,7 @@ import dev.ikrar.sulo.shared.ScanStore
 import dev.ikrar.sulo.shared.StudyFacts
 import dev.ikrar.sulo.shared.StudyRecord
 import dev.ikrar.sulo.shared.StudyStore
+import dev.ikrar.sulo.shared.SubmitStore
 import dev.ikrar.sulo.shared.SuloClock
 import dev.ikrar.sulo.shared.SuloStores
 import dev.ikrar.sulo.shared.TaskListStore
@@ -108,6 +109,13 @@ public class LiveSulo internal constructor(
         signedIn = { account?.isConnected(Account.SIKOLA) != false },
         isHoliday = { calendar.facts().let { it.holiday(it.today) != null } },
         keepIntroduced = { write { store.set(SCAN_INTRODUCED, "true") } },
+    )
+
+    /** Handing in. What SIKOLA said of it is in the storage before the answer comes. */
+    public val submit: SubmitStore = SubmitStore(
+        tasks, LiveSubmission(core, makeRoom = { courses.cancelSave() }) { clearing?.isActive != true }, clock, zone, scope,
+        onAnswered = { scope.launch { show() } },
+        onSessionEnded = { onSessionEnded() },
     )
 
     /** One cover over every grade, here and in "Hari ini". */
@@ -230,6 +238,7 @@ public class LiveSulo internal constructor(
     }
 
     private fun forgetShown() {
+        submit.forget()
         tasks.forget()
         courses.forget()
         news.forget()
@@ -400,6 +409,7 @@ public class LiveSulo internal constructor(
         isStale = false
         courses.allowMaterials(areMaterialsAllowed(config))
         courses.allowScan(isAttendanceScanAllowed(config) && writeAllowed(config, WriteFeature.ATTENDANCE))
+        tasks.allowSubmit(writeAllowed(config, WriteFeature.SUBMIT))
         val timetable = study?.let { timetableOf(it, kept.courses) }
         val shown = coursesOf(kept.courses).map { it.withParts(parts, kept) }
         courses.load(if (timetable == null) shown else shown.map(timetable::on))

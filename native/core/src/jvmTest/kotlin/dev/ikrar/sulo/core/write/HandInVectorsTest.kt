@@ -89,7 +89,7 @@ class HandInVectorsTest {
         assertEquals(isWithdrawn, writes?.get("takenBack") != null, input["name"].text)
         val isHandedIn = input["steps"].jsonArray.any { (it["result"] as? JsonObject)?.get("kind").toString() == "\"handed_in\"" }
         assertEquals(isHandedIn, writes?.get("handedIn") != null, input["name"].text)
-        val dump = writes?.let { JsonObject(world.dump().jsonObject + ("u:7:sikolaWrites" to JsonObject(it - setOf("takenBack", "handedIn")))) } ?: world.dump()
+        val dump = writes?.let { JsonObject(world.dumpWithoutRecords() + ("u:7:sikolaWrites" to JsonObject(it - setOf("takenBack", "handedIn")))) } ?: world.dumpWithoutRecords()
         assertEquals(out.withoutNulls(), dump.withoutNulls())
     }
 }

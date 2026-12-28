@@ -38,4 +38,20 @@ public data class TaskLocalState(
     val customDueAt: Long? = null,
     /** When it was marked done; null for a mark from 1.2.0, which did not keep the time. */
     val doneAt: Long? = null,
+    /** What Sulo saw become of it on SIKOLA. Only with `recordOf`, which says whether it still holds. */
+    val handIn: HandInRecord? = null,
+)
+
+@Serializable
+public data class KeptFile(val name: String, val size: Long)
+
+@Serializable
+public data class HandInRecord(
+    /** Null: handed in on SIKOLA itself, so Sulo knows neither when nor which files. */
+    val at: Long?,
+    /** On SIKOLA, but not handed in yet. */
+    val draft: Boolean,
+    /** Only SIKOLA itself can hand the draft in: a group that has to do it together. */
+    val elsewhere: Boolean,
+    val files: List<KeptFile>,
 )

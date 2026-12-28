@@ -5,6 +5,10 @@ public data class PickedFile(
     val name: String,
     /** Null: the phone could not tell, so the file cannot be read either. */
     val bytes: Long?,
+    /** What the phone calls its kind, "application/pdf"; empty when it does not say. */
+    val type: String = "",
+    /** What the phone opens to read it when it is sent. */
+    val source: String = "",
 )
 
 /**
@@ -23,6 +27,8 @@ public data class FormRules(
     val drafts: Boolean = false,
     /** What SIKOLA wants agreed to before it takes the files, in its own words. Empty: nothing. */
     val statement: String = "",
+    /** SIKOLA does not say yet whether there is a second step, so nobody can promise that it can be changed later. */
+    val mayLock: Boolean = false,
 )
 
 public sealed interface FormAnswer {
@@ -36,6 +42,9 @@ public sealed interface FormAnswer {
 
     /** A form with parts Sulo does not know. Saving it could empty them, so SIKOLA's own page is used instead. */
     public data object Unsupported : FormAnswer
+
+    /** SIKOLA wants the student to sign in again. */
+    public data object SignIn : FormAnswer
 
     public data object Failed : FormAnswer
 }
@@ -60,18 +69,45 @@ public enum class SendAnswer {
 
     /** Lost while the form was being saved: nobody knows whether it arrived. */
     CUT_OFF,
+
+    /** The files are there, but SIKOLA does not show whether that counts as handed in. */
+    UNCONFIRMED,
+
+    /** A draft that only SIKOLA itself can hand in: a group that has to do it together. */
+    DRAFT_ELSEWHERE,
+
+    /** Handed in for good in the meantime. */
+    HANDED_IN,
+
+    /** The session is over. Nothing was sent. */
+    SIGN_IN,
+
+    // The form changed after it was read, or the phone could not open a file any more. Nothing was handed in.
+    UNREADABLE,
+    EMPTY,
+    BAD_NAME,
+    OVER_SULO,
+    TOO_BIG,
+    WRONG_TYPE,
+    FULL,
+    TOO_MANY,
 }
 
-/** [file] is the one that is already there, by its place in what was sent; null when it is not about one of them. */
-public data class SendResult(val answer: SendAnswer, val file: Int? = null)
+/** [which]: the files it is about, by their places in what was sent; empty when it is about all of them. */
+public data class SendResult(
+    val answer: SendAnswer,
+    val which: Set<Int> = emptySet(),
+    /** With [SendAnswer.DRAFT]: what SIKOLA wants agreed to before it takes the draft. */
+    val statement: String = "",
+)
 
 /** What the student asked for. */
 public data class SendOrder(
     val files: List<PickedFile>,
     /** False: only keep it as a draft. */
     val handIn: Boolean,
-    /** Whether the student ticked SIKOLA's statement. Never set for them. */
-    val agreed: Boolean,
+    /** SIKOLA's statement as the student saw and ticked it, word for word. Empty when they did not; never set for them. */
+    val agreed: String,
 )
 
 /**
@@ -90,18 +126,49 @@ public interface SubmissionGate {
     public suspend fun send(taskId: String, order: SendOrder, onStep: (uploaded: Int, saved: Boolean) -> Unit): SendResult
 
     /** Hands in the draft that is there already, and asks for the status in the same way. */
-    public suspend fun finish(taskId: String, agreed: Boolean): SendAnswer
+    public suspend fun finish(taskId: String, agreed: String): SendResult
 
     /**
      * After a send whose end nobody saw: only reads the status, and says through [verdictOf] what became of [files].
      * Sends nothing. [SendAnswer.CUT_OFF] when SIKOLA could not be asked this time either.
      */
-    public suspend fun check(taskId: String, files: List<PickedFile>): SendAnswer
+    public suspend fun check(taskId: String, files: List<PickedFile>): SendResult
+
+    /** Whether nobody saw how the last send of this task ended, because Sulo was closed in the middle. */
+    public suspend fun wasInterrupted(taskId: String): Boolean = false
+
+    /** The student was told. */
+    public suspend fun forgetInterrupted(taskId: String) {}
 }
 
 /** Everything that can stand between a file and "Terkumpul". */
 internal enum class SubmitProblem {
-    UNREADABLE, EMPTY, BAD_NAME, SAME_NAME, OVER_SULO, TOO_BIG, WRONG_TYPE, FULL, TOO_MANY, EXISTS, NOT_SAVED, DRAFT, HANDED_IN, CLOSED, UNSUPPORTED, FAILED, CUT_OFF
+    UNREADABLE, EMPTY, BAD_NAME, SAME_NAME, OVER_SULO, TOO_BIG, WRONG_TYPE, FULL, TOO_MANY, EXISTS, NOT_SAVED, UNCONFIRMED, DRAFT, DRAFT_ELSEWHERE,
+    HANDED_IN, CLOSED, UNSUPPORTED, SIGN_IN, FAILED, CUT_OFF
+}
+
+/** What a send that did not arrive is called on the screen. */
+internal fun problemOf(answer: SendAnswer): SubmitProblem = when (answer) {
+    SendAnswer.UNREADABLE -> SubmitProblem.UNREADABLE
+    SendAnswer.EMPTY -> SubmitProblem.EMPTY
+    SendAnswer.BAD_NAME -> SubmitProblem.BAD_NAME
+    SendAnswer.OVER_SULO -> SubmitProblem.OVER_SULO
+    SendAnswer.TOO_BIG -> SubmitProblem.TOO_BIG
+    SendAnswer.WRONG_TYPE -> SubmitProblem.WRONG_TYPE
+    SendAnswer.FULL -> SubmitProblem.FULL
+    SendAnswer.TOO_MANY -> SubmitProblem.TOO_MANY
+    SendAnswer.EXISTS -> SubmitProblem.EXISTS
+    SendAnswer.NOT_SAVED -> SubmitProblem.NOT_SAVED
+    SendAnswer.UNCONFIRMED -> SubmitProblem.UNCONFIRMED
+    SendAnswer.DRAFT -> SubmitProblem.DRAFT
+    SendAnswer.DRAFT_ELSEWHERE -> SubmitProblem.DRAFT_ELSEWHERE
+    SendAnswer.HANDED_IN -> SubmitProblem.HANDED_IN
+    SendAnswer.CLOSED -> SubmitProblem.CLOSED
+    SendAnswer.UNSUPPORTED -> SubmitProblem.UNSUPPORTED
+    SendAnswer.SIGN_IN -> SubmitProblem.SIGN_IN
+    SendAnswer.FAILED -> SubmitProblem.FAILED
+    // "Submitted" is no problem and is never asked about here; if it were, saying "not sure" does no harm.
+    SendAnswer.CUT_OFF, SendAnswer.SUBMITTED -> SubmitProblem.CUT_OFF
 }
 
 internal const val MB: Long = 1_024L * 1_024L

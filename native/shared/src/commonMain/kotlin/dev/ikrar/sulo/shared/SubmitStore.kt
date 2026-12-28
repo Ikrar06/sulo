@@ -25,6 +25,10 @@ public class SubmitStore(
     /** The task whose last send never came back, because Sulo was closed in the middle. */
     private var unsure: String? = null,
     private val samples: List<PickedFile> = emptyList(),
+    /** SIKOLA answered, so what is kept of the task may be newer than the screens. */
+    private val onAnswered: () -> Unit = {},
+    /** SIKOLA wants the student to sign in again. */
+    private val onSessionEnded: () -> Unit = {},
 ) {
     private sealed interface Step {
         data object Checking : Step
@@ -57,6 +61,7 @@ public class SubmitStore(
 
     private var receipt: Receipt? = null
     private var job: Job? = null
+    private var looking: Job? = null
 
     private val mutable = MutableStateFlow(SubmitState())
     public val state: StateFlow<SubmitState> = mutable.asStateFlow()
@@ -79,7 +84,7 @@ public class SubmitStore(
     /** "Kirim draf ini": what SIKOLA has kept as a draft, by whichever way it came there. Asks before anything is sent. */
     public fun finish(taskId: String) {
         val draft = tasks.find(taskId)?.draft.orEmpty()
-        if (draft.isEmpty() || step == Step.Sending || !tasks.canSubmit(taskId)) return
+        if (draft.isEmpty() || tasks.find(taskId)?.draftElsewhere == true || step == Step.Sending || !tasks.canSubmit(taskId)) return
         start(taskId, draft, saved = true)
     }
 
@@ -154,16 +159,31 @@ public class SubmitStore(
         SubmitAsk.CHECK_AGAIN -> checkAgain()
         SubmitAsk.DROP -> drop()
         SubmitAsk.CLOSE -> close()
-        SubmitAsk.NAME, SubmitAsk.PICK, SubmitAsk.OPEN_SIKOLA -> Unit
+        SubmitAsk.NAME, SubmitAsk.PICK, SubmitAsk.OPEN_SIKOLA, SubmitAsk.SIGN_IN -> Unit
     }
 
     /** Leaves everything as it was. Not while a file is being saved. */
     public fun close() {
         if (step == null || step == Step.Sending) return
         job?.cancel()
-        if (stoppedBy(SubmitProblem.CUT_OFF)) unsure = null
+        if (stoppedBy(SubmitProblem.CUT_OFF)) {
+            unsure = null
+            val told = taskId
+            scope.launch { asked(Unit) { gate.forgetInterrupted(told) } }
+        }
         step = null
         files = emptyList()
+        publish()
+    }
+
+    /** The student left: what they had chosen or sent is no longer spoken of. */
+    internal fun forget() {
+        job?.cancel()
+        looking?.cancel()
+        unsure = null
+        step = null
+        files = emptyList()
+        receipt = null
         publish()
     }
 
@@ -177,7 +197,15 @@ public class SubmitStore(
 
     /** The task was opened: says so once when its last send was cut off. */
     public fun resume(taskId: String) {
-        if (step != null || unsure != taskId || !tasks.canSubmit(taskId)) return
+        looking?.cancel()
+        if (step != null || !tasks.canSubmit(taskId)) return
+        if (unsure == taskId) return tellUnsure(taskId)
+        looking = scope.launch {
+            if (asked(false) { gate.wasInterrupted(taskId) } && step == null) tellUnsure(taskId)
+        }
+    }
+
+    private fun tellUnsure(taskId: String) {
         this.taskId = taskId
         files = emptyList()
         saved = false
@@ -195,7 +223,7 @@ public class SubmitStore(
     private fun checkAgain() {
         if (files.isEmpty()) return
         if (stoppedBy(SubmitProblem.CUT_OFF)) return askWhatBecame()
-        if (!stoppedBy(SubmitProblem.FAILED)) return
+        if (!stoppedBy(SubmitProblem.FAILED) && !stoppedBy(SubmitProblem.SIGN_IN)) return
         rules = null
         review()
     }
@@ -204,17 +232,23 @@ public class SubmitStore(
     private fun askWhatBecame() {
         go(Step.Checking)
         job = scope.launch {
-            val answer = asked(SendAnswer.CUT_OFF) { gate.check(taskId, files) }
-            if (answer != SendAnswer.CUT_OFF) unsure = null
-            when (answer) {
+            val result = asked(SendResult(SendAnswer.CUT_OFF)) { gate.check(taskId, files) }
+            if (result.answer != SendAnswer.CUT_OFF && result.answer != SendAnswer.SIGN_IN) unsure = null
+            when (result.answer) {
                 SendAnswer.SUBMITTED -> arrived()
-                SendAnswer.DRAFT -> if (saved) stop(SubmitProblem.DRAFT) else drafted()
+                SendAnswer.DRAFT, SendAnswer.DRAFT_ELSEWHERE -> drafted(result)
                 SendAnswer.NOT_SAVED -> {
                     rules = null
                     review()
                 }
+                SendAnswer.UNCONFIRMED -> stop(SubmitProblem.UNCONFIRMED)
+                SendAnswer.SIGN_IN -> {
+                    onSessionEnded()
+                    stop(SubmitProblem.CUT_OFF)
+                }
                 else -> stop(SubmitProblem.CUT_OFF)
             }
+            onAnswered()
         }
     }
 
@@ -245,6 +279,10 @@ public class SubmitStore(
                 FormAnswer.HandedIn -> stop(SubmitProblem.HANDED_IN)
                 FormAnswer.Closed -> stop(SubmitProblem.CLOSED)
                 FormAnswer.Unsupported -> stop(SubmitProblem.UNSUPPORTED)
+                FormAnswer.SignIn -> {
+                    onSessionEnded()
+                    stop(SubmitProblem.SIGN_IN)
+                }
                 FormAnswer.Failed -> stop(SubmitProblem.FAILED)
             }
         }
@@ -271,12 +309,13 @@ public class SubmitStore(
         stored = false
         keeping = !handIn
         sentAt = clock.now()
+        val ticked = rules?.statement.orEmpty().takeIf { agreed }.orEmpty()
         go(Step.Sending)
         unsure = taskId
         job = scope.launch {
             // An error nobody foresaw may have come after the files did, so it counts as cut off, not as failed.
             val result = asked(SendResult(SendAnswer.CUT_OFF)) {
-                if (saved) SendResult(gate.finish(taskId, agreed)) else gate.send(taskId, SendOrder(files, handIn, agreed), ::seen)
+                if (saved) gate.finish(taskId, ticked) else gate.send(taskId, SendOrder(files, handIn, ticked), ::seen)
             }
             if (result.answer != SendAnswer.CUT_OFF) unsure = null
             when (result.answer) {
@@ -284,14 +323,13 @@ public class SubmitStore(
                     sentAt = clock.now()
                     arrived()
                 }
-                SendAnswer.DRAFT -> if (saved) stop(SubmitProblem.DRAFT) else drafted()
-                SendAnswer.EXISTS -> stop(SubmitProblem.EXISTS, setOfNotNull(result.file))
-                SendAnswer.NOT_SAVED -> stop(SubmitProblem.NOT_SAVED)
-                SendAnswer.CLOSED -> stop(SubmitProblem.CLOSED)
-                SendAnswer.UNSUPPORTED -> stop(SubmitProblem.UNSUPPORTED)
-                SendAnswer.FAILED -> stop(SubmitProblem.FAILED)
-                SendAnswer.CUT_OFF -> stop(SubmitProblem.CUT_OFF)
+                SendAnswer.DRAFT, SendAnswer.DRAFT_ELSEWHERE -> drafted(result)
+                else -> {
+                    if (result.answer == SendAnswer.SIGN_IN) onSessionEnded()
+                    stop(problemOf(result.answer), result.which)
+                }
             }
+            onAnswered()
         }
     }
 
@@ -322,12 +360,18 @@ public class SubmitStore(
     }
 
     /** SIKOLA keeps them, but they are not handed in: never shown as "Terkumpul". */
-    private fun drafted() {
-        val all = tasks.find(taskId)?.draft.orEmpty() + files
-        tasks.drafted(taskId, all)
+    private fun drafted(result: SendResult) {
+        val elsewhere = result.answer == SendAnswer.DRAFT_ELSEWHERE
+        val all = if (saved) files else tasks.find(taskId)?.draft.orEmpty() + files
+        tasks.drafted(taskId, all, elsewhere)
         files = all
         saved = true
-        stop(SubmitProblem.DRAFT)
+        if (result.statement.isNotEmpty() && result.statement != rules?.statement) {
+            // Other words than those that were ticked, or the first time SIKOLA shows them.
+            rules = (rules ?: FormRules()).copy(drafts = true, statement = result.statement)
+            agreed = false
+        }
+        stop(if (elsewhere) SubmitProblem.DRAFT_ELSEWHERE else SubmitProblem.DRAFT)
     }
 
     /** Without [which] it is about all of them. */
@@ -376,7 +420,7 @@ public class SubmitStore(
             is Step.Stopped -> base.copy(
                 stage = if (step.problem == SubmitProblem.DRAFT && keeping) SubmitStage.DRAFT else SubmitStage.PROBLEM,
                 title = SubmitTexts.title(step.problem, step.which.size, keeping),
-                boxed = step.problem == SubmitProblem.CUT_OFF || step.problem == SubmitProblem.DRAFT || files.size > 1,
+                boxed = step.problem in ON_A_CARD || files.size > 1,
                 hint = SubmitTexts.hint(step.problem, rules, files.size, saved),
                 buttons = buttonsOf(step.problem, step.which.size, others = step.which.size < files.size),
             )
@@ -404,6 +448,7 @@ public class SubmitStore(
 
     public companion object {
         private val NO_FILE = setOf(SubmitProblem.CLOSED, SubmitProblem.UNSUPPORTED, SubmitProblem.HANDED_IN)
+        private val ON_A_CARD = setOf(SubmitProblem.CUT_OFF, SubmitProblem.DRAFT, SubmitProblem.DRAFT_ELSEWHERE, SubmitProblem.UNCONFIRMED)
         private val ABOUT_NAMES = setOf(SubmitProblem.BAD_NAME, SubmitProblem.EXISTS, SubmitProblem.SAME_NAME)
 
         /** The trial's store: a made-up form and a made-up answer, no request anywhere. */

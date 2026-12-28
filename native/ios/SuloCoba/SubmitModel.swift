@@ -98,7 +98,7 @@ func read(_ urls: [URL]) async -> [PickedFile] {
     var files: [PickedFile] = []
     for url in urls {
         let (name, bytes) = await Task.detached { await look(at: url) }.value
-        files.append(PickedFile(name: name, bytes: bytes.map { KotlinLong(value: $0) }))
+        files.append(PickedFile(name: name, bytes: bytes.map { KotlinLong(value: $0) }, type: "", source: ""))
     }
     return files
 }

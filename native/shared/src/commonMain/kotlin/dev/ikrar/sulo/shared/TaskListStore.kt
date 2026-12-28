@@ -29,7 +29,7 @@ public class TaskListStore(
     private val scope: CoroutineScope,
     private val fetch: suspend () -> Unit = { delay(SAMPLE_FETCH_MS) },
     /** `write.submit.enabled` from Sulo's public data. Off unless it says otherwise. */
-    private val submitOn: Boolean = false,
+    private var submitOn: Boolean = false,
     /** When SIKOLA was last read, for every page. */
     private var readAt: Long? = null,
     /** Writes one change down: what it was (null: new) and what it is now (null: gone). The screen does not wait for it. */
@@ -79,6 +79,14 @@ public class TaskListStore(
         if (loaded != tasks) revision++
         loaded = tasks
         readAt = at
+        publish()
+    }
+
+    /** Sulo's public data was read: whether handing in goes from here. */
+    internal fun allowSubmit(on: Boolean) {
+        if (on == submitOn) return
+        submitOn = on
+        revision++
         publish()
     }
 
@@ -267,7 +275,7 @@ public class TaskListStore(
     }
 
     /** The files are there but not handed in, so the task stays open and its reminders go on. */
-    internal fun drafted(id: String, files: List<PickedFile>): Unit = edit(id) { it.copy(draft = files) }
+    internal fun drafted(id: String, files: List<PickedFile>, elsewhere: Boolean = false): Unit = edit(id) { it.copy(draft = files, draftElsewhere = elsewhere) }
 
     private fun task(id: String) = tasks.firstOrNull { it.id == id }
 

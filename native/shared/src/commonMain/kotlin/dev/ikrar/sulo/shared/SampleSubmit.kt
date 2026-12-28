@@ -107,7 +107,7 @@ internal class SampleGate(private val play: SampleSend) : SubmissionGate {
         onStep(count, true)
         delay(STATUS_MS)
         sent++
-        if (play == SampleSend.EXISTS) return SendResult(SendAnswer.EXISTS, 0)
+        if (play == SampleSend.EXISTS) return SendResult(SendAnswer.EXISTS, setOf(0))
         val draft = !order.handIn || play == SampleSend.STAYS_DRAFT
         if (draft) kept += count
         val status = SubmissionStatus(
@@ -117,15 +117,15 @@ internal class SampleGate(private val play: SampleSend) : SubmissionGate {
         return SendResult(verdictOf(status.takeUnless { play == SampleSend.CUT_OFF && sent == 1 }, order.files))
     }
 
-    override suspend fun finish(taskId: String, agreed: Boolean): SendAnswer {
+    override suspend fun finish(taskId: String, agreed: String): SendResult {
         delay(SAVE_MS + STATUS_MS)
-        return verdictOf(SubmissionStatus(SubmissionStatus.SUBMITTED, emptyList()), emptyList())
+        return SendResult(verdictOf(SubmissionStatus(SubmissionStatus.SUBMITTED, emptyList()), emptyList()))
     }
 
     /** The one that was cut off did not arrive. */
-    override suspend fun check(taskId: String, files: List<PickedFile>): SendAnswer {
+    override suspend fun check(taskId: String, files: List<PickedFile>): SendResult {
         delay(STATUS_MS)
-        return verdictOf(SubmissionStatus("new", emptyList()), files)
+        return SendResult(verdictOf(SubmissionStatus("new", emptyList()), files))
     }
 
     internal companion object {

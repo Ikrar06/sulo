@@ -113,4 +113,17 @@ class WriteWorld(private val setup: JsonElement) : HttpClient, GateHost {
     )
 
     fun dump(): JsonObject = JsonObject(store.data.mapValues { Json.parseToJsonElement(it.value) })
+
+    /** In the extension its window writes down what was handed in, not the core (HandInRecordsTest); all the rest is held to the vectors. */
+    fun dumpWithoutRecords(): JsonObject {
+        val before = setup["store"].jsonObject
+        return JsonObject(
+            dump().mapNotNull { (key, value) ->
+                when {
+                    key.endsWith(":taskState") || key.endsWith(":tasks") -> before[key]?.let { key to it }
+                    else -> key to value
+                }
+            }.toMap(),
+        )
+    }
 }

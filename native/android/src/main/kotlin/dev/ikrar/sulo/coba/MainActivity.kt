@@ -86,7 +86,7 @@ data class YouPagePlace(val page: YouPage)
 class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: String?, look: SampleScan, notice: SampleNotice, pause: SampleWelcome, entryAt: EntryStep?, started: OpeningHour?, phone: PhoneKind, private val sulo: AndroidSulo?) : ViewModel() {
     val clock = sulo?.live?.clock ?: SampleClock.of(moment) { System.currentTimeMillis() / 1_000 }
     val store = sulo?.live?.tasks ?: TaskListStore.sample(clock, start)
-    val submit = SubmitStore.sample(store, clock, play)
+    val submit = sulo?.live?.submit ?: SubmitStore.sample(store, clock, play)
     val share = ShareStore.sample(store, submit, clock)
     val courses = sulo?.live?.courses ?: CourseStore.sample(store, clock, start)
     val calendar = sulo?.live?.calendar ?: CalendarStore.sample(store, courses, clock, start)
