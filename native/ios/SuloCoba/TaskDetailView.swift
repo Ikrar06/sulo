@@ -26,7 +26,7 @@ struct TaskDetailScreen: View {
                 ScrollView {
                     ZStack(alignment: .top) {
                         Sky(shape: .tall).frame(height: sheetTop + skyBehindSheet)
-                        Papers(kind: task.file?.kind).frame(height: sheetTop)
+                        Papers(kind: task.files.first?.kind).frame(height: sheetTop)
                         page(task, parts).coversSky(space.safeAreaInsets.top, $covered).padding(.top, sheetTop)
                     }
                 }
@@ -193,7 +193,9 @@ struct DetailBlocks {
     @ViewBuilder var given: some View {
         if let grade = task.grade { GradeCard(grade: grade) }
         Instructions(task: task, wide: wide)
-        if let file = task.file { FileLine(title: Texts.shared.ATTACHMENT, file: file, line: Texts.shared.saved(file: file, wide: wide)) }
+        ForEach(Array(task.files.enumerated()), id: \.offset) { i, file in
+            FileLine(title: i == 0 ? Texts.shared.ATTACHMENT : nil, file: file, line: Texts.shared.saved(file: file, wide: wide))
+        }
         ForEach(Array(task.handedInFiles.enumerated()), id: \.offset) { i, file in
             FileLine(title: i == 0 ? task.filesTitle : nil, file: file, line: Texts.shared.size(file: file))
         }

@@ -60,11 +60,23 @@ struct Instructions: View {
     /// Beside another column its heading stands on the same line as the one there.
     let wide: Bool
 
+    /// The lecturer's words, their links to be tapped.
+    private var written: AttributedString {
+        var text = AttributedString(task.instructions)
+        for link in task.links {
+            let range = NSRange(location: Int(link.start), length: Int(link.end - link.start))
+            guard let url = URL(string: link.url), let place = Range(range, in: task.instructions), let at = Range(place, in: text) else { continue }
+            text[at].link = url
+            text[at].underlineStyle = .single
+        }
+        return text
+    }
+
     var body: some View {
         if !task.instructions.isEmpty {
             VStack(alignment: .leading, spacing: 5) {
                 Heading(text: Texts.shared.INSTRUCTIONS)
-                Text(task.instructions).font(Face.body).lineSpacing(3.2).foregroundStyle(Palette.body)
+                Text(written).font(Face.body).lineSpacing(3.2).foregroundStyle(Palette.body)
             }
             .padding(.top, wide ? 18 : 15)
         }
