@@ -1,0 +1,123 @@
+package dev.ikrar.sulo.shared.live
+
+import android.content.Context
+import android.os.Build
+import dev.ikrar.sulo.core.device.FileStore
+import dev.ikrar.sulo.core.device.FolderShelf
+import dev.ikrar.sulo.core.device.PracticeAddresses
+import dev.ikrar.sulo.core.device.SealedCookies
+import dev.ikrar.sulo.core.device.SealedFiles
+import dev.ikrar.sulo.core.device.SealedVault
+import dev.ikrar.sulo.core.device.SiteCookies
+import dev.ikrar.sulo.core.device.SiteHttp
+import dev.ikrar.sulo.core.request.Limits
+import dev.ikrar.sulo.core.secret.Secret
+import dev.ikrar.sulo.core.signin.NeosiaClient
+import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_ORIGIN
+import dev.ikrar.sulo.core.time.Clock
+import java.io.File
+import java.io.IOException
+import java.security.SecureRandom
+import java.util.TimeZone
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+
+private const val SESSKEY = "sesskey"
+private val SIKOLA_HOST = Limits.SIKOLA_ORIGIN.substringAfter("://")
+private val SIPAKAMASE_HOST = SIPAKAMASE_ORIGIN.substringAfter("://")
+
+private object PhoneClock : Clock {
+    override fun nowSeconds(): Long = System.currentTimeMillis() / 1_000
+    override fun timeZone(): String = TimeZone.getDefault().id
+}
+
+private class SealedSessions(private val files: SealedFiles, private val cookies: SiteCookies) : SiteSessions {
+    override suspend fun sesskey(): String? = quietly { files.read(SESSKEY) }
+    override suspend fun keepSesskey(sesskey: Secret): Unit = quietly { files.write(SESSKEY, sesskey.reveal()) }
+
+    override suspend fun forgetSikola(): Unit = quietly {
+        cookies.forget(SIKOLA_HOST)
+        files.write(SESSKEY, null)
+    }
+
+    override suspend fun forgetAll() {
+        quietly { cookies.forget(SIPAKAMASE_HOST) }
+        forgetSikola()
+    }
+
+    private suspend fun <T> quietly(task: () -> T): T = withContext(Dispatchers.IO) { task() }
+}
+
+/** SIKOLA's own page, for the app's web view. */
+public class OfficialPage(private val origin: String) {
+    public val address: String get() = "$origin/login/index.php"
+
+    /** Nothing else is followed inside Sulo. */
+    public fun isHere(url: String?): Boolean = url != null && url.startsWith("$origin/")
+
+    /** Any page of SIKOLA that is not part of signing in. */
+    public fun isSignedIn(url: String?): Boolean {
+        if (url == null || !isHere(url)) return false
+        val path = url.removePrefix(origin).substringBefore('?').substringBefore('#')
+        return path != "/login" && !path.startsWith("/login/")
+    }
+}
+
+/** Sulo on Android with the real sites behind it. One per process. */
+public class AndroidSulo private constructor(public val live: LiveSulo, public val page: OfficialPage, private val cookies: SiteCookies, private val known: Boolean) {
+    /** Somebody signed in here before. */
+    public val isKnown: Boolean get() = known
+
+    /** The official page let the student in. [webCookies]: what the web view holds for SIKOLA, as "a=b; c=d". */
+    public suspend fun arrived(webCookies: String): SignedIn {
+        try {
+            withContext(Dispatchers.IO) { cookies.replace(SIKOLA_HOST, webCookies) }
+        } catch (_: IOException) {
+            return SignedIn.LATER
+        }
+        return live.signedIn().also { if (it == SignedIn.AGAIN) withContext(Dispatchers.IO) { cookies.forget(SIKOLA_HOST) } }
+    }
+
+    public companion object {
+        /** [practice] and [practiceSite]: only in an app built to try things out on a practice server. */
+        public fun open(
+            context: Context,
+            versionName: String,
+            versionCode: Int,
+            calendar: String,
+            neosiaClient: Pair<String, String>,
+            practice: PracticeAddresses? = null,
+            practiceSite: String? = null,
+        ): AndroidSulo {
+            val app = context.applicationContext
+            // Outside every backup, whatever the manifest says.
+            val root = File(app.noBackupFilesDir, "sulo")
+            val sealed = SealedFiles(File(root, "sealed"), KeystoreKey())
+            val cookies = SiteCookies(SealedCookies(sealed))
+            val shelf = FolderShelf(File(root, "files"))
+            val random = SecureRandom()
+            val live = LiveSulo(
+                PhoneParts(
+                    http = SiteHttp(cookies, shelf, versionName, "Android ${Build.VERSION.RELEASE}", { app.contentResolver.openInputStream(android.net.Uri.parse(it)) }, practice),
+                    store = FileStore(File(root, "data")),
+                    vault = SealedVault(sealed),
+                    files = shelf,
+                    sessions = SealedSessions(sealed, cookies),
+                    clock = PhoneClock,
+                    random = { count -> ByteArray(count).also(random::nextBytes) },
+                    calendar = calendar,
+                    neosia = NeosiaClient(neosiaClient.first, Secret(neosiaClient.second)),
+                    versionCode = versionCode,
+                    practiceSite = practiceSite,
+                ),
+                CoroutineScope(SupervisorJob() + Dispatchers.Main),
+            )
+            // A few small files, read before the first picture: it decides whether that is the way in or the pages.
+            val known = runBlocking { live.isKnown() }
+            return AndroidSulo(live, OfficialPage(practiceSite ?: Limits.SIKOLA_ORIGIN), cookies, known)
+        }
+    }
+}

@@ -23,7 +23,8 @@ public data class TaskDetail(
     val dueLine: String,
     val done: Boolean,
     val instructions: String,
-    val file: TaskFile?,
+    val links: List<TextLink>,
+    val files: List<TaskFile>,
     /** Null: nothing to be reminded of. */
     val reminder: TaskCard?,
     /** The student's own deadline, offered only when the lecturer gave none. */
@@ -65,7 +66,8 @@ internal fun detailOf(task: SuloTask, now: Long, zone: TimeZone, submitOn: Boole
         dueLine = if (task.done || due == null || isToday(due, now, zone)) "" else fullLabel(due, zone),
         done = task.done,
         instructions = task.instructions,
-        file = task.file,
+        links = task.links,
+        files = task.files,
         reminder = when {
             !waiting -> null
             !by.on -> TaskCard(Texts.REMINDERS_OFF, Texts.REMINDERS_OFF_HINT, "")
@@ -114,6 +116,7 @@ private fun figures(task: SuloTask, now: Long, zone: TimeZone): List<TaskFigure>
         task.done && due != null -> listOf(TaskFigure("Tenggat", dateLabel(due, zone)), status)
         task.done -> listOf(status)
         due == null -> listOf(TaskFigure("Tenggat", "Belum ada"), status)
+        task.isPast -> listOf(TaskFigure("Tenggat", dateLabel(due, zone)), status)
         else -> listOf(
             if (due < now) TaskFigure("Terlambat", spanLabel(now - due)) else TaskFigure("Sisa waktu", spanLabel(due - now)),
             TaskFigure("Tenggat", clockLabel(due, zone)),

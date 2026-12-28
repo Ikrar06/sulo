@@ -96,9 +96,11 @@ class TaskListStoreTest {
 
     @Test
     fun aTabletIsNotCalledAPhone() {
-        val file = TaskFile("Modul 6", "PDF", "2,4 MB")
+        val file = TaskFile("Modul 6", "PDF", "2,4 MB", isSaved = true)
         assertEquals("PDF, 2,4 MB, tersimpan di HP", Texts.saved(file, wide = false))
         assertEquals("PDF, 2,4 MB, tersimpan di perangkat", Texts.saved(file, wide = true))
+        assertEquals("PDF, 2,4 MB", Texts.saved(file.copy(isSaved = false), wide = false))
+        assertEquals("PDF", Texts.saved(file.copy(isSaved = false, size = ""), wide = false))
     }
 
     @Test

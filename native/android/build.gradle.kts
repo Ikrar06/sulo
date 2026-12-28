@@ -26,13 +26,31 @@ android {
             // Trial only: signed with the debug key so speed can be measured on a release build.
             signingConfig = signingConfigs.getByName("debug")
         }
+        // The real reading and signing in, against the practice server alone. Its address comes from the environment.
+        create("latihan") {
+            initWith(getByName("debug"))
+            matchingFallbacks += "debug"
+            applicationIdSuffix = ".latihan"
+            for (site in listOf("SIKOLA", "NEOSIA_API", "SIPAKAMASE")) {
+                buildConfigField("String", site, "\"${providers.environmentVariable("SULO_UJI_$site").getOrElse("").trimEnd('/')}\"")
+            }
+        }
     }
 
-    buildFeatures { compose = true }
+    sourceSets {
+        listOf("debug", "release").forEach { getByName(it).kotlin.srcDir("src/contoh/kotlin") }
+        getByName("latihan").assets.srcDir(rootProject.file("../packages/core/src/calendar/data"))
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
 }
 
 dependencies {
     implementation(project(":shared"))
+    "latihanImplementation"(project(":core"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)

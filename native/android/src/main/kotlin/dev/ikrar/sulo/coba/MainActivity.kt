@@ -31,6 +31,7 @@ import dev.ikrar.sulo.shared.CalendarView
 import dev.ikrar.sulo.shared.CourseStore
 import dev.ikrar.sulo.shared.CourseTab
 import dev.ikrar.sulo.shared.EntryStep
+import dev.ikrar.sulo.shared.EntryNote
 import dev.ikrar.sulo.shared.EntryStore
 import dev.ikrar.sulo.shared.GradeCover
 import dev.ikrar.sulo.shared.LockStore
@@ -49,6 +50,9 @@ import dev.ikrar.sulo.shared.StudyStore
 import dev.ikrar.sulo.shared.SubmitStore
 import dev.ikrar.sulo.shared.TaskListStore
 import dev.ikrar.sulo.shared.TodayStore
+import dev.ikrar.sulo.shared.live.AndroidSulo
+import dev.ikrar.sulo.shared.live.OfficialPage
+import dev.ikrar.sulo.shared.live.SignedIn
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -79,12 +83,12 @@ data object YouPlace
 data class YouPagePlace(val page: YouPage)
 
 /** Outlives a rotation or a fold, so the place and the list stay as they were. */
-class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: String?, look: SampleScan, notice: SampleNotice, pause: SampleWelcome, entryAt: EntryStep?, started: OpeningHour?, phone: PhoneKind) : ViewModel() {
-    val clock = SampleClock.of(moment) { System.currentTimeMillis() / 1_000 }
-    val store = TaskListStore.sample(clock, start)
+class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: String?, look: SampleScan, notice: SampleNotice, pause: SampleWelcome, entryAt: EntryStep?, started: OpeningHour?, phone: PhoneKind, private val sulo: AndroidSulo?) : ViewModel() {
+    val clock = sulo?.live?.clock ?: SampleClock.of(moment) { System.currentTimeMillis() / 1_000 }
+    val store = sulo?.live?.tasks ?: TaskListStore.sample(clock, start)
     val submit = SubmitStore.sample(store, clock, play)
     val share = ShareStore.sample(store, submit, clock)
-    val courses = CourseStore.sample(store, clock, start)
+    val courses = sulo?.live?.courses ?: CourseStore.sample(store, clock, start)
     val calendar = CalendarStore.sample(store, courses, clock, start)
     val news = NewsStore.sample(store, courses, clock, start)
     val notices = NoticeStore.sample(store, news, phone, clock, notice)
@@ -92,8 +96,15 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     val today = TodayStore.sample(store, courses, calendar, news, clock, start, cover, notices)
     val study = StudyStore.sample(clock, start, cover)
     private val stores = SuloStores(store, courses, calendar, news, today, study, cover, submit, share, notices)
-    val you = YouStore.sample(stores, phone, clock, start)
-    val entry = EntryStore.sample(stores, you, clock, start, entryAt)
+    val you = sulo?.live?.you(stores, phone, sulo.isKnown) ?: YouStore.sample(stores, phone, clock, start)
+    val entry = sulo?.live?.entry(stores, you, sulo.isKnown) ?: EntryStore.sample(stores, you, clock, start, entryAt)
+
+    /** SIKOLA's own page; null in the trial, which opens none. */
+    val officialPage: OfficialPage? get() = sulo?.page
+
+    /** After the official page, while Sulo looks who it let in. */
+    var arriving by mutableStateOf(false)
+        private set
 
     /** "Selamat datang kembali", after a long time away. */
     val welcome = WelcomeStore.sample(store, news, notices, entry, clock, pause)
@@ -144,8 +155,51 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
         places.removeAll { it == YouPlace || it is YouPagePlace }
     }
 
+    /** Whenever Sulo comes to the screen: first what the phone holds, then what is new. */
+    fun cameToScreen() {
+        val live = sulo?.live ?: return
+        viewModelScope.launch {
+            if (store.isLoading()) live.start()
+            if (entry.state.value.open) live.opened()
+        }
+    }
+
+    /** SIKOLA's page let someone in, and the web view holds [cookies]. */
+    fun arrived(cookies: String) {
+        val sulo = sulo ?: return
+        if (arriving) return
+        arriving = true
+        viewModelScope.launch {
+            val result = try {
+                sulo.arrived(cookies)
+            } finally {
+                arriving = false
+            }
+            when (result) {
+                SignedIn.READY -> {
+                    val comesBack = entry.state.value.open
+                    entry.signedIn(name = "", sameStudent = true)
+                    if (comesBack) sulo.live.opened()
+                }
+                SignedIn.OTHER_ACCOUNT -> entry.signedIn(name = "", sameStudent = false)
+                SignedIn.AGAIN -> entry.closeSignIn()
+                SignedIn.LATER -> entry.closeSignIn(EntryNote.OFFLINE)
+            }
+        }
+    }
+
+    /** "Pakai akun ini": the data of the one before is gone before the new one's is read. */
+    fun useOther() {
+        val live = sulo?.live ?: return entry.useOther(EntryStore.SAMPLE_NAME)
+        viewModelScope.launch {
+            live.useOther()
+            entry.useOther(name = "")
+        }
+    }
+
     /** Everything goes, so there is nothing to come back to either. */
     fun leaveSulo() {
+        sulo?.live?.let { live -> viewModelScope.launch { live.wipe(stopSchedules = {}, clearNotifications = {}) } }
         you.signOut()
         switchTo(Tab.TODAY)
         chosenNews = null
@@ -270,7 +324,7 @@ class MainActivity : ComponentActivity() {
                     "tugas" -> Tab.TASKS
                     else -> Tab.TODAY
                 }
-                TrialModel(SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai")), SampleNotice.of(intent.getStringExtra("sulo")), SampleWelcome.of(intent.getStringExtra("kembali")), EntryStep.entries.firstOrNull { "masuk-${it.name.lowercase()}" == intent.getStringExtra("tempat") }, OpeningHour.started(applicationContext), resources.configuration.phone).apply {
+                TrialModel(SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai")), SampleNotice.of(intent.getStringExtra("sulo")), SampleWelcome.of(intent.getStringExtra("kembali")), EntryStep.entries.firstOrNull { "masuk-${it.name.lowercase()}" == intent.getStringExtra("tempat") }, OpeningHour.started(applicationContext), resources.configuration.phone, openSulo(applicationContext)).apply {
                     TextSize.entries.firstOrNull { it.label.lowercase().replace(' ', '-') == intent.getStringExtra("teks") }?.let(you::textSize)
                     if (intent.getStringExtra("kunci") == "nyala") {
                         you.lock(true)
@@ -316,6 +370,11 @@ class MainActivity : ComponentActivity() {
         setContent(window.decorView.ownMotion(lifecycle) { model.you.state.value.settings.motion }) {
             Look(model.you.state.collectAsState().value.settings) { CompositionLocalProvider(LocalPhoneLock provides phoneLock, LocalSkyPictures provides sky) { TrialApp(model) } }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        model.cameToScreen()
     }
 
     override fun onStop() {

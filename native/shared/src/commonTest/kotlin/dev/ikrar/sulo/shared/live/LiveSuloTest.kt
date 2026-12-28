@@ -1,0 +1,155 @@
+package dev.ikrar.sulo.shared.live
+
+import dev.ikrar.sulo.core.platform.FileFolder
+import dev.ikrar.sulo.core.platform.FileShelf
+import dev.ikrar.sulo.core.platform.HttpClient
+import dev.ikrar.sulo.core.platform.HttpReply
+import dev.ikrar.sulo.core.platform.HttpReplyKind
+import dev.ikrar.sulo.core.platform.HttpRequest
+import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.secret.Secret
+import dev.ikrar.sulo.core.secret.SecretSlot
+import dev.ikrar.sulo.core.secret.SecretVault
+import dev.ikrar.sulo.core.signin.NeosiaClient
+import dev.ikrar.sulo.core.storage.StoreTurn
+import dev.ikrar.sulo.core.storage.UserEdits
+import dev.ikrar.sulo.core.tasks.OwnTask
+import dev.ikrar.sulo.core.time.Clock
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.TimeZone
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+private const val NOW = 1_795_000_000L
+
+/** Without a single event, but one the core takes. */
+private const val CALENDAR =
+    """{"skema":1,"tahun_ajaran":"2026/2027","revisi":1,"diperbarui":"2026-07-01","diverifikasi_pada":"2026-07-01","berlaku_mulai":"2026-07-01","berlaku_sampai":"2027-06-30","zona_waktu":"Asia/Makassar","sumber":{"judul":"Contoh","sk":"1/CONTOH/2026","pdf_url":"https://contoh.test/a.pdf","pdf_sha256":"0000000000000000000000000000000000000000000000000000000000000000","halaman_url":"https://contoh.test/","ics_diunduh_pada":"2026-07-01"},"kegiatan":[],"libur_nasional":[],"pekan":{"awal":null,"akhir":null}}"""
+
+/** The phone's storage, which can be slow or full. */
+private class Shelf(user: String? = "7") : KeyValueStore {
+    private val all = mutableMapOf<String, String>().apply { user?.let { put("global:currentUser", it) } }
+    var isFull = false
+    var hold: CompletableDeferred<Unit>? = null
+    override suspend fun get(key: String): String? = all[key]
+    override suspend fun set(key: String, value: String) {
+        hold?.await()
+        check(!isFull) { "full" }
+        all[key] = value
+    }
+    override suspend fun remove(keys: List<String>) { all -= keys.toSet() }
+    override suspend fun keys(prefix: String): List<String> = all.keys.filter { it.startsWith(prefix) }
+}
+
+private object NoFiles : FileShelf {
+    override suspend fun read(folder: FileFolder, name: String): ByteArray? = null
+    override suspend fun names(folder: FileFolder): List<String> = emptyList()
+    override suspend fun remove(folder: FileFolder, names: List<String>) = Unit
+}
+
+private object NoVault : SecretVault {
+    override suspend fun read(slot: SecretSlot): Secret? = null
+    override suspend fun write(slot: SecretSlot, secret: Secret) = Unit
+    override suspend fun remove(slots: List<SecretSlot>) = Unit
+}
+
+private class Sessions : SiteSessions {
+    var isForgotten = false
+    override suspend fun sesskey(): String? = null
+    override suspend fun keepSesskey(sesskey: Secret) = Unit
+    override suspend fun forgetSikola() = Unit
+    override suspend fun forgetAll() { isForgotten = true }
+}
+
+/** A phone without a network, so nothing here depends on what a site answers. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class LiveSuloTest {
+    private val store = Shelf()
+    private val sessions = Sessions()
+
+    private fun TestScope.sulo(store: KeyValueStore = this@LiveSuloTest.store) = LiveSulo(
+        PhoneParts(
+            http = object : HttpClient { override suspend fun send(request: HttpRequest) = HttpReply(HttpReplyKind.NETWORK_ERROR) },
+            store = store, vault = NoVault, files = NoFiles, sessions = sessions,
+            clock = object : Clock {
+                override fun nowSeconds(): Long = NOW
+                override fun timeZone(): String = "UTC"
+            },
+            random = { ByteArray(it) { index -> index.toByte() } },
+            calendar = CALENDAR, neosia = NeosiaClient("", Secret("")), versionCode = 1,
+        ),
+        backgroundScope, TimeZone.UTC,
+    )
+
+    private suspend fun keepOne() {
+        UserEdits(store, StoreTurn()).ownTasks { listOf(OwnTask(-5, "Baca bab 3", courseId = null, dueAt = NOW + 90_000, createdAt = NOW)) }
+    }
+
+    @Test
+    fun whatIsOnThePhoneIsThereWithoutANetwork() = runTest {
+        keepOne()
+        val sulo = sulo()
+        assertTrue(sulo.isKnown())
+        assertTrue(sulo.tasks.isLoading())
+        sulo.start()
+        sulo.opened()
+        assertEquals("Baca bab 3", sulo.tasks.detail("-5")!!.name)
+        assertFalse(sulo.read { _, _ -> error("nothing was read") })
+    }
+
+    @Test
+    fun aTickIsStillThereTheNextTime() = runTest {
+        keepOne()
+        val sulo = sulo().apply { start() }
+        sulo.tasks.toggleDone("-5")
+        runCurrent()
+        assertTrue(sulo().apply { start() }.tasks.detail("-5")!!.done)
+    }
+
+    @Test
+    fun readingDoesNotUndoATapThatIsStillBeingWritten() = runTest {
+        keepOne()
+        val sulo = sulo().apply { start() }
+        val slow = CompletableDeferred<Unit>().also { store.hold = it }
+        sulo.tasks.toggleDone("-5")
+        runCurrent()
+        val again = launch { sulo.start() }
+        runCurrent()
+        assertTrue(sulo.tasks.detail("-5")!!.done)
+        store.hold = null
+        slow.complete(Unit)
+        runCurrent()
+        assertTrue(again.isCompleted)
+        assertTrue(sulo.tasks.detail("-5")!!.done)
+    }
+
+    @Test
+    fun whatCouldNotBeStoredIsNotShownAsDone() = runTest {
+        keepOne()
+        val sulo = sulo().apply { start() }
+        store.isFull = true
+        sulo.tasks.toggleDone("-5")
+        assertTrue(sulo.tasks.detail("-5")!!.done)
+        runCurrent()
+        assertFalse(sulo.tasks.detail("-5")!!.done)
+    }
+
+    @Test
+    fun wipingLeavesNobodyBehind() = runTest {
+        keepOne()
+        val sulo = sulo().apply { start() }
+        sulo.wipe(stopSchedules = {}, clearNotifications = {})
+        assertTrue(sessions.isForgotten)
+        assertFalse(sulo.isKnown())
+    }
+
+    @Test
+    fun aNewPhoneKnowsNobody() = runTest { assertFalse(sulo(Shelf(user = null)).isKnown()) }
+}

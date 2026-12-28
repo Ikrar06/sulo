@@ -57,6 +57,7 @@ public object Texts {
         // Also when it was ticked by hand: on SIKOLA it has not been handed in.
         task.draft.isNotEmpty() -> "Masih draf"
         task.done -> "Selesai"
+        task.isPast -> "Sudah lama lewat"
         // Unticked by hand after it was handed in: SIKOLA still has the file.
         task.handedInAt != null -> "Sudah terkumpul"
         task.handIn == HandIn.UPLOAD -> "Belum terkumpul"
@@ -65,10 +66,10 @@ public object Texts {
 
     /** The line under a file's name. A tablet is not an "HP". */
     public fun saved(file: TaskFile, wide: Boolean): String =
-        "${file.kind}, ${file.size}, tersimpan di ${if (wide) "perangkat" else "HP"}"
+        listOf(size(file), if (file.isSaved) "tersimpan di ${if (wide) "perangkat" else "HP"}" else "").filter { it.isNotEmpty() }.joinToString(", ")
 
     /** The same line for a file already handed in. */
-    public fun size(file: TaskFile): String = "${file.kind}, ${file.size}"
+    public fun size(file: TaskFile): String = listOf(file.kind, file.size).filter { it.isNotEmpty() }.joinToString(", ")
 
     public fun action(action: TaskAction): String = when (action) {
         TaskAction.OPEN_SIKOLA -> OPEN_SIKOLA
@@ -151,6 +152,7 @@ public object Texts {
     public const val CLOCK: String = "Jam"
     public const val OWN_COURSE: String = "Tugas sendiri"
     public const val ADDED: String = "Tugas ditambahkan"
+    public const val DONE_ON_SIKOLA: String = "Tugas ini sudah selesai di SIKOLA"
     public const val REMOVED: String = "Tugas dihapus"
     public const val SEARCH: String = "Cari tugas"
     public const val SEARCH_CLEAR: String = "Hapus kata pencarian"

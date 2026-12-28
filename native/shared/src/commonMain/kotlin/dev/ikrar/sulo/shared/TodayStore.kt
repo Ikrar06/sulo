@@ -101,7 +101,7 @@ public class TodayStore(
         val refreshing = tasks.state.value.refreshing || courses.state.value.refreshing
         if (tasks.isLoading() || courses.isLoading()) return TodayState(refreshing = refreshing, studyShown = studyShown)
         val study = study.aimedAt(goals)
-        val f = TodayFacts(calendar.facts(), tasks.all(), courses.followed(), study, courses.state.value.scanOn, tasks::canSubmit, tasks.countdown, privacy, courses::hasNew)
+        val f = TodayFacts(calendar.facts(), tasks.all().filter { !it.isPast }, courses.followed(), study, courses.state.value.scanOn, tasks::canSubmit, tasks.countdown, privacy, courses::hasNew)
         val told = notices?.current()
         val inClass = f.running != null
         // A running class keeps its card: the trouble is told in the row then.

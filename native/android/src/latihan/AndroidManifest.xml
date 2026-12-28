@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the build for the practice server goes online, and without encryption, because that server stands at home. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <application
+        android:label="Sulo Latihan"
+        android:usesCleartextTraffic="true"
+        tools:replace="android:label" />
+</manifest>

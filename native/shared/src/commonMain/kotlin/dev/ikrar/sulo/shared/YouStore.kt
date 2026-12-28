@@ -210,6 +210,13 @@ public class YouStore(
         look()
     }
 
+    /** The site wants the student to sign in again. What was read before stays. */
+    internal fun sessionEnded(account: Account) {
+        if (accounts[account] != AccountStatus.CONNECTED) return
+        accounts = accounts + (account to AccountStatus.ENDED)
+        tellAll()
+    }
+
     /** Another student takes the phone over: nothing of the one before stays but how the phone is set. */
     internal fun switchTo(name: String) {
         val kept = settings

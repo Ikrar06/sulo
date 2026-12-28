@@ -23,7 +23,10 @@ public data class SuloTask(
     val dueAt: Long?,
     val done: Boolean = false,
     val instructions: String = "",
-    val file: TaskFile? = null,
+    /** The links in [instructions]. */
+    val links: List<TextLink> = emptyList(),
+    /** What the lecturer put with it. */
+    val files: List<TaskFile> = emptyList(),
     val handIn: HandIn = HandIn.UPLOAD,
     /** The task's page on SIKOLA; empty when it has none. */
     val link: String = "",
@@ -42,6 +45,10 @@ public data class SuloTask(
     val limits: FormRules? = null,
     /** Saved on SIKOLA but not handed in yet, whether through Sulo or on SIKOLA itself. */
     val draft: List<PickedFile> = emptyList(),
+    /** Due so long ago that SIKOLA lists it no more, and nobody can say whether it was handed in: neither open nor done. */
+    val isPast: Boolean = false,
+    /** SIKOLA itself counts it as finished, so a tick here cannot open it again. */
+    val isDoneOnSikola: Boolean = false,
 ) {
     public val own: Boolean get() = handIn == HandIn.NOWHERE
 
@@ -49,14 +56,19 @@ public data class SuloTask(
     public val due: Long? get() = dueAt ?: personalDueAt
 }
 
+/** [start] until [end] of a text goes to [url]. */
+public data class TextLink(val start: Int, val end: Int, val url: String)
+
 public data class TaskStep(val id: String, val text: String, val done: Boolean = false)
 
 public data class TaskFile(
     val name: String,
     /** "PDF", as drawn on the paper. */
     val kind: String,
-    /** "2,4 MB" */
+    /** "2,4 MB"; empty when SIKOLA does not say. */
     val size: String,
+    /** Kept on this device. */
+    val isSaved: Boolean = false,
 ) {
     /** Which icon it has, wherever it is shown. A lecturer's file often goes by a title without an ending; then [kind] tells. */
     public val look: FileKind get() = fileKindOf(name).takeIf { it != FileKind.OTHER } ?: fileKindOf("file.$kind")

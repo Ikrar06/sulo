@@ -99,16 +99,18 @@ private fun openRow(task: SuloTask, now: Long, zone: TimeZone): CourseTaskRow {
     val group = groupOf(due, now, zone)
     val line = when {
         due == null -> "Tanpa tenggat"
+        task.isPast -> "Sudah lama lewat"
         due < now -> "Terlambat"
         isToday(due, now, zone) -> "Hari ini"
         else -> dueLabel(due, now, zone).takeIf { it == "Besok" } ?: dayLabel(due, zone)
     }
     val end = when {
         due == null -> ""
+        task.isPast -> dateLabel(due, zone)
         due < now -> spanLabel(now - due)
         else -> clockLabel(due, zone)
     }
-    return CourseTaskRow(task.id, task.name, line, end, urgencyOf(group), done = false, graded = false)
+    return CourseTaskRow(task.id, task.name, line, end, if (task.isPast) Urgency.CALM else urgencyOf(group), done = false, graded = false)
 }
 
 private fun doneRow(task: SuloTask, zone: TimeZone): CourseTaskRow {

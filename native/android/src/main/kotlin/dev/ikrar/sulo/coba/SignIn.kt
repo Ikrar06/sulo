@@ -56,12 +56,13 @@ fun SignIn(model: TrialModel, state: EntryState, wide: Boolean) {
     val last = remember { arrayOf(Account.SIKOLA) }.also { if (account != null) it[0] = account }
     val slide = tween<androidx.compose.ui.unit.IntOffset>(RISE_MS, easing = FastOutSlowInEasing)
     AnimatedVisibility(account != null && agreed, enter = slideInVertically(slide) { it }, exit = slideOutVertically(slide) { it }) {
-        OfficialPage(last[0], again = state.open, model)
+        val page = model.officialPage
+        if (page == null) SamplePage(last[0], again = state.open, model) else OfficialPage(last[0], page, model)
     }
     if (account != null && !agreed) {
         key(account) { Consent(account, wide, onAgree = { agreed = true }) { if (!agreed) model.entry.closeSignIn() } }
     }
-    if (state.other) OtherAccount(model.entry, wide)
+    if (state.other) OtherAccount(model, wide)
 }
 
 @Composable
@@ -83,21 +84,11 @@ private fun Consent(account: Account, wide: Boolean, onAgree: () -> Unit, onClos
  * type into, so that nobody writes their password here.
  */
 @Composable
-private fun OfficialPage(account: Account, again: Boolean, model: TrialModel) {
+private fun SamplePage(account: Account, again: Boolean, model: TrialModel) {
     val entry = model.entry
     BackHandler { entry.closeSignIn() }
     Column(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures {} }.background(colors.page).safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundButton(Icons.close, EntryTexts.CLOSE, colors.card) { entry.closeSignIn() }
-            Row(
-                Modifier.weight(1f).clip(CircleShape).background(colors.card).heightIn(min = 44.dp).padding(horizontal = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(Icons.lock, contentDescription = null, Modifier.size(17.dp), tint = colors.onTime)
-                Text(EntryTexts.address(account), style = Type.time, color = colors.text, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-            }
-        }
+        AddressBar(EntryTexts.address(account)) { entry.closeSignIn() }
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -116,14 +107,30 @@ private fun OfficialPage(account: Account, again: Boolean, model: TrialModel) {
 }
 
 @Composable
-private fun OtherAccount(entry: EntryStore, wide: Boolean) {
+private fun OtherAccount(model: TrialModel, wide: Boolean) {
     var uses by remember { mutableStateOf(false) }
-    SuloSheet(EntryTexts.OTHER, wide, { if (!uses) entry.keepOld() }) { leave ->
+    SuloSheet(EntryTexts.OTHER, wide, { if (!uses) model.entry.keepOld() }) { leave ->
         YouWords(EntryTexts.otherLine(thisPhone()))
         EraseButton(EntryTexts.USE_OTHER) {
             uses = true
-            leave { entry.useOther(EntryStore.SAMPLE_NAME) }
+            leave { model.useOther() }
         }
         PlainButton(EntryTexts.CANCEL, Modifier.padding(top = 6.dp)) { leave {} }
+    }
+}
+
+/** Where the page below really is. No address can be typed here, and only an encrypted one gets the lock. */
+@Composable
+fun AddressBar(address: String, isEncrypted: Boolean = true, onClose: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        RoundButton(Icons.close, EntryTexts.CLOSE, colors.card, onClick = onClose)
+        Row(
+            Modifier.weight(1f).clip(CircleShape).background(colors.card).heightIn(min = 44.dp).padding(horizontal = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (isEncrypted) Icon(Icons.lock, contentDescription = null, Modifier.size(17.dp), tint = colors.onTime)
+            Text(address, style = Type.time, color = colors.text, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
+        }
     }
 }

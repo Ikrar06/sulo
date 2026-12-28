@@ -8,6 +8,7 @@ public object EntryTexts {
     public const val CLOSE: String = "Tutup"
     public const val LATER: String = "Nanti saja"
     public const val AGAIN: String = "Coba lagi"
+    public const val NO_PAGE: String = "Halaman ini belum bisa dibuka. Periksa koneksimu."
     public const val GOT_IT: String = "Mengerti"
     public const val CANCEL: String = "Batal"
 

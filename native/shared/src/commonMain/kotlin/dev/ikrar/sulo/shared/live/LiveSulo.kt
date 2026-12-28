@@ -1,0 +1,202 @@
+package dev.ikrar.sulo.shared.live
+
+import dev.ikrar.sulo.core.check.CheckCause
+import dev.ikrar.sulo.core.check.CheckRound
+import dev.ikrar.sulo.core.model.SyncOutcome
+import dev.ikrar.sulo.core.model.SyncResult
+import dev.ikrar.sulo.core.storage.UserKeys
+import dev.ikrar.sulo.core.storage.currentUser
+import dev.ikrar.sulo.core.storage.readUser
+import dev.ikrar.sulo.core.sync.SyncListener
+import dev.ikrar.sulo.core.sync.SyncStage
+import dev.ikrar.sulo.core.token.ArrivalKind
+import dev.ikrar.sulo.shared.Account
+import dev.ikrar.sulo.shared.AccountStatus
+import dev.ikrar.sulo.shared.Course
+import dev.ikrar.sulo.shared.CourseStore
+import dev.ikrar.sulo.shared.EntryFlow
+import dev.ikrar.sulo.shared.EntryStore
+import dev.ikrar.sulo.shared.FirstRead
+import dev.ikrar.sulo.shared.PhoneKind
+import dev.ikrar.sulo.shared.ReadPart
+import dev.ikrar.sulo.shared.SuloClock
+import dev.ikrar.sulo.shared.SuloStores
+import dev.ikrar.sulo.shared.TaskListStore
+import dev.ikrar.sulo.shared.YouStart
+import dev.ikrar.sulo.shared.YouStore
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.datetime.TimeZone
+
+/** How signing in on SIKOLA's own page ended. */
+public enum class SignedIn {
+    READY,
+
+    /** Someone else than whose data is here. */
+    OTHER_ACCOUNT,
+
+    /** The page let nobody in. */
+    AGAIN,
+
+    /** Signed in, but SIKOLA could not be reached afterwards. */
+    LATER,
+}
+
+/**
+ * The real SIKOLA behind the screens' stores: it reads into them, and writes down what the student changes there. One
+ * per app. Everything here is called on the main thread; the core does its own work elsewhere.
+ */
+public class LiveSulo internal constructor(
+    parts: PhoneParts,
+    private val scope: CoroutineScope,
+    private val zone: TimeZone = TimeZone.currentSystemDefault(),
+    /** "Pantau tugas baru". */
+    isWatching: suspend () -> Boolean = { true },
+) : FirstRead {
+    private val core = LiveCore(parts, isWatching)
+    private val store = core.store
+    public val clock: SuloClock = SuloClock { core.clock.nowSeconds() }
+
+    private val taskKeeper = TaskKeeper(core.edits, courses = { courseRecords() }, now = clock::now)
+    private val courseKeeper = CourseKeeper(core.edits)
+
+    /** One after the other, in the order they were tapped. */
+    private val writing = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+    private var unwritten = 0
+
+    /** What is read while a tap is not written yet would undo it on the screen. */
+    private var isStale = false
+
+    public val tasks: TaskListStore = TaskListStore(clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after -> write { taskKeeper.keep(before, after) } })
+    public val courses: CourseStore =
+        CourseStore(tasks, { _, _ -> false }, clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after -> write { courseKeeper.keep(before, after) } })
+
+    /** SIKOLA wants the student to sign in again. */
+    private var onSessionEnded: () -> Unit = {}
+
+    init {
+        scope.launch {
+            for (task in writing) {
+                try {
+                    task()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    // The phone could not store it. The screen goes back to what is stored.
+                    isStale = true
+                }
+                unwritten -= 1
+                if (unwritten == 0 && isStale) show()
+            }
+        }
+    }
+
+    /** Somebody signed in here before. */
+    public suspend fun isKnown(): Boolean = currentUser(store) != null
+
+    /** What is on the phone already, before anything is asked. */
+    public suspend fun start(): Unit = show()
+
+    /** "Kamu" with who is signed in, before the pages are drawn. */
+    public fun you(stores: SuloStores, phone: PhoneKind, isKnown: Boolean): YouStore {
+        val accounts = Account.entries.associateWith { AccountStatus.NOT_CONNECTED } + (Account.SIKOLA to if (isKnown) AccountStatus.CONNECTED else AccountStatus.NOT_CONNECTED)
+        return YouStore(stores, phone, clock, zone, scope, YouStart(name = "", accounts = accounts)).also { you -> onSessionEnded = { you.sessionEnded(Account.SIKOLA) } }
+    }
+
+    /** The way in: only for who was never here. */
+    public fun entry(stores: SuloStores, you: YouStore, isKnown: Boolean): EntryStore =
+        EntryStore(stores, you, clock, zone, scope, this, connect = {}, EntryFlow.resume(saved = null, signedIn = isKnown, courses = 0))
+
+    /** Whenever Sulo comes to the screen. */
+    public suspend fun opened() {
+        core.checks.opened()
+        look(CheckCause.OPENED)
+    }
+
+    /** The phone's network holds the cookies of the official page now. */
+    public suspend fun signedIn(): SignedIn = when (core.arrival.signedIn()) {
+        ArrivalKind.READY -> SignedIn.READY
+        ArrivalKind.OTHER_ACCOUNT -> SignedIn.OTHER_ACCOUNT
+        ArrivalKind.SIGN_IN -> SignedIn.AGAIN
+        ArrivalKind.LATER -> SignedIn.LATER
+    }
+
+    /** "Pakai akun ini": the data of the one before is deleted. */
+    public suspend fun useOther(): Boolean = core.useOther()
+
+    /** "Keluar dan hapus data". */
+    public suspend fun wipe(stopSchedules: suspend () -> Unit, clearNotifications: suspend () -> Unit): Unit = core.wipe(stopSchedules, clearNotifications)
+
+    /** The first reading, part by part. */
+    override suspend fun read(done: (ReadPart, String) -> Unit): Boolean {
+        val stages = Channel<Pair<SyncStage, Boolean>>(Channel.UNLIMITED)
+        val telling = scope.launch {
+            for ((stage, isOk) in stages) if (isOk) tell(stage, done)
+        }
+        val round = try {
+            core.checks.check(CheckCause.OPENED, wantsCourseList = true, SyncListener { stage, isOk -> stages.trySend(stage to isOk) })
+        } finally {
+            stages.close()
+        }
+        telling.join()
+        show()
+        val worked = round.sikola?.isGood == true
+        if (worked) {
+            tell(SyncStage.TASKS, done)
+            tell(SyncStage.COURSES, done)
+            done(ReadPart.CALENDAR, READY)
+            // Read when it is there, and never a reason to hold the student up.
+            done(ReadPart.ATTENDANCE, READY)
+        }
+        return worked
+    }
+
+    private suspend fun tell(stage: SyncStage, done: (ReadPart, String) -> Unit) {
+        val user = currentUser(store) ?: return
+        when (stage) {
+            SyncStage.TASKS -> done(ReadPart.TASKS, "${tasksOf(readTasks(store, user)).size} tugas")
+            SyncStage.COURSES -> done(ReadPart.COURSES, "${coursesOf(courseRecords()).count(Course::followed)} mata kuliah")
+            SyncStage.ATTENDANCE -> done(ReadPart.ATTENDANCE, READY)
+        }
+    }
+
+    private suspend fun look(cause: CheckCause): CheckRound {
+        val round = core.checks.check(cause)
+        show()
+        if (round.sikola?.status == SyncResult.SESSION_EXPIRED) onSessionEnded()
+        return round
+    }
+
+    /** Puts what the phone holds on the screen, once every tap before it is written down. */
+    private suspend fun show() {
+        if (unwritten > 0) {
+            isStale = true
+            return
+        }
+        val user = currentUser(store) ?: return
+        val kept = readTasks(store, user)
+        // A tap may have come while this was read.
+        if (unwritten > 0) {
+            isStale = true
+            return
+        }
+        isStale = false
+        courses.load(coursesOf(kept.courses))
+        tasks.load(tasksOf(kept), kept.readAt)
+    }
+
+    private fun write(task: suspend () -> Unit) {
+        unwritten += 1
+        writing.trySend(task)
+    }
+
+    private suspend fun courseRecords() = currentUser(store)?.let { readUser(store, it, UserKeys.courses) }.orEmpty()
+
+    private val SyncOutcome.isGood: Boolean get() = status == SyncResult.OK
+
+    private companion object {
+        const val READY = "Sudah siap"
+    }
+}

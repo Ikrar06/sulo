@@ -29,6 +29,8 @@ public class CourseStore(
     /** `mobile.attendanceScan.enabled` and `mobile.materials` from Sulo's public data. Off unless it says otherwise. */
     private val scanOn: Boolean = false,
     private val materialsOn: Boolean = false,
+    /** Writes one change of the student's down. The screen does not wait for it. */
+    private val keep: (before: Course, after: Course) -> Unit = { _, _ -> },
 ) {
     private var loaded: List<Course>? = initial
     private val courses: List<Course> get() = loaded.orEmpty()
@@ -122,12 +124,12 @@ public class CourseStore(
     }
 
     /** Blank brings SIKOLA's name back. */
-    public fun rename(id: String, nickname: String): Unit = edit(id) { it.copy(nickname = cleanNickname(nickname)) }
+    public fun rename(id: String, nickname: String): Unit = choose(id) { it.copy(nickname = cleanNickname(nickname)) }
 
     /** Null lets Sulo pick. */
-    public fun recolor(id: String, color: CourseColor?): Unit = edit(id) { it.copy(color = color) }
+    public fun recolor(id: String, color: CourseColor?): Unit = choose(id) { it.copy(color = color) }
 
-    public fun follow(id: String, followed: Boolean): Unit = edit(id) { it.copy(followed = followed) }
+    public fun follow(id: String, followed: Boolean): Unit = choose(id) { it.copy(followed = followed) }
 
     public fun openOthers() {
         othersOpen = courses.filter { !it.followed }.map { it.id }.toSet()
@@ -249,6 +251,13 @@ public class CourseStore(
 
     private fun file(courseId: String, fileId: String) =
         find(courseId)?.materials.orEmpty().flatMap { it.materials }.firstOrNull { it.id == fileId }
+
+    /** The student's own choice, which is written down. */
+    private fun choose(id: String, change: (Course) -> Course) {
+        val before = find(id) ?: return
+        edit(id, change)
+        find(id)?.takeIf { it != before }?.let { keep(before, it) }
+    }
 
     private fun edit(id: String, change: (Course) -> Course): Unit =
         change { list -> list.map { if (it.id == id) change(it) else it } }

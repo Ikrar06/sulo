@@ -44,6 +44,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
@@ -88,7 +92,14 @@ fun Instructions(task: TaskDetail, wide: Boolean) {
     if (task.instructions.isEmpty()) return
     // Beside another column its heading stands on the same line as the one there.
     Heading(Texts.INSTRUCTIONS, top = if (wide) 18.dp else 15.dp)
-    Text(task.instructions, Modifier.padding(top = 5.dp), style = Type.body, color = colors.body)
+    val look = TextLinkStyles(SpanStyle(color = colors.link, textDecoration = TextDecoration.Underline))
+    val text = remember(task.instructions, task.links, look) {
+        buildAnnotatedString {
+            append(task.instructions)
+            task.links.forEach { addLink(LinkAnnotation.Url(it.url, look), it.start, it.end) }
+        }
+    }
+    Text(text, Modifier.padding(top = 5.dp), style = Type.body, color = colors.body)
 }
 
 /** A file with its name and one line under it. Without a [title] it follows another file under the same one. */

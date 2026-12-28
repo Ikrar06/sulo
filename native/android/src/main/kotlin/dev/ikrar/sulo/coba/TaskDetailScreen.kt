@@ -91,7 +91,7 @@ fun TaskDetailScreen(store: TaskListStore, submit: SubmitStore, id: String, onBa
     Box(Modifier.fillMaxSize().background(colors.page)) {
         Box(Modifier.fillMaxSize().imePadding().verticalScroll(scroll)) {
             Sky(SkyShape.TALL, Modifier.fillMaxWidth().height(sheetTop + SkyBehindSheet))
-            Papers(task.file?.kind, Modifier.fillMaxWidth().height(sheetTop))
+            Papers(task.files.firstOrNull()?.kind, Modifier.fillMaxWidth().height(sheetTop))
             Column(
                 Modifier
                     .padding(top = sheetTop)
@@ -174,7 +174,7 @@ private fun Given(calls: DetailCalls, wide: Boolean) {
     val task = calls.task
     task.grade?.let { GradeCard(task.id, it) }
     Instructions(task, wide)
-    task.file?.let { FileLine(Texts.ATTACHMENT, it, Texts.saved(it, wide)) }
+    task.files.forEachIndexed { i, file -> FileLine(if (i == 0) Texts.ATTACHMENT else null, file, Texts.saved(file, wide)) }
     task.handedInFiles.forEachIndexed { i, file -> FileLine(if (i == 0) task.filesTitle else null, file, Texts.size(file)) }
     if (task.grade != null) CommentLine(calls.toSikola)
 }

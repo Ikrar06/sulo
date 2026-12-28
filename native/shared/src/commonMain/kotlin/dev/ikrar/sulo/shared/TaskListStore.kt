@@ -32,6 +32,8 @@ public class TaskListStore(
     private val submitOn: Boolean = false,
     /** When SIKOLA was last read, for every page. */
     private var readAt: Long? = null,
+    /** Writes one change down: what it was (null: new) and what it is now (null: gone). The screen does not wait for it. */
+    private val keep: (before: SuloTask?, after: SuloTask?) -> Unit = { _, _ -> },
 ) {
     private var loaded: List<SuloTask>? = initial
     private val tasks: List<SuloTask> get() = loaded.orEmpty()
@@ -73,9 +75,10 @@ public class TaskListStore(
         return Subscription { job.cancel() }
     }
 
-    public fun load(tasks: List<SuloTask>) {
+    public fun load(tasks: List<SuloTask>, at: Long? = clock.now()) {
+        if (loaded != tasks) revision++
         loaded = tasks
-        readAt = clock.now()
+        readAt = at
         publish()
     }
 
@@ -121,11 +124,12 @@ public class TaskListStore(
     internal fun ofCourse(course: String): List<SuloTask> = tasks.filter { it.course == course }
 
     /** What the calendar may put on a day. */
-    internal fun open(): List<SuloTask> = visible.filter { !it.done }
+    internal fun open(): List<SuloTask> = visible.filter { !it.done && !it.isPast }
 
     internal fun all(): List<SuloTask> = visible
 
-    internal fun isLoading(): Boolean = loaded == null
+    /** Nothing was read yet, not even from the phone. */
+    public fun isLoading(): Boolean = loaded == null
 
     private fun named(task: SuloTask): SuloTask = task.copy(course = courseNames[task.course] ?: task.course)
 
@@ -153,6 +157,7 @@ public class TaskListStore(
 
     public fun toggleDone(id: String) {
         val task = tasks.firstOrNull { it.id == id } ?: return
+        if (task.isDoneOnSikola) return say(Texts.DONE_ON_SIKOLA, undo = null)
         val done = !task.done
         setDone(id, done)
         lingering = lingering + id
@@ -230,8 +235,9 @@ public class TaskListStore(
         if (!draft.ready) return
         val known = draft.copy(course = courseNames.entries.firstOrNull { it.value == draft.course }?.key ?: draft.course)
         if (id != null) return edit(id) { if (it.own) it.withDraft(known) else it }
-        val blank = SuloTask(newId("own"), "", "", null, handIn = HandIn.NOWHERE)
-        loaded = tasks + blank.withDraft(known)
+        val task = SuloTask(newOwnId(), "", "", null, handIn = HandIn.NOWHERE).withDraft(known)
+        loaded = tasks + task
+        keep(null, task)
         revision++
         say(Texts.ADDED, undo = null)
     }
@@ -240,6 +246,7 @@ public class TaskListStore(
     public fun removeOwn(id: String) {
         val task = task(id)?.takeIf { it.own } ?: return
         loaded = tasks - task
+        keep(task, null)
         revision++
         if (undoId == id) undoId = null
         say(Texts.REMOVED, undo = null)
@@ -267,10 +274,20 @@ public class TaskListStore(
     /** The clock keeps it apart from an earlier run's, the counter from others of the same second. */
     private fun newId(kind: String) = "$kind-${clock.now()}-${made++}"
 
+    /** A number below zero, as the core gives them, so it never meets one of SIKOLA's. */
+    private fun newOwnId(): String = "${minOf(-(clock.now() * 100), (tasks.mapNotNull { it.id.toLongOrNull() }.minOrNull() ?: 0L).coerceAtMost(0) - 1)}"
+
     private fun edit(id: String, change: (SuloTask) -> SuloTask) {
-        loaded = tasks.map { if (it.id == id) change(it) else it }
-        revision++
+        put(id, change)
         publish()
+    }
+
+    private fun put(id: String, change: (SuloTask) -> SuloTask) {
+        val before = task(id) ?: return
+        val after = change(before)
+        loaded = tasks.map { if (it.id == id) after else it }
+        revision++
+        if (after != before) keep(before, after)
     }
 
     /** One short message at a time, gone by itself. */
@@ -288,10 +305,7 @@ public class TaskListStore(
         }
     }
 
-    private fun setDone(id: String, done: Boolean) {
-        loaded = tasks.map { if (it.id == id) it.copy(done = done, tickedAt = clock.now().takeIf { done }) else it }
-        revision++
-    }
+    private fun setDone(id: String, done: Boolean): Unit = put(id) { it.copy(done = done, tickedAt = clock.now().takeIf { done }) }
 
     private fun publish() {
         mutable.value = build()
@@ -301,7 +315,7 @@ public class TaskListStore(
         val now = clock.now()
         val sections = sections(now)
         return TaskListState(
-            openCount = visible.count { !it.done },
+            openCount = open().size,
             doneCount = visible.count { it.done },
             filter = filter,
             sections = sections,
@@ -333,7 +347,7 @@ public class TaskListStore(
         sections.isNotEmpty() -> ListShows.LIST
         hasQuery() -> ListShows.NO_MATCH
         visible.isEmpty() -> ListShows.NONE_YET
-        filter != TaskFilter.DONE && visible.all { it.done } -> ListShows.ALL_CLEAR
+        filter != TaskFilter.DONE && open().isEmpty() -> ListShows.ALL_CLEAR
         else -> ListShows.NOTHING_HERE
     }
 
@@ -352,6 +366,7 @@ public class TaskListStore(
 
     private fun matches(task: SuloTask, now: Long): Boolean {
         val open = !task.done || task.id in lingering
+        if (task.isPast && !task.done) return open && task.id in lingering
         return when (filter) {
             TaskFilter.ALL -> open
             TaskFilter.OVERDUE -> open && groupOf(task.due, now, zone) == TaskGroup.OVERDUE

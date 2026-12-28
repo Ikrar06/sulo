@@ -69,7 +69,7 @@ internal fun String.farTooLong(): String {
 internal fun SuloTask.farTooLong(): SuloTask = copy(
     name = name.farTooLong(),
     course = if (course == Texts.OWN_COURSE) course else course.farTooLong(),
-    file = file?.let { it.copy(name = it.name.farTooLong()) },
+    files = files.map { it.copy(name = it.name.farTooLong()) },
     handedInFiles = handedInFiles.map { it.copy(name = it.name.farTooLong()) },
     draft = draft.map { it.copy(name = it.name.farTooLong()) },
 )
@@ -93,7 +93,7 @@ internal fun sampleTasks(now: Long, zone: TimeZone): List<SuloTask> {
     val near = listOf(
         SuloTask("a", "Refleksi mingguan", "Etika Profesi", now - 2 * 86_400 - 600, instructions = INSTRUCTIONS),
         SuloTask("b", "Logbook pekan 3", "Praktikum Lapangan", day(0, 23, 30), instructions = INSTRUCTIONS),
-        SuloTask("c", "Laporan praktikum aliran pipa", "Mekanika Fluida", day(0, 23, 59), instructions = INSTRUCTIONS, file = TaskFile("Modul 6 aliran pipa", "PDF", "2,4 MB"),
+        SuloTask("c", "Laporan praktikum aliran pipa", "Mekanika Fluida", day(0, 23, 59), instructions = INSTRUCTIONS, files = listOf(TaskFile("Modul 6 aliran pipa", "PDF", "2,4 MB", isSaved = true)),
             limits = SampleGate.RULES,
             note = "Foto alat masih di HP teman kelompok. Minta sebelum sore.",
             steps = listOf(TaskStep("1", "Olah data debit", done = true), TaskStep("2", "Buat grafik"), TaskStep("3", "Tulis analisis galat"))),
