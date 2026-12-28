@@ -171,9 +171,9 @@ public class CourseStore(
 
     internal fun all(): List<Course> = courses
 
-    /** Its colour and its line, for where it is chosen. */
-    internal fun lookOf(course: Course): Pair<CourseColor, String> =
-        colorsOf(courses).getValue(course.id) to (if (course.followed) lineOf(course, clock.now()) else otherLine(course).ifEmpty { course.code })
+    /** Its colour and its line, for where it is chosen. The line does not change with the tick. */
+    internal fun lookOf(course: Course, isRunning: Boolean): Pair<CourseColor, String> =
+        colorsOf(courses).getValue(course.id) to (if (isRunning) lineOf(course, clock.now()) else otherLine(course).ifEmpty { course.code })
 
     /** Something in it came that was not looked at yet. */
     internal fun hasNew(id: String): Boolean = id !in seen

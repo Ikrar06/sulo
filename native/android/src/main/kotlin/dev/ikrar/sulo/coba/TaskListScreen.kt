@@ -1,5 +1,8 @@
 package dev.ikrar.sulo.coba
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -170,9 +173,23 @@ private fun ReadTasks(store: TaskListStore, state: TaskListState, place: Place, 
     }
 }
 
+/** Another choice is read from its top; without this the list stays with the row that was first. Coming back to the page keeps its place. */
+@Composable
+private fun rememberFromTop(choice: List<String>): LazyListState {
+    val list = rememberLazyListState()
+    var shown by rememberSaveable { mutableStateOf(choice) }
+    SideEffect {
+        if (shown != choice) {
+            shown = choice
+            list.requestScrollToItem(0)
+        }
+    }
+    return list
+}
+
 @Composable
 private fun Rows(store: TaskListStore, state: TaskListState, place: Place, chosen: String?, onOpen: (String) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = place.listEnd)) {
+    LazyColumn(Modifier.fillMaxSize(), rememberFromTop(listOf(state.filter.name, state.searching.toString(), state.query)), contentPadding = PaddingValues(bottom = place.listEnd)) {
         state.sections.forEachIndexed { i, section ->
             item(key = section.group, contentType = "title") {
                 Row(

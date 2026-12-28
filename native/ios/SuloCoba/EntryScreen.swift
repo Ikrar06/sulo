@@ -233,7 +233,7 @@ private struct AccountCard: View {
         HStack(spacing: 13) {
             AccountTile(account: account.account)
             VStack(alignment: .leading, spacing: 1) {
-                Text(account.account.title).font(Face.cardTitle).tracking(-0.3).foregroundStyle(Palette.text)
+                Text(account.account.title).font(Face.cardTitle).tracking(-0.3).foregroundStyle(Palette.text).lineLimit(1).minimumScaleFactor(0.7)
                 Text(account.line).font(Face.caption).foregroundStyle(Palette.cardHint)
             }
             .fixedSize(horizontal: false, vertical: true)

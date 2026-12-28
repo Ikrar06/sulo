@@ -27,7 +27,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.TimeZone
 
@@ -72,7 +74,12 @@ public class LiveSulo internal constructor(
 
     public val tasks: TaskListStore = TaskListStore(clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after -> write { taskKeeper.keep(before, after) } })
     public val courses: CourseStore =
-        CourseStore(tasks, { _, _ -> false }, clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after -> write { courseKeeper.keep(before, after) } })
+        CourseStore(tasks, { _, _ -> false }, clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after ->
+            write { courseKeeper.keep(before, after) }
+            if (after.followed && !before.followed) readFollowed()
+        })
+
+    private var settling: Job? = null
 
     /** Goes up whenever the account on this phone changes or leaves: what was asked for before is not shown after. */
     private var era = 0
@@ -238,6 +245,16 @@ public class LiveSulo internal constructor(
         if (round.sikola?.status == SyncResult.SESSION_EXPIRED) onSessionEnded()
     }
 
+    /** What a course holds is only read once it is followed: after the last of a few ticks, all of them in one check. */
+    private fun readFollowed() {
+        settling?.cancel()
+        settling = scope.launch {
+            delay(TICKS_SETTLE_MS)
+            // On its own, so that a later tick never cuts a request short.
+            scope.launch { look(CheckCause.AFTER_ACTION) }
+        }
+    }
+
     /** Puts what the phone holds on the screen, once every tap before it is written down. */
     private suspend fun show() {
         if (unwritten > 0) {
@@ -269,6 +286,7 @@ public class LiveSulo internal constructor(
     private val SyncOutcome.isGood: Boolean get() = status == SyncResult.OK
 
     private companion object {
+        const val TICKS_SETTLE_MS = 2_500L
         const val READY = "Sudah siap"
     }
 }

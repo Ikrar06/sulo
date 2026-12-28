@@ -208,7 +208,7 @@ public class EntryStore(
                     account, EntryTexts.gives(account),
                     // There is nothing to connect them to before SIKOLA.
                     optional = !sikola && !signedIn(),
-                    button = if (connected) "" else if (sikola) EntryTexts.SIGN_IN else YouTexts.CONNECT,
+                    button = if (connected) "" else EntryTexts.SIGN_IN,
                 )
             },
             signedIn = signedIn(),
@@ -219,6 +219,7 @@ public class EntryStore(
             failed = failed,
             courses = now.map(::rowOf),
             older = older.map(::rowOf),
+            coursesLine = EntryTexts.coursesLine(isAnyRunning = now.isNotEmpty()),
             coursesButton = EntryTexts.withCourses(chosen),
             canGoOn = flow.step != EntryStep.COURSES || chosen > 0,
             readyTitle = EntryTexts.ready(settings.nickname.ifEmpty { you.current().name.takeIf { it != YouTexts.YOU }.orEmpty() }),
@@ -244,7 +245,7 @@ public class EntryStore(
     }
 
     private fun rowOf(course: Course): EntryCourse {
-        val row = stores.courses.lookOf(course)
+        val row = stores.courses.lookOf(course, isRunning = course.id !in olderIds)
         return EntryCourse(course.id, course.shownName, initialsOf(course.shownName), row.first, row.second, course.followed)
     }
 

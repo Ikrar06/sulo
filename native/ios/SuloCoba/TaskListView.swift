@@ -141,9 +141,19 @@ private struct TaskRows: View {
     let listEnd: CGFloat
     let onOpen: (String) -> Void
 
+    /// Another choice is read from its top.
     var body: some View {
+        ScrollViewReader { list in
+            rows
+                .onChange(of: [model.state.filter.name, model.state.query]) {
+                    if let first = model.state.sections.first { list.scrollTo(first.group, anchor: .top) }
+                }
+        }
+    }
+
+    private var rows: some View {
         let state = model.state
-        List {
+        return List {
             ForEach(Array(state.sections.enumerated()), id: \.element.group) { i, section in
                 HStack(spacing: 12) {
                     Text(Texts.shared.title(group: section.group))
@@ -158,6 +168,7 @@ private struct TaskRows: View {
                     .padding(.top, i == 0 ? 11 : 14)
                     .padding(.horizontal, edge)
                     .plainRow()
+                    .id(section.group)
                 ForEach(section.rows, id: \.id) { row in
                     TaskRowView(row: row, edge: edge, chosen: row.id == chosen, onToggle: { model.toggle(row.id) }, onOpen: { onOpen(row.id) })
                         .plainRow()

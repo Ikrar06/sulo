@@ -41,6 +41,7 @@ public data class EntryState(
     val failed: Boolean,
     val courses: List<EntryCourse>,
     val older: List<EntryCourse>,
+    val coursesLine: String,
     val coursesButton: String,
     val canGoOn: Boolean,
     val readyTitle: String,

@@ -101,7 +101,7 @@ class EntryStoreTest {
     fun aNewStudentGetsToTheirTasks() = runTest {
         val w = World(this)
         w.signIn()
-        assertEquals(listOf("", "Hubungkan", "Hubungkan"), w.state.accounts.map { it.button })
+        assertEquals(listOf("", "Masuk", "Masuk"), w.state.accounts.map { it.button })
         w.entry.openSignIn(Account.NEOSIA)
         w.entry.signedIn("", true)
         assertEquals(listOf(Account.NEOSIA), w.connected)
@@ -115,6 +115,7 @@ class EntryStoreTest {
         assertEquals(EntryStep.COURSES, w.state.step)
         assertEquals(listOf("Mekanika Fluida", "Statika") to listOf("Kalkulus"), w.state.courses.map { it.name } to w.state.older.map { it.name })
         assertEquals("Lanjut dengan 2 mata kuliah", w.state.coursesButton)
+        assertEquals("Yang sedang berjalan sudah dipilih", w.state.coursesLine)
         assertEquals(1 to 4, w.state.at + 1 to w.state.of)
     }
 
@@ -126,15 +127,18 @@ class EntryStoreTest {
         w.answer.complete(true)
         advanceTimeBy(1_000)
         runCurrent()
+        val lines = (w.state.courses + w.state.older).map { it.line }
         w.entry.toggleCourse("1")
         w.entry.toggleCourse("2")
         runCurrent()
+        assertEquals(lines, (w.state.courses + w.state.older).map { it.line })
         assertEquals(2, w.state.courses.size)
         assertFalse(w.state.canGoOn)
         w.entry.next()
         assertEquals(EntryStep.COURSES, w.state.step)
         w.entry.toggleCourse("3")
         runCurrent()
+        assertEquals(lines, (w.state.courses + w.state.older).map { it.line })
         assertEquals(1, w.state.older.size)
         w.entry.next()
         assertEquals(EntryStep.NICKNAME, w.state.step)

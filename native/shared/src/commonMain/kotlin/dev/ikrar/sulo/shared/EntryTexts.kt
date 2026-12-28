@@ -104,7 +104,8 @@ public object EntryTexts {
 
     // Pilih mata kuliah
     public const val COURSES: String = "Pantau yang mana?"
-    public const val COURSES_LINE: String = "Yang sedang berjalan sudah dipilih"
+    /** Between two semesters SIKOLA has none that is running. */
+    internal fun coursesLine(isAnyRunning: Boolean) = if (isAnyRunning) "Yang sedang berjalan sudah dipilih" else "Pilih yang mau dipantau"
     public const val OLDER: String = "Semester sebelumnya"
     internal fun withCourses(count: Int) = if (count == 0) "Pilih paling sedikit satu" else "Lanjut dengan $count mata kuliah"
 

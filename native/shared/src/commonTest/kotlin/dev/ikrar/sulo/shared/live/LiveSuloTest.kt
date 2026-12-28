@@ -1,5 +1,7 @@
 package dev.ikrar.sulo.shared.live
 
+import dev.ikrar.sulo.core.courses.parseCourseName
+import dev.ikrar.sulo.core.model.CourseRecord
 import dev.ikrar.sulo.core.platform.FileFolder
 import dev.ikrar.sulo.core.platform.FileShelf
 import dev.ikrar.sulo.core.platform.HttpClient
@@ -28,6 +30,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -58,7 +61,11 @@ private class Shelf(user: String? = "7") : KeyValueStore {
         if (key == "u:7:sync") reading?.await()
         return value
     }
+
+    /** Every check begins with a note that Sulo is open. */
+    var checks = 0
     override suspend fun set(key: String, value: String) {
+        if (key == "global:lastOpenedAt") checks += 1
         hold?.await()
         check(!isFull) { "full" }
         all[key] = value
@@ -175,6 +182,32 @@ class LiveSuloTest {
         assertTrue(sulo.wipe(stopSchedules = {}, clearNotifications = {}))
         assertTrue(sessions.isForgotten)
         assertFalse(sulo.isKnown())
+    }
+
+    private fun course(id: Long, isFollowed: Boolean) =
+        CourseRecord(id, "STATIKA A", "STATIKA A", 0, 0, parseCourseName("STATIKA A"), inProgress = false, past = true, 0, emptyList(), activePin = isFollowed, null, null)
+
+    @Test
+    fun aCourseIsReadOnceItIsFollowed() = runTest {
+        UserEdits(store, StoreTurn()).courses { listOf(course(1, isFollowed = false), course(2, isFollowed = false)) }
+        val sulo = sulo().apply { start() }
+        sulo.courses.follow("1", true)
+        advanceTimeBy(2_000)
+        sulo.courses.follow("2", true)
+        advanceTimeBy(2_000)
+        assertEquals(0, store.checks, "the ticks are not over yet")
+        advanceTimeBy(1_000)
+        assertEquals(1, store.checks)
+    }
+
+    @Test
+    fun nothingIsReadForACourseThatIsLeftAlone() = runTest {
+        UserEdits(store, StoreTurn()).courses { listOf(course(1, isFollowed = true)) }
+        val sulo = sulo().apply { start() }
+        sulo.courses.follow("1", false)
+        advanceTimeBy(5_000)
+        assertFalse(sulo.courses.all().single().followed)
+        assertEquals(0, store.checks)
     }
 
     /** The screen that asked is gone at once, as when Sulo is swept away. */

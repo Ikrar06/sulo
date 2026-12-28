@@ -114,7 +114,7 @@ private struct Courses: View {
 
     var body: some View {
         let state = entry.state
-        Asked(title: EntryTexts.shared.COURSES, line: EntryTexts.shared.COURSES_LINE, onSky: onSky) {
+        Asked(title: EntryTexts.shared.COURSES, line: state.coursesLine, onSky: onSky) {
             ForEach(Array(state.courses.enumerated()), id: \.element.id) { i, course in
                 row(course).arrives(clock) { EntryMotion.shared.rise(i: Int32(min(i, 8)), ms: $0) }
             }

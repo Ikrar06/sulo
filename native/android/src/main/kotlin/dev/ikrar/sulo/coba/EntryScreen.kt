@@ -1,5 +1,7 @@
 package dev.ikrar.sulo.coba
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -197,7 +199,8 @@ private fun AccountCard(account: EntryAccount, modifier: Modifier, onConnect: ()
     ) {
         AccountTile(account.account)
         Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
-            Text(account.account.title, style = Type.cardTitle, color = colors.text)
+            // One word: smaller rather than broken in two.
+            Text(account.account.title, style = Type.cardTitle, color = colors.text, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = Type.cardTitle.fontSize))
             Text(account.line, style = Type.caption, color = colors.cardHint)
         }
         when {

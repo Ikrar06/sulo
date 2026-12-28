@@ -141,7 +141,7 @@ private fun Frame(title: String, line: String, onSky: Boolean, buttons: @Composa
 
 @Composable
 private fun Courses(model: TrialModel, state: EntryState, onSky: Boolean) = Frame(
-    EntryTexts.COURSES, EntryTexts.COURSES_LINE, onSky,
+    EntryTexts.COURSES, state.coursesLine, onSky,
     buttons = { EmberButton(state.coursesButton, Modifier.fillMaxWidth(), enabled = state.canGoOn) { model.entry.next() } },
 ) {
     val now = rememberPageClock(running = true, lives = false)
