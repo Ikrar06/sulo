@@ -73,7 +73,7 @@ internal class SyncRun(private val tools: SyncTools, private val request: SyncRe
     private val store = tools.store
     private val clock = tools.clock
     private val now = clock.nowSeconds()
-    private val answers = SyncAnswers(store, clock, tools.random)
+    private val answers = SyncAnswers(store, clock, tools.random, tools.settings.backoffMinutes)
 
     private fun told(stage: SyncStage, isOk: Boolean) {
         try {

@@ -75,7 +75,7 @@ internal class Applied(
  * Stores what one batch answered: the account check, the tasks, the courses, then the radar. Sends nothing. A failed
  * part leaves its old data as it was.
  */
-internal class SyncAnswers(private val store: KeyValueStore, private val clock: Clock, private val random: () -> Double) {
+internal class SyncAnswers(private val store: KeyValueStore, private val clock: Clock, private val random: () -> Double, private val backoffMinutes: List<Int>) {
 
     suspend fun apply(knownUser: Long?, plan: BatchPlan, results: List<CallResult>, now: Long): Applied {
         val session = parseSession(results[0])
@@ -149,7 +149,7 @@ internal class SyncAnswers(private val store: KeyValueStore, private val clock: 
     /** The radar never stops the tasks: what goes wrong in it is written down and the sync goes on. */
     private suspend fun readRadar(answers: RadarAnswers, now: Long): List<String> = try {
         val outcome = applyRadar(store, answers, now)
-        if (outcome.isSikolaInTrouble) recordFailure(store, clock, null, random, BACKOFF_KEY)
+        if (outcome.isSikolaInTrouble) recordFailure(store, clock, null, random, BACKOFF_KEY, backoffMinutes)
         outcome.broken
     } catch (_: IllegalArgumentException) {
         noteRadar(answers.plan.userId, now, answers.plan.courseIds.size, "exception")

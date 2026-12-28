@@ -10,6 +10,7 @@ import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.platform.UserAgent
 import dev.ikrar.sulo.core.request.Limits
+import dev.ikrar.sulo.core.request.NativeLimits
 import dev.ikrar.sulo.core.request.TAPS_PAST_A_LOST_LINE
 import dev.ikrar.sulo.core.request.isHeld
 import dev.ikrar.sulo.core.request.parseRetryAfter
@@ -74,6 +75,8 @@ public class Scheduler(
     private val random: () -> Double,
     private val onRequest: (suspend (RequestLogEntry) -> Unit)? = null,
     dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    /** Other than the phone's own only to compare with 1.2.0. */
+    private val backoffMinutes: List<Int> = NativeLimits.BACKOFF_STEPS_MIN,
 ) {
     private val queues = Domain.entries.associateWith { SerialQueue(dispatcher) }
 
@@ -92,14 +95,14 @@ public class Scheduler(
         when {
             // More time was given because the file is large: running out of it is the line, not trouble on SIKOLA.
             reply.kind == HttpReplyKind.FILE_UNREADABLE -> Unit
-            reply.kind == HttpReplyKind.TIMEOUT && outgoing.timeoutMs != null -> recordNetworkFailure(store, clock, random, domain.backoffKey)
-            reply.kind == HttpReplyKind.TIMEOUT -> recordFailure(store, clock, null, random, domain.backoffKey)
+            reply.kind == HttpReplyKind.TIMEOUT && outgoing.timeoutMs != null -> recordNetworkFailure(store, clock, random, domain.backoffKey, backoffMinutes)
+            reply.kind == HttpReplyKind.TIMEOUT -> recordFailure(store, clock, null, random, domain.backoffKey, backoffMinutes)
             // A hand-in or a sign-in that lost its connection starts no wait: every try of it is a tap.
             reply.kind == HttpReplyKind.NETWORK_ERROR && outgoing.trigger in TAPS_PAST_A_LOST_LINE -> Unit
-            reply.kind == HttpReplyKind.NETWORK_ERROR -> recordNetworkFailure(store, clock, random, domain.backoffKey)
+            reply.kind == HttpReplyKind.NETWORK_ERROR -> recordNetworkFailure(store, clock, random, domain.backoffKey, backoffMinutes)
             isServerFailure(reply) -> {
                 val wait = parseRetryAfter(reply.header("retry-after"), now)
-                recordFailure(store, clock, wait, random, domain.backoffKey)
+                recordFailure(store, clock, wait, random, domain.backoffKey, backoffMinutes)
             }
             else -> recordSuccess(store, domain.backoffKey)
         }

@@ -9,6 +9,7 @@ import dev.ikrar.sulo.core.radar.RadarPlan
 import dev.ikrar.sulo.core.reminders.newsKey
 import dev.ikrar.sulo.core.request.GateOutcome
 import dev.ikrar.sulo.core.request.Limits
+import dev.ikrar.sulo.core.request.NativeLimits
 import dev.ikrar.sulo.core.request.NOT_RUN
 import dev.ikrar.sulo.core.request.OutcomeKind
 import dev.ikrar.sulo.core.request.interpretBatch
@@ -53,7 +54,7 @@ public data class WatchApplied(val ranAt: Long, /** Null when the answer could n
  * attendance, no grades; the budget was counted when they were asked for. While another account waits, none is read.
  */
 public suspend fun applyWatchAnswers(store: KeyValueStore, clock: Clock, turn: StoreTurn, random: () -> Double, answers: List<WatchAnswer>): List<WatchApplied> {
-    val writer = SyncAnswers(store, clock, random)
+    val writer = SyncAnswers(store, clock, random, NativeLimits.BACKOFF_STEPS_MIN)
     val done = mutableListOf<WatchApplied>()
     if (isAccountPending(store)) return done
     for (answer in answers.sortedBy { it.ranAt }) {

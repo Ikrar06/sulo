@@ -27,6 +27,7 @@ import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.prefs.MkpkLoad
+import dev.ikrar.sulo.core.request.STEPS_OF_1_2_0
 import dev.ikrar.sulo.core.request.TestClock
 import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.storage.StoreTurn
@@ -216,7 +217,7 @@ class SipakamaseVectorsTest {
         val clock = TestClock(NOW)
         val site = Site()
         private val turn = StoreTurn()
-        private val reads = SipakamaseReads(Scheduler(site, store, clock, { 1.0 }), store, clock, turn)
+        private val reads = SipakamaseReads(Scheduler(site, store, clock, { 1.0 }, backoffMinutes = STEPS_OF_1_2_0), store, clock, turn)
         private val module = SipakamaseModule(store, clock, turn)
 
         suspend fun play(step: JsonElement): Any? {

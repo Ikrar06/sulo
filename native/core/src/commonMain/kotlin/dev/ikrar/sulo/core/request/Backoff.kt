@@ -13,10 +13,13 @@ public const val BACKOFF_KEY: String = "global:backoff"
 private const val HOUR = 3600L
 private val calm = BackoffState(failures = 0, nextAllowedAt = 0)
 
+/** The waits of 1.2.0 and the extension, which the shared vectors hold; the phone's own are in [NativeLimits]. */
+internal val STEPS_OF_1_2_0: List<Int> = (Limits.BACKOFF_STEPS_H + Limits.BACKOFF_MAX_H).map { it * 60 }
+
 /** The full wait after this many failures in a row. */
-internal fun backoffDelaySeconds(failures: Int): Long = when {
+internal fun backoffDelaySeconds(failures: Int, stepsMin: List<Int> = STEPS_OF_1_2_0): Long = when {
     failures <= 0 -> 0
-    else -> (Limits.BACKOFF_STEPS_H.getOrNull(failures - 1) ?: Limits.BACKOFF_MAX_H) * HOUR
+    else -> (stepsMin.getOrNull(failures - 1) ?: stepsMin.last()) * 60L
 }
 
 /**
@@ -27,17 +30,21 @@ private fun jittered(seconds: Long, random: () -> Double): Long =
     roundHalfUp(seconds * (0.5 + 0.5 * random().coerceIn(0.0, 1.0)))
 
 /** Retry-After can only make the wait longer, up to a day. */
-internal fun afterFailure(previous: BackoffState, now: Long, retryAfterSeconds: Long?, random: () -> Double): BackoffState {
+internal fun afterFailure(previous: BackoffState, now: Long, retryAfterSeconds: Long?, stepsMin: List<Int> = STEPS_OF_1_2_0, random: () -> Double): BackoffState {
     val failures = previous.failures + 1
-    val wait = maxOf(jittered(backoffDelaySeconds(failures), random), retryAfterSeconds ?: 0)
+    val wait = maxOf(jittered(backoffDelaySeconds(failures, stepsMin), random), retryAfterSeconds ?: 0)
     return BackoffState(failures, now + minOf(wait, Limits.BACKOFF_MAX_H * HOUR))
 }
 
 /** No answer at all: minutes for the first two in a row, unless SIKOLA itself had already failed. */
-internal fun afterNetworkFailure(previous: BackoffState, now: Long, random: () -> Double): BackoffState {
+internal fun afterNetworkFailure(previous: BackoffState, now: Long, stepsMin: List<Int> = STEPS_OF_1_2_0, random: () -> Double): BackoffState {
     val streak = previous.network ?: 0
     val minutes = if (previous.failures == 0) Limits.NETWORK_BACKOFF_STEPS_MIN.getOrNull(streak) else null
-    if (minutes == null) return afterFailure(previous, now, null, random).copy(network = streak + 1)
+    if (minutes == null) {
+        // Never shorter than the wait before it: a line that stays dead is not asked more often.
+        val steps = stepsMin.map { maxOf(it, Limits.NETWORK_BACKOFF_STEPS_MIN.last()) }
+        return afterFailure(previous, now, null, steps, random).copy(network = streak + 1)
+    }
     return BackoffState(failures = 0, nextAllowedAt = now + jittered(minutes * 60L, random), network = streak + 1)
 }
 
@@ -64,12 +71,12 @@ internal fun isHeld(state: BackoffState, now: Long, source: String): Boolean =
 public suspend fun readBackoff(store: KeyValueStore, key: String = BACKOFF_KEY): BackoffState =
     store.readJson<BackoffState>(key) ?: calm
 
-internal suspend fun recordFailure(store: KeyValueStore, clock: Clock, retryAfterSeconds: Long?, random: () -> Double, key: String) {
-    store.writeJson(key, afterFailure(readBackoff(store, key), clock.nowSeconds(), retryAfterSeconds, random))
+internal suspend fun recordFailure(store: KeyValueStore, clock: Clock, retryAfterSeconds: Long?, random: () -> Double, key: String, stepsMin: List<Int>) {
+    store.writeJson(key, afterFailure(readBackoff(store, key), clock.nowSeconds(), retryAfterSeconds, stepsMin, random))
 }
 
-internal suspend fun recordNetworkFailure(store: KeyValueStore, clock: Clock, random: () -> Double, key: String) {
-    store.writeJson(key, afterNetworkFailure(readBackoff(store, key), clock.nowSeconds(), random))
+internal suspend fun recordNetworkFailure(store: KeyValueStore, clock: Clock, random: () -> Double, key: String, stepsMin: List<Int>) {
+    store.writeJson(key, afterNetworkFailure(readBackoff(store, key), clock.nowSeconds(), stepsMin, random))
 }
 
 internal suspend fun recordSuccess(store: KeyValueStore, key: String) {

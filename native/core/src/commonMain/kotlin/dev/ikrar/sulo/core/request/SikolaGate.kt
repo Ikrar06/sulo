@@ -63,6 +63,10 @@ public class GateSettings(
     public val loopGuardPosts: Int = Limits.LOOP_GUARD_POSTS,
     /** From here on the app says that it checks less often today; null when it never does. */
     public val saverPosts: Int? = Limits.SOFT_DAILY_POSTS,
+    /** Kept from checks that nobody asked for. */
+    public val tapReserve: Quota = Quota(0, 0),
+    /** For trouble that only shows inside an answer; the same list as the scheduler's. */
+    public val backoffMinutes: List<Int> = STEPS_OF_1_2_0,
 )
 
 /**
@@ -145,7 +149,8 @@ public class SikolaGate(
     }
 
     internal suspend fun send(outgoing: Outgoing, options: RequestOptions, read: (HttpReply) -> GateOutcome): GateOutcome {
-        val wanted = Reservation(options.source, outgoing.calls, options.withCourseList, settings.dailyBudget, settings.dailyCallBudget, settings.loopGuardPosts)
+        val kept = if (options.source in BY_ITSELF) settings.tapReserve else Quota(0, 0)
+        val wanted = Reservation(options.source, outgoing.calls, options.withCourseList, settings.dailyBudget - kept.posts, settings.dailyCallBudget - kept.calls, settings.loopGuardPosts)
         val result = scheduler.request(Domain.SIKOLA, outgoing.copy(reserve = { reserveRequest(store, clock, wanted) }))
         val reply = result.reply ?: return refused(result.refusal ?: ClientRefusal.NOT_ALLOWLISTED)
         return when {

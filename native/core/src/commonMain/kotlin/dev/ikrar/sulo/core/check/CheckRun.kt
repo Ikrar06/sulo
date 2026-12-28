@@ -75,7 +75,7 @@ private class Wanted(val contents: List<Long>, val grades: List<Long>, val refus
 internal class CheckRun(private val tools: SyncTools, private val tokens: SikolaToken, private val cause: CheckCause, private val wantsCourseList: Boolean, private val listener: SyncListener?) {
     private val store = tools.store
     private val now = tools.clock.nowSeconds()
-    private val answers = SyncAnswers(store, tools.clock, tools.random)
+    private val answers = SyncAnswers(store, tools.clock, tools.random, tools.settings.backoffMinutes)
     private val options = RequestOptions(cause.source)
 
     /** Null when the token cannot be used: then the web session is the way. */

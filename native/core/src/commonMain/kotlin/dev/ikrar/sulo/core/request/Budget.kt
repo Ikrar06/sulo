@@ -19,6 +19,9 @@ private fun isPaused(state: BudgetState, now: Long): Boolean = state.pausedUntil
 
 public data class Quota(val posts: Int, val calls: Int)
 
+/** Checks that no tap asked for. */
+internal val BY_ITSELF: Set<RequestSource> = setOf(RequestSource.BACKGROUND, RequestSource.WATCH, RequestSource.STARTUP, RequestSource.IDLE)
+
 public fun remainingQuota(state: BudgetState, settings: GateSettings = GateSettings()): Quota =
     Quota(maxOf(0, settings.dailyBudget - state.used), maxOf(0, settings.dailyCallBudget - (state.calls ?: 0)))
 
