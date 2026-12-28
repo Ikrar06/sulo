@@ -5,6 +5,7 @@ import { NEOSIA_MODULE_KEY } from '@sulo/core/neosia/module';
 import { projectResponse } from '@sulo/core/neosia/project';
 import { parseCapture } from '@sulo/core/neosia/schema';
 import { ingestCapture, readSnapshots, snapshotKey } from '@sulo/core/neosia/store';
+import { newGrades } from '@sulo/core/neosia/view';
 import { memoryStore } from './helpers';
 import { PLACEHOLDER, SECRET, SYNTHETIC } from './neosia-synthetic';
 
@@ -129,6 +130,17 @@ describe('the service worker stores snapshots', () => {
     expect(changed).toMatchObject({ kind: 'stored', changed: true, baseline: false });
     const snap = (await readSnapshots(store)).max_sks!;
     expect(snap).toMatchObject({ changedAt: 300, seenAt: 300, unknownShapeAt: null });
+  });
+
+  it('keeps the old transcript when its list is gone, and calls nothing new afterwards', async () => {
+    const store = memoryStore(on);
+    const answer = (data: object) => ({ type: CAPTURE_TYPE, v: CAPTURE_SCHEMA_VERSION, endpoint: 'getTranskripMahasiswa', status: 'ok', at: 1, data });
+    const rows = [{ kode_mata_kuliah: '23D12100001', nama_mata_kuliah: 'Contoh', id_semester: 20261, nilai_huruf: 'A' }];
+    await ingestCapture(store, 100, answer({ transkrip: rows }));
+    const odd = await ingestCapture(store, 200, answer({ current_indeks_prestasi: { indeks_prestasi_kumulatif: 3.5 } }));
+    expect(odd).toMatchObject({ changed: false, next: { data: { transkrip: rows }, unknownShapeAt: 200 } });
+    expect(await ingestCapture(store, 300, answer({ transkrip: rows }))).toMatchObject({ changed: false, next: { unknownShapeAt: null } });
+    expect(newGrades({ current_indeks_prestasi: {} }, { transkrip: rows })).toEqual([]);
   });
 
   it('keeps the last good data when NEOSIA answers in an unknown shape', async () => {

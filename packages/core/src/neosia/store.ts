@@ -6,7 +6,7 @@
 import type { KeyValueStore, UnixSeconds } from '../types';
 import { CAPTURE_SCHEMA_VERSION, ENDPOINTS, type EndpointId } from './allowlist';
 import { NEOSIA_DATA_PREFIX, readModuleState } from './module';
-import type { Projected } from './project';
+import { hasLostList, type Projected } from './project';
 import { parseCapture, stableStringify } from './schema';
 import { readRemoteConfig } from '../remote/remote-config';
 import { writeMkpkTranscript } from '../mkpk/transcript';
@@ -67,7 +67,7 @@ export async function ingestCapture(store: KeyValueStore, now: UnixSeconds, raw:
   const previous = (await store.get<NeosiaSnapshot>(key)) ?? null;
   const comparable = previous !== null && previous.v === CAPTURE_SCHEMA_VERSION && previous.data !== null;
 
-  if (capture.status === 'unknown_shape') {
+  if (capture.status === 'unknown_shape' || (comparable && hasLostList(previous.data, capture.data))) {
     const next: NeosiaSnapshot = previous
       ? { ...previous, seenAt: now, unknownShapeAt: now }
       : { endpoint: capture.endpoint, v: CAPTURE_SCHEMA_VERSION, data: null, changedAt: now, seenAt: now, unknownShapeAt: now };

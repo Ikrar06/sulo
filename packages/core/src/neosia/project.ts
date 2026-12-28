@@ -15,6 +15,17 @@ import { DROPPED_FIELDS, isSumSpec, MAX_DEPTH, MAX_ITEMS, MAX_STRING, UNWRAP_KEY
 export type Primitive = string | number | boolean | null;
 export type Projected = Primitive | Projected[] | { [key: string]: Projected };
 
+/**
+ * Whether a list that was there before is gone from its place: NEOSIA then
+ * changed, although other fields are still known. A whole part that is gone is
+ * no such change, for a new semester starts without a KRS.
+ */
+export function hasLostList(before: Projected | null | undefined, now: Projected | null | undefined): boolean {
+  const isObject = (v: Projected | null | undefined): v is { [key: string]: Projected } => typeof v === 'object' && v !== null && !Array.isArray(v);
+  if (!isObject(before) || !isObject(now)) return false;
+  return Object.entries(before).some(([name, old]) => (Array.isArray(old) ? !Array.isArray(now[name]) : hasLostList(old, now[name])));
+}
+
 const DROPPED: ReadonlySet<string> = new Set(DROPPED_FIELDS);
 
 /** Keys of a semester map ("20251", "1", "ganjil"): short, no spaces. */

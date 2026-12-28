@@ -307,6 +307,8 @@ export function transcriptRows(data: Projected | null | undefined): GradeRow[] {
  * not "new" (it would hint at the grade itself).
  */
 export function newGrades(previous: Projected | null, next: Projected | null): GradeRow[] {
+  // Without the rows from before, every grade there is would look new.
+  if (!Array.isArray(obj(previous)?.transkrip)) return [];
   const before = new Map(transcriptRows(previous).map((r) => [r.key, r]));
   return transcriptRows(next).filter((r) => r.letter !== null && (before.get(r.key)?.letter ?? null) === null);
 }
