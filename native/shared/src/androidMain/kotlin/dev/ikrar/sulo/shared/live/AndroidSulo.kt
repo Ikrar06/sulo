@@ -1,5 +1,6 @@
 package dev.ikrar.sulo.shared.live
 
+import dev.ikrar.sulo.core.platform.FileFolder
 import android.content.Context
 import android.os.Build
 import dev.ikrar.sulo.core.device.FileStore
@@ -67,12 +68,15 @@ public class OfficialPage(private val origin: String) {
 }
 
 /** Sulo on Android with the real sites behind it. One per process. */
-public class AndroidSulo private constructor(public val live: LiveSulo, public val page: OfficialPage, private val cookies: SiteCookies) {
+public class AndroidSulo private constructor(public val live: LiveSulo, public val page: OfficialPage, private val cookies: SiteCookies, private val shelf: FolderShelf) {
     /**
      * Somebody is signed in here. Asked anew for every screen that is built, because that can change while the app runs.
      * A few small files, read before the first picture: they decide whether that is the way in or the pages.
      */
     public fun isKnown(): Boolean = runBlocking { live.isKnown() }
+
+    /** A material that is on this phone, for the app that opens it. */
+    public suspend fun savedFile(fileId: String): File? = live.savedName(fileId)?.let { shelf.fileOf(FileFolder.MATERIALS, it) }
 
     /** The official page let the student in. [webCookies]: what the web view holds for SIKOLA, as "a=b; c=d". */
     public suspend fun arrived(webCookies: String): SignedIn {
@@ -119,7 +123,7 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
                 ),
                 CoroutineScope(SupervisorJob() + Dispatchers.Main),
             )
-            return AndroidSulo(live, OfficialPage(practiceSite ?: Limits.SIKOLA_ORIGIN), cookies)
+            return AndroidSulo(live, OfficialPage(practiceSite ?: Limits.SIKOLA_ORIGIN), cookies, shelf)
         }
     }
 }

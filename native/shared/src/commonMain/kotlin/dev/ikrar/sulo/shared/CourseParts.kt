@@ -21,7 +21,8 @@ internal fun fileKey(courseId: String, materialId: String) = "$courseId/$materia
 
 /** The paper beside it already says what kind it is. An ending Sulo does not know may be part of the name, so it stays. */
 internal fun shownName(file: Material): String {
-    val known = file.kind !in setOf(FileKind.OTHER, FileKind.LINK, FileKind.QUIZ)
+    // A lecturer's title may have a dot of its own: "Bab 1.2 Fluida".
+    val known = file.kind !in setOf(FileKind.OTHER, FileKind.LINK, FileKind.QUIZ) && fileKindOf(file.name) == file.kind
     return if (known) file.name.dropLast(extensionOf(file.name).length).ifEmpty { file.name } else file.name
 }
 
@@ -39,6 +40,8 @@ internal fun attendanceOf(meetings: List<Meeting>, percent: Int?, now: Long, zon
     if (meetings.isEmpty()) return null
     val inOrder = meetings.sortedWith(compareBy({ it.at }, { it.number }))
     val recorded = inOrder.map { it.status }.filter { it != MeetingStatus.NOT_YET }
+    // A whole semester may be listed ahead of time: what is still to come stays below what has been.
+    val (ahead, past) = inOrder.partition { it.status == MeetingStatus.NOT_YET && it.at > now && !isToday(it.at, now, zone) }
     return Attendance(
         heading = if (percent == null) CourseTexts.ATTENDANCE else "${CourseTexts.ATTENDANCE} $percent%",
         count = "${recorded.size} pertemuan",
@@ -46,13 +49,17 @@ internal fun attendanceOf(meetings: List<Meeting>, percent: Int?, now: Long, zon
         legend = MeetingStatus.entries.filter { it in recorded }.map { status ->
             LegendItem(status, "${recorded.count { it == status }} ${CourseTexts.counted(status)}")
         },
-        meetings = inOrder.asReversed().map {
+        meetings = (past.asReversed() + ahead).map {
             MeetingRow(
                 id = it.id,
-                title = if (isToday(it.at, now, zone)) "Hari ini" else dateLabel(it.at, zone),
-                line = "Pertemuan ${it.number}, ${clockLabel(it.at, zone)}",
+                title = it.written.ifEmpty { if (isToday(it.at, now, zone)) "Hari ini" else dateLabel(it.at, zone) },
+                line = "Pertemuan ${it.number}" + if (it.written.isEmpty()) ", ${clockLabel(it.at, zone)}" else "",
                 remark = remarkOf(it.remark),
-                label = if (it.status == MeetingStatus.UNKNOWN) it.words.ifEmpty { CourseTexts.status(it.status) } else CourseTexts.status(it.status),
+                label = when {
+                    it in ahead -> CourseTexts.AHEAD
+                    it.status == MeetingStatus.UNKNOWN -> it.words.ifEmpty { CourseTexts.status(it.status) }
+                    else -> CourseTexts.status(it.status)
+                },
                 status = it.status,
             )
         },

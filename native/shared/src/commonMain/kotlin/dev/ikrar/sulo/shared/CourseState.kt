@@ -3,8 +3,8 @@ package dev.ikrar.sulo.shared
 /** [NONE_YET]: no followed course, whether or not there are others. */
 public enum class CoursesShow { LOADING, LIST, NONE_YET }
 
-/** What one part of a course page holds. [OFF]: switched off from afar for now. */
-public enum class PartShows { LOADING, READY, EMPTY, OFF }
+/** What one part of a course page holds. [OFF]: switched off from afar for now. [FAILED]: never read, and not just now either. */
+public enum class PartShows { LOADING, READY, EMPTY, OFF, FAILED }
 
 public enum class CourseTab { MATERIALS, TASKS, ATTENDANCE, GRADES }
 

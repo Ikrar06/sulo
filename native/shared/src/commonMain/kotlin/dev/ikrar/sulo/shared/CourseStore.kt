@@ -28,9 +28,11 @@ public class CourseStore(
     private val fetch: suspend () -> Unit = { delay(SAMPLE_FETCH_MS) },
     /** `mobile.attendanceScan.enabled` and `mobile.materials` from Sulo's public data. Off unless it says otherwise. */
     private val scanOn: Boolean = false,
-    private val materialsOn: Boolean = false,
+    private var materialsOn: Boolean = false,
     /** Writes one change of the student's down. The screen does not wait for it. */
     private val keep: (before: Course, after: Course) -> Unit = { _, _ -> },
+    /** Reads one tab of one course, unless that is known already, and loads what it found. Null: there is nothing to read. */
+    private val read: (suspend (courseId: String, tab: CourseTab) -> Unit)? = null,
 ) {
     private var loaded: List<Course>? = initial
     private val courses: List<Course> get() = loaded.orEmpty()
@@ -40,6 +42,11 @@ public class CourseStore(
 
     /** Opened since the last read, so what is new there has been seen. */
     private var seen: Set<String> = emptySet()
+
+    private var reading: Set<Pair<String, CourseTab>> = emptySet()
+
+    /** Asked for and still not there. */
+    private var unread: Set<Pair<String, CourseTab>> = emptySet()
 
     /** While "Tidak dipantau" is open its rows stay, so a switch can be put back. */
     private var othersOpen: Set<String>? = null
@@ -98,11 +105,11 @@ public class CourseStore(
             line = lineOf(course, now),
             lecturer = if (privacy) "" else course.lecturer,
             link = course.link,
-            materialsShow = if (materialsOn) partOf(course.materials?.any { it.materials.isNotEmpty() }) else PartShows.OFF,
+            materialsShow = if (materialsOn) partOf(id, CourseTab.MATERIALS, course.materials?.any { it.materials.isNotEmpty() }) else PartShows.OFF,
             weeks = if (materialsOn) weeksOf(course.materials.orEmpty(), saving, zone, id) else emptyList(),
-            attendanceShows = partOf(course.meetings?.isNotEmpty()),
+            attendanceShows = partOf(id, CourseTab.ATTENDANCE, course.meetings?.isNotEmpty()),
             attendance = attendance,
-            gradesShow = partOf(course.grades?.items?.isNotEmpty()),
+            gradesShow = partOf(id, CourseTab.GRADES, course.grades?.items?.isNotEmpty()),
             grades = course.grades?.let { gradesOf(it, now, zone) },
         )
     }
@@ -120,6 +127,45 @@ public class CourseStore(
     public fun opened(id: String) {
         if (id in seen) return
         seen = seen + id
+        publish()
+    }
+
+    /** The student looks at this tab, or taps "Coba lagi" on it. */
+    public fun look(id: String, tab: CourseTab) {
+        val ask = read ?: return
+        val part = id to tab
+        if (part in reading || find(id) == null || tab == CourseTab.MATERIALS && !materialsOn) return
+        reading = reading + part
+        mark(unread - part)
+        scope.launch {
+            worked { ask(id, tab); true }
+            reading = reading - part
+            if (find(id)?.holds(tab) == false) mark(unread + part)
+        }
+    }
+
+    /** A saved file, and no app on this phone that opens it. */
+    public fun cannotOpen(): Unit = say(CourseTexts.NOT_OPENED)
+
+    private fun mark(parts: Set<Pair<String, CourseTab>>) {
+        if (parts == unread) return
+        unread = parts
+        revision++
+        publish()
+    }
+
+    private fun Course.holds(tab: CourseTab): Boolean = when (tab) {
+        CourseTab.MATERIALS -> materials != null
+        CourseTab.TASKS -> true
+        CourseTab.ATTENDANCE -> meetings != null
+        CourseTab.GRADES -> grades != null
+    }
+
+    /** What Sulo's public data says about materials now. */
+    internal fun allowMaterials(isOn: Boolean) {
+        if (materialsOn == isOn) return
+        materialsOn = isOn
+        revision++
         publish()
     }
 
@@ -200,6 +246,7 @@ public class CourseStore(
         saving = null
         asking = null
         othersOpen = null
+        unread = emptySet()
         say("")
         load(emptyList())
     }
@@ -342,8 +389,8 @@ public class CourseStore(
         return if (count == 0) "" else "$count tugas di SIKOLA"
     }
 
-    private fun partOf(filled: Boolean?): PartShows = when (filled) {
-        null -> PartShows.LOADING
+    private fun partOf(id: String, tab: CourseTab, filled: Boolean?): PartShows = when (filled) {
+        null -> if (id to tab in unread) PartShows.FAILED else PartShows.LOADING
         true -> PartShows.READY
         false -> PartShows.EMPTY
     }

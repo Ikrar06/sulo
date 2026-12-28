@@ -53,6 +53,7 @@ import dev.ikrar.sulo.shared.CourseTab
 import dev.ikrar.sulo.shared.CourseTaskRow
 import dev.ikrar.sulo.shared.CourseTasks
 import dev.ikrar.sulo.shared.CourseTexts
+import dev.ikrar.sulo.shared.EntryTexts
 import dev.ikrar.sulo.shared.FileEnd
 import dev.ikrar.sulo.shared.GradeRow
 import dev.ikrar.sulo.shared.MeetingRow
@@ -66,23 +67,25 @@ fun CourseTabBar(tab: CourseTab, onSelect: (CourseTab) -> Unit, modifier: Modifi
 
 /** One tab's inside: loading, nothing yet, or [content]. */
 @Composable
-private fun Part(tab: CourseTab, shows: PartShows, action: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
-    Arriving(shows == PartShows.LOADING, bones = { CourseBodySkeleton() }) { Column { PartInside(tab, shows, action, content) } }
+private fun Part(tab: CourseTab, shows: PartShows, onAgain: () -> Unit = {}, action: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
+    Arriving(shows == PartShows.LOADING, bones = { CourseBodySkeleton() }) { Column { PartInside(tab, shows, onAgain, action, content) } }
 }
 
 @Composable
-private fun PartInside(tab: CourseTab, shows: PartShows, action: @Composable () -> Unit, content: @Composable () -> Unit) {
+private fun PartInside(tab: CourseTab, shows: PartShows, onAgain: () -> Unit, action: @Composable () -> Unit, content: @Composable () -> Unit) {
     when (shows) {
         PartShows.LOADING -> Unit
         PartShows.READY -> content()
-        PartShows.EMPTY, PartShows.OFF -> Box(Modifier.fillMaxWidth().padding(top = 72.dp, bottom = 24.dp), contentAlignment = Alignment.Center) {
+        PartShows.EMPTY, PartShows.OFF, PartShows.FAILED -> Box(Modifier.fillMaxWidth().padding(top = 72.dp, bottom = 24.dp), contentAlignment = Alignment.Center) {
             val art = when (tab) {
                 CourseTab.MATERIALS -> R.drawable.material_glass
                 CourseTab.TASKS -> R.drawable.tasks_glass
                 CourseTab.ATTENDANCE -> R.drawable.attendance_glass
                 CourseTab.GRADES -> R.drawable.grade_glass
             }
-            EmptyWords(art, CourseTexts.emptyTitle(tab, shows), CourseTexts.emptyHint(tab, shows), action = action)
+            EmptyWords(art, CourseTexts.emptyTitle(tab, shows), CourseTexts.emptyHint(tab, shows)) {
+                if (shows == PartShows.FAILED) SoftButton(EntryTexts.AGAIN, Modifier.padding(top = 4.dp), onClick = onAgain) else action()
+            }
         }
     }
 }
@@ -90,7 +93,7 @@ private fun PartInside(tab: CourseTab, shows: PartShows, action: @Composable () 
 @Composable
 fun MaterialsTab(calls: CourseCalls) {
     val course = calls.course
-    Part(CourseTab.MATERIALS, course.materialsShow, {
+    Part(CourseTab.MATERIALS, course.materialsShow, { calls.look(CourseTab.MATERIALS) }, {
         if (course.materialsShow == PartShows.OFF) SoftButton(Texts.OPEN_SIKOLA, Modifier.padding(top = 4.dp), Icons.external) { calls.toSikola(course.link) }
     }) {
         course.weeks.forEachIndexed { i, week ->
@@ -154,7 +157,7 @@ private fun AttendanceSummary(id: String?, attendance: Attendance) {
 @Composable
 fun AttendanceTab(calls: CourseCalls, scanOn: Boolean) {
     val attendance = calls.course.attendance
-    Part(CourseTab.ATTENDANCE, calls.course.attendanceShows) {
+    Part(CourseTab.ATTENDANCE, calls.course.attendanceShows, { calls.look(CourseTab.ATTENDANCE) }) {
         if (attendance == null) return@Part
         AttendanceSummary(calls.course.id, attendance)
         if (scanOn) ScanButtons(Modifier.padding(top = 16.dp), calls.course.id)
@@ -216,10 +219,10 @@ private fun TaskLine(task: CourseTaskRow, onToggle: (String) -> Unit, onOpen: (S
 
 /** Covered each time the page opens: shown only for as long as someone chose to look. */
 @Composable
-fun GradesTab(id: String, shows: PartShows, grades: CourseGrades?) {
+fun GradesTab(id: String, shows: PartShows, grades: CourseGrades?, onAgain: () -> Unit) {
     val open = LocalSettings.current.run { showsGrades && !privacy }
     var shown by remember(id, open) { mutableStateOf(open) }
-    Part(CourseTab.GRADES, shows) {
+    Part(CourseTab.GRADES, shows, onAgain) {
         if (grades == null) return@Part
         Row(
             Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.card).heightIn(min = 63.dp).padding(start = 16.dp, end = 11.dp),

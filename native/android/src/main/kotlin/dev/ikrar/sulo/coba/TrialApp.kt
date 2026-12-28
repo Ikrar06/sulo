@@ -69,7 +69,7 @@ private const val LEAVE_MS = 220
 @Composable
 fun TrialApp(model: TrialModel) {
     val flight = remember { Flight() }
-    CompositionLocalProvider(LocalFlight provides flight) { UnderOneSky(model.clock) { Layers(model) } }
+    CompositionLocalProvider(LocalFlight provides flight, LocalSavedFile provides model.savedFile) { UnderOneSky(model.clock) { Layers(model) } }
 }
 
 /** From back to front: the way in or Sulo itself, an official page, the lock, and the opening over all of it. */

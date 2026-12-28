@@ -8,6 +8,7 @@ import dev.ikrar.sulo.core.platform.FileSave
 import dev.ikrar.sulo.core.platform.FileShelf
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.remote.child
+import dev.ikrar.sulo.core.remote.areMaterialsAllowed
 import dev.ikrar.sulo.core.remote.readRemoteConfig
 import dev.ikrar.sulo.core.remote.sha256Hex
 import dev.ikrar.sulo.core.remote.switch
@@ -138,8 +139,7 @@ public class MaterialReads(
         turn.run { writeUserIfCurrent(store, user, UserKeys.savedFiles, readUser(store, user, UserKeys.savedFiles) - names.toSet()) }
     }
 
-    /** The maintainer can send everyone to SIKOLA's own pages instead. */
-    private suspend fun isAllowed(): Boolean = readRemoteConfig(store).mobile.child("materials").switch("enabled", default = true)
+    private suspend fun isAllowed(): Boolean = areMaterialsAllowed(readRemoteConfig(store))
 }
 
 public enum class SavedState { NOT_SAVED, SAVED, /** The lecturer put another one in its place. */ REPLACED }

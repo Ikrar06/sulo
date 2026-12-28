@@ -1,5 +1,9 @@
 package dev.ikrar.sulo.coba
 
+import java.io.File
+import androidx.core.content.FileProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import android.webkit.MimeTypeMap
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -92,3 +96,15 @@ fun Context.readPicked(uri: Uri): PickedFile {
         PickedFile(name, null)
     }
 }
+
+/** Opens a saved material in the student's own app for it, which gets that one file to read and nothing else. False: no app here can. */
+fun Context.openSaved(file: File, name: String): Boolean {
+    val kind = MimeTypeMap.getSingleton().getMimeTypeFromExtension(file.extension) ?: "application/octet-stream"
+    // The folder's own name for it says nothing to a reader.
+    val shown = if (name.endsWith(".${file.extension}", ignoreCase = true)) name else "$name.${file.extension}"
+    val address = FileProvider.getUriForFile(this, "$packageName.materi", file, shown)
+    return start(Intent(Intent.ACTION_VIEW).setDataAndType(address, kind).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+}
+
+/** Where a tap on a saved material goes. Null in the trial, which has no files. */
+val LocalSavedFile = staticCompositionLocalOf<(suspend (fileId: String) -> File?)?> { null }

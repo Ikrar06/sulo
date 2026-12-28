@@ -17,6 +17,7 @@ import dev.ikrar.sulo.core.request.SikolaGate
 import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.signin.AutoSignIn
+import dev.ikrar.sulo.core.materials.MaterialReads
 import dev.ikrar.sulo.core.sipakamase.SipakamaseReads
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.UserEdits
@@ -60,6 +61,8 @@ internal class LiveCore(private val parts: PhoneParts, isWatching: suspend () ->
 
     val edits = UserEdits(store, turn)
     val arrival = Arrival(tokens, webHost, turn)
+    val reads: SikolaReads get() = sikola
+    val materials = MaterialReads(tokens, store, clock, turn, parts.files)
     val checks = PhoneChecks(PhoneSites(sikola, neosia, sipakamase, signIn, public), store, clock, turn, isWatching, parts.versionCode)
 
     suspend fun isWiping(): Boolean = isWiping(store)

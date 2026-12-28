@@ -36,5 +36,15 @@
                 <data android:mimeType="text/csv" />
             </intent-filter>
         </activity>
+        <!-- A saved material opens in the student's own app for it, which may read that one file and nothing else. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.materi"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
     </application>
 </manifest>

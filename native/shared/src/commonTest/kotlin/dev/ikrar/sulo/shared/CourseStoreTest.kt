@@ -50,6 +50,42 @@ class CourseStoreTest {
     private fun TaskListStore.names() = state.value.sections.flatMap { it.rows }.map { it.course }
 
     @Test
+    fun whatIsStillToComeStaysBelowWhatHasBeen() = runTest {
+        fun meeting(number: Int, day: String, status: MeetingStatus = MeetingStatus.NOT_YET) = Meeting("m$number", number, at(day), status)
+        val course = ethics.copy(meetings = listOf(
+            meeting(1, "2026-11-02T08:00", MeetingStatus.PRESENT), meeting(2, "2026-11-09T08:00"), meeting(3, "2026-11-16T13:00"),
+            meeting(4, "2026-11-23T08:00"), meeting(5, "2026-11-30T08:00"),
+        ))
+        val rows = store(courses = listOf(course)).detail("2")!!.attendance!!.meetings
+        assertEquals(listOf("m3", "m2", "m1", "m4", "m5"), rows.map { it.id })
+        assertEquals(listOf("Hari ini", "9 November"), rows.take(2).map { it.title })
+        assertEquals(listOf(true, true, false), rows.drop(2).map { it.label == CourseTexts.AHEAD }.reversed())
+    }
+
+    @Test
+    fun aTabThatCannotBeReadSaysSoAndCanBeTriedAgain() = runTest {
+        var asked = 0
+        lateinit var courses: CourseStore
+        courses = CourseStore(list(), Files(), { now }, zone, listOf(ethics), backgroundScope, materialsOn = true, read = { id, _ ->
+            asked += 1
+            if (asked == 1) error("no network")
+            courses.load(listOf(ethics.copy(materials = emptyList())))
+        })
+        fun shows() = courses.detail("2")!!.materialsShow
+        assertEquals(PartShows.LOADING, shows())
+        courses.look("2", CourseTab.MATERIALS)
+        courses.look("2", CourseTab.MATERIALS)
+        runCurrent()
+        assertEquals(1, asked, "one at a time")
+        assertEquals(PartShows.FAILED, shows())
+        assertEquals(PartShows.LOADING, courses.detail("2")!!.gradesShow, "only the tab that was asked for")
+        courses.look("2", CourseTab.MATERIALS)
+        assertEquals(PartShows.LOADING, shows())
+        runCurrent()
+        assertEquals(PartShows.EMPTY, shows())
+    }
+
+    @Test
     fun onlyFollowedCoursesAreListedByName() = runTest {
         val state = store().state.value
         assertEquals(listOf("Etika Profesi", "Mekanika Fluida"), state.rows.map { it.name })

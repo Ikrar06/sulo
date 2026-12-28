@@ -37,6 +37,7 @@ final class CourseModel {
         return store.tasksOf(id: id)
     }
 
+    func look(_ id: String, _ tab: CourseTab) { store.look(id: id, tab: tab) }
     func opened(_ id: String) { store.opened(id: id) }
     func rename(_ id: String, _ nickname: String) { store.rename(id: id, nickname: nickname) }
     func recolor(_ id: String, _ color: CourseColor?) { store.recolor(id: id, color: color) }

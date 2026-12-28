@@ -12,6 +12,7 @@ public object CourseTexts {
     /** The large words when a tab has nothing to show. */
     public fun emptyTitle(tab: CourseTab, shows: PartShows): String = when {
         shows == PartShows.OFF -> "Materi sedang dimatikan"
+        shows == PartShows.FAILED -> "${tab(tab)} belum terbaca"
         tab == CourseTab.MATERIALS -> "Belum ada materi"
         tab == CourseTab.TASKS -> "Belum ada tugas"
         tab == CourseTab.ATTENDANCE -> "Belum ada presensi"
@@ -20,6 +21,7 @@ public object CourseTexts {
 
     public fun emptyHint(tab: CourseTab, shows: PartShows): String = when {
         shows == PartShows.OFF -> "Sementara ini, buka materinya lewat SIKOLA, ya."
+        shows == PartShows.FAILED -> "SIKOLA belum menjawab."
         tab == CourseTab.MATERIALS -> "Muncul setelah dosen mengunggahnya."
         tab == CourseTab.TASKS -> "Muncul setelah dosen membuatnya."
         tab == CourseTab.ATTENDANCE -> "Muncul setelah dosen membuka presensi."
@@ -88,6 +90,7 @@ public object CourseTexts {
         "Tugas dan kabarnya tidak muncul di Sulo."
     public const val ATTENDANCE: String = "Presensi"
     public const val MEETINGS: String = "Pertemuan"
+    public const val AHEAD: String = "Akan datang"
     public const val TASKS_OPEN: String = "Belum selesai"
     public const val TASKS_DONE: String = "Selesai"
     public const val GRADED: String = "Dinilai"
@@ -99,6 +102,7 @@ public object CourseTexts {
     public const val SAVED: String = "Tersimpan"
     public const val SAVING: String = "Sedang disimpan"
     public const val NOT_SAVED: String = "Filenya belum tersimpan. Coba lagi, ya."
+    public const val NOT_OPENED: String = "Belum ada aplikasi untuk membuka file ini."
     public const val SAVE_ANYWAY: String = "Tetap simpan"
     public const val LARGE_HINT: String = "Lebih hemat kalau pakai Wi-Fi."
     public const val NOT_REFRESHED: String = "Belum bisa diperbarui. Coba lagi, ya."

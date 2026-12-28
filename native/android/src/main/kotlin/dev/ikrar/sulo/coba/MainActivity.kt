@@ -103,6 +103,9 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     /** SIKOLA's own page; null in the trial, which opens none. */
     val officialPage: OfficialPage? get() = sulo?.page
 
+    /** A material on this phone; null in the trial, which has none. */
+    val savedFile: (suspend (String) -> File?)? = sulo?.let { it::savedFile }
+
     /** After the official page, while Sulo looks who it let in. */
     var arriving by mutableStateOf(false)
         private set

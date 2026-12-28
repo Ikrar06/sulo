@@ -1,5 +1,8 @@
 package dev.ikrar.sulo.coba
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,8 +55,17 @@ class CourseCalls(
     val missing: (String) -> Unit,
     /** Opens a page of SIKOLA's, or says that there is none in the trial. */
     val toSikola: (String) -> Unit,
+    private val openSaved: (CourseFile) -> Unit,
 ) {
-    fun openFile(file: CourseFile) = if (file.end == FileEnd.OPEN_PAGE) toSikola(file.link) else missing("Membuka materi")
+    /** The whole row does what its end says; while a file is on its way only its button does something. */
+    fun openFile(file: CourseFile) = when (file.end) {
+        FileEnd.OPEN_PAGE -> toSikola(file.link)
+        FileEnd.SAVED -> openSaved(file)
+        FileEnd.SAVE -> store.save(course.id, file.id)
+        FileEnd.CANCEL, FileEnd.WAIT -> Unit
+    }
+
+    fun look(tab: CourseTab) = store.look(course.id, tab)
 }
 
 @Composable
@@ -61,7 +73,18 @@ private fun rememberCourse(store: CourseStore, id: String, onMissing: (String) -
     val state by store.state.collectAsState()
     val context = LocalContext.current
     val course = remember(state, id) { store.detail(id) } ?: return null
-    return CourseCalls(store, course, onMissing) { if (it.isEmpty() || !context.openPage(it)) onMissing(Texts.OPEN_SIKOLA) }
+    val scope = rememberCoroutineScope()
+    val saved = LocalSavedFile.current
+    return CourseCalls(
+        store,
+        course,
+        onMissing,
+        toSikola = { if (it.isEmpty() || !context.openPage(it)) onMissing(Texts.OPEN_SIKOLA) },
+        openSaved = { file ->
+            if (saved == null) onMissing("Membuka materi")
+            else scope.launch { if (saved(file.id)?.let { context.openSaved(it, file.name) } != true) store.cannotOpen() }
+        },
+    )
 }
 
 @Composable
@@ -141,6 +164,7 @@ private fun CourseBody(calls: CourseCalls, tasks: TaskListStore, first: CourseTa
     val id = calls.course.id
     val state by calls.store.state.collectAsState()
     CourseTabBar(tab, { tab = it })
+    LaunchedEffect(id, tab) { calls.look(tab) }
     // Another tab is there at once; only bones fade into what they stood for.
     key(tab) {
         when (tab) {
@@ -150,7 +174,7 @@ private fun CourseBody(calls: CourseCalls, tasks: TaskListStore, first: CourseTa
                 TasksTab(remember(list, state, id) { calls.store.tasksOf(id) }, tasks::toggleDone, onTask)
             }
             CourseTab.ATTENDANCE -> AttendanceTab(calls, state.scanOn)
-            CourseTab.GRADES -> GradesTab(id, calls.course.gradesShow, calls.course.grades)
+            CourseTab.GRADES -> GradesTab(id, calls.course.gradesShow, calls.course.grades) { calls.look(CourseTab.GRADES) }
         }
     }
 }

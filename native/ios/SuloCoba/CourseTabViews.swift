@@ -28,7 +28,7 @@ struct CourseBody: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            CourseTabBar(tab: $tab)
+            CourseTabBar(tab: $tab).task(id: tab) { model.study.look(course.id, tab) }
             switch tab {
             case .tasks:
                 let tasks = model.study.tasks(course.id, list: model.state)
@@ -64,6 +64,8 @@ struct CourseBody: View {
             EmptyWords(art: art, title: CourseTexts.shared.emptyTitle(tab: tab, shows: shows), hint: CourseTexts.shared.emptyHint(tab: tab, shows: shows)) {
                 if shows == .off {
                     SoftButton(label: Texts.shared.OPEN_SIKOLA, icon: "external") { openOnSikola(course.link, onMissing) }.fixedSize().padding(.top, 4)
+                } else if shows == .failed {
+                    SoftButton(label: EntryTexts.shared.AGAIN) { model.study.look(course.id, tab) }.fixedSize().padding(.top, 4)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -104,7 +106,7 @@ private struct MaterialsTab: View {
 
     private func row(_ file: CourseFile) -> some View {
         HStack(spacing: 13) {
-            Button { if file.end == .openPage { openOnSikola(file.link, onMissing) } else { onMissing("Membuka materi") } } label: {
+            Button { open(file) } label: {
                 HStack(spacing: 13) {
                     FileIcon(name: file.kind.icon).frame(width: 44, height: 44)
                     RowWords(title: file.name, line: file.line)
@@ -114,6 +116,16 @@ private struct MaterialsTab: View {
             }
             .buttonStyle(.plain)
             end(file)
+        }
+    }
+
+    /// The whole row does what its end says; while a file is on its way only its button does something.
+    private func open(_ file: CourseFile) {
+        switch file.end {
+        case .openPage: openOnSikola(file.link, onMissing)
+        case .saved: onMissing("Membuka materi")
+        case .save: study.save(course.id, file.id)
+        default: break
         }
     }
 

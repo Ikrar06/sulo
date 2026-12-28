@@ -1,5 +1,10 @@
 package dev.ikrar.sulo.shared.live
 
+import dev.ikrar.sulo.shared.CourseTab
+import dev.ikrar.sulo.core.remote.readRemoteConfig
+import dev.ikrar.sulo.core.remote.areMaterialsAllowed
+import dev.ikrar.sulo.core.platform.DownloadProgress
+import dev.ikrar.sulo.core.materials.MaterialResult
 import dev.ikrar.sulo.core.check.CheckCause
 import dev.ikrar.sulo.core.model.SyncOutcome
 import dev.ikrar.sulo.core.model.SyncResult
@@ -74,10 +79,10 @@ public class LiveSulo internal constructor(
 
     public val tasks: TaskListStore = TaskListStore(clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after -> write { taskKeeper.keep(before, after) } })
     public val courses: CourseStore =
-        CourseStore(tasks, { _, _ -> false }, clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after ->
+        CourseStore(tasks, { _, file -> save(file) }, clock, zone, initial = null, scope, fetch = { look(CheckCause.PULLED) }, keep = { before, after ->
             write { courseKeeper.keep(before, after) }
             if (after.followed && !before.followed) readFollowed()
-        })
+        }, read = ::readPart)
 
     private var settling: Job? = null
 
@@ -255,6 +260,42 @@ public class LiveSulo internal constructor(
         }
     }
 
+    /** One tab of a course page, when the student looks at it. The core asks only for what is not known yet. */
+    private suspend fun readPart(courseId: String, tab: CourseTab) {
+        val course = courseId.toLongOrNull() ?: return
+        if (clearing?.isActive == true) return
+        val at = era
+        when (tab) {
+            CourseTab.TASKS -> return
+            CourseTab.MATERIALS -> core.materials.open(course)
+            CourseTab.GRADES -> core.reads.courseGrades(course, isAgain = false)
+            CourseTab.ATTENDANCE -> {
+                // The list of all courses says which page is this one's.
+                if (currentUser(store)?.let { readUser(store, it, UserKeys.attendance).recap } == null) core.reads.refreshAttendance(isForced = false)
+                core.reads.refreshAttendance(course, isForced = false)
+            }
+        }
+        if (at == era) show()
+    }
+
+    /** One file onto the phone, after a tap. "Batal" also stops what is on its way. */
+    private suspend fun save(path: String): Boolean {
+        val user = currentUser(store) ?: return false
+        val file = readUser(store, user, UserKeys.materials).values.firstNotNullOfOrNull { course ->
+            course.items.values.firstNotNullOfOrNull { material -> material.files.firstOrNull { it.path == path } }
+        } ?: return false
+        val progress = DownloadProgress()
+        return try {
+            core.materials.download(file, progress).result == MaterialResult.OK
+        } catch (e: CancellationException) {
+            progress.stop()
+            throw e
+        }
+    }
+
+    /** The name in the folder of a file that is on this phone. */
+    public suspend fun savedName(fileId: String): String? = core.materials.saved().entries.firstOrNull { it.value.path == fileId }?.key
+
     /** Puts what the phone holds on the screen, once every tap before it is written down. */
     private suspend fun show() {
         if (unwritten > 0) {
@@ -264,6 +305,8 @@ public class LiveSulo internal constructor(
         val at = era
         val user = currentUser(store)?.takeIf { !core.isAsking() } ?: return
         val kept = readTasks(store, user)
+        val parts = readParts(store, user, core.materials.saved())
+        val isMaterialsOn = areMaterialsAllowed(readRemoteConfig(store))
         // Someone left, or another came, while this was read.
         if (currentUser(store) != user || at != era) return
         // A tap may have come while this was read.
@@ -272,7 +315,8 @@ public class LiveSulo internal constructor(
             return
         }
         isStale = false
-        courses.load(coursesOf(kept.courses))
+        courses.allowMaterials(isMaterialsOn)
+        courses.load(coursesOf(kept.courses).map { it.withParts(parts, kept) })
         tasks.load(tasksOf(kept), kept.readAt)
     }
 

@@ -69,6 +69,8 @@ public data class Meeting(
     /** What SIKOLA calls the status. */
     val words: String = "",
     val remark: String = "",
+    /** SIKOLA's own words for the date, where Sulo could not read it: then [at] only gives the order. */
+    val written: String = "",
 )
 
 public data class GradeItem(

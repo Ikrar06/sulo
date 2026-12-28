@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only materials the student put on the phone, and each only for the app it is opened in. The folder lies outside every backup. -->
+<paths>
+    <files-path name="materi" path="../no_backup/sulo/files/materials/" />
+</paths>
