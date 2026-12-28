@@ -3,7 +3,6 @@ package dev.ikrar.sulo.core.check
 import dev.ikrar.sulo.core.model.ChangeKind
 import dev.ikrar.sulo.core.model.SkipReason
 import dev.ikrar.sulo.core.model.SyncResult
-import dev.ikrar.sulo.core.platform.coreJson
 import dev.ikrar.sulo.core.request.NativeLimits
 import dev.ikrar.sulo.core.storage.UserKeys
 import dev.ikrar.sulo.core.storage.readUser
@@ -16,27 +15,11 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
-import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.encodeToString
 
 private const val HALF_DAY = 12 * 3600L
 
 class CheckRunTest {
-    private fun world(test: suspend CheckWorld.() -> Unit): Unit = runBlocking {
-        with(CheckWorld()) {
-            // The user follows all three.
-            sikola.tokens.obtain()
-            check()
-            val all = readUser(sikola.store, 7, UserKeys.courses).map { it.copy(activePin = true) }
-            sikola.store.set("u:7:courses", coreJson.encodeToString(all))
-            later(3600)
-            check(check(CheckCause.OPENED).status == SyncResult.OK)
-            sikola.endWeb()
-            later(3600)
-            test()
-            sikola.assertNothingLeaked(news())
-        }
-    }
+    private fun world(test: suspend CheckWorld.() -> Unit): Unit = inWorld(test = test)
 
     @Test
     fun theFirstLookIsOnlyABaseline() = world {

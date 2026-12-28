@@ -33,12 +33,12 @@ internal suspend fun storeCourseState(store: KeyValueStore, userId: Long, course
     val key = courseId.toString()
     val diff = diffCourse(snapshots[key], items, userId, courseId, now)
     writeUser(store, userId, UserKeys.snapshots, snapshots + (key to diff.next))
-    log(store, userId, diff.changes, now)
+    logChanges(store, userId, diff.changes, now)
     val radar = readUser(store, userId, UserKeys.radar)
     writeUser(store, userId, UserKeys.radar, radar.copy(stateCheckedAt = radar.stateCheckedAt + (key to now)))
 }
 
-private suspend fun log(store: KeyValueStore, userId: Long, changes: List<Change>, now: Long) {
+internal suspend fun logChanges(store: KeyValueStore, userId: Long, changes: List<Change>, now: Long) {
     if (changes.isEmpty()) return
     writeUser(store, userId, UserKeys.changes, appendChanges(readUser(store, userId, UserKeys.changes), changes, now))
 }
@@ -60,6 +60,8 @@ internal class RadarAnswers(
     /** The function that gave the structures, and how its answer is read. */
     val function: String = MoodleCalls.COURSE_STATE,
     val readCourse: (CallResult) -> Parsed<CourseState> = ::parseCourseState,
+    /** Null drops the change before it is logged. */
+    val refine: (Change) -> Change? = { it },
 )
 
 /** Turns a batch's answers into news, snapshots and the radar's own notes. */
@@ -73,7 +75,7 @@ internal suspend fun applyRadar(store: KeyValueStore, answers: RadarAnswers, now
     val first = if (answers.plan.withNotifications) 1 else 0
     answers.plan.courseIds.forEachIndexed { index, id -> courses.read(userId, id, answers.results.getOrNull(first + index), now) }
 
-    log(store, userId, taskChanges + news.changes + courses.changes, now)
+    logChanges(store, userId, (taskChanges + news.changes + courses.changes).mapNotNull(answers.refine), now)
     if (courses.accessFailures > 0 || courses.otherFailures > 0) {
         val stats = readUser(store, userId, UserKeys.stats)
         val next = stats.copy(

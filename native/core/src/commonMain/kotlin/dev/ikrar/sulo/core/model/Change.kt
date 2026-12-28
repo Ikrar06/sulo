@@ -33,8 +33,16 @@ public data class Change(
     val toDue: Long? = null,
     /** Grades, forum and other notifications. */
     val notification: KeptNotification? = null,
-    /** NEOSIA_GRADE: course code and semester, never the letter. */
+    /**
+     * NEOSIA_GRADE: course code and semester, never the letter. GRADE, GRADE_CHANGED and COMMENT: the grade book's id.
+     * ANNOUNCEMENT: the discussion's id.
+     */
     val key: String? = null,
+    /** ANNOUNCEMENT: the lecturer's name, and the message as plain text. */
+    val author: String? = null,
+    val body: String? = null,
+    /** ADDED and SHOWN: a forum whose settings ask for work. */
+    val isTask: Boolean? = null,
 )
 
 /** Stored as 1.2.0 does: "from" and "to" hold names in one kind and times in another. */

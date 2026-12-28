@@ -29,12 +29,12 @@ public fun noticeMood(notice: Notice, now: Long): NoticeMood {
     return when {
         isUrgent -> NoticeMood.URGENT
         notice.kind == NoticeKind.SESSION -> NoticeMood.SLEEPY
-        news.any { it.kind == ChangeKind.GRADE_FEEDBACK } || news.isNotEmpty() && news.all { it.kind == ChangeKind.NEOSIA_GRADE } -> NoticeMood.HAPPY
+        news.any { it.kind == ChangeKind.GRADE_FEEDBACK || it.kind == ChangeKind.GRADE } || news.isNotEmpty() && news.all { it.kind == ChangeKind.NEOSIA_GRADE } -> NoticeMood.HAPPY
         else -> NoticeMood.IDLE
     }
 }
 
-public enum class NewsPart { TASKS, MATERIALS, DEADLINES, GRADES, FORUM }
+public enum class NewsPart { TASKS, MATERIALS, DEADLINES, GRADES, FORUM, HAND_INS }
 
 /**
  * One course's news by kind, in the order it came. A grade never goes with its value or subject: say only that there
@@ -42,7 +42,7 @@ public enum class NewsPart { TASKS, MATERIALS, DEADLINES, GRADES, FORUM }
  */
 public fun newsParts(news: List<Change>): Map<NewsPart, List<Change>> = news.groupBy { change ->
     when (newsCategory(change)) {
-        NewsCategory.DEADLINES -> NewsPart.DEADLINES
+        NewsCategory.DEADLINES -> if (change.kind == ChangeKind.DUE_CHANGED) NewsPart.DEADLINES else NewsPart.HAND_INS
         NewsCategory.GRADES -> NewsPart.GRADES
         NewsCategory.FORUM -> NewsPart.FORUM
         else -> if (change.kind == ChangeKind.TASK_ADDED || isNewTaskActivity(change)) NewsPart.TASKS else NewsPart.MATERIALS

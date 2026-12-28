@@ -24,6 +24,12 @@ internal fun entryId(change: Change): String = when (change.kind) {
     ChangeKind.GRADE_FEEDBACK, ChangeKind.FORUM, ChangeKind.OTHER_NOTIFICATION -> "note:${change.notification?.id}"
     ChangeKind.RENAMED -> "cm:${change.courseId}:${change.cmId}:renamed:${change.since}:${change.toName}"
     ChangeKind.NEOSIA_GRADE -> "neosia:grade:${change.key}"
+    ChangeKind.GRADE -> "grade:${change.courseId}:${change.key}"
+    ChangeKind.GRADE_CHANGED -> "grade:${change.courseId}:${change.key}:changed:${change.since}"
+    ChangeKind.COMMENT -> "grade:${change.courseId}:${change.key}:comment"
+    ChangeKind.RETURNED -> "handin:${change.cmId}:returned:${change.since}"
+    ChangeKind.GROUP_HANDED_IN -> "handin:${change.cmId}:group:${change.since}"
+    ChangeKind.ANNOUNCEMENT -> "forum:${change.key}"
     ChangeKind.ADDED -> "cm:${change.courseId}:${change.cmId}:added:${change.since}"
     ChangeKind.REMOVED -> "cm:${change.courseId}:${change.cmId}:removed:${change.since}"
     ChangeKind.HIDDEN -> "cm:${change.courseId}:${change.cmId}:hidden:${change.since}"
@@ -41,7 +47,8 @@ private fun mayNotify(change: Change, log: List<ChangeLogEntry>, now: Long): Boo
         val isTold = change.cmId != null && log.any { it.notify && it.change.isNewActivity && it.change.cmId == change.cmId }
         !isFar && !isTold
     }
-    ChangeKind.DUE_CHANGED, ChangeKind.GRADE_FEEDBACK, ChangeKind.FORUM, ChangeKind.NEOSIA_GRADE -> true
+    ChangeKind.DUE_CHANGED, ChangeKind.GRADE_FEEDBACK, ChangeKind.FORUM, ChangeKind.NEOSIA_GRADE,
+    ChangeKind.GRADE, ChangeKind.GRADE_CHANGED, ChangeKind.COMMENT, ChangeKind.RETURNED, ChangeKind.GROUP_HANDED_IN, ChangeKind.ANNOUNCEMENT -> true
     ChangeKind.REMOVED, ChangeKind.HIDDEN, ChangeKind.RENAMED, ChangeKind.OTHER_NOTIFICATION -> false
 }
 
@@ -92,4 +99,4 @@ public fun taskMarkers(log: List<ChangeLogEntry>, now: Long): Map<Long, TaskMark
 /** Activities with a deadline. Matched on the module's code; a new one is a task, never "new material". */
 internal val TASK_MODULES = setOf("assign", "quiz", "workshop", "lesson", "scorm", "h5pactivity")
 
-public fun isNewTaskActivity(change: Change): Boolean = change.isNewActivity && change.module in TASK_MODULES
+public fun isNewTaskActivity(change: Change): Boolean = change.isNewActivity && (change.module in TASK_MODULES || change.isTask == true)

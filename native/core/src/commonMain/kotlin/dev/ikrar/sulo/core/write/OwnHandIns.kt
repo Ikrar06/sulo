@@ -17,6 +17,9 @@ import dev.ikrar.sulo.core.token.WebSessionNeed
 import dev.ikrar.sulo.core.write.HandInAnswer.CutOff
 import dev.ikrar.sulo.core.write.HandInAnswer.Problem
 
+/** Long enough for the next check to see it. */
+private const val KEPT_SEC = 30 * 86_400L
+
 /**
  * Handing in for whoever is signed in now, and only to their own assignments. Leaves a mark (ids only) while the end
  * of a send is unknown, and makes a web session from the token when the old one is over.
@@ -62,14 +65,23 @@ internal class OwnHandIns(
         val user = ownerOf(cmId) ?: return WithdrawAnswer.FAILED
         if (!mayChange(user, cmId)) return WithdrawAnswer.CLOSED
         shut()?.let { return withdrawAnswer(it, WithdrawAnswer.FAILED) }
-        return marked(user, cmId, { it == WithdrawAnswer.CUT_OFF }) { mark -> Withdraw(writer, user, cmId).run(mark) }
+        return marked(user, cmId, { it == WithdrawAnswer.CUT_OFF }) { mark -> noted(user, cmId, Withdraw(writer, user, cmId).run(mark)) }
     }
 
     /** Only asks whether an earlier try took it back. */
     suspend fun checkWithdrawn(cmId: Long): WithdrawAnswer {
         val user = ownerOf(cmId) ?: return WithdrawAnswer.CUT_OFF
-        val answer = looking({ withdrawAnswer(it, WithdrawAnswer.CUT_OFF) }, { it == WithdrawAnswer.CUT_OFF }) { Withdraw(writer, user, cmId).check() }
+        val answer = looking({ withdrawAnswer(it, WithdrawAnswer.CUT_OFF) }, { it == WithdrawAnswer.CUT_OFF }) { noted(user, cmId, Withdraw(writer, user, cmId).check()) }
         if (answer != WithdrawAnswer.CUT_OFF && answer != WithdrawAnswer.SIGN_IN) forgetInterrupted(cmId)
+        return answer
+    }
+
+    /** So a check does not say that the lecturer gave it back. */
+    private suspend fun noted(user: Long, cmId: Long, answer: WithdrawAnswer): WithdrawAnswer {
+        if (answer == WithdrawAnswer.WITHDRAWN) {
+            val now = clock.nowSeconds()
+            quietly { updateWrites(store, user) { it.copy(takenBack = it.takenBack.filterValues { at -> now - at < KEPT_SEC } + ("$cmId" to now)) } }
+        }
         return answer
     }
 

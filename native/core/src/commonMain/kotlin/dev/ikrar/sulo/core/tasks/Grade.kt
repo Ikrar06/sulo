@@ -47,7 +47,7 @@ internal fun gradedCmIds(changes: List<ChangeLogEntry>, answers: Map<String, Tas
     return (read + told).toSet()
 }
 
-private fun assignmentId(url: String): Long? {
+internal fun assignmentId(url: String): Long? {
     val address = Address.parse(url)?.takeIf { it.path == ASSIGN_PAGE } ?: return null
     return address.parameter("id")?.takeIf { isPlainNumber(it, 10) }?.toLong()
 }

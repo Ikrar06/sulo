@@ -15,6 +15,8 @@ public data class SikolaWrites(
     val calendar: Map<String, Long>,
     /** Set from the first change of a submission until its end is known. Still there later: nobody saw how it ended. */
     val submitting: Submitting? = null,
+    /** When the student took their work back in Sulo, by cmId. */
+    val takenBack: Map<String, Long> = emptyMap(),
 )
 
 @Serializable

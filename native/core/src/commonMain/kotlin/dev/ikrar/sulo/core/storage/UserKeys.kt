@@ -1,6 +1,7 @@
 package dev.ikrar.sulo.core.storage
 
 import dev.ikrar.sulo.core.check.CheckNotes
+import dev.ikrar.sulo.core.news.NewsNotes
 import dev.ikrar.sulo.core.model.ChangeLogEntry
 import dev.ikrar.sulo.core.model.CourseRecord
 import dev.ikrar.sulo.core.model.CourseSnapshot
@@ -61,6 +62,7 @@ public object UserKeys {
     public val gradeReads: UserKey<Map<String, GradeRead>> = map("gradeReads", GradeRead.serializer())
     /** What the checks with the token looked at last. */
     internal val checks: UserKey<CheckNotes> = UserKey("checks", CheckNotes.serializer(), CheckNotes())
+    internal val newsNotes: UserKey<NewsNotes> = UserKey("newsNotes", NewsNotes.serializer(), NewsNotes())
     public val gradeSweep: UserKey<GradeSweepNote> = UserKey("gradeSweep", GradeSweepNote.serializer(), GradeSweepNote(at = null))
     public val sikolaWrites: UserKey<SikolaWrites> =
         UserKey("sikolaWrites", SikolaWrites.serializer(), SikolaWrites(noCompletion = emptyList(), calendar = emptyMap()))

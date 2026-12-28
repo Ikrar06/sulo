@@ -29,7 +29,7 @@ internal fun parseUpdates(result: CallResult): Parsed<List<CourseUpdate>> = pars
     }.flatten()
 }
 
-/** The same course as [parseCourseState] gives. Descriptions, files and completion are in the answer and are not read. */
+/** The same course as [parseCourseState] gives. Descriptions and files are in the answer and are not read. */
 internal fun parseCourseContents(result: CallResult): Parsed<CourseState> {
     val where = MoodleCalls.CONTENTS
     result.errorcode?.let { return Parsed(null, where, errorcode = it) }
@@ -54,7 +54,14 @@ private fun FieldReader.contentsItem(sectionId: Long, section: String?) = Course
     sectionId = sectionId,
     url = textIfPresent("url"),
     section = section,
+    isComplete = completion()?.integerIfAny("state") in COMPLETE,
+    hasOwnTick = completion()?.let { it.has("isautomatic") && !it.flagIfAny("isautomatic") } == true,
 )
+
+/** Complete, and complete with a pass. */
+private val COMPLETE = setOf(1L, 2L)
+
+private fun FieldReader.completion(): FieldReader? = if (has("completiondata")) childOrNull("completiondata") else null
 
 /** 1 or 0 here, where the course state says true or false. */
 private fun FieldReader.isShown(name: String): Boolean = (numberIfAny(name) ?: 1.0) != 0.0
@@ -88,7 +95,7 @@ private class Row(val item: Pair<Long, ReportItem>?)
 
 private fun List<Row>.filterNotNull(): List<Pair<Long, ReportItem>> = mapNotNull { it.item }
 
-private fun FieldReader.ownGrade(): AssignGrade {
+internal fun FieldReader.ownGrade(): AssignGrade {
     val isHidden = flagIfAny("gradeishidden") || flagIfAny("gradehiddenbydate")
     if (isHidden) return AssignGrade(GradeKind.NOT_SHOWN)
     if (numberIfAny("graderaw") == null) return AssignGrade(GradeKind.NOT_GRADED)

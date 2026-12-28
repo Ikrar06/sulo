@@ -59,5 +59,19 @@ public enum class ChangeKind {
     @SerialName("grade_feedback") GRADE_FEEDBACK,
     @SerialName("forum") FORUM,
     @SerialName("neosia_grade") NEOSIA_GRADE,
+
+    /** The first grade for something the lecturer shows. Never the grade itself. */
+    @SerialName("grade") GRADE,
+    @SerialName("grade_changed") GRADE_CHANGED,
+
+    /** The lecturer wrote a comment. Never what it says. */
+    @SerialName("comment") COMMENT,
+
+    /** Given back to be handed in again. */
+    @SerialName("returned") RETURNED,
+
+    /** Someone of the group handed it in. Never who. */
+    @SerialName("group_handed_in") GROUP_HANDED_IN,
+    @SerialName("announcement") ANNOUNCEMENT,
     @SerialName("other_notification") OTHER_NOTIFICATION,
 }

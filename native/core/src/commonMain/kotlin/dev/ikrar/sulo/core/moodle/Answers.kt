@@ -50,6 +50,9 @@ internal data class CourseItem(
     val url: String?,
     /** The name of its section, when that has one. */
     val section: String? = null,
+    val isComplete: Boolean = false,
+    /** The student ticks it off by hand. */
+    val hasOwnTick: Boolean = false,
 )
 
 /** Without the message itself, which may hold a grade or a lecturer's comment. */

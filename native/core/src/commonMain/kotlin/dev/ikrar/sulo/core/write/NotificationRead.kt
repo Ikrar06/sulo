@@ -14,7 +14,10 @@ import dev.ikrar.sulo.core.storage.readUser
 import dev.ikrar.sulo.core.storage.writeUserIfCurrent
 import dev.ikrar.sulo.core.time.Clock
 
-private val FROM_NOTIFICATIONS = setOf(ChangeKind.GRADE_FEEDBACK, ChangeKind.FORUM, ChangeKind.OTHER_NOTIFICATION)
+private val FROM_NOTIFICATIONS = setOf(
+    ChangeKind.GRADE_FEEDBACK, ChangeKind.FORUM, ChangeKind.OTHER_NOTIFICATION,
+    ChangeKind.GRADE, ChangeKind.GRADE_CHANGED, ChangeKind.COMMENT, ChangeKind.ANNOUNCEMENT,
+)
 
 /** The SIKOLA notification behind a piece of news, when SIKOLA still has it unread. */
 internal fun unreadNotificationOf(entry: ChangeLogEntry): KeptNotification? =
