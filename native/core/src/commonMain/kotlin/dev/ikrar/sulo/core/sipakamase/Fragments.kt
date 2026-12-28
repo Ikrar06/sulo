@@ -15,7 +15,9 @@ private const val NEWS_KEY = "${SIPAKAMASE_DATA_PREFIX}news"
 private const val NEWS_MAX = 20
 
 /** What goes away when SIPAKAMASE is disconnected. */
-internal val SIPAKAMASE_NEWS = setOf(ChangeKind.ACTIVITY_STATUS)
+internal val SIPAKAMASE_NEWS = setOf(
+    ChangeKind.ACTIVITY_STATUS, ChangeKind.ACTIVITY_NEW, ChangeKind.ACTIVITY_COMPANION, ChangeKind.ACTIVITY_SCORED, ChangeKind.COURSE_IN_NEOSIA,
+)
 
 /** The five pages Sulo reads, in the order it reads them: what changes most comes first. */
 @Serializable
@@ -186,16 +188,19 @@ public suspend fun readSipakamaseData(store: KeyValueStore): SipakamaseData =
 @Serializable
 public data class StatusNews(val name: String, val from: String, val to: String, val at: Long)
 
-/** An activity moves from one list to the other when it is finished, so both are compared as one. */
-internal fun statusNews(before: SipakamaseData, after: SipakamaseData, now: Long): List<StatusNews> {
-    val old = byName(before)
+/**
+ * An activity moves from one list to the other when it is finished, so both are compared as one. The lists are read one
+ * after the other: [gone] holds what left the first and is not in the second yet.
+ */
+internal fun statusNews(before: SipakamaseData, after: SipakamaseData, now: Long, gone: Map<String, Activity> = emptyMap()): List<StatusNews> {
+    val old = gone + byName(before)
     return byName(after).mapNotNull { (key, activity) ->
         val from = old[key]?.statusText
         if (from == null || from == activity.statusText) null else StatusNews(activity.name, from, activity.statusText, now)
     }
 }
 
-private fun byName(data: SipakamaseData): Map<String, Activity> =
+internal fun byName(data: SipakamaseData): Map<String, Activity> =
     (data.parts.running.orEmpty() + data.parts.history.orEmpty()).associateBy { nameKey(it.name) }
 
 /** Waiting for the notifications, oldest first. */

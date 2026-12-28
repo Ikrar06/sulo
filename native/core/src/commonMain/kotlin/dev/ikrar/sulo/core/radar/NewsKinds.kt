@@ -14,7 +14,8 @@ public fun newsCategory(change: Change): NewsCategory? = when (change.kind) {
     ChangeKind.GRADE_FEEDBACK, ChangeKind.NEOSIA_GRADE, ChangeKind.GRADE, ChangeKind.GRADE_CHANGED, ChangeKind.COMMENT -> NewsCategory.GRADES
     ChangeKind.FORUM, ChangeKind.ANNOUNCEMENT -> NewsCategory.FORUM
     ChangeKind.NO_POINTS -> NewsCategory.ATTENDANCE
-    ChangeKind.CALENDAR_MOVED, ChangeKind.SCHEDULE_CHANGED, ChangeKind.KRS_APPROVED, ChangeKind.ACTIVITY_STATUS -> NewsCategory.CAMPUS
+    ChangeKind.CALENDAR_MOVED, ChangeKind.SCHEDULE_CHANGED, ChangeKind.KRS_APPROVED, ChangeKind.ACTIVITY_STATUS,
+    ChangeKind.ACTIVITY_NEW, ChangeKind.ACTIVITY_COMPANION, ChangeKind.ACTIVITY_SCORED, ChangeKind.COURSE_IN_NEOSIA -> NewsCategory.CAMPUS
     ChangeKind.REMOVED, ChangeKind.RENAMED, ChangeKind.HIDDEN, ChangeKind.OTHER_NOTIFICATION -> null
 }
 

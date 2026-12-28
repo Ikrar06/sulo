@@ -35,6 +35,10 @@ internal fun entryId(change: Change): String = when (change.kind) {
     ChangeKind.SCHEDULE_CHANGED -> "neosia:schedule:${change.key}"
     ChangeKind.KRS_APPROVED -> "neosia:krs:${change.key}"
     ChangeKind.ACTIVITY_STATUS -> "sipakamase:${change.key}"
+    ChangeKind.ACTIVITY_NEW -> "sipakamase:new:${change.key}"
+    ChangeKind.ACTIVITY_COMPANION -> "sipakamase:companion:${change.key}"
+    ChangeKind.ACTIVITY_SCORED -> "sipakamase:scored:${change.key}"
+    ChangeKind.COURSE_IN_NEOSIA -> "sipakamase:neosia:${change.key}"
     ChangeKind.ADDED -> "cm:${change.courseId}:${change.cmId}:added:${change.since}"
     ChangeKind.REMOVED -> "cm:${change.courseId}:${change.cmId}:removed:${change.since}"
     ChangeKind.HIDDEN -> "cm:${change.courseId}:${change.cmId}:hidden:${change.since}"
@@ -54,7 +58,8 @@ private fun mayNotify(change: Change, log: List<ChangeLogEntry>, now: Long): Boo
     }
     ChangeKind.DUE_CHANGED, ChangeKind.GRADE_FEEDBACK, ChangeKind.FORUM, ChangeKind.NEOSIA_GRADE,
     ChangeKind.GRADE, ChangeKind.GRADE_CHANGED, ChangeKind.COMMENT, ChangeKind.RETURNED, ChangeKind.GROUP_HANDED_IN, ChangeKind.ANNOUNCEMENT,
-    ChangeKind.NO_POINTS, ChangeKind.CALENDAR_MOVED, ChangeKind.SCHEDULE_CHANGED, ChangeKind.KRS_APPROVED -> true
+    ChangeKind.NO_POINTS, ChangeKind.CALENDAR_MOVED, ChangeKind.SCHEDULE_CHANGED, ChangeKind.KRS_APPROVED,
+    ChangeKind.ACTIVITY_NEW, ChangeKind.ACTIVITY_COMPANION, ChangeKind.ACTIVITY_SCORED, ChangeKind.COURSE_IN_NEOSIA -> true
     // An activity's status has its own notice, with the reminders of the MKPK.
     ChangeKind.REMOVED, ChangeKind.HIDDEN, ChangeKind.RENAMED, ChangeKind.OTHER_NOTIFICATION, ChangeKind.ACTIVITY_STATUS -> false
 }

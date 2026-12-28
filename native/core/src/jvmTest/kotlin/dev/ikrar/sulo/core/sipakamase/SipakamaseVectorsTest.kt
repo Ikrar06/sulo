@@ -58,6 +58,9 @@ import kotlinx.serialization.json.jsonObject
 
 private const val NOW = 1_800_000_000L
 
+/** Its own schedule, and what left one list before the other was read. */
+private val ONLY_IN_2_0_0 = setOf("sipakamase:checks", "sipakamase:gone")
+
 class SipakamaseVectorsTest {
     private val vectors = coreVectors("sipakamase")
     private val pages = vectors.getValue("bases")
@@ -258,7 +261,7 @@ class SipakamaseVectorsTest {
                     assertEquals(result(after["result"]), story.play(step), what)
                     assertEquals(after["asked"].jsonArray.map { it.text }, story.site.asked, what)
                     assertSame(after["plan"], story.plan(), what)
-                    val stored = story.store.data.keys - setOf("sipakamase:data", "global:remoteConfig")
+                    val stored = story.store.data.keys - setOf("sipakamase:data", "global:remoteConfig") - ONLY_IN_2_0_0
                     assertEquals(after["store"].plain(), JsonObject(stored.associateWith(story.store::json)).plain(), what)
                     val data = story.store.json("sipakamase:data")
                     assertEquals(after["times"].plain(), if (data is JsonNull) data else JsonObject(mapOf("readAt" to data["readAt"], "changedAt" to data["changedAt"])).plain(), what)

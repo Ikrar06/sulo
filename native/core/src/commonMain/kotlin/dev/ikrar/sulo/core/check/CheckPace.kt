@@ -31,6 +31,8 @@ private const val LOW_BATTERY_PERCENT = 15
 /** From 06.00 to 22.59 on the device. */
 private val DAY = 6 * 60 until 23 * 60
 
+internal fun isDaytime(minuteOfDay: Int): Boolean = minuteOfDay in DAY
+
 /**
  * The wait until the next check. The app does the scheduling, and a phone may wake it later than this. Null without
  * internet: then the app checks when the connection is back.

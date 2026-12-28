@@ -57,7 +57,7 @@ public class NeosiaInbox(private val store: KeyValueStore, private val clock: Cl
         val isOurs = isAllowed() && !isAccountPending(store) && currentUser(store) == user
         if (!isOurs) return@run null
         val now = clock.nowSeconds()
-        keep(Capture(endpoint, data), now)?.let { TakenRead(it, logNeosiaNews(store, listOf(it), now)) }
+        keep(Capture(endpoint, data), now).let { TakenRead(it, logNeosiaNews(store, listOf(it), now)) }
     }
 
     private suspend fun isAllowed(): Boolean = isNeosiaOn(store) && readRemoteConfig(store).enabled

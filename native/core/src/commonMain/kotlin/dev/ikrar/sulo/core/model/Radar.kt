@@ -87,4 +87,14 @@ public enum class ChangeKind {
 
     /** SIPAKAMASE names another status for an activity. */
     @SerialName("activity_status") ACTIVITY_STATUS,
+
+    /** SIPAKAMASE lists an activity it did not list before; who added it is not known. */
+    @SerialName("activity_new") ACTIVITY_NEW,
+    @SerialName("activity_companion") ACTIVITY_COMPANION,
+
+    /** There is a score now; Sulo never reads which. */
+    @SerialName("activity_scored") ACTIVITY_SCORED,
+
+    /** A passed MKPK course is in NEOSIA now. */
+    @SerialName("course_in_neosia") COURSE_IN_NEOSIA,
 }

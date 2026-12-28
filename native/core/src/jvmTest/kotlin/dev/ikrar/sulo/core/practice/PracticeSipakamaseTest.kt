@@ -1,20 +1,25 @@
 package dev.ikrar.sulo.core.practice
 
+import dev.ikrar.sulo.core.check.CheckCause
 import dev.ikrar.sulo.core.mkpk.MkpkNotice
 import dev.ikrar.sulo.core.mkpk.MkpkNoticeKind
 import dev.ikrar.sulo.core.mkpk.runMkpkNotices
 import dev.ikrar.sulo.core.mkpk.sipakamaseSummary
+import dev.ikrar.sulo.core.model.ChangeKind
 import dev.ikrar.sulo.core.net.Scheduler
 import dev.ikrar.sulo.core.platform.HttpClient
 import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.sipakamase.ConnectionState
+import dev.ikrar.sulo.core.sipakamase.Fragment
 import dev.ikrar.sulo.core.sipakamase.ReadKind
 import dev.ikrar.sulo.core.sipakamase.RefreshKind
 import dev.ikrar.sulo.core.sipakamase.RefreshResult
 import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_ORIGIN
 import dev.ikrar.sulo.core.sipakamase.SIPAKAMASE_READ_PATHS
+import dev.ikrar.sulo.core.sipakamase.SipakamaseCheck
+import dev.ikrar.sulo.core.sipakamase.SipakamaseCheckKind
 import dev.ikrar.sulo.core.sipakamase.SipakamaseModule
 import dev.ikrar.sulo.core.sipakamase.SipakamaseReads
 import dev.ikrar.sulo.core.sipakamase.cookieLife
@@ -22,6 +27,8 @@ import dev.ikrar.sulo.core.sipakamase.readConnection
 import dev.ikrar.sulo.core.sipakamase.readSipakamaseData
 import dev.ikrar.sulo.core.sipakamase.readSipakamaseSessionLog
 import dev.ikrar.sulo.core.storage.StoreTurn
+import dev.ikrar.sulo.core.storage.UserKeys
+import dev.ikrar.sulo.core.storage.readUser
 import dev.ikrar.sulo.core.support.MemoryStore
 import dev.ikrar.sulo.core.support.NAMES
 import dev.ikrar.sulo.core.support.get
@@ -106,6 +113,13 @@ class PracticeSipakamaseTest {
             return reads.refresh().also { assertEquals(RefreshKind.DONE, it.kind) }
         }
 
+        /** As the phone does it, [later] on. */
+        suspend fun check(cause: CheckCause, later: Long): SipakamaseCheck {
+            clock.ahead += later
+            return reads.check(cause).also { println("${cause.name} ${it.kind} ${it.read}") }
+        }
+
+        suspend fun news() = readUser(store, 5, UserKeys.changes).map { it.change.kind to it.change.name }
         suspend fun noteCookie() = reads.noteCookie(assertNotNull(cookieLife(site.setCookies, clock.nowSeconds())))
         suspend fun data() = readSipakamaseData(store)
         suspend fun state() = readConnection(store).state
@@ -157,6 +171,30 @@ class PracticeSipakamaseTest {
         println("told $told")
         assertEquals(listOf(MkpkNoticeKind.STATUS_CHANGED to "Uji inti kampus"), told.map { it.kind to it.name })
         assertEquals(emptyList(), student.notices())
+    }
+
+    @Test
+    fun theScheduleOfThePhoneTellsWhatChanged() = practice { admin, _ ->
+        val me = "akun" to "mahasiswa6"
+        val name = "Uji jadwal kampus"
+        val student = connected("mahasiswa6")
+        assertEquals(SipakamaseCheckKind.FRESH, student.check(CheckCause.OPENED, 60).kind)
+        admin.press("sipakamase.tambah_kegiatan", me, "nama" to name, "basis" to "Kompetisi", "status" to "Terencana", "pendamping" to "0")
+        Thread.sleep(PANEL_MS)
+        assertEquals(Fragment.entries.toList(), student.check(CheckCause.OPENED, 900).read, "a change brings the other four along")
+        assertEquals(listOf(ChangeKind.ACTIVITY_NEW to name), student.news())
+        assertEquals(listOf(Fragment.RUNNING), student.check(CheckCause.PULLED, 0).read)
+
+        val id = assertNotNull(Regex("\"id\":\"?([0-9]+)\"?[^{}]*\"nama\":\"$name\"").find("${admin.look("mkpk", me)}"), "the panel lists it").groupValues[1]
+        admin.press("sipakamase.pendamping", me, "id" to id, "keadaan" to "beri")
+        admin.press("sipakamase.nilai", me, "id" to id, "nilai" to "88.5", "sks" to "2")
+        Thread.sleep(PANEL_MS)
+        student.check(CheckCause.OPENED, 900)
+        assertEquals(setOf(ChangeKind.ACTIVITY_NEW, ChangeKind.ACTIVITY_COMPANION, ChangeKind.ACTIVITY_SCORED).map { it to name }.toSet(), student.news().toSet())
+        assertEquals(3, student.news().size)
+        student.check(CheckCause.OPENED, 900)
+        assertEquals(3, student.news().size)
+        student.assertNothingSecret()
     }
 
     @Test

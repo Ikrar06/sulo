@@ -50,6 +50,9 @@ public data class Connection(
     /** The keeper may read. */
     internal val isKept: Boolean get() = state == ConnectionState.LIVE || state == ConnectionState.BROKEN
 
+    /** Sulo 2.0.0 also looks while nothing is waited for: a friend may add an activity. */
+    internal val mayCheck: Boolean get() = isKept || state == ConnectionState.RESTING
+
     public companion object {
         public val OFF: Connection = Connection(ConnectionState.OFF, 0, null)
     }
