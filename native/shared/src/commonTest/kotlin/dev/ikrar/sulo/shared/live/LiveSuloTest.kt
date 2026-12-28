@@ -84,7 +84,11 @@ private class Sessions : SiteSessions {
     override suspend fun sesskey(): String? = null
     override suspend fun keepSesskey(sesskey: Secret) = Unit
     var isSikolaForgotten = false
-    override suspend fun forgetSikola() { isSikolaForgotten = true }
+    var isStuck = false
+    override suspend fun forgetSikola() {
+        check(!isStuck) { "stuck" }
+        isSikolaForgotten = true
+    }
     override suspend fun forgetAll() { isForgotten = true }
 }
 
@@ -214,11 +218,36 @@ class LiveSuloTest {
         assertNull(sulo.tasks.detail("-5"))
     }
 
+    private suspend fun ask(): Unit = store.set("global:accountPending", """{"userId":8,"detectedAt":1,"lastCheckAt":1,"deferredAt":null}""")
+
+    @Test
+    fun takingTheOtherAccountEmptiesWhatIsShown() = runTest {
+        keepOne()
+        val sulo = sulo().apply { start() }
+        ask()
+        assertTrue(sulo.useOther())
+        assertNull(sulo.tasks.detail("-5"))
+    }
+
+    /** Sulo stayed open in the background, or the first try failed. */
+    @Test
+    fun anotherSessionIsClearedWheneverSuloIsOpened() = runTest {
+        keepOne()
+        ask()
+        sessions.isStuck = true
+        val sulo = sulo().apply { start() }
+        assertTrue(sulo.tasks.isLoading(), "nothing is shown while another's session is here")
+        sessions.isStuck = false
+        sulo.opened()
+        assertTrue(sessions.isSikolaForgotten)
+        assertEquals("Baca bab 3", sulo.tasks.detail("-5")!!.name)
+    }
+
     /** Nobody answered before Sulo was closed. */
     @Test
     fun anotherStudentsSessionDoesNotStayUnasked() = runTest {
         keepOne()
-        store.set("global:accountPending", """{"userId":8,"detectedAt":1,"lastCheckAt":1,"deferredAt":null}""")
+        ask()
         val sulo = sulo().apply { start() }
         assertTrue(sessions.isSikolaForgotten)
         assertNull(store.get("global:accountPending"))

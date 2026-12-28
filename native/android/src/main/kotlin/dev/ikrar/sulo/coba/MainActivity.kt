@@ -195,7 +195,7 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
         viewModelScope.launch {
             when {
                 live.useOther() -> entry.useOther(name = "")
-                live.isKnown() -> entry.keepOld()
+                live.isKnown() -> keepEarlier()
                 // Half of it is gone, and what was to go must not stay.
                 else -> leaveSulo()
             }

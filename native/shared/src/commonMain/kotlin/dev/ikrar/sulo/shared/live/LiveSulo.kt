@@ -80,6 +80,9 @@ public class LiveSulo internal constructor(
     /** A deletion runs to its end whatever happens to the screen that asked for it, and one at a time. */
     private var clearing: Deferred<Boolean>? = null
 
+    /** The question about another account is on the screen. Open but not there, it is answered with "Batal". */
+    private var isAsked = false
+
     /** SIKOLA wants the student to sign in again. */
     private var onSessionEnded: () -> Unit = {}
 
@@ -105,10 +108,11 @@ public class LiveSulo internal constructor(
 
     /** What is on the phone already, before anything is asked. What was cut short the last time is finished first. */
     public suspend fun start() {
-        if (!isReady()) return
-        if (core.isAsking()) keepEarlier()
-        show()
+        if (isSettled()) show()
     }
+
+    /** One account and no other's session: before anything is shown or asked. What could not be cleared is tried again the next time. */
+    private suspend fun isSettled(): Boolean = isReady() && (!core.isAsking() || !isAsked && keepEarlier())
 
     /** Nothing is being deleted any more. False: it could not be, so nobody may sign in on top of it. */
     public suspend fun isReady(): Boolean {
@@ -124,11 +128,11 @@ public class LiveSulo internal constructor(
 
     /** The way in: only for who was never here. */
     public fun entry(stores: SuloStores, you: YouStore, isKnown: Boolean): EntryStore =
-        EntryStore(stores, you, clock, zone, scope, this, connect = {}, EntryFlow.resume(saved = null, signedIn = isKnown, courses = 0))
+        EntryStore(stores, you, clock, zone, scope, this, connect = {}, EntryFlow.resume(saved = null, signedIn = isKnown, courses = 0)).also { isAsked = false }
 
     /** Whenever Sulo comes to the screen. */
     public suspend fun opened() {
-        if (!isReady()) return
+        if (!isSettled()) return
         core.checks.opened()
         look(CheckCause.OPENED)
     }
@@ -136,26 +140,38 @@ public class LiveSulo internal constructor(
     /** Only after [isReady]. The phone's network holds the cookies of the official page now. */
     public suspend fun signedIn(): SignedIn = when (core.arrival.signedIn()) {
         ArrivalKind.READY -> SignedIn.READY
-        ArrivalKind.OTHER_ACCOUNT -> SignedIn.OTHER_ACCOUNT
+        ArrivalKind.OTHER_ACCOUNT -> SignedIn.OTHER_ACCOUNT.also { isAsked = true }
         ArrivalKind.SIGN_IN -> SignedIn.AGAIN
         ArrivalKind.LATER -> SignedIn.LATER
     }
 
     /** "Pakai akun ini": the data of the one before is deleted. */
-    public suspend fun useOther(): Boolean = clear { core.useOther() }
+    public suspend fun useOther(): Boolean = clear {
+        isAsked = false
+        core.useOther().also { if (it) forgetShown() }
+    }
 
     /** "Batal": the one before stays, and signs in again. */
-    public suspend fun keepEarlier() {
-        clear { core.keepEarlier() }
+    public suspend fun keepEarlier(): Boolean {
+        isAsked = false
+        val isDone = clear {
+            core.keepEarlier()
+            true
+        }
         onSessionEnded()
+        return isDone
     }
 
     /** "Keluar dan hapus data". False: not all of it could be deleted, which the next start does over. */
     public suspend fun wipe(stopSchedules: suspend () -> Unit, clearNotifications: suspend () -> Unit): Boolean = clear {
         core.wipe(stopSchedules, clearNotifications)
+        forgetShown()
+        true
+    }
+
+    private fun forgetShown() {
         tasks.forget()
         courses.forget()
-        true
     }
 
     private suspend fun clear(task: suspend () -> Boolean): Boolean {
@@ -216,6 +232,8 @@ public class LiveSulo internal constructor(
         val at = era
         val round = core.checks.check(cause)
         if (at != era) return
+        // The session turned out to be someone else's.
+        if (round.sikola?.status == SyncResult.ACCOUNT_MISMATCH) keepEarlier()
         show()
         if (round.sikola?.status == SyncResult.SESSION_EXPIRED) onSessionEnded()
     }
@@ -227,7 +245,7 @@ public class LiveSulo internal constructor(
             return
         }
         val at = era
-        val user = currentUser(store) ?: return
+        val user = currentUser(store)?.takeIf { !core.isAsking() } ?: return
         val kept = readTasks(store, user)
         // Someone left, or another came, while this was read.
         if (currentUser(store) != user || at != era) return
