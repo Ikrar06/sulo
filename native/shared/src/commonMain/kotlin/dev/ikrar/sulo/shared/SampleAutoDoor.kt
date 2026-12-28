@@ -21,6 +21,8 @@ internal class SampleAutoDoor(private val connected: () -> Set<Account>) : AutoD
             else -> AutoAnswer.ON
         }
         if (answer == AutoAnswer.ON) kept = kept + (account to AutoAccount(AutoStands.ON, username))
+        // Taken now and refused the next time, as after the password was changed there.
+        if (password == "basi") kept = kept + (account to AutoAccount(AutoStands.REFUSED, username))
         return answer
     }
 

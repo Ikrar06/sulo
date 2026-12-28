@@ -46,10 +46,10 @@ public object EntryTexts {
         Account.NEOSIA -> "Jadwal, KRS, nilai"
         Account.SIPAKAMASE -> "Kegiatan MKPK"
     }
-    public const val OFFICIAL: String = "Kamu masuk di halaman resminya. Sulo tidak pernah melihat password-mu."
+    public const val OFFICIAL: String = "Kamu masuk di halaman resminya."
     public const val WHY_SAFE: String = "Kenapa aman?"
     public fun safe(phone: PhoneKind): List<Point> = listOf(
-        Point(PointIcon.EYE, "Kamu masuk di halaman SIKOLA yang asli. Sulo tidak pernah melihat password-mu."),
+        Point(PointIcon.EYE, "Kamu masuk di halaman SIKOLA yang asli. Password hanya disimpan kalau kamu menyalakan masuk otomatis."),
         Point(PointIcon.LOCK, "Sesi SIKOLA disimpan terenkripsi di ${phone.title} ini."),
         Point(PointIcon.SHIELD, "Tidak ada server Sulo, iklan, atau pelacakan."),
     )
@@ -76,8 +76,8 @@ public object EntryTexts {
             Point(PointIcon.SHIELD, "Bisa diputuskan kapan saja, dan datanya langsung terhapus."),
         )
         else -> listOf(
-            Point(PointIcon.SHIELD, "Sulo hanya membaca. Tidak ada permintaan yang dikirim ke NEOSIA."),
-            Point(PointIcon.LOCK, "Password, NIK, alamat, dan nominal pembayaran tidak pernah disimpan."),
+            Point(PointIcon.SHIELD, "Sulo hanya membaca dan tidak mengubah apa pun di NEOSIA."),
+            Point(PointIcon.LOCK, "NIK, alamat, dan nominal pembayaran tidak disimpan. Password hanya kalau kamu menyalakan masuk otomatis."),
             Point(PointIcon.EYE, "Nilai tersembunyi sampai kamu menampilkannya."),
         )
     }

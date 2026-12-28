@@ -152,9 +152,11 @@ fun SkyPage(wide: Boolean, picture: @Composable () -> Unit, title: @Composable (
 }
 
 @Composable
-fun SkyTitle(title: String, line: String, modifier: Modifier = Modifier) {
+fun SkyTitle(title: String, line: String, modifier: Modifier = Modifier, inOneLine: Boolean = false) {
     Column(modifier.fillMaxWidth().padding(top = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, Modifier.semantics { heading() }, style = Type.accounts, color = colors.text, textAlign = TextAlign.Center)
+        // A name in it is not left alone on a second line.
+        if (inOneLine) Text(title, Modifier.semantics { heading() }, style = Type.accounts, color = colors.text, maxLines = 1, autoSize = TextAutoSize.StepBased(minFontSize = 20.sp, maxFontSize = Type.accounts.fontSize))
+        else Text(title, Modifier.semantics { heading() }, style = Type.accounts, color = colors.text, textAlign = TextAlign.Center)
         if (line.isNotEmpty()) Text(line, style = Type.courseLine, color = colors.text, textAlign = TextAlign.Center)
     }
 }

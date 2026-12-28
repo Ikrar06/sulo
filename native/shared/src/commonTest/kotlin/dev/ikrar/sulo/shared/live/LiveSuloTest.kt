@@ -33,6 +33,7 @@ import dev.ikrar.sulo.shared.ScanSheetKind
 import dev.ikrar.sulo.shared.StudyShow
 import dev.ikrar.sulo.shared.StudyStore
 import dev.ikrar.sulo.shared.Account
+import dev.ikrar.sulo.shared.AutoStep
 import dev.ikrar.sulo.shared.AccountStatus
 import dev.ikrar.sulo.shared.NewsCategory
 import dev.ikrar.sulo.shared.PhoneKind
@@ -49,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
@@ -123,7 +125,7 @@ class LiveSuloTest {
     private val store = Shelf()
     private val sessions = Sessions()
 
-    private fun TestScope.sulo(store: KeyValueStore = this@LiveSuloTest.store) = LiveSulo(
+    private fun TestScope.sulo(store: KeyValueStore = this@LiveSuloTest.store, client: NeosiaClient = NeosiaClient("2", Secret("JEBAKAN-klien"))) = LiveSulo(
         PhoneParts(
             http = object : HttpClient { override suspend fun send(request: HttpRequest) = HttpReply(HttpReplyKind.NETWORK_ERROR) },
             store = store, vault = NoVault, files = NoFiles, sessions = sessions,
@@ -132,7 +134,7 @@ class LiveSuloTest {
                 override fun timeZone(): String = "UTC"
             },
             random = { ByteArray(it) { index -> index.toByte() } },
-            calendar = CALENDAR, neosia = NeosiaClient("", Secret("")), versionCode = 1,
+            calendar = CALENDAR, neosia = client, versionCode = 1,
         ),
         backgroundScope, TimeZone.UTC,
     )
@@ -374,6 +376,61 @@ class LiveSuloTest {
         runCurrent()
         assertTrue(sessions.isSipakamaseForgotten)
         assertTrue(store.keys("neosia:").isNotEmpty())
+    }
+
+    private suspend fun allowAuto(isOn: Boolean) = store.set(
+        "global:remoteConfig",
+        """{"enabled":true,"minIntervalMinutes":180,"message":"","fetchedAt":$NOW,"sources":{"sikola":{"autoSignIn":$isOn}}}""",
+    )
+
+    @Test
+    fun signingInByItselfIsThereForWhatIsConnectedAndSwitchedOn() = runTest {
+        allowAuto(isOn = true)
+        val sulo = sulo().apply { start() }
+        sulo.auto.refresh()
+        assertEquals(listOf(Account.SIKOLA), sulo.auto.current().rows.filter { it.isAllowed }.map { it.account })
+        sulo.neosiaSignedIn()
+        sulo.auto.refresh()
+        assertTrue(sulo.auto.current().row(Account.NEOSIA).isAllowed)
+        allowAuto(isOn = false)
+        sulo.auto.refresh()
+        assertFalse(sulo.auto.current().row(Account.SIKOLA).isAllowed)
+    }
+
+    @Test
+    fun aVersionWithoutNeosiasKeyDoesNotOfferIt() = runTest {
+        allowAuto(isOn = true)
+        val sulo = sulo(client = NeosiaClient("", Secret(""))).apply { start() }
+        sulo.neosiaSignedIn()
+        sulo.auto.refresh()
+        assertFalse(sulo.auto.current().row(Account.NEOSIA).isAllowed)
+        assertTrue(sulo.auto.current().row(Account.SIKOLA).isAllowed)
+    }
+
+    @Test
+    fun aPasswordTypedWithoutANetworkIsWrittenNowhere() = runTest {
+        allowAuto(isOn = true)
+        val sulo = sulo().apply { start() }
+        sulo.neosiaSignedIn()
+        sulo.auto.refresh()
+        sulo.auto.open(Account.NEOSIA)
+        sulo.auto.save("JEBAKAN-nama", "JEBAKAN-sandi")
+        sulo.auto.state.first { it.step != AutoStep.TRYING }
+        assertEquals(AutoStep.AWAY, sulo.auto.current().step)
+        assertFalse(sulo.auto.current().row(Account.NEOSIA).on)
+        store.keys("").forEach { key -> assertFalse("JEBAKAN" in store.get(key).orEmpty(), key) }
+    }
+
+    @Test
+    fun aSessionThatLeavesNobodyBehindIsAskedOnlyWithoutNeosia() = runTest {
+        var forgotten = 0
+        val sulo = sulo().apply { start() }
+        sulo.neosiaBegins { forgotten += 1 }
+        assertEquals(1, forgotten)
+        sulo.neosiaSignedIn()
+        sulo.neosiaLeft { forgotten += 1 }
+        runCurrent()
+        assertEquals(1, forgotten)
     }
 
     @Test

@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.ikrar.sulo.shared.Account
 import dev.ikrar.sulo.shared.AccountStatus
+import dev.ikrar.sulo.shared.AutoTexts
 import dev.ikrar.sulo.shared.CampusGroup
 import dev.ikrar.sulo.shared.MotionChoice
 import dev.ikrar.sulo.shared.LockWay
@@ -33,6 +34,7 @@ fun titleOf(page: YouPage): String = when (page) {
     YouPage.SIKOLA -> Account.SIKOLA.title
     YouPage.NEOSIA -> Account.NEOSIA.title
     YouPage.SIPAKAMASE -> Account.SIPAKAMASE.title
+    YouPage.AUTO -> AutoTexts.TITLE
 }
 
 @Composable
@@ -51,6 +53,7 @@ fun YouPageOf(page: YouPage, calls: YouCalls) {
         YouPage.SIKOLA -> AccountPage(Account.SIKOLA, state, calls)
         YouPage.NEOSIA -> AccountPage(Account.NEOSIA, state, calls)
         YouPage.SIPAKAMASE -> AccountPage(Account.SIPAKAMASE, state, calls)
+        YouPage.AUTO -> AutoPage(calls)
     }
 }
 
@@ -101,6 +104,7 @@ private fun Lock(state: YouState, calls: YouCalls) {
     SwitchLine(YouTexts.SHOW_GRADES, YouTexts.SHOW_GRADES_LINE, state.settings.showsGrades, onChange = store::showGrades)
     SwitchLine(YouTexts.PRIVACY_MODE, YouTexts.PRIVACY_MODE_LINE, state.settings.privacy, onChange = store::privacy)
     YouSection(YouTexts.DATA_HERE)
+    if (calls.model.auto.state.collectAsState().value.isThere) ValueRow(AutoTexts.TITLE, "") { calls.open(YouPage.AUTO) }
     ValueRow(YouTexts.POLICY, "") { calls.open(YouPage.PRIVACY) }
     RedLine(YouTexts.LEAVE_AND_ERASE) { calls.ask(YouSheet.LEAVE) }
 }
@@ -145,10 +149,12 @@ private fun AccountPage(account: Account, state: YouState, calls: YouCalls) {
     val connected = row.status != AccountStatus.NOT_CONNECTED
     StatusCard(row.head, row.headLine, row.headButton, ember = row.status != AccountStatus.CONNECTED) { calls.press(row) }
     if (connected) {
+        AutoLines(account, calls)
         when (account) {
             Account.SIKOLA -> SwitchLine(YouTexts.WATCH, YouTexts.WATCH_ACCOUNT_LINE, settings.watch, onChange = calls.store::watch)
             Account.NEOSIA -> {
-                SwitchLine(YouTexts.NEOSIA_AUTO, YouTexts.NEOSIA_AUTO_LINE, settings.neosiaAuto) { if (it) calls.ask(YouSheet.NEOSIA_AUTO) else calls.store.neosiaAuto(false) }
+                // Read with its own sign-in, its pages need not be opened any more.
+                if (!calls.model.auto.state.collectAsState().value.row(account).isAllowed) SwitchLine(YouTexts.NEOSIA_AUTO, YouTexts.NEOSIA_AUTO_LINE, settings.neosiaAuto) { if (it) calls.ask(YouSheet.NEOSIA_AUTO) else calls.store.neosiaAuto(false) }
                 YouSection(YouTexts.FOR_STUDY, top = 16.dp)
                 ValueRow(YouTexts.TARGET, YouTexts.credits(settings.creditsAll)) { calls.ask(YouSheet.TARGET) }
                 ValueRow(YouTexts.LOAD, YouTexts.load(settings.mkpkLoad)) { calls.ask(YouSheet.LOAD) }

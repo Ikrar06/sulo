@@ -66,6 +66,9 @@ public class AutoSignIn(
 
     public suspend fun state(site: SignInSite): SignInState = readSignInState(secrets, store, site)
 
+    /** False: this version was built without what NEOSIA asks of an app, so it is not offered there. */
+    public fun isBuiltFor(site: SignInSite): Boolean = site != SignInSite.NEOSIA || neosia.isKnown
+
     /** For the account page, and to fill the name in again after a refusal. */
     public suspend fun username(site: SignInSite): String? = accountOf(site)?.username?.ifEmpty { null }
 

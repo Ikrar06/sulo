@@ -53,7 +53,10 @@ private const val PAGE_MS = 15_000L
 @Composable
 fun NeosiaPages(neosia: NeosiaWeb, model: TrialModel) {
     val scope = rememberCoroutineScope()
-    val visit = remember { NeosiaVisit(neosia, scope) { model.entry.signedIn(name = "", sameStudent = true) } }
+    val visit = remember { NeosiaVisit(neosia, scope) {
+        model.entry.signedIn(name = "", sameStudent = true)
+        model.offerAuto()
+    } }
     fun close() {
         // Signed in already: what was read stays, and the rest comes another time.
         if (visit.isReading) visit.finish() else model.entry.closeSignIn()

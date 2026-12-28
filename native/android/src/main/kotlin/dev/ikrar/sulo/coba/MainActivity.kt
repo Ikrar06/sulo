@@ -27,6 +27,7 @@ import dev.ikrar.sulo.shared.YouStore
 import androidx.compose.runtime.collectAsState
 import dev.ikrar.sulo.shared.Account
 import dev.ikrar.sulo.shared.AccountStatus
+import dev.ikrar.sulo.shared.AutoStore
 import dev.ikrar.sulo.shared.CalendarStore
 import dev.ikrar.sulo.shared.CalendarView
 import dev.ikrar.sulo.shared.CourseStore
@@ -101,6 +102,33 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     private val isKnown = sulo?.isKnown() == true
     val you = sulo?.live?.you(stores, phone, isKnown, sulo.settings()) ?: YouStore.sample(stores, phone, clock, start)
     val entry = sulo?.live?.entry(stores, you, isKnown) ?: EntryStore.sample(stores, you, clock, start, entryAt)
+
+    /** "Masuk otomatis". */
+    val auto: AutoStore = sulo?.live?.auto ?: AutoStore.sample({ Account.entries.filter(::hasConnected).toSet() }, viewModelScope)
+
+    /** Whose password "Matikan masuk otomatis?" is about. */
+    var turningOff by mutableStateOf<Account?>(null)
+
+    fun switchAuto(account: Account, on: Boolean) {
+        if (on) auto.open(account) else turningOff = account
+    }
+
+    /** "Masuk lagi": once on the site's own page, or from now on by Sulo. The first time it is always the page. */
+    fun signIn(account: Account) {
+        val isBack = entry.state.value.open && hasConnected(account)
+        if (!isBack || !auto.signInAgain(account)) entry.openSignIn(account)
+    }
+
+    /** NEOSIA was just connected. Then comes "Mau kunci Sulo juga?", but not after "Nanti saja". */
+    fun offerAuto() {
+        viewModelScope.launch {
+            auto.refresh()
+            auto.offer {
+                val row = auto.current().row(Account.NEOSIA)
+                if ((row.on || !row.isAllowed) && !you.state.value.settings.lock) offersLock = true
+            }
+        }
+    }
 
     /** The site's own page; null in the trial, which opens none, and for NEOSIA, which has [neosiaWeb]. */
     fun officialPage(account: Account): OfficialPage? = when (account) {
@@ -267,7 +295,7 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
 
     fun signedIn(account: Account, sameStudent: Boolean) {
         entry.signedIn(EntryStore.SAMPLE_NAME, sameStudent)
-        if (account == Account.NEOSIA && !you.state.value.settings.lock) offersLock = true
+        if (account == Account.NEOSIA) offerAuto() else auto.look()
     }
 
     fun closeNews() {

@@ -45,6 +45,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import dev.ikrar.sulo.shared.Account
+import dev.ikrar.sulo.shared.AutoTexts
 import dev.ikrar.sulo.shared.NoticeSound
 import dev.ikrar.sulo.shared.TextSize
 import dev.ikrar.sulo.shared.Texts
@@ -55,7 +56,7 @@ import dev.ikrar.sulo.shared.YouTexts
 import dev.ikrar.sulo.shared.clockLabel
 
 enum class YouSheet {
-    PROFILE, TEXT_SIZE, WATCH, KINDS, MORNING, QUIET, SOUND, SUBSCRIBE, ERASE_SAVED, NEOSIA_AUTO, TARGET, LOAD, DROP_NEOSIA, DROP_SIPAKAMASE, LEAVE, REPORT, WHATS_NEW,
+    PROFILE, TEXT_SIZE, WATCH, KINDS, MORNING, QUIET, SOUND, SUBSCRIBE, ERASE_SAVED, ERASE_PASSWORDS, NEOSIA_AUTO, TARGET, LOAD, DROP_NEOSIA, DROP_SIPAKAMASE, LEAVE, REPORT, WHATS_NEW,
 }
 
 @Composable
@@ -97,6 +98,7 @@ fun YouSheetOf(sheet: YouSheet, calls: YouCalls, onClose: () -> Unit) {
         YouSheet.DROP_SIPAKAMASE -> DropSheet(Account.SIPAKAMASE, store, wide, onClose)
         YouSheet.LEAVE -> EraseSheet(YouTexts.LEAVE_TITLE, YouTexts.LEAVE_LINE, YouTexts.LEAVE_AND_ERASE, wide, onClose, calls.model::leaveSulo)
         YouSheet.REPORT -> ReportSheet(store, wide, onClose)
+        YouSheet.ERASE_PASSWORDS -> EraseSheet(AutoTexts.ERASE_ALL_ASK, AutoTexts.ERASE_ALL_LINE, AutoTexts.ERASE, wide, onClose, calls.model.auto::turnOffAll)
         YouSheet.WHATS_NEW -> WhatsNewSheet(wide, onClose)
     }
 }

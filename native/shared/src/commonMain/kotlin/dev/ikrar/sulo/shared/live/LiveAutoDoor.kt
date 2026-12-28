@@ -28,7 +28,7 @@ internal class LiveAutoDoor(private val core: LiveCore) : AutoDoor {
                 stands = standsOf(core.signIn.state(site)),
                 username = core.signIn.username(site).orEmpty(),
                 usesNeosia = account == Account.SIPAKAMASE && usesNeosia,
-                isAllowed = isHere && isConnected(account) && isAutoSignInAllowed(config, site),
+                isAllowed = isHere && core.signIn.isBuiltFor(site) && isConnected(account) && isAutoSignInAllowed(config, site),
             )
         }
     }

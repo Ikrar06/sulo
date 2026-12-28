@@ -49,7 +49,7 @@ fun TrialModel.press(button: NoticeButton, context: Context, wide: Boolean) {
     notices.press(button)
     when (button.act) {
         NoticeAct.OPEN_SIKOLA -> context.openInBrowser(NoticeTexts.SIKOLA_LINK)
-        NoticeAct.SIGN_IN -> entry.openSignIn(Account.SIKOLA)
+        NoticeAct.SIGN_IN -> signIn(Account.SIKOLA)
         NoticeAct.DOWNLOAD, NoticeAct.SEND_LINK -> context.openInBrowser(link)
         NoticeAct.SHOW_HOW -> context.openInBrowser(NoticeTexts.GUIDE_LINK)
         NoticeAct.OPEN_COURSES -> if (wide) showTab(Tab.COURSES) else switchTo(Tab.COURSES)

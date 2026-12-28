@@ -44,7 +44,7 @@ import dev.ikrar.sulo.shared.YouState
 import dev.ikrar.sulo.shared.YouTexts
 
 /** The pages behind "Kamu". */
-enum class YouPage { REMINDERS, LOCK, SEND, CAMPUS, MORE, HELP, ABOUT, PRIVACY, SIKOLA, NEOSIA, SIPAKAMASE }
+enum class YouPage { REMINDERS, LOCK, SEND, CAMPUS, MORE, HELP, ABOUT, PRIVACY, SIKOLA, NEOSIA, SIPAKAMASE, AUTO }
 
 fun pageOf(account: Account) = when (account) {
     Account.SIKOLA -> YouPage.SIKOLA
@@ -60,8 +60,8 @@ class YouCalls(val model: TrialModel, val wide: Boolean, val ask: (YouSheet) -> 
 
     /** The card's button of an account: SIKOLA is read right here, the others need their own page. */
     fun press(row: AccountRow) = when {
-        row.status == AccountStatus.CONNECTED && row.account == Account.SIKOLA -> store.refresh()
-        else -> model.entry.openSignIn(row.account)
+        row.status == AccountStatus.CONNECTED && (row.account == Account.SIKOLA || model.auto.current().row(row.account).on) -> store.refresh()
+        else -> model.signIn(row.account)
     }
 }
 

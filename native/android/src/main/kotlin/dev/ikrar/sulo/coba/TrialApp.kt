@@ -89,6 +89,7 @@ private fun Layers(model: TrialModel) {
     val gated = model.notices.state.collectAsState().value.gate != null
     val welcome = model.welcome.state.collectAsState().value?.takeIf { entry.open }
     val welcomed = welcome != null
+    val auto by model.auto.state.collectAsState()
     WatchesLock(model.lock, settings.lock)
     LifecycleStartEffect(model.welcome) {
         model.welcome.back()
@@ -107,13 +108,16 @@ private fun Layers(model: TrialModel) {
         // The gate covers what the lock covers, and also every sheet that was open under it.
         CompositionLocalProvider(LocalLocked provides (locked || gate != null || welcomed)) {
             // Nothing under the lock may be read out either.
-            Box(if (locked || official || gate != null || welcomed) Modifier.clearAndSetSemantics {} else Modifier) {
+            Box(if (locked || official || gate != null || welcomed || auto.covers(wide)) Modifier.clearAndSetSemantics {} else Modifier) {
                 // A sheet would stand over SIKOLA's own page; it is there again afterwards.
                 CompositionLocalProvider(LocalInk provides ink, LocalLocked provides (LocalLocked.current || official)) {
                     Crossfade(entry.open, animationSpec = tween(OPEN_MS), label = "open") { open -> if (open) Everything(model) else EntryScreen(model, wide, ready) }
                 }
             }
-            Box(if (locked || gate != null) Modifier.clearAndSetSemantics {} else Modifier) { SignIn(model, entry, wide) }
+            Box(if (locked || gate != null) Modifier.clearAndSetSemantics {} else Modifier) {
+                SignIn(model, entry, wide)
+                AutoLayer(model, wide)
+            }
             val turnOn = rememberLockSwitch(model.you)
             if (model.offersLock && entry.open && !locked && gate == null && !welcomed && film.over) LockOffer(wide, { turnOn(true) }) { model.offersLock = false }
         }
@@ -155,7 +159,7 @@ private fun Everything(model: TrialModel) {
         val wide = maxWidth >= TwoPanels
         val scan = model.scan.state.collectAsState().value
         val scanning = scan.camera != null || scan.moment != null || model.codeVisit != null
-        val signIn: () -> Unit = remember(model) { { model.entry.openSignIn(Account.SIKOLA) } }
+        val signIn: () -> Unit = remember(model) { { model.signIn(Account.SIKOLA) } }
         val noPage = missing()
         val typeCode: (String) -> Unit = remember(model, noPage) { { if (!model.typeCode(it)) noPage(ScanTexts.PAGE) } }
         StatusBarInk(onSky = wide || receipt != null || scan.moment != null || !LocalCovers.current.any, onCamera = scan.camera != null)

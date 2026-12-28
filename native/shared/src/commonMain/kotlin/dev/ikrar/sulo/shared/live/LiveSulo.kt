@@ -408,6 +408,7 @@ public class LiveSulo internal constructor(
         // The session turned out to be someone else's.
         if (round.sikola?.status == SyncResult.ACCOUNT_MISMATCH) keepEarlier()
         show()
+        if (round.sikola?.isGood == true) account?.answers(Account.SIKOLA)
         if (round.sikola?.status == SyncResult.SESSION_EXPIRED) onSessionEnded()
     }
 

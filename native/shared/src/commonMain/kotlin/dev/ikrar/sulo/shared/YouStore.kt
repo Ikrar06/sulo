@@ -238,6 +238,13 @@ public class YouStore(
     /** The site wants the student to sign in again. What was read before stays. */
     internal fun isConnected(account: Account): Boolean = accounts[account] == AccountStatus.CONNECTED
 
+    /** The site answers again, also after Sulo signed in by itself. */
+    internal fun answers(account: Account) {
+        if (accounts[account] != AccountStatus.ENDED) return
+        accounts = accounts + (account to AccountStatus.CONNECTED)
+        tellAll()
+    }
+
     internal fun sessionEnded(account: Account) {
         if (accounts[account] != AccountStatus.CONNECTED) return
         accounts = accounts + (account to AccountStatus.ENDED)

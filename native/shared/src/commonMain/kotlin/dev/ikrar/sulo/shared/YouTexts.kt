@@ -236,7 +236,7 @@ public object YouTexts {
 
     // Kebijakan privasi
     public val privacyPoints: List<Point> = listOf(
-        Point(PointIcon.LOCK, "Kamu masuk di halaman resminya. Password-mu tidak pernah dibaca."),
+        Point(PointIcon.LOCK, "Kamu masuk di halaman resminya. Password hanya disimpan kalau kamu menyalakan masuk otomatis."),
         Point(PointIcon.SHIELD, "Datamu hanya ada di perangkat ini. Sulo tidak punya server."),
         Point(PointIcon.EYE, "Tidak ada iklan atau pencatat pemakaian."),
     )

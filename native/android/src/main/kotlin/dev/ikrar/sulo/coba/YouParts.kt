@@ -213,7 +213,7 @@ fun RadioLine(title: String, line: String, on: Boolean, onChoose: () -> Unit) {
 }
 
 @Composable
-private fun Radio(on: Boolean) {
+fun Radio(on: Boolean) {
     Box(Modifier.size(24.dp).background(if (on) colors.tick else colors.radio, CircleShape), contentAlignment = Alignment.Center) {
         Box(if (on) Modifier.size(10.dp).background(Color.White, CircleShape) else Modifier.size(20.dp).background(colors.sheet, CircleShape))
     }
