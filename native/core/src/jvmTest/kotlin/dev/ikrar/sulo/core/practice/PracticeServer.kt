@@ -142,9 +142,10 @@ class PracticeSession(private var account: String, private val agent: String = "
         val publisher = body?.let(JavaRequest.BodyPublishers::ofByteArray) ?: JavaRequest.BodyPublishers.noBody()
         val request = JavaRequest.newBuilder(URI(url)).method(method, publisher).timeout(Duration.ofSeconds(150)).header("User-Agent", agent)
         type?.let { request.header("Content-Type", it) }
-        cookies.header(SIKOLA_HOST)?.let { request.header("Cookie", it) }
+        val lent = cookies.lend(SIKOLA_HOST)
+        lent.header?.let { request.header("Cookie", it) }
         val answer = shared.send(request.build(), JavaResponse.BodyHandlers.ofString())
-        cookies.keep(SIKOLA_HOST, answer.headers().allValues("set-cookie"))
+        cookies.keep(SIKOLA_HOST, lent, answer.headers().allValues("set-cookie"))
         return answer
     }
 

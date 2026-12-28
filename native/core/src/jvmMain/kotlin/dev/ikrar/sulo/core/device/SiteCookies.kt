@@ -9,14 +9,25 @@ public interface CookieVault {
     public fun write(host: String, cookies: String?)
 }
 
+/** What one request took along, and which session that was. */
+internal class LentCookies(val header: String?, val session: Int)
+
 /** One session for each host, by the cookies' names. One per app. */
 public class SiteCookies(private val vault: CookieVault) {
-    @Synchronized
-    internal fun header(host: String): String? = of(host).takeIf { it.isNotEmpty() }?.entries?.joinToString("; ") { "${it.key}=${it.value}" }
+    /** Counts the sessions of each host: a new one begins when the app deletes or replaces its cookies. */
+    private var sessions: Map<String, Int> = emptyMap()
 
-    /** What an answer set, as its Set-Cookie headers say it. */
     @Synchronized
-    internal fun keep(host: String, headers: List<String>) {
+    internal fun lend(host: String): LentCookies =
+        LentCookies(of(host).takeIf { it.isNotEmpty() }?.entries?.joinToString("; ") { "${it.key}=${it.value}" }, sessionOf(host))
+
+    /**
+     * What an answer set, as its Set-Cookie headers say it. Nothing when the session it was asked with is gone: an answer
+     * that arrives after "Hapus semua data" or for the account before brings nothing back.
+     */
+    @Synchronized
+    internal fun keep(host: String, lent: LentCookies, headers: List<String>) {
+        if (lent.session != sessionOf(host)) return
         val before = of(host)
         val after = headers.fold(before) { all, header ->
             val pair = header.substringBefore(';')
@@ -33,14 +44,26 @@ public class SiteCookies(private val vault: CookieVault) {
 
     /** After signing in on the site's own page: the cookies the web view holds, as its "a=b; c=d". */
     @Synchronized
-    public fun replace(host: String, cookies: String): Unit = write(host, parse(cookies))
+    public fun replace(host: String, cookies: String) {
+        begin(host)
+        write(host, parse(cookies))
+    }
 
     /** For the site's own page in the app's web view. */
     @Synchronized
     public fun forWebView(host: String): Map<String, String> = of(host)
 
     @Synchronized
-    public fun forget(host: String): Unit = vault.write(host, null)
+    public fun forget(host: String) {
+        begin(host)
+        vault.write(host, null)
+    }
+
+    private fun sessionOf(host: String) = sessions[host] ?: 0
+
+    private fun begin(host: String) {
+        sessions = sessions + (host to sessionOf(host) + 1)
+    }
 
     private fun of(host: String) = parse(vault.read(host).orEmpty())
 

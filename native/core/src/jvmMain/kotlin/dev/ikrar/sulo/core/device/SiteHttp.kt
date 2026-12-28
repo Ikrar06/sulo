@@ -56,11 +56,11 @@ public class SiteHttp(
         val connection = URL(address).openConnection() as HttpURLConnection
         var isConnected = false
         return try {
-            prepare(connection, request)
+            val lent = prepare(connection, request)
             connection.connect()
             isConnected = true
             write(connection, request)
-            read(connection, request)
+            read(connection, request, lent)
         } catch (_: PickedFileGone) {
             HttpReply(HttpReplyKind.FILE_UNREADABLE)
         } catch (_: NotKept) {
@@ -77,7 +77,8 @@ public class SiteHttp(
         }
     }
 
-    private fun prepare(connection: HttpURLConnection, request: HttpRequest) {
+    /** Gives the cookies that go along; null without any session. */
+    private fun prepare(connection: HttpURLConnection, request: HttpRequest): LentCookies? {
         connection.requestMethod = request.method
         connection.instanceFollowRedirects = request.followsRedirects
         connection.connectTimeout = minOf(CONNECT_TIMEOUT_MS, request.timeoutMs)
@@ -86,7 +87,8 @@ public class SiteHttp(
         connection.setRequestProperty("User-Agent", userAgentHeader(request.agent, version, device))
         request.accept?.let { connection.setRequestProperty("Accept", it) }
         request.bearer?.let { connection.setRequestProperty("Authorization", "Bearer ${it.reveal()}") }
-        if (request.sendsCookies) cookies.header(hostOf(request))?.let { connection.setRequestProperty("Cookie", it) }
+        val lent = if (request.sendsCookies) cookies.lend(hostOf(request)) else null
+        lent?.header?.let { connection.setRequestProperty("Cookie", it) }
         if (request.freshConnection) connection.setRequestProperty("Connection", "close")
         // Packed on the way, its size would not be the file's.
         if (request.save != null) connection.setRequestProperty("Accept-Encoding", "identity")
@@ -103,6 +105,7 @@ public class SiteHttp(
             connection.doOutput = true
             connection.setFixedLengthStreamingMode(body.toByteArray().size)
         }
+        return lent
     }
 
     private fun write(connection: HttpURLConnection, request: HttpRequest) {
@@ -133,7 +136,7 @@ public class SiteHttp(
         }
     }
 
-    private fun read(connection: HttpURLConnection, request: HttpRequest): HttpReply {
+    private fun read(connection: HttpURLConnection, request: HttpRequest, lent: LentCookies?): HttpReply {
         val status = connection.responseCode
         if (status < 0) throw IOException("no answer")
         val lines = headerLines(connection)
@@ -146,7 +149,7 @@ public class SiteHttp(
         }
         val stream = if (status in 200..299) connection.inputStream else connection.errorStream
         val body = stream?.use { text(it, connection.contentLengthLong) }.orEmpty()
-        if (request.sendsCookies && !endsSession(headers["location"], body)) cookies.keep(hostOf(request), setCookies)
+        if (lent != null && !endsSession(headers["location"], body)) cookies.keep(hostOf(request), lent, setCookies)
         return HttpReply(HttpReplyKind.ANSWER, status, kept.mapValues { back(it.value) }, back(body))
     }
 

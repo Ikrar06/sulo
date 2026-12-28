@@ -204,6 +204,21 @@ class SiteHttpTest {
         assertEquals(HttpReplyKind.NETWORK_ERROR, send(request(body = "{}")).kind)
     }
 
+    /** "Hapus semua data", or another account, while the site is still answering. */
+    @Test
+    fun aLateAnswerBringsNoSessionBack() {
+        cookies.replace(HOST, "Sesi=JEBAKANlama")
+        answer = { cookies.forget(HOST); it.say("ok", 200, "Set-Cookie" to "Sesi=JEBAKANlambat") }
+        send(request())
+        assertNull(vault.read(HOST))
+        answer = { cookies.replace(HOST, "Sesi=JEBAKANorangLain"); it.say("ok", 200, "Set-Cookie" to "Sesi=JEBAKANlambat") }
+        send(request())
+        assertEquals("Sesi=JEBAKANorangLain", vault.read(HOST))
+        answer = { it.say("ok", 200, "Set-Cookie" to "Sesi=JEBAKANbaru") }
+        send(request())
+        assertEquals("Sesi=JEBAKANbaru", vault.read(HOST))
+    }
+
     @Test
     fun whatHasStartedRunsToItsEnd() = runBlocking {
         answer = { Thread.sleep(300); it.say("ok", 200, "Set-Cookie" to "Sesi=JEBAKANbaru") }
