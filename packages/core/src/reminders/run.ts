@@ -140,7 +140,7 @@ export async function runNotifyCycle(deps: CycleDeps): Promise<{ nextAt: UnixSec
     session: { state: session.state, expiredAt: session.expiredAt ?? null, dataAt: (await readUser(store, userId, 'sync'))?.lastSyncAt ?? null },
     changes,
     updates: prefs.updates,
-    calendar: { events: calendar.kegiatan, settings: prefs.calendar, source: calendar.sumber.sk.replace(/^Keputusan Rektor/, 'SK Rektor') },
+    calendar: { events: calendar.kegiatan, holidays: calendar.libur_nasional, settings: prefs.calendar, source: calendar.sumber.sk.replace(/^Keputusan Rektor/, 'SK Rektor') },
     krsWindows: windows,
     morningStyle: deps.morningStyle,
     sessionInMorning: deps.sessionInMorning,

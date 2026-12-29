@@ -1,5 +1,6 @@
 package dev.ikrar.sulo.core.reminders
 
+import dev.ikrar.sulo.core.calendar.EventCategory
 import dev.ikrar.sulo.core.calendar.EventStage
 import dev.ikrar.sulo.core.model.Change
 import dev.ikrar.sulo.core.model.ChangeKind
@@ -14,6 +15,8 @@ public enum class NoticeMood { IDLE, URGENT, SLEEPY, HAPPY }
 
 private const val DAY = 86_400L
 
+private fun isDayOff(notice: Notice) = notice.kind == NoticeKind.CALENDAR && notice.event?.category == EventCategory.HOLIDAY
+
 /** The mascot beside a notification. */
 public fun noticeMood(notice: Notice, now: Long): NoticeMood {
     val dueAt = notice.task?.dueAt
@@ -21,7 +24,7 @@ public fun noticeMood(notice: Notice, now: Long): NoticeMood {
     val isUrgent = when (notice.kind) {
         NoticeKind.TASK -> dueAt != null && dueAt - now <= DAY
         NoticeKind.MORNING -> (notice.morning?.overdue ?: 0) > 0
-        NoticeKind.CALENDAR -> notice.stage != EventStage.WEEK_BEFORE
+        NoticeKind.CALENDAR -> notice.stage != EventStage.WEEK_BEFORE && !isDayOff(notice)
         NoticeKind.KRS -> notice.stage == EventStage.DAY_BEFORE
         NoticeKind.NEWS -> news.any(::isMovedEarlier)
         else -> false
@@ -29,6 +32,7 @@ public fun noticeMood(notice: Notice, now: Long): NoticeMood {
     return when {
         isUrgent -> NoticeMood.URGENT
         notice.kind == NoticeKind.SESSION -> NoticeMood.SLEEPY
+        isDayOff(notice) -> NoticeMood.HAPPY
         news.any { it.kind == ChangeKind.GRADE_FEEDBACK || it.kind == ChangeKind.GRADE } || news.isNotEmpty() && news.all { it.kind == ChangeKind.NEOSIA_GRADE } -> NoticeMood.HAPPY
         else -> NoticeMood.IDLE
     }

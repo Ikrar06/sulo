@@ -205,6 +205,7 @@ export function noticeText(notice: Notice, f: NoticeFacts): NoticeView {
     case 'calendar': {
       const { stage, event } = notice;
       const runs = event.selesai !== event.mulai;
+      if (event.kategori === 'libur') return plain(w.calendar.off.title(stage === 'h0'), lines(name(event.judul), runs ? w.calendar.off.until(long(event.selesai ?? event.mulai)) : long(event.mulai)), 'happy');
       return plain(w.calendar.title(stage, runs, long(stage === 'h1-akhir' ? (event.selesai ?? event.mulai) : event.mulai)), lines(name(event.judul), w.calendar.source(notice.source)), stage === 'h7' ? 'neutral' : 'keen');
     }
     case 'krs':

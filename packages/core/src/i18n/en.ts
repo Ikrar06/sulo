@@ -239,6 +239,8 @@ export const en: Messages = {
       body: (range, source) => `${range}. Source: Unhas academic calendar, ${source}.`,
       to: 'to',
       open: 'no end date',
+      offToday: 'Today is a day off',
+      offTomorrow: 'Tomorrow is a day off',
     },
     taskTitle: (name, left) => `${name}, ${left}`,
     taskBody: (course, clock) => `${course}. Due ${clock}.`,

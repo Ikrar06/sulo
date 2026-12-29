@@ -398,6 +398,7 @@ export const dashId = {
       pembatalan: 'Batas pembatalan atau penggantian mata kuliah',
       pengunduran: 'Batas pengunduran diri dari mata kuliah',
       sanggah: 'Masa sanggah nilai',
+      libur: 'Hari libur',
     },
     updatesHelp: 'Semua kabar tetap tercatat. Pilihan ini hanya mengatur notifikasi.',
     testSent: 'Notifikasi uji sudah dikirim.',

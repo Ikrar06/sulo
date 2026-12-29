@@ -2,7 +2,9 @@ package dev.ikrar.sulo.core.reminders
 
 import dev.ikrar.sulo.core.calendar.AcademicEvent
 import dev.ikrar.sulo.core.calendar.DayRange
+import dev.ikrar.sulo.core.calendar.Holiday
 import dev.ikrar.sulo.core.calendar.eventReminders
+import dev.ikrar.sulo.core.calendar.holidayReminders
 import dev.ikrar.sulo.core.model.SessionState
 import dev.ikrar.sulo.core.model.Task
 import dev.ikrar.sulo.core.neosia.ClassTime
@@ -46,10 +48,13 @@ import kotlinx.serialization.json.jsonObject
 
 private val vectors = coreVectors("reminders")
 private val calendar: List<AcademicEvent> = vectors.getValue("calendar").jsonArray.map(::event)
+private val daysOff: List<Holiday> = vectors.getValue("daysOff").jsonArray.map(::dayOff)
 
 /** The core's reader of the calendar file takes only what it knows; here the unknown fields are dropped first. */
 private fun event(value: JsonElement): AcademicEvent =
     JsonObject(value.jsonObject.filterKeys { it in setOf("id", "semester", "kategori", "judul", "mulai", "selesai", "perkiraan", "audiens", "rincian") }).read()
+
+private fun dayOff(x: JsonElement) = Holiday("x", x["nama"].text, x["mulai"].text, x["selesai"].text)
 
 private fun List<JsonElement>.array() = JsonArray(this)
 private fun strings(values: List<String>) = values.map(::JsonPrimitive).array()
@@ -61,6 +66,7 @@ private fun input(x: JsonElement): PlanInput {
         events = x["calendar"]["events"].jsonArray.map(::event),
         krsWindows = x["krsWindows"].jsonArray.map { KrsWindow(it["start"].text, it["end"].text, it["caption"].textOrNull) },
         nudges = x["nudges"].jsonArray.map { NudgePeriod(it["id"].text, Nudge.valueOf(it["nudge"].text.uppercase()), it["mulai"].text, it["selesai"].text) },
+        daysOff = x["calendar"]["holidays"].jsonArray.map(::dayOff),
         classes = x["classes"].let { if (it is JsonNull) emptyList() else it["meetings"].jsonArray.map(::classTime) },
         holidays = x["classes"].let { if (it is JsonNull) emptyList() else it["holidays"].jsonArray.map(::holiday) },
     )
@@ -121,7 +127,7 @@ class ReminderVectorsTest {
                 cover(store, step["covered"].longOrNull)
                 val before = store.data
                 val shown = mutableListOf<String>()
-                val request = CycleRequest(now, "Asia/Makassar", CampusDates(calendar), relogin(step["relogin"]))
+                val request = CycleRequest(now, "Asia/Makassar", CampusDates(calendar, daysOff = daysOff), relogin(step["relogin"]))
                 val result = runNotifyCycle(store, turn, request) { id, _ -> if (step["failing"].bool) error("no") else shown += id }
                 val name = "story ${number + 1}, step $index"
                 assertEquals(step["out"]["shown"].jsonArray.map { it.text }, shown, name)
@@ -149,6 +155,12 @@ class ReminderVectorsTest {
         val wanted = x.jsonObject.filterValues { it.bool }.keys.map { CalendarNotice.valueOf(it.uppercase()) }.toSet()
         val found = eventReminders(calendar, wanted).map { mapOf("key" to it.key, "kind" to it.kind.name.lowercase(), "stage" to it.stage.key, "day" to it.day) }
         assertSame(out, found)
+    }
+
+    @Test
+    fun daysOffAreToldOnce() = vectors.checkEach("holidayReminders") { x, out ->
+        val found = holidayReminders(x["holidays"].jsonArray.map(::dayOff), CalendarNotice.entries.toSet(), x["today"].text)
+        assertSame(out, found.map { mapOf("key" to it.key, "name" to it.event.title, "end" to it.event.end, "stage" to it.stage.key, "day" to it.day) })
     }
 
     @Test

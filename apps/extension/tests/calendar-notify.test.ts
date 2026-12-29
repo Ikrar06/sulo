@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calendarHighlight } from '@sulo/core/calendar/highlight';
 import { groupByMonth, itemsOnDay, mentionsAngkatan, monthGrid, shiftMonth, DEFAULT_CALENDAR_FILTER } from '@sulo/core/calendar/month';
-import { calendarReminders, notifyKindOf, type CalendarEventLite } from '@sulo/core/calendar/notify';
+import { calendarReminders, holidayReminders, notifyKindOf, type CalendarEventLite } from '@sulo/core/calendar/notify';
 import { DEFAULT_CALENDAR_NOTIFY } from '@sulo/core/calendar/notify-settings';
 import { bundledCalendar } from '@sulo/core/calendar/remote';
 import { id } from '@sulo/core/i18n/id';
@@ -203,5 +203,36 @@ describe('title shortening (word boundary + "…")', () => {
   it('a single word longer than the limit is cut inside the word', async () => {
     const { shorten } = await import('@sulo/core/reminders/text');
     expect(shorten('Pneumonoultramicroscopicsilicovolcanoconiosis', 20)).toBe('Pneumonoultramicros…');
+  });
+});
+
+describe('days off', () => {
+  const off = (nama: string, mulai: string, selesai = mulai) => ({ nama, mulai, selesai });
+  const told = (holidays: ReturnType<typeof off>[], today: string) => holidayReminders(holidays, DEFAULT_CALENDAR_NOTIFY, today).map((r) => [r.key, r.stage, r.day, r.event.judul, r.event.selesai]);
+
+  it('are told once, the day before', () => {
+    expect(told([off('Hari Raya Natal', '2026-12-25')], '2026-12-20')).toEqual([['k:libur:2026-12-25', 'h1', '2026-12-24', 'Hari Raya Natal', '2026-12-25']]);
+  });
+
+  it('learnt of on the day itself are told then, under the same key', () => {
+    expect(told([off('Kuliah diliburkan', '2026-12-22')], '2026-12-22')).toEqual([['k:libur:2026-12-22', 'h0', '2026-12-22', 'Kuliah diliburkan', '2026-12-22']]);
+    expect(told([off('Kuliah diliburkan', '2026-12-22', '2026-12-24')], '2026-12-23')).toEqual([]);
+  });
+
+  it('that touch are one run, called by the first', () => {
+    expect(told([off('Cuti bersama', '2026-12-24'), off('Hari Raya Natal', '2026-12-25')], '2026-12-20').map((r) => [r[0], r[3], r[4]])).toEqual([['k:libur:2026-12-24', 'Cuti bersama', '2026-12-25']]);
+  });
+
+  it('on a weekend alone stay silent, and so do all of them when switched off', () => {
+    expect(told([off('Libur', '2026-12-26', '2026-12-27')], '2026-12-20')).toEqual([]);
+    expect(holidayReminders([off('Natal', '2026-12-25')], { ...DEFAULT_CALENDAR_NOTIFY, libur: false }, '2026-12-20')).toEqual([]);
+  });
+
+  it('reach the plan and are not sent twice', () => {
+    const at = (iso: string) => Date.parse(iso) / 1000;
+    const calendar = { events: [], holidays: [off('Hari Raya Natal', '2026-12-25')], settings: DEFAULT_CALENDAR_NOTIFY, source: SOURCE };
+    const first = plan(at('2026-12-24T08:00:00+08:00'), {}, { calendar });
+    expect(first.send.map((n) => n.key)).toEqual(['k:libur:2026-12-25']);
+    expect(plan(at('2026-12-25T08:00:00+08:00'), { 'k:libur:2026-12-25': 1 }, { calendar }).send).toEqual([]);
   });
 });

@@ -121,7 +121,7 @@ export const minuteClock = (minute: number, locale: Locale): string => [Math.flo
 
 // ---------- Calendar reminders ----------
 
-export const CALENDAR_GROUPS = { krs: ['krs', 'ukt'], exams: ['uts', 'uas'], limits: ['pembatalan', 'pengunduran', 'sanggah'] } as const satisfies Record<string, readonly CalendarNotifyKind[]>;
+export const CALENDAR_GROUPS = { krs: ['krs', 'ukt'], exams: ['uts', 'uas'], limits: ['pembatalan', 'pengunduran', 'sanggah'], daysOff: ['libur'] } as const satisfies Record<string, readonly CalendarNotifyKind[]>;
 export type CalendarGroup = keyof typeof CALENDAR_GROUPS;
 
 /** `only`: the kinds that are on, while others of the group are off (chosen one by one in 1.2.0). */

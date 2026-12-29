@@ -28,6 +28,7 @@ private val CAMPUS = mapOf(
     CampusGroup.KRS_AND_FEES to setOf(CalendarNotice.KRS, CalendarNotice.UKT),
     CampusGroup.EXAMS to setOf(CalendarNotice.UTS, CalendarNotice.UAS),
     CampusGroup.LIMITS to setOf(CalendarNotice.PEMBATALAN, CalendarNotice.PENGUNDURAN, CalendarNotice.SANGGAH),
+    CampusGroup.DAYS_OFF to setOf(CalendarNotice.LIBUR),
 )
 
 private fun <A, B> Map<A, B>.chosenFor(kept: B): A? = entries.firstOrNull { it.value == kept }?.key

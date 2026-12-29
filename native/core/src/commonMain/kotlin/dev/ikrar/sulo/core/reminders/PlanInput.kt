@@ -2,6 +2,7 @@ package dev.ikrar.sulo.core.reminders
 
 import dev.ikrar.sulo.core.calendar.AcademicEvent
 import dev.ikrar.sulo.core.calendar.DayRange
+import dev.ikrar.sulo.core.calendar.Holiday
 import dev.ikrar.sulo.core.model.ChangeLogEntry
 import dev.ikrar.sulo.core.model.SessionState
 import dev.ikrar.sulo.core.model.Task
@@ -24,6 +25,8 @@ public data class CampusDates(
     val nudges: List<NudgePeriod> = emptyList(),
     val classes: List<ClassTime> = emptyList(),
     val holidays: List<DayRange> = emptyList(),
+    /** National days off and those of Sulo's public data, with or without NEOSIA. */
+    val daysOff: List<Holiday> = emptyList(),
 )
 
 public data class NudgePeriod(val id: String, val nudge: Nudge, val start: String, val end: String)

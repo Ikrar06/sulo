@@ -8,7 +8,8 @@ import { calendarDaysBetween } from '../format/time';
 import { getTaskState, type TaskStateMap } from '../tasks/local-state';
 import { categoryOf, DEFAULT_UPDATES, type UpdateSettings } from '../radar/settings';
 import type { ChangeLogEntry, CourseId, SessionState, Task, UnixSeconds } from '../types';
-import { calendarReminders, type CalendarEventLite, type CalendarStage } from '../calendar/notify';
+import { calendarReminders, holidayReminders, type CalendarEventLite, type CalendarStage } from '../calendar/notify';
+import type { Libur } from '../calendar/schema';
 import type { CalendarNotifySettings } from '../calendar/notify-settings';
 import { lastStage, type ReminderSettings } from './settings';
 import { morningCounts, pendingForMorning, type MorningCounts } from './morning';
@@ -86,7 +87,7 @@ export interface PlanInput {
    */
   classes?: { meetings: readonly { name: string; weekday: number; start: string; end: string }[]; holidays: readonly { mulai: string; selesai: string; nama: string }[] };
   /** Academic calendar reminders (M5a); omitted means none. */
-  calendar?: { events: readonly CalendarEventLite[]; settings: CalendarNotifySettings; /** Short source for the body, e.g. "SK Rektor No. 08429/UN4.1/KEP/2026". */ source: string };
+  calendar?: { events: readonly CalendarEventLite[]; /** Days off, those of Sulo's public data among them. */ holidays?: readonly Pick<Libur, 'nama' | 'mulai' | 'selesai'>[]; settings: CalendarNotifySettings; /** Short source for the body, e.g. "SK Rektor No. 08429/UN4.1/KEP/2026". */ source: string };
 }
 
 export type Notice =
@@ -168,7 +169,8 @@ function planCalendar(input: PlanInput): { send: Notice[]; mark: string[]; nextA
   const send: Notice[] = [];
   const mark: string[] = [];
   const upcoming: UnixSeconds[] = [];
-  for (const r of calendarReminders(input.calendar.events, input.calendar.settings)) {
+  const { events, holidays = [], settings } = input.calendar;
+  for (const r of [...calendarReminders(events, settings), ...holidayReminders(holidays, settings, today)]) {
     if (r.key in input.sent) continue;
     // NEOSIA's own KRS closing reminder replaces the calendar's "ends tomorrow".
     if ((input.krsWindows ?? []).length > 0 && r.kind === 'krs' && r.stage === 'h1-akhir') {

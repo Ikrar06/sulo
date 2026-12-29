@@ -89,6 +89,7 @@ export function noticeView(
     case 'calendar': {
       const c = n.calendar;
       const e = notice.event;
+      if (e.kategori === 'libur') return { title: notice.stage === 'h0' ? c.offToday : c.offTomorrow, message: `${e.judul}. ${formatRange(e, m.intl, c.to, c.open)}.`, icon: 'happy', buttons: [] };
       const single = e.selesai === e.mulai;
       const name = shorten(e.judul, MAX_CALENDAR_NAME);
       const title = notice.stage === 'h7' ? (single ? c.h7Single(name) : c.h7Range(name)) : notice.stage === 'h1' ? (single ? c.h1Single(name) : c.h1Range(name)) : c.h1End(name);

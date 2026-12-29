@@ -3,7 +3,7 @@
 // academic calendar that ships with Sulo. Run with UPDATE_CORE_VECTORS=1 to rewrite native/core/vektor/reminders.json.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { calendarReminders, type CalendarEventLite } from '@sulo/core/calendar/notify';
+import { calendarReminders, holidayReminders, type CalendarEventLite } from '@sulo/core/calendar/notify';
 import { bundledCalendar } from '@sulo/core/calendar/remote';
 import { DEFAULT_CALENDAR_NOTIFY } from '@sulo/core/calendar/notify-settings';
 import { messagesFor } from '@sulo/core/i18n';
@@ -53,6 +53,15 @@ const settings = (r: Random): ReminderSettings => ({
 });
 const updates = (r: Random) => ({ materials: r.chance(0.8), deadlines: r.chance(0.8), grades: r.chance(0.8), forum: r.chance(0.8), attendance: true, campus: true });
 const calendarSettings = (r: Random) => Object.fromEntries(Object.keys(DEFAULT_CALENDAR_NOTIFY).map((k) => [k, r.chance(0.85)])) as typeof DEFAULT_CALENDAR_NOTIFY;
+
+/** Days off around NOW: alone, touching, over a weekend, and long past. */
+const daysOff = (r: Random) => {
+  const day = (n: number) => new Date(Date.UTC(2026, 10, 13 + n)).toISOString().slice(0, 10);
+  return times(3, (i) => {
+    const from = r.pick([-9, -1, 0, 0, 1, 1, 1, 2, 3, 4, 8]);
+    return { nama: `Libur ${i}`, mulai: day(from), selesai: day(from + r.pick([0, 0, 0, 1, 3])) };
+  });
+};
 
 /** Moments where something changes: stage borders, the day's borders, quiet hours, the morning and its end. */
 const moment = (r: Random) => r.pick([NOW, NOW, NOW - 1, MIDNIGHT, MIDNIGHT - 1, MIDNIGHT + 6 * H - 1, MIDNIGHT + 6 * H, MIDNIGHT + 7 * H, MIDNIGHT + 7 * H - 1, MIDNIGHT + 10 * H, MIDNIGHT + 10 * H + 1, MIDNIGHT + 22 * H, MIDNIGHT + 23 * H, MIDNIGHT + Math.floor(r.next() * DAY)]);
@@ -108,7 +117,7 @@ function input(r: Random): Input {
     settings: settings(r), sent: {}, changes: news(r, now), updates: updates(r), krsWindows: windows, nudges, classes,
     session: { state: r.pick(['OK', 'UNKNOWN', 'EXPIRED', 'EXPIRED']), expiredAt: r.pick([null, now, now + 1, now - H, now - 3 * DAY]), dataAt: r.pick([null, now, now - DAY, now - DAY + 1, now - 4 * DAY]) },
     relogin: r.pick([[], [], [], ['Sipakamase'], ['Sipakamase', 'NEOSIA']]),
-    calendar: { events: r.chance(0.5) ? times(3, (i) => event(r, i)) : [], settings: calendarSettings(r), source: 'SK' },
+    calendar: { events: r.chance(0.5) ? times(3, (i) => event(r, i)) : [], holidays: r.chance(0.4) ? daysOff(r) : [], settings: calendarSettings(r), source: 'SK' },
     ...r.pick([{}, { lastCycleAt: null }, { lastCycleAt: now - r.pick([0, 60, H, 5 * H, DAY, 4 * DAY]) }, { lastCycleAt: now - r.pick([0, 60, H, 5 * H, DAY]), deliveredUntil: now + r.pick([0, -1, -H, -DAY, 5 * DAY]) }]),
   };
   // Some of what would be told was told already.
@@ -185,8 +194,10 @@ async function answers() {
   const keys = ['t:1:60:9', 't:2:60:9', 't:-3:60:9', 't:1:snooze:9', 'c:n1', 'm:2026-11-13', 'meta:cycle', 'k:e:h1:2026-11-13', 't:x:1'];
   return {
     calendar: EVENTS.map((e) => ({ ...e })),
+    daysOff: bundledCalendar().libur_nasional.map(({ nama, mulai, selesai }) => ({ nama, mulai, selesai })),
     plans: each(times(900, () => input(r)), (x) => { const p = plan(x); return { send: p.send.map((n) => told(n, x.now)), done: [...p.markSent].sort(), nextAt: p.nextAt }; }),
     stories: await Promise.all(times(12, (i) => story(i + 1))),
+    holidayReminders: each(times(40, () => ({ holidays: daysOff(r), today: '2026-11-13' })), (x) => holidayReminders(x.holidays, DEFAULT_CALENDAR_NOTIFY, x.today).map((c) => ({ key: c.key, name: c.event.judul, end: c.event.selesai, stage: c.stage, day: c.day }))),
     calendarReminders: each([DEFAULT_CALENDAR_NOTIFY, { ...DEFAULT_CALENDAR_NOTIFY, krs: false, uas: false }], (s) => calendarReminders(EVENTS, s).map((c) => ({ key: c.key, kind: c.kind, stage: c.stage, day: c.day }))),
     prune: each(times(60, () => ({ sent: Object.fromEntries(keys.filter(() => r.chance(0.6)).map((k) => [k, NOW - r.pick([0, 30 * DAY, 30 * DAY + 1])])), tasks: [1, 2].filter(() => r.chance(0.5)), live: keys.filter(() => r.chance(0.2)) })), (x) => pruneSent(x.sent, NOW, new Set(x.tasks), (k) => x.live.includes(k))),
     names: each(NAMES.flatMap((name) => [40, 64, 5].map((max) => ({ name, max }))), (x) => shorten(x.name, x.max)),

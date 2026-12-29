@@ -31,7 +31,7 @@ internal fun nudgePeriods(events: List<AcademicEvent>, wanted: Set<CalendarNotic
 
 /** What the reminders take from the academic calendar, and from NEOSIA while it is connected. Reads no grades. */
 public suspend fun readCampusDates(store: KeyValueStore, calendar: AcademicCalendar): CampusDates {
-    if (!isNeosiaOn(store)) return CampusDates(events = calendar.events)
+    if (!isNeosiaOn(store)) return CampusDates(events = calendar.events, daysOff = calendar.holidays)
     val wanted = readPrefs(store).calendarNotices
     val data = readNeosia(store)
     val courses = currentUser(store)?.let { readUser(store, it, UserKeys.courses) }.orEmpty()
@@ -45,5 +45,6 @@ public suspend fun readCampusDates(store: KeyValueStore, calendar: AcademicCalen
             ClassTime(displayNameOf(meeting, course), meeting.weekday, meeting.start, meeting.end)
         },
         holidays = holidayRanges(calendar),
+        daysOff = calendar.holidays,
     )
 }

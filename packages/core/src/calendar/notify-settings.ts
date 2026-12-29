@@ -5,7 +5,7 @@
 import { z } from 'zod';
 
 /** Notification kinds, derived from an event by lib/calendar/notify.ts. */
-export const CALENDAR_NOTIFY_KINDS = ['krs', 'ukt', 'uts', 'uas', 'pembatalan', 'pengunduran', 'sanggah'] as const;
+export const CALENDAR_NOTIFY_KINDS = ['krs', 'ukt', 'uts', 'uas', 'pembatalan', 'pengunduran', 'sanggah', 'libur'] as const;
 export type CalendarNotifyKind = (typeof CALENDAR_NOTIFY_KINDS)[number];
 
 export type CalendarNotifySettings = Record<CalendarNotifyKind, boolean>;
@@ -18,6 +18,7 @@ export const DEFAULT_CALENDAR_NOTIFY: CalendarNotifySettings = {
   pembatalan: true,
   pengunduran: true,
   sanggah: true,
+  libur: true,
 };
 
 export const calendarNotifySchema = z

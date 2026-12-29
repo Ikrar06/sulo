@@ -9,15 +9,16 @@
 // - Windows that last several days (KRS, UKT, appeals) are also reminded the
 //   day before their last day. Exam weeks are not: "UAS ends tomorrow" helps
 //   nobody plan.
+// - Days off: once for each run of them, the day before; one that was learnt too late for that, on its first day.
 // - Month-level estimates and admissions never notify.
 // - A reminder is sent only on its own day; one missed while the browser was
 //   closed is dropped (a "tomorrow" note after the day has passed is wrong).
 
 import { addDays } from './dates.ts';
 import type { CalendarNotifyKind, CalendarNotifySettings } from './notify-settings.ts';
-import type { Kegiatan } from './schema.ts';
+import type { Kegiatan, Libur } from './schema.ts';
 
-export type CalendarStage = 'h7' | 'h1' | 'h1-akhir';
+export type CalendarStage = 'h7' | 'h1' | 'h1-akhir' | 'h0';
 
 /** What a notice needs about the event; nothing else leaves the calendar file. */
 export type CalendarEventLite = Pick<Kegiatan, 'id' | 'judul' | 'mulai' | 'selesai' | 'kategori' | 'perkiraan' | 'audiens'>;
@@ -69,5 +70,36 @@ export function calendarReminders(events: readonly CalendarEventLite[], settings
       if (day > addDays(event.mulai, -1)) add('h1-akhir', day);
     }
     return out;
+  });
+}
+
+const isWeekend = (day: string) => [0, 6].includes(new Date(`${day}T00:00:00Z`).getUTCDay());
+
+function daysOf(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let day = from; day <= to; day = addDays(day, 1)) out.push(day);
+  return out;
+}
+
+/** Days off that touch are one run, called by the first. A run of nothing but weekend is left out: nobody gains a day by it. */
+export function holidayRuns(holidays: readonly Pick<Libur, 'nama' | 'mulai' | 'selesai'>[]): CalendarEventLite[] {
+  const sorted = [...holidays].sort((a, b) => (a.mulai < b.mulai ? -1 : a.mulai > b.mulai ? 1 : 0));
+  const runs = sorted.reduce<{ nama: string; mulai: string; selesai: string }[]>((all, { nama, mulai, selesai }) => {
+    const last = all.at(-1);
+    if (last && mulai <= addDays(last.selesai, 1)) return [...all.slice(0, -1), { ...last, selesai: selesai > last.selesai ? selesai : last.selesai }];
+    return [...all, { nama, mulai, selesai }];
+  }, []);
+  return runs
+    .filter((run) => !daysOf(run.mulai, run.selesai).every(isWeekend))
+    .map((run) => ({ id: `libur:${run.mulai}`, judul: run.nama, mulai: run.mulai, selesai: run.selesai, kategori: 'libur' as const, perkiraan: false, audiens: 'umum' as const }));
+}
+
+/** The one reminder each run of days off may still get. The key holds no name, so correcting that tells nobody twice. */
+export function holidayReminders(holidays: readonly Pick<Libur, 'nama' | 'mulai' | 'selesai'>[], settings: CalendarNotifySettings, today: string): CalendarReminder[] {
+  if (!settings.libur) return [];
+  return holidayRuns(holidays).flatMap((event): CalendarReminder[] => {
+    if (event.mulai < today) return [];
+    const isToday = event.mulai === today;
+    return [{ key: `k:${event.id}`, stage: isToday ? 'h0' : 'h1', kind: 'libur', event, day: isToday ? today : addDays(event.mulai, -1) }];
   });
 }

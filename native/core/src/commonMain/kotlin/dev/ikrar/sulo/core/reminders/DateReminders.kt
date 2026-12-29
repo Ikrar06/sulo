@@ -2,6 +2,7 @@ package dev.ikrar.sulo.core.reminders
 
 import dev.ikrar.sulo.core.calendar.EventStage
 import dev.ikrar.sulo.core.calendar.eventReminders
+import dev.ikrar.sulo.core.calendar.holidayReminders
 import dev.ikrar.sulo.core.prefs.CalendarNotice
 import dev.ikrar.sulo.core.time.addDays
 
@@ -18,7 +19,7 @@ private fun onItsDay(input: PlanInput, notice: Notice, day: String): Part {
 }
 
 internal fun planCalendar(input: PlanInput): Part =
-    eventReminders(input.dates.events, input.prefs.calendarNotices).filter { it.key !in input.sent }.map { reminder ->
+    (eventReminders(input.dates.events, input.prefs.calendarNotices) + holidayReminders(input.dates.daysOff, input.prefs.calendarNotices, input.today)).filter { it.key !in input.sent }.map { reminder ->
         // NEOSIA's own closing reminder is about the student's own window.
         val isToldByKrs = input.dates.krsWindows.isNotEmpty() && reminder.kind == CalendarNotice.KRS && reminder.stage == EventStage.LAST_DAY_TOMORROW
         val notice = Notice(NoticeKind.CALENDAR, reminder.key, event = reminder.event, stage = reminder.stage)

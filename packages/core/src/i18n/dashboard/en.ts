@@ -390,6 +390,7 @@ export const dashEn: DashMessages = {
       pembatalan: 'Deadline to drop or swap courses',
       pengunduran: 'Deadline to withdraw from courses',
       sanggah: 'Grade appeal period',
+      libur: 'Days off',
     },
     updatesHelp: 'Every update is still listed. This only changes notifications.',
     testSent: 'Test notification sent.',

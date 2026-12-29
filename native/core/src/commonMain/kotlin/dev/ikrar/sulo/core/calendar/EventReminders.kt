@@ -1,6 +1,7 @@
 package dev.ikrar.sulo.core.calendar
 
 import dev.ikrar.sulo.core.prefs.CalendarNotice
+import dev.ikrar.sulo.core.neosia.weekday
 import dev.ikrar.sulo.core.time.addDays
 
 public enum class EventStage(internal val key: String) {
@@ -10,6 +11,9 @@ public enum class EventStage(internal val key: String) {
     THREE_DAYS_BEFORE("h3"),
     DAY_BEFORE("h1"),
     LAST_DAY_TOMORROW("h1-akhir"),
+
+    /** Only for days off learnt of too late for the day before. */
+    SAME_DAY("h0"),
 }
 
 internal data class EventReminder(val key: String, val stage: EventStage, val kind: CalendarNotice, val event: AcademicEvent, val day: String)
@@ -46,4 +50,24 @@ internal fun eventReminders(events: List<AcademicEvent>, wanted: Set<CalendarNot
         beforeEnd?.takeIf { kind in WITH_END && it > dayBefore }?.let { EventStage.LAST_DAY_TOMORROW to it },
     )
     days.map { (stage, day) -> EventReminder("k:${event.id}:${stage.key}:$day", stage, kind, event, day) }
+}
+
+private fun isWeekend(day: String): Boolean = weekday(day).let { it == 0 || it == 6 }
+
+/** Days off that touch are one run, called by the first. A run of nothing but weekend is left out: nobody gains a day by it. */
+internal fun holidayRuns(holidays: List<Holiday>): List<AcademicEvent> = holidays.sortedBy { it.start }
+    .fold(emptyList<Holiday>()) { runs, next ->
+        val last = runs.lastOrNull()
+        if (last != null && next.start <= addDays(last.end, 1)) runs.dropLast(1) + last.copy(end = maxOf(last.end, next.end)) else runs + next
+    }
+    .filterNot { run -> generateSequence(run.start) { addDays(it, 1) }.takeWhile { it <= run.end }.all(::isWeekend) }
+    .map { AcademicEvent("libur:${it.start}", category = EventCategory.HOLIDAY, title = it.name, start = it.start, end = it.end, audience = Audience.EVERYONE) }
+
+/** The one reminder each run of days off may still get. The key holds no name, so correcting that tells nobody twice. */
+internal fun holidayReminders(holidays: List<Holiday>, wanted: Set<CalendarNotice>, today: String): List<EventReminder> {
+    if (CalendarNotice.LIBUR !in wanted) return emptyList()
+    return holidayRuns(holidays).filter { it.start >= today }.map { run ->
+        val isToday = run.start == today
+        EventReminder("k:${run.id}", if (isToday) EventStage.SAME_DAY else EventStage.DAY_BEFORE, CalendarNotice.LIBUR, run, if (isToday) today else addDays(run.start, -1))
+    }
 }

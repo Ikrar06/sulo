@@ -48,6 +48,7 @@ public enum class CampusGroup(public val title: String, public val hint: String)
     KRS_AND_FEES("KRS dan UKT", "Pengisian KRS dan batas pembayaran"),
     EXAMS("Ujian", "UTS dan UAS"),
     LIMITS("Batas penting lainnya", "Pembatalan, mundur, sanggah nilai"),
+    DAYS_OFF("Hari libur", "Dikabarkan sehari sebelumnya"),
 }
 
 /** Times are minutes of the day. */

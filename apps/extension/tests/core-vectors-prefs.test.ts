@@ -25,7 +25,7 @@ function settings(): Json[] {
     ...stages.map((s) => ({ reminders: { ...reminders, stages: s } })),
     ...ODD.flatMap((v): Json[] => [{ reminders: { quiet: { enabled: true, startMin: v, endMin: 5 } } }, { reminders: { quiet: { enabled: false, startMin: 5, endMin: v } } }, { reminders: { quiet: { enabled: v, startMin: 5, endMin: 6 } } }, { reminders: { morning: { enabled: true, atMin: v } } }, { reminders: { morning: { enabled: v, atMin: 3 } } }]),
     ...ODD.flatMap((v): Json[] => [{ updates: { materials: v, deadlines: false, grades: true, forum: false } }, { updates: { materials: false, deadlines: true, grades: v, forum: false } }, { calendar: { krs: v, uas: false } }, { calendarFilter: { kuliah: v, tugas: false } }]),
-    { calendar: { krs: false, ukt: false, uts: false, uas: false, pembatalan: false, pengunduran: false, sanggah: false } }, { updates: { materials: false } }, { nickname: `  ${'😀'.repeat(30)} ` }, { nickname: `${'a'.repeat(23)} b` },
+    { calendar: { krs: false, ukt: false, uts: false, uas: false, pembatalan: false, pengunduran: false, sanggah: false, libur: false } }, { updates: { materials: false } }, { nickname: `  ${'😀'.repeat(30)} ` }, { nickname: `${'a'.repeat(23)} b` },
     { locale: 'id', theme: 'light', dueFormat: 'countdown', nickname: 'Ikrar', angkatan: 2023, privacyMode: true, sksTarget: 146, mkpkLoad: 'none', gradesShown: true, animation: 'full', doneToSikola: true, lain: 5 },
   ];
   return [null, [], 5, 'rusak', {}, ...one, ...inReminders, ...parts];

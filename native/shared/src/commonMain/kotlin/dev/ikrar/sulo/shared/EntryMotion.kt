@@ -73,15 +73,15 @@ public object EntryMotion {
     /** Sulo drops in and looks about for as long as the page stands. */
     public fun sulo(ms: Double): MascotMoment = ScanFlight.mascot(ms + 560, ScanFlight.WAITING)
 
-    /** Nothing came: it hangs its head, and looks up now and then. */
+    /** Nothing came: it hangs its head, and looks up now and then. The pose is that of [MascotMood.SAD]. */
     public fun sad(ms: Double): MascotMoment {
         val s = ms / 1_000
         val sunk = smooth(0.0, 520.0, ms)
         val up = smooth(1_800.0, 2_000.0, ms % 4_600) * (1 - smooth(3_000.0, 3_200.0, ms % 4_600))
         return MascotMoment(
             0.0, 0.0, 0.0,
-            MascotPose(stretch = -0.07 * sunk + 0.012 * sin(2 * PI * s / 3.6), lean = 0.012 * sin(2 * PI * s / 5), droop = 0.13 * sunk * (1 - 0.35 * up), wave = 0.008, phase = s / 3, ear = -0.55 * sunk, blue = 0.85 * sunk),
-            MascotEyes(lid = (1 - 0.34 * sunk * (1 - up)) * (1 - 0.95 * bump(ms % 4_600, 1_780.0, 170.0)), lookY = sunk * (0.75 - 1.2 * up), cut = 0.24 * sunk, slant = -16.0 * sunk),
+            MascotPose(stretch = -0.055 * sunk + 0.012 * sin(2 * PI * s / 3.6), lean = 0.012 * sin(2 * PI * s / 5), puff = -0.04 * sunk, droop = 0.1 * sunk * (1 - 0.35 * up), wave = 0.008, phase = s / 3, ear = -0.55 * sunk, blue = 0.85 * sunk),
+            MascotEyes(lid = (1 - 0.12 * sunk * (1 - up)) * (1 - 0.95 * bump(ms % 4_600, 1_780.0, 170.0)), lookY = sunk * (0.75 - 1.2 * up), cut = 0.24 * sunk, slant = -16.0 * sunk),
         )
     }
 

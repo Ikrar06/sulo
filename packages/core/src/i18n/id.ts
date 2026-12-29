@@ -246,6 +246,8 @@ export const id = {
       body: (range: string, source: string) => `${range}. Sumber: kalender akademik Unhas, ${source}.`,
       to: 'sampai',
       open: 'tanpa tanggal akhir',
+      offToday: 'Hari ini libur',
+      offTomorrow: 'Besok libur',
     },
     taskTitle: (name: string, left: string) => `${name}, ${left}`,
     taskBody: (course: string, clock: string) => `${course}. Tenggat ${clock}.`,

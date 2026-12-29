@@ -58,7 +58,8 @@ export interface Ext2NotifyWords {
   };
   calendar: {
     /** `runs`: it lasts more than a day. */
-    title: (stage: 'h7' | 'h1' | 'h1-akhir', runs: boolean, date: string) => string;
+    title: (stage: 'h7' | 'h1' | 'h1-akhir' | 'h0', runs: boolean, date: string) => string;
+    off: { title: (today: boolean) => string; until: (date: string) => string };
     source: (source: string) => string;
   };
   krs: { title: (stage: 'h3' | 'h1') => string; name: string; until: (date: string) => string };
@@ -129,6 +130,7 @@ const id: Ext2NotifyWords = {
   },
   calendar: {
     title: (stage, runs, date) => (stage === 'h7' ? `${runs ? 'Mulai seminggu lagi' : 'Seminggu lagi'}, ${date}` : stage === 'h1' ? `${runs ? 'Mulai besok' : 'Besok'}, ${date}` : `Berakhir besok, ${date}`),
+    off: { title: (today) => (today ? 'Hari ini libur' : 'Besok libur'), until: (date) => `Sampai ${date}` },
     source: (source) => `Kalender akademik Unhas, ${source}`,
   },
   krs: { title: (stage) => (stage === 'h3' ? 'KRS ditutup 3 hari lagi' : 'KRS ditutup besok'), name: 'Pengisian KRS', until: (date) => `Sampai ${date}` },
@@ -199,6 +201,7 @@ const en: Ext2NotifyWords = {
   },
   calendar: {
     title: (stage, runs, date) => (stage === 'h7' ? `${runs ? 'Starts in a week' : 'In a week'}, ${date}` : stage === 'h1' ? `${runs ? 'Starts tomorrow' : 'Tomorrow'}, ${date}` : `Ends tomorrow, ${date}`),
+    off: { title: (today) => (today ? 'Today is a day off' : 'Tomorrow is a day off'), until: (date) => `Until ${date}` },
     source: (source) => `Unhas academic calendar, ${source}`,
   },
   krs: { title: (stage) => (stage === 'h3' ? 'KRS closes in 3 days' : 'KRS closes tomorrow'), name: 'KRS registration', until: (date) => `Until ${date}` },

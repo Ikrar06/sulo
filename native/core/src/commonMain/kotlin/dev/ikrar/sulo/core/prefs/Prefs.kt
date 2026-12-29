@@ -43,7 +43,7 @@ public data class ReminderSettings(
 public val REMINDER_STAGES: List<Int> = listOf(4320, 1440, 360, 180, 60)
 
 /** Academic calendar events that may notify. */
-public enum class CalendarNotice { KRS, UKT, UTS, UAS, PEMBATALAN, PENGUNDURAN, SANGGAH }
+public enum class CalendarNotice { KRS, UKT, UTS, UAS, PEMBATALAN, PENGUNDURAN, SANGGAH, LIBUR }
 
 /** What the calendar page can show; its chips are the legend and the filter. */
 public enum class CalendarGroup { AKADEMIK, UJIAN, ADMINISTRASI, LIBUR, WISUDA, TUGAS, KULIAH, PENERIMAAN }
