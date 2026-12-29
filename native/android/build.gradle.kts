@@ -57,6 +57,8 @@ dependencies {
     implementation(libs.activity.compose)
     // Passes what NEOSIA's own pages were told to Sulo, for that origin alone. The app of 1.2.0 has it too.
     implementation(libs.webkit)
+    // Looks for something new while Sulo is closed. The app of 1.2.0 has it too.
+    implementation(libs.work)
     implementation(libs.navigation3.runtime)
     implementation(libs.navigation3.ui)
     implementation(libs.coroutines.android)

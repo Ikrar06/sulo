@@ -2,7 +2,9 @@ package dev.ikrar.sulo.shared.live
 
 import dev.ikrar.sulo.core.calendar.AcademicCalendar
 import dev.ikrar.sulo.core.check.CheckCause
+import dev.ikrar.sulo.core.check.CheckRound
 import dev.ikrar.sulo.core.check.PhoneState
+import dev.ikrar.sulo.core.check.RoundKind
 import dev.ikrar.sulo.core.check.nextCheckSeconds
 import dev.ikrar.sulo.core.feedback.noteStart
 import dev.ikrar.sulo.core.materials.MaterialResult
@@ -463,18 +465,21 @@ public class LiveSulo internal constructor(
         }
     }
 
-    private suspend fun look(cause: CheckCause): SyncOutcome? {
+    private suspend fun look(cause: CheckCause): SyncOutcome? = round(cause)?.sikola
+
+    private suspend fun round(cause: CheckCause): CheckRound? {
         if (clearing?.isActive == true) return null
         val at = era
         val round = core.checks.check(cause)
         showCalendar()
         if (at != era) return null
+        if (round.kind != RoundKind.CHECKED) return round
         // The session turned out to be someone else's.
         if (round.sikola?.status == SyncResult.ACCOUNT_MISMATCH) keepEarlier()
         show()
         if (round.sikola?.isGood == true) account?.answers(Account.SIKOLA)
-        if (round.sikola?.status == SyncResult.SESSION_EXPIRED) onSessionEnded()
-        return round.sikola
+        if (round.sikola?.isSignedOut == true) onSessionEnded()
+        return round
     }
 
     /**
@@ -482,16 +487,57 @@ public class LiveSulo internal constructor(
      * cancelled, which never cuts a look short that has begun.
      */
     internal suspend fun whileOpen(isIn: () -> Boolean, phone: () -> PhoneState) {
-        while (true) {
-            delay((nextCheckSeconds(phone()) ?: NO_NETWORK_SEC) * 1_000L)
-            if (isIn()) scope.launch { look(CheckCause.ON_SCREEN) }.join()
+        isOnScreen = true
+        try {
+            while (true) {
+                delay((nextCheckSeconds(phone()) ?: NO_NETWORK_SEC) * 1_000L)
+                if (isIn()) scope.launch { look(CheckCause.ON_SCREEN) }.join()
+            }
+        } finally {
+            isOnScreen = false
+        }
+    }
+
+    private var isOnScreen = false
+
+    /**
+     * Sulo left the screen. [plan] is told in how many seconds to look for the first time; null: not at all, because
+     * "Pantau tugas baru" is off or nobody is here. Comes after every tap that is still being written.
+     */
+    internal fun left(phone: () -> PhoneState, plan: (Int?) -> Unit): Unit = write {
+        val isWatching = isKnown() && !core.isAsking() && core.settings().watch
+        plan(if (isWatching) nextCheckSeconds(phone()) ?: NO_NETWORK_SEC else null)
+    }
+
+    /**
+     * One look while Sulo is closed. Gives the seconds until the next one; null when there is nothing to look for until
+     * Sulo is opened again. Whoever waits for it may be stopped by the phone, but a request on its way is never cut
+     * short: SIKOLA would end the session.
+     */
+    internal suspend fun inBackground(phone: () -> PhoneState): Int? {
+        if (clearing?.isActive == true || core.isWiping()) return null
+        val wait = nextCheckSeconds(phone()) ?: NO_NETWORK_SEC
+        if (isOnScreen) return wait
+        val round = try {
+            scope.async { round(CheckCause.BACKGROUND) }.await()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The storage did not answer. An hour later it may.
+            return NOTHING_TO_ASK_SEC
+        }
+        return when (round?.kind) {
+            RoundKind.CHECKED -> if (round.sikola?.isSignedOut == true) maxOf(wait, NOTHING_TO_ASK_SEC) else wait
+            RoundKind.HELD -> HELD_SEC
+            // Someone left or came meanwhile: that happens with Sulo open, and leaving it plans anew.
+            RoundKind.NO_ACCOUNT, RoundKind.PAUSED, RoundKind.NOT_WATCHING, null -> null
         }
     }
 
     private fun welcomeEndOf(sikola: SyncOutcome?): WelcomeEnd = when {
         sikola == null -> WelcomeEnd.UNREACHABLE
         sikola.isGood || sikola.reason == SkipReason.FRESH -> WelcomeEnd.READ
-        sikola.status == SyncResult.SESSION_EXPIRED || sikola.status == SyncResult.ACCOUNT_MISMATCH || sikola.reason == SkipReason.SESSION_EXPIRED -> WelcomeEnd.SIGN_IN
+        sikola.isSignedOut || sikola.status == SyncResult.ACCOUNT_MISMATCH -> WelcomeEnd.SIGN_IN
         else -> WelcomeEnd.UNREACHABLE
     }
 
@@ -627,10 +673,19 @@ public class LiveSulo internal constructor(
 
     private val SyncOutcome.isGood: Boolean get() = status == SyncResult.OK
 
+    /** Just now, or already before: a look in the background may have been the one that found out. */
+    private val SyncOutcome.isSignedOut: Boolean get() = status == SyncResult.SESSION_EXPIRED || reason == SkipReason.SESSION_EXPIRED
+
     private companion object {
         const val TICKS_SETTLE_MS = 2_500L
 
         const val NO_NETWORK_SEC = 120
+
+        /** SIKOLA wants to be signed in to first. NEOSIA and SIPAKAMASE are never due sooner than this. */
+        const val NOTHING_TO_ASK_SEC = 3_600
+
+        /** Watching is switched off from afar. The public settings are not read more often than this. */
+        const val HELD_SEC = 6 * 3_600
         const val FILTER_KEY = "global:calendarFilter"
 
         /** Longer than a slow campus needs, and short enough not to seem stuck. */

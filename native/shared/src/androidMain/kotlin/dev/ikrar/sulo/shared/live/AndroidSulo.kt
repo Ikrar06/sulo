@@ -1,6 +1,7 @@
 package dev.ikrar.sulo.shared.live
 
 import android.content.Context
+import android.net.ConnectivityManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
@@ -44,6 +45,19 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+
+/** Whoever plans the look also waits for the connection, so here there always is one. Without it the core waits by itself. */
+private fun Context.phoneNow(isOpen: Boolean): PhoneState {
+    val battery = getSystemService(BatteryManager::class.java)
+    return PhoneState(
+        isOpen = isOpen,
+        isOnline = true,
+        isUnmetered = !getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered,
+        isCharging = battery.isCharging, isSavingPower = getSystemService(PowerManager::class.java).isPowerSaveMode,
+        batteryPercent = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 },
+        minuteOfDay = LocalTime.now().let { it.hour * 60 + it.minute },
+    )
+}
 
 private const val SESSKEY = "sesskey"
 private val SIKOLA_HOST = Limits.SIKOLA_ORIGIN.substringAfter("://")
@@ -131,19 +145,14 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
 
     /** Looks again and again while Sulo is on the screen, until it is cancelled. */
     public suspend fun whileOpen(context: Context, isIn: () -> Boolean) {
-        val battery = context.getSystemService(BatteryManager::class.java)
-        val power = context.getSystemService(PowerManager::class.java)
-        live.whileOpen(isIn) {
-            PhoneState(
-                isOpen = true,
-                // Sulo does not ask to see the phone's connection. Without one the core waits by itself after the first try.
-                isOnline = true, isUnmetered = false,
-                isCharging = battery.isCharging, isSavingPower = power.isPowerSaveMode,
-                batteryPercent = battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).takeIf { it in 0..100 },
-                minuteOfDay = LocalTime.now().let { it.hour * 60 + it.minute },
-            )
-        }
+        live.whileOpen(isIn) { context.phoneNow(isOpen = true) }
     }
+
+    /** Sulo left the screen. [plan] is told in how many seconds to look for the first time, or null for never. */
+    public fun left(context: Context, plan: (Int?) -> Unit): Unit = live.left({ context.phoneNow(isOpen = false) }, plan)
+
+    /** One look while Sulo is closed. Gives the seconds until the next, or null when there is none until Sulo is opened. */
+    public suspend fun inBackground(context: Context): Int? = live.inBackground { context.phoneNow(isOpen = false) }
 
     /** Read once, before Sulo marks this opening. */
     public fun lastOpened(): Long? = runBlocking { live.lastOpened() }

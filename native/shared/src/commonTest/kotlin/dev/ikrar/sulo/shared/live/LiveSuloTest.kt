@@ -14,6 +14,8 @@ import dev.ikrar.sulo.core.platform.HttpReply
 import dev.ikrar.sulo.core.platform.HttpReplyKind
 import dev.ikrar.sulo.core.platform.HttpRequest
 import dev.ikrar.sulo.core.platform.KeyValueStore
+import dev.ikrar.sulo.core.prefs.AppChoices
+import dev.ikrar.sulo.core.prefs.changeAppChoices
 import dev.ikrar.sulo.core.prefs.readPrefs
 import dev.ikrar.sulo.core.presensi.ScanAnswer
 import dev.ikrar.sulo.core.presensi.ScanResult
@@ -49,6 +51,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -129,9 +132,19 @@ class LiveSuloTest {
     private val store = Shelf()
     private val sessions = Sessions()
 
+    /** Requests to a campus site; Sulo's own public files do not count. */
+    private var sent = 0
+    private var beforeAnswer: suspend () -> Unit = {}
+
     private fun TestScope.sulo(store: KeyValueStore = this@LiveSuloTest.store, client: NeosiaClient = NeosiaClient("2", Secret("JEBAKAN-klien"))) = LiveSulo(
         PhoneParts(
-            http = object : HttpClient { override suspend fun send(request: HttpRequest) = HttpReply(HttpReplyKind.NETWORK_ERROR) },
+            http = object : HttpClient {
+                override suspend fun send(request: HttpRequest): HttpReply {
+                    if ("unhas.ac.id" in request.url) sent += 1
+                    beforeAnswer()
+                    return HttpReply(HttpReplyKind.NETWORK_ERROR)
+                }
+            },
             store = store, vault = NoVault, files = NoFiles, sessions = sessions,
             clock = object : Clock {
                 override fun nowSeconds(): Long = NOW
@@ -560,6 +573,106 @@ class LiveSuloTest {
         job.cancel()
         delay(600_000)
         assertEquals(1, store.checks)
+    }
+
+    private fun phone(isSavingPower: Boolean = false) =
+        PhoneState(isOpen = false, isOnline = true, isUnmetered = false, isCharging = false, isSavingPower = isSavingPower, batteryPercent = 80, minuteOfDay = 600)
+
+    private suspend fun watch(openedAt: Long = NOW - 60) {
+        changeAppChoices(store, StoreTurn()) { AppChoices(watch = true) }
+        store.set("global:remoteConfig", """{"enabled":true,"minIntervalMinutes":180,"message":"","fetchedAt":$NOW,"okAt":$NOW}""")
+        store.set("global:lastOpenedAt", "$openedAt")
+        store.checks = 0
+    }
+
+    private fun TestScope.planOf(sulo: LiveSulo): Int? {
+        var plan: Int? = -1
+        sulo.left({ phone() }) { plan = it }
+        runCurrent()
+        return plan
+    }
+
+    @Test
+    fun closedSuloLooksOnlyWhenWatchingIsOn() = runTest {
+        val sulo = sulo().apply { start() }
+        assertNull(planOf(sulo))
+        assertNull(sulo.inBackground { phone() })
+        assertEquals(0, sent)
+        watch()
+        assertEquals(900, planOf(sulo))
+        assertEquals(900, sulo.inBackground { phone() })
+        assertEquals(3_600, sulo.inBackground { phone(isSavingPower = true) })
+        assertTrue(sent > 0)
+        assertEquals(0, store.checks, "a look by itself is no opening")
+    }
+
+    /** Android starts the process for the look alone: no screen, and start() was never called. */
+    @Test
+    fun theLookNeedsNoScreen() = runTest {
+        watch()
+        assertEquals(900, sulo().inBackground { phone() })
+    }
+
+    @Test
+    fun closedSuloIsQuietAfterTwoWeeks() = runTest {
+        watch(openedAt = NOW - 14 * 86_400)
+        assertNull(sulo().inBackground { phone() })
+        assertEquals(0, sent)
+    }
+
+    @Test
+    fun closedSuloIsQuietWhileAnotherAccountOrADeletionWaits() = runTest {
+        watch()
+        ask()
+        assertNull(sulo().inBackground { phone() })
+        store.remove(listOf("global:accountPending"))
+        store.set("global:wiping", "1")
+        assertNull(sulo().inBackground { phone() })
+        assertNull(planOf(sulo()))
+        assertEquals(0, sent)
+    }
+
+    @Test
+    fun watchingSwitchedOffFromAfarAsksNoSite() = runTest {
+        watch()
+        store.set("global:remoteConfig", """{"enabled":false,"minIntervalMinutes":180,"message":"","fetchedAt":$NOW,"okAt":$NOW}""")
+        assertEquals(6 * 3_600, sulo().inBackground { phone() })
+        assertEquals(0, sent)
+    }
+
+    @Test
+    fun theLookIsLeftToTheScreenWhileSuloIsOpen() = runTest {
+        watch()
+        val sulo = sulo().apply { start() }
+        val open = backgroundScope.launch { sulo.whileOpen({ true }) { phone().copy(isOpen = true) } }
+        runCurrent()
+        assertEquals(900, sulo.inBackground { phone() })
+        assertEquals(0, sent)
+        open.cancel()
+        runCurrent()
+        sulo.inBackground { phone() }
+        assertTrue(sent > 0)
+    }
+
+    /** The phone stops the one who waits. What was sent to SIKOLA must still get its answer. */
+    @Test
+    fun aLookThatHasBegunRunsToItsEnd() = runTest {
+        watch()
+        // Waited for and not timed: the core works outside the test's own clock.
+        val asked = CompletableDeferred<Unit>()
+        val answer = CompletableDeferred<Unit>()
+        val answered = CompletableDeferred<Unit>()
+        beforeAnswer = {
+            if (sent == 1 && asked.complete(Unit)) {
+                answer.await()
+                answered.complete(Unit)
+            }
+        }
+        val waiting = backgroundScope.launch { sulo().inBackground { phone() } }
+        asked.await()
+        waiting.cancelAndJoin()
+        answer.complete(Unit)
+        answered.await()
     }
 
     @Test

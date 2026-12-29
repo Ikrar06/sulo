@@ -86,7 +86,7 @@ data object YouPlace
 data class YouPagePlace(val page: YouPage)
 
 /** Outlives a rotation or a fold, so the place and the list stay as they were. */
-class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: String?, look: SampleScan, notice: SampleNotice, pause: SampleWelcome, entryAt: EntryStep?, started: OpeningHour?, phone: PhoneKind, private val sulo: AndroidSulo?) : ViewModel() {
+class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: String?, look: SampleScan, notice: SampleNotice, pause: SampleWelcome, entryAt: EntryStep?, started: OpeningHour?, phone: PhoneKind, private val sulo: AndroidSulo?, private val stopWatching: () -> Unit) : ViewModel() {
     val clock = sulo?.live?.clock ?: SampleClock.of(moment) { System.currentTimeMillis() / 1_000 }
     val store = sulo?.live?.tasks ?: TaskListStore.sample(clock, start)
     val submit = sulo?.live?.submit ?: SubmitStore.sample(store, clock, play)
@@ -244,9 +244,10 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
 
     private var watching: Job? = null
 
-    fun leftScreen() {
+    fun leftScreen(context: Context) {
         watching?.cancel()
         watching = null
+        sulo?.left(context) { Watching.plan(context, it) }
     }
 
     /** The official page let someone in, and the web view holds [cookies]. */
@@ -303,7 +304,7 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
             you.signOut()
         } else {
             you.leave()
-            viewModelScope.launch { you.left(live.wipe(stopSchedules = {}, clearNotifications = {})) }
+            viewModelScope.launch { you.left(live.wipe(stopSchedules = { stopWatching() }, clearNotifications = {})) }
         }
         switchTo(Tab.TODAY)
         chosenNews = null
@@ -430,7 +431,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val sulo = openSulo(applicationContext)
                 // Beside the real tasks nothing made up may stand.
-                TrialModel(if (sulo != null) SampleStart.NOTHING else SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai")), SampleNotice.of(intent.getStringExtra("sulo")), SampleWelcome.of(intent.getStringExtra("kembali")), EntryStep.entries.firstOrNull { "masuk-${it.name.lowercase()}" == intent.getStringExtra("tempat") }, OpeningHour.started(applicationContext), resources.configuration.phone, sulo).apply {
+                TrialModel(if (sulo != null) SampleStart.NOTHING else SampleStart.of(intent.getStringExtra("keadaan")), SampleSend.of(intent.getStringExtra("kiriman")), first, intent.getStringExtra("jam"), SampleScan.of(intent.getStringExtra("pindai")), SampleNotice.of(intent.getStringExtra("sulo")), SampleWelcome.of(intent.getStringExtra("kembali")), EntryStep.entries.firstOrNull { "masuk-${it.name.lowercase()}" == intent.getStringExtra("tempat") }, OpeningHour.started(applicationContext), resources.configuration.phone, sulo, { Watching.stop(applicationContext) }).apply {
                     TextSize.entries.firstOrNull { it.label.lowercase().replace(' ', '-') == intent.getStringExtra("teks") }?.let(you::textSize)
                     if (intent.getStringExtra("kunci") == "nyala") {
                         you.lock(true)
@@ -485,7 +486,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        model.leftScreen()
+        model.leftScreen(applicationContext)
         OpeningHour.left(this, model.clock.now())
     }
 
