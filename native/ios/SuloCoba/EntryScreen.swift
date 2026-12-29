@@ -247,10 +247,8 @@ private struct AccountCard: View {
             Mark(label: YouTexts.shared.CONNECTED, ground: Palette.goodGround, ink: Palette.goodInk, ticked: true).fixedSize()
         } else if account.optional {
             Text(EntryTexts.shared.OPTIONAL).font(Face.timeDone).foregroundStyle(Palette.cardHint).fixedSize()
-        } else if account.account == .sikola {
-            EmberButton(label: account.button, height: 42, action: onConnect).fixedSize()
         } else {
-            SoftButton(label: account.button, height: 42, action: onConnect).fixedSize()
+            SmallButton(label: account.button, ember: account.account == .sikola, action: onConnect)
         }
     }
 }

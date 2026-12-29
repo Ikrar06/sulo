@@ -169,7 +169,7 @@ struct ScanButtons: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Image(icon).resizable().frame(width: 20, height: 20).accessibilityHidden(true)
-                Text(label).font(Face.row).tracking(-0.3)
+                Text(label).font(Face.small).tracking(-0.2)
             }
             .foregroundStyle(Palette.text)
             .padding(8)

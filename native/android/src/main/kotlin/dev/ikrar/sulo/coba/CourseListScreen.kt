@@ -122,7 +122,7 @@ private fun ScanButton(label: String, icon: ImageVector, modifier: Modifier, onP
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = colors.text, modifier = Modifier.size(20.dp))
-        PressLabel(label, Type.row, colors.text)
+        PressLabel(label, Type.small, colors.text)
     }
 }
 

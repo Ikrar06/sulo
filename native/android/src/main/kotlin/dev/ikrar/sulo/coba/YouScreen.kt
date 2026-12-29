@@ -141,8 +141,7 @@ private fun YouRows(state: YouState, calls: YouCalls, edge: Dp, chosen: YouPage?
 /** Null: nothing to do about it, so it only says that it is connected. */
 private fun accountButton(row: AccountRow, calls: YouCalls): (@Composable () -> Unit)? = when {
     row.button.isEmpty() -> null
-    row.status == AccountStatus.ENDED -> { { EmberButton(row.button, height = 42.dp) { calls.press(row) } } }
-    else -> { { SoftButton(row.button, height = 42.dp) { calls.press(row) } } }
+    else -> { { SmallButton(row.button, ember = row.status == AccountStatus.ENDED, ground = colors.card) { calls.press(row) } } }
 }
 
 @Composable

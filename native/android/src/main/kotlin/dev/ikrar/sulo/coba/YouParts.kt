@@ -82,10 +82,10 @@ fun StatusCard(title: String, line: String, button: String, ember: Boolean, modi
     }
 }
 
-/** 42 high as drawn, with the touch area of 48 around it. */
+/** Stands at the end of a row or a card, with words as small as those of a mark. 34 high, with the touch area of 48 around it. */
 @Composable
 fun SmallButton(label: String, ember: Boolean, ground: Color = colors.pill, onClick: () -> Unit) {
-    if (ember) EmberButton(label, height = 42.dp, onClick = onClick) else SoftButton(label, ground = ground, height = 42.dp, onClick = onClick)
+    if (ember) EmberButton(label, height = 34.dp, inRow = true, onClick = onClick) else SoftButton(label, ground = ground, height = 34.dp, inRow = true, onClick = onClick)
 }
 
 @Composable

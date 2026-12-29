@@ -49,7 +49,7 @@ struct StatusCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
             if !button.isEmpty {
-                if ember { EmberButton(label: button, height: 42, action: action).fixedSize() } else { SoftButton(label: button, ground: Palette.pill, height: 42, action: action).fixedSize() }
+                SmallButton(label: button, ember: ember, ground: Palette.pill, action: action)
             }
             if let onClose {
                 Button(action: onClose) {
@@ -411,10 +411,8 @@ struct AccountLine: View {
     @ViewBuilder private var end: some View {
         if row.button.isEmpty {
             Mark(label: YouTexts.shared.CONNECTED, ground: Palette.goodGround, ink: Palette.goodInk, ticked: true).fixedSize().onTapGesture(perform: onOpen)
-        } else if row.status == .ended {
-            EmberButton(label: row.button, height: 42, action: onButton).fixedSize()
         } else {
-            SoftButton(label: row.button, height: 42, action: onButton).fixedSize()
+            SmallButton(label: row.button, ember: row.status == .ended, action: onButton)
         }
     }
 }

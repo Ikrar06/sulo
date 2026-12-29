@@ -66,7 +66,7 @@ final class EntryTests: XCTestCase {
         see("Mau dipanggil apa?")
         keep("panggilan")
         press("Lewati")
-        see("Tulisannya sudah pas?")
+        see("Nyaman dibaca?")
         keep("huruf")
         press("Lanjut")
         see("Mau diingatkan?")
@@ -90,7 +90,7 @@ final class EntryTests: XCTestCase {
             ("Semua tenggat, satu tempat", 2.2, "Lanjut"), ("Diingatkan sebelum terlambat", 2.6, "Lanjut"), ("Datamu tetap di", 2.4, "Mulai"),
             ("Hubungkan akunmu", 1.6, "Masuk"), ("Halaman SIKOLA yang asli", 1.2, "Anggap sudah masuk"), ("Terhubung", 1.8, "Lanjut"),
             ("Pantau yang mana?", 1.6, "Lanjut dengan"),
-            ("Mau dipanggil apa?", 1.4, "Lewati"), ("Tulisannya sudah pas?", 1.6, "Lanjut"), ("Mau diingatkan?", 1.6, "Nanti saja"), ("Semua siap", 3, "Buka Sulo"),
+            ("Mau dipanggil apa?", 1.4, "Lewati"), ("Nyaman dibaca?", 1.6, "Lanjut"), ("Mau diingatkan?", 1.6, "Nanti saja"), ("Semua siap", 3, "Buka Sulo"),
         ] {
             see(text)
             Thread.sleep(forTimeInterval: wait)

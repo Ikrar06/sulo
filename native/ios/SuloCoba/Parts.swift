@@ -156,6 +156,22 @@ struct SoftButton: View {
     }
 }
 
+/// Stands at the end of a row or a card, with words as small as those of a mark: 13.5 of 16.5.
+struct SmallButton: View {
+    let label: String
+    let ember: Bool
+    var ground = Palette.card
+    let action: () -> Void
+    private let scale: CGFloat = 13.5 / 16.5
+
+    var body: some View {
+        Group {
+            if ember { EmberButton(label: label, scale: scale, height: 42, action: action) } else { SoftButton(label: label, ground: ground, scale: scale, height: 42, action: action) }
+        }
+        .fixedSize()
+    }
+}
+
 /// The two sheets of paper above the detail, placed by their centres as drawn.
 struct Papers: View {
     let kind: String?

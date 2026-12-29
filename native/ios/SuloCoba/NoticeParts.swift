@@ -11,11 +11,7 @@ struct NoticeRowView: View {
         HStack(spacing: 8) {
             if let open = row.open { Button { onPress(open) } label: { words }.buttonStyle(.plain) } else { words }
             if let button = row.button {
-                if button.main {
-                    EmberButton(label: button.label, height: 42) { onPress(button) }.fixedSize()
-                } else {
-                    SoftButton(label: button.label, height: 42) { onPress(button) }.fixedSize()
-                }
+                SmallButton(label: button.label, ember: button.main) { onPress(button) }
             } else if row.closes {
                 Button(action: onClose) {
                     Image("close").resizable().frame(width: 15, height: 15).foregroundStyle(Palette.muted)

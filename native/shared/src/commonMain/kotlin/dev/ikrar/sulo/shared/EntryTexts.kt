@@ -115,7 +115,7 @@ public object EntryTexts {
     public fun nicknameLine(phone: PhoneKind): String = "Boleh dilewati. Hanya disimpan di ${phone.title} ini."
 
     // Ukuran teks
-    public const val LETTERS: String = "Tulisannya sudah pas?"
+    public const val LETTERS: String = "Nyaman dibaca?"
     public const val LETTERS_LINE: String = "Bisa diubah lagi kapan saja"
 
     // Pengingat

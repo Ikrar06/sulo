@@ -119,7 +119,7 @@ fun AddButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
 private val Wide = RoundedCornerShape(26.dp)
 
 @Composable
-fun EmberButton(label: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, height: Dp = 55.dp, onClick: () -> Unit) {
+fun EmberButton(label: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, height: Dp = 55.dp, inRow: Boolean = false, onClick: () -> Unit) {
     WideBox(
         modifier
             .alpha(if (enabled) 1f else 0.45f)
@@ -127,25 +127,26 @@ fun EmberButton(label: String, modifier: Modifier = Modifier, icon: ImageVector?
             .clip(Wide)
             .background(Fixed.ember)
             .topLight(Wide, 0.5f, 1.5.dp),
-        label, Color.White, icon, enabled, height, onClick,
+        label, Color.White, icon, enabled, height, inRow, onClick,
     )
 }
 
 @Composable
-fun SoftButton(label: String, modifier: Modifier = Modifier, icon: ImageVector? = null, ground: Color = colors.card, ink: Color = colors.text, height: Dp = 55.dp, onClick: () -> Unit) {
-    WideBox(modifier.clip(CircleShape).background(ground), label, ink, icon, enabled = true, height, onClick)
+fun SoftButton(label: String, modifier: Modifier = Modifier, icon: ImageVector? = null, ground: Color = colors.card, ink: Color = colors.text, height: Dp = 55.dp, inRow: Boolean = false, onClick: () -> Unit) {
+    WideBox(modifier.clip(CircleShape).background(ground), label, ink, icon, enabled = true, height, inRow, onClick)
 }
 
+/** [inRow]: its words are as small as those of a mark, because marks and buttons end the rows of one list. */
 @Composable
-private fun WideBox(modifier: Modifier, label: String, ink: Color, icon: ImageVector?, enabled: Boolean, height: Dp, onClick: () -> Unit) {
+private fun WideBox(modifier: Modifier, label: String, ink: Color, icon: ImageVector?, enabled: Boolean, height: Dp, inRow: Boolean, onClick: () -> Unit) {
     Row(
         // The words stand in the middle, so the edge only counts for the longest of three side by side.
-        modifier.clickable(enabled, role = Role.Button, onClick = onClick).heightIn(min = height).padding(horizontal = 8.dp, vertical = 8.dp),
+        modifier.clickable(enabled, role = Role.Button, onClick = onClick).heightIn(min = height).padding(horizontal = if (inRow) 14.dp else 8.dp, vertical = if (inRow) 6.dp else 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(20.dp))
-        PressLabel(label, Type.button, ink)
+        PressLabel(label, if (inRow) Type.mark else Type.button, ink)
     }
 }
 
