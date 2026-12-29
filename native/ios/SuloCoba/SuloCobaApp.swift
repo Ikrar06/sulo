@@ -1,4 +1,5 @@
 import Observation
+import Shared
 import SwiftUI
 import UIKit
 
@@ -23,6 +24,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         cover = CoverWindow(model: SuloCobaApp.model, over: window, scene: scene)
         SuloCobaApp.model.receive(options.urlContexts)
         follow()
+        #if LATIHAN
+        // "-masuk sikola" opens that site's own page at once.
+        let asked = UserDefaults.standard.string(forKey: "masuk")
+        if let account = Account.entries.first(where: { $0.name.lowercased() == asked }) { SuloCobaApp.model.entry.openSignIn(account) }
+        #endif
     }
 
     /// Light, dark or as the phone has it, for everything in the window at once.
@@ -45,9 +51,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     func sceneWillEnterForeground(_ scene: UIScene) {
         SuloCobaApp.model.look()
         SuloCobaApp.model.welcome.store.back()
+        SuloCobaApp.model.cameToScreen()
     }
 
-    func sceneDidEnterBackground(_ scene: UIScene) { SuloCobaApp.model.welcome.store.away() }
+    func sceneDidEnterBackground(_ scene: UIScene) {
+        SuloCobaApp.model.welcome.store.away()
+        SuloCobaApp.model.leftScreen()
+    }
 }
 
 /// Holds the whole app for one reason: SwiftUI cannot make the system's clock light on a night sky in light mode.

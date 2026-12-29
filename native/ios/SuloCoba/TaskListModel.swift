@@ -31,10 +31,10 @@ final class TaskListModel {
 
     init() {
         // Started with "-keadaan kosong" the trial opens an empty list, and so on: see SampleStart.
-        let start = SampleStart.companion.of(word: UserDefaults.standard.string(forKey: "keadaan"))
+        let start = sulo != nil ? SampleStart.nothing : SampleStart.companion.of(word: UserDefaults.standard.string(forKey: "keadaan"))
         // "-jam 2026-11-16T13:48" starts at that moment.
-        let clock = SampleClock.shared.of(start: UserDefaults.standard.string(forKey: "jam"), real: PhoneClock())
-        let store = TaskListStore.companion.sample(clock: clock, start: start)
+        let clock: any SuloClock = sulo?.live.clock ?? SampleClock.shared.of(start: UserDefaults.standard.string(forKey: "jam"), real: PhoneClock())
+        let store = sulo?.live.tasks ?? TaskListStore.companion.sample(clock: clock, start: start)
         self.store = store
         self.state = store.current()
         self.submit = SubmitModel(tasks: store, clock: clock)
@@ -44,7 +44,7 @@ final class TaskListModel {
         self.news = NewsModel(tasks: store, courses: study.store, clock: clock, start: start)
         self.notices = NoticeModel(tasks: store, news: news.store, clock: clock)
         // One cover: shown on one page, the grades are shown on the other too.
-        let cover = GradeCover()
+        let cover = sulo?.live.cover ?? GradeCover()
         self.today = TodayModel(tasks: store, courses: study.store, calendar: calendar.store, news: news.store, clock: clock, start: start, cover: cover, notices: notices.store)
         self.grades = StudyModel(clock: clock, start: start, cover: cover)
         self.scan = ScanModel(courses: study.store, calendar: calendar.store, clock: clock)
@@ -57,15 +57,40 @@ final class TaskListModel {
         self.entry = EntryModel(stores: stores, you: you, clock: clock, start: start)
         self.lock = LockModel(you: you)
         // "-kembali kabar" opens after 17 days away: see SampleWelcome.
-        self.welcome = WelcomeModel(store: WelcomeStore.companion.sample(
+        let entered = entry.store
+        self.welcome = WelcomeModel(store: sulo.map { $0.live.welcome(entry: entered, lastOpened: $0.lastOpened()) } ?? WelcomeStore.companion.sample(
             tasks: store, news: news.store, notices: notices.store, entry: entry.store, clock: clock, start: SampleWelcome.companion.of(word: UserDefaults.standard.string(forKey: "kembali"))
         ))
+        entry.leave = you.signOut
         // Also a file whose transfer is still going on: shared files outlive the sheet that handed them over.
-        you.eraseFiles = share.close
+        you.eraseFiles = { [share] in
+            share.close()
+            PickedFiles.empty()
+        }
         // The store lives on the main thread and calls back there.
         subscription = store.observe { [weak self] next in
             MainActor.assumeIsolated { self?.state = next }
         }
+    }
+
+    @ObservationIgnored private var watching: Task<Void, Never>?
+
+    /// Whenever Sulo comes to the screen: first what the phone holds, then what is new.
+    func cameToScreen() {
+        guard let sulo else { return }
+        sky.bring(sulo.skies())
+        watching?.cancel()
+        watching = Task { [entry] in
+            try? await sulo.live.start()
+            if entry.state.open { try? await sulo.live.opened() }
+            guard !Task.isCancelled else { return }
+            try? await sulo.whileOpen { KotlinBoolean(bool: MainActor.assumeIsolated { entry.state.open }) }
+        }
+    }
+
+    func leftScreen() {
+        watching?.cancel()
+        watching = nil
     }
 
     /// Back in view, or a minute later: every page tells how long ago SIKOLA was read.

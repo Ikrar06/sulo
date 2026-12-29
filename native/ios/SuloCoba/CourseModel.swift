@@ -11,7 +11,7 @@ final class CourseModel {
     @ObservationIgnored private var subscription: Subscription?
 
     init(tasks: TaskListStore, clock: SuloClock, start: SampleStart) {
-        let store = CourseStore.companion.sample(tasks: tasks, clock: clock, start: start)
+        let store = sulo?.live.courses ?? CourseStore.companion.sample(tasks: tasks, clock: clock, start: start)
         self.store = store
         self.state = store.current()
         // The store lives on the main thread and calls back there.
@@ -47,6 +47,7 @@ final class CourseModel {
     func save(_ id: String, _ file: String) { store.save(courseId: id, fileId: file) }
     func confirmSave() { store.confirmSave() }
     func dismissQuestion() { store.dismissQuestion() }
+    func cannotOpen() { store.cannotOpen() }
     func cancelSave() { store.cancelSave() }
 
     /// Returns when the refresh is over, because the system's spinner stays for as long as this runs.

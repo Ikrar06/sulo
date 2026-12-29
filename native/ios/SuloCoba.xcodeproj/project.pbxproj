@@ -48,7 +48,7 @@
 		A00000000000000000000005 /* SuloCoba */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A00000000000000000000020;
-			buildPhases = (A00000000000000000000007, A00000000000000000000008, A00000000000000000000009, A0000000000000000000000A, A0000000000000000000004D);
+			buildPhases = (A00000000000000000000007, A00000000000000000000008, A00000000000000000000009, A0000000000000000000000A, A0000000000000000000004D, A00000000000000000000054);
 			buildRules = ();
 			dependencies = (A0000000000000000000004A);
 			fileSystemSynchronizedGroups = (A00000000000000000000004, A00000000000000000000041);
@@ -68,6 +68,18 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
 			shellScript = "cd \"$SRCROOT/..\"\n. ./env.sh\n./gradlew :shared:embedAndSignAppleFrameworkForXcode\n";
+		};
+		A00000000000000000000054 /* Tell the practice build where to go */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = ("$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)");
+			name = "Tell the practice build where to go";
+			outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "[ \"$CONFIGURATION\" = Latihan ] || exit 0\nsh \"$SRCROOT/Config/latihan.sh\"\n";
 		};
 		A00000000000000000000008 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -118,7 +130,7 @@
 		};
 		A00000000000000000000044 = {
 			isa = XCConfigurationList;
-			buildConfigurations = (A00000000000000000000048, A00000000000000000000049);
+			buildConfigurations = (A00000000000000000000048, A00000000000000000000053, A00000000000000000000049);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
@@ -158,6 +170,25 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
+		};
+		A00000000000000000000053 /* Latihan */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Share-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Sulo Latihan";
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/../../Frameworks";
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.ikrar.sulo.coba.latihan.bagikan;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Latihan;
 		};
 		A00000000000000000000049 = {
 			isa = XCBuildConfiguration;
@@ -221,6 +252,23 @@
 			};
 			name = Debug;
 		};
+		A00000000000000000000050 /* Latihan */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG LATIHAN";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Latihan;
+		};
 		A00000000000000000000012 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -259,6 +307,30 @@
 			};
 			name = Debug;
 		};
+		A00000000000000000000051 /* Latihan */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				FRAMEWORK_SEARCH_PATHS = "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				KOTLIN_FRAMEWORK_BUILD_TYPE = debug;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Sulo Latihan";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = NO;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 2.0.0;
+				OTHER_LDFLAGS = "$(inherited) -framework Shared";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.ikrar.sulo.coba.latihan;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Latihan;
+		};
 		A00000000000000000000022 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -284,13 +356,13 @@
 		};
 		A00000000000000000000010 = {
 			isa = XCConfigurationList;
-			buildConfigurations = (A00000000000000000000011, A00000000000000000000012);
+			buildConfigurations = (A00000000000000000000011, A00000000000000000000050, A00000000000000000000012);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 		A00000000000000000000020 = {
 			isa = XCConfigurationList;
-			buildConfigurations = (A00000000000000000000021, A00000000000000000000022);
+			buildConfigurations = (A00000000000000000000021, A00000000000000000000051, A00000000000000000000022);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
@@ -332,7 +404,7 @@
 		};
 		A00000000000000000000038 = {
 			isa = XCConfigurationList;
-			buildConfigurations = (A00000000000000000000039, A0000000000000000000003A);
+			buildConfigurations = (A00000000000000000000039, A00000000000000000000052, A0000000000000000000003A);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
@@ -368,6 +440,21 @@
 				TEST_TARGET_NAME = SuloCoba;
 			};
 			name = Debug;
+		};
+		A00000000000000000000052 /* Latihan */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 2.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.ikrar.sulo.coba.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = SuloCoba;
+			};
+			name = Latihan;
 		};
 		A0000000000000000000003A = {
 			isa = XCBuildConfiguration;

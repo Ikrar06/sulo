@@ -9,6 +9,9 @@ enum SharedFiles {
     /// Longer than this without a single byte, and the extension is gone.
     private static let patience: TimeInterval = 10
 
+    /// Where the file with this number lies.
+    static func path(_ number: Int) -> String { folder.appending(path: "\(number)").path }
+
     static func empty() { try? FileManager.default.removeItem(at: folder) }
 
     /// All of them or none: a file that got lost on the way must never go unnoticed.

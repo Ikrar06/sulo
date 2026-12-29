@@ -26,7 +26,7 @@ struct SignIn: ViewModifier {
                 if agreed { official = entry.state.signIn } else { entry.closeSignIn() }
                 agreed = false
             }) { account in Consent(account: account) { agreed = true } }
-            .fullScreenCover(item: $official, onDismiss: { if entry.state.signIn != nil { entry.closeSignIn() } }) { OfficialPage(account: $0, entry: entry) }
+            .fullScreenCover(item: $official, onDismiss: { if entry.state.signIn != nil { entry.closeSignIn() } }) { OfficialSignIn(account: $0, entry: entry) }
             .sheet(isPresented: $other, onDismiss: {
                 if uses { entry.useOther() } else { entry.keepOld() }
                 uses = false
@@ -64,28 +64,95 @@ private struct Consent: View {
     }
 }
 
+private struct OfficialSignIn: View {
+    let account: Account
+    let entry: EntryModel
+
+    var body: some View {
+        switch account {
+        case .sikola where sulo != nil: SitePage(account: account, page: sulo!.page, entry: entry)
+        case .sipakamase where sulo != nil: SitePage(account: account, page: sulo!.sipakamase, entry: entry)
+        default: SamplePage(account: account, entry: entry)
+        }
+    }
+}
+
+/// The address the page is on, always in sight, and the way out of it.
+private struct AddressBar: View {
+    let address: String
+    var isEncrypted = true
+    let onClose: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            RoundButton(icon: "close", label: EntryTexts.shared.CLOSE, action: onClose)
+            HStack(spacing: 8) {
+                if isEncrypted { Image("lock").resizable().frame(width: 17, height: 17).foregroundStyle(Palette.onTime).accessibilityHidden(true) }
+                Text(address).font(Face.time).foregroundStyle(Palette.text).lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .background(Palette.card, in: .capsule)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+    }
+}
+
+private struct SitePage: View {
+    let account: Account
+    let entry: EntryModel
+    @State private var web: WebPageModel
+
+    init(account: Account, page: Shared.OfficialPage, entry: EntryModel) {
+        self.account = account
+        self.entry = entry
+        _web = State(initialValue: WebPageModel(page: page, name: EntryTexts.shared.address(account: account)))
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            AddressBar(address: web.address, isEncrypted: web.isEncrypted) { entry.closeSignIn() }
+            WebPage(model: web) { entry.arrived(account, $0) }
+                // Over the page, so that its own error page or the one after signing in is not looked at.
+                .overlay { if web.failed || web.loading || entry.arriving { PageCover(failed: web.failed) { web.again() } } }
+        }
+        .background(Palette.page)
+        .interactiveDismissDisabled()
+    }
+}
+
+/// While a page is on its way, or when it did not come.
+private struct PageCover: View {
+    let failed: Bool
+    let onAgain: () -> Void
+
+    var body: some View {
+        VStack(spacing: 10) {
+            if failed {
+                Text(EntryTexts.shared.NO_PAGE).font(Face.emptyHint).foregroundStyle(Palette.muted).multilineTextAlignment(.center)
+                PlainButton(label: EntryTexts.shared.AGAIN, action: onAgain)
+            } else {
+                ProgressView()
+            }
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Palette.page)
+    }
+}
+
 /// Where the official page will stand. The trial opens none: it only shows the frame around it, and never anything to type
 /// into, so that nobody writes their password here.
-private struct OfficialPage: View {
+private struct SamplePage: View {
     let account: Account
     let entry: EntryModel
 
     var body: some View {
         let texts = EntryTexts.shared
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                RoundButton(icon: "close", label: texts.CLOSE) { entry.closeSignIn() }
-                HStack(spacing: 8) {
-                    Image("lock").resizable().frame(width: 17, height: 17).foregroundStyle(Palette.onTime).accessibilityHidden(true)
-                    Text(texts.address(account: account)).font(Face.time).foregroundStyle(Palette.text).lineLimit(1)
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 14)
-                .frame(minHeight: 44)
-                .background(Palette.card, in: .capsule)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 6)
+            AddressBar(address: texts.address(account: account)) { entry.closeSignIn() }
             GeometryReader { space in
                 ScrollView {
                     VStack(spacing: 0) {

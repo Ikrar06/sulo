@@ -13,7 +13,7 @@ final class NoticeModel {
     init(tasks: TaskListStore, news: NewsStore, clock: SuloClock) {
         // "-sulo gangguan" starts with a message from Sulo, and so on: see SampleNotice.
         let start = SampleNotice.companion.of(word: UserDefaults.standard.string(forKey: "sulo"))
-        let store = NoticeStore.companion.sample(tasks: tasks, news: news, phone: .here, clock: clock, start: start)
+        let store = sulo?.notices(phone: .here) ?? NoticeStore.companion.sample(tasks: tasks, news: news, phone: .here, clock: clock, start: start)
         self.store = store
         self.state = store.current()
         // The store lives on the main thread and calls back there.

@@ -15,7 +15,7 @@ final class YouModel {
     @ObservationIgnored private var subscription: Subscription?
 
     init(stores: SuloStores, clock: SuloClock, start: SampleStart) {
-        let store = YouStore.companion.sample(stores: stores, phone: .here, clock: clock, start: start)
+        let store = sulo.map { $0.live.you(stores: stores, phone: .here, isKnown: $0.isKnown(), settings: $0.settings()) } ?? YouStore.companion.sample(stores: stores, phone: .here, clock: clock, start: start)
         // "-teks sangat-besar" starts with the largest letters, and so on.
         let asked = UserDefaults.standard.string(forKey: "teks")
         if let size = TextSize.entries.first(where: { $0.label.lowercased().replacingOccurrences(of: " ", with: "-") == asked }) { store.textSize(size: size) }
@@ -83,7 +83,13 @@ final class YouModel {
     func disconnect(_ account: Account) { store.disconnect(account: account) }
     func forgetSaved() { store.forgetSaved() }
     func signOut() {
-        store.signOut()
+        if let sulo {
+            // Off the screen at once, and said to be gone when it is.
+            store.leave()
+            Task { store.left(isAllGone: (try? await sulo.wipe())?.boolValue ?? false) }
+        } else {
+            store.signOut()
+        }
         eraseFiles()
         left += 1
     }

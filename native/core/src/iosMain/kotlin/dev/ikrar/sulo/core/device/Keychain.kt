@@ -16,7 +16,7 @@ public interface PhoneKeychain {
 
     /** Everything Sulo has there. */
     public fun deleteAll(): Int
-    public fun newKey(): NSData
+    public fun freshKey(): NSData
 
     /** Bound to [name], so that one text cannot stand in for another. */
     public fun seal(text: NSData, key: NSData, name: String): NSData?
@@ -45,7 +45,7 @@ public class KeychainTexts(private val keychain: PhoneKeychain, private val root
 
     /** The key for one kind of data. Only one that is really gone is replaced, never one that cannot be read now. */
     internal fun key(name: String, isNeeded: Boolean): NSData? = turn.hold {
-        bytes(name)?.toData() ?: if (isNeeded) keychain.newKey().also { keep(name, it) } else null
+        bytes(name)?.toData() ?: if (isNeeded) keychain.freshKey().also { keep(name, it) } else null
     }
 
     private fun bytes(name: String): ByteArray? {

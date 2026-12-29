@@ -15,7 +15,7 @@ final class ScanModel {
     init(courses: CourseStore, calendar: CalendarStore, clock: SuloClock) {
         // "-pindai tercatat" lets the camera find a made-up code: see SampleScan.
         let play = SampleScan.companion.of(word: UserDefaults.standard.string(forKey: "pindai"))
-        let store = ScanStore.companion.sample(courses: courses, calendar: calendar, clock: clock, play: play, slowness: Int32(max(1, UserDefaults.standard.integer(forKey: "lambat"))))
+        let store = sulo?.live.scan ?? ScanStore.companion.sample(courses: courses, calendar: calendar, clock: clock, play: play, slowness: Int32(max(1, UserDefaults.standard.integer(forKey: "lambat"))))
         self.store = store
         self.state = store.current()
         // The store lives on the main thread and calls back there.

@@ -169,6 +169,9 @@ public class PhoneSulo private constructor(
     /** A material that is on this phone, for the app that opens it. */
     public suspend fun savedFile(fileId: String): String? = live.savedName(fileId)?.let { shelf.pathOf(FileFolder.MATERIALS, it) }
 
+    /** "Keluar" and "Hapus semua data". True when all of it is gone; what is left goes when Sulo is opened again. */
+    public suspend fun wipe(): Boolean = live.wipe(stopSchedules = {}, clearNotifications = {})
+
     /** The official page let the student in. [webCookies]: what the web view holds for SIKOLA, as "a=b; c=d". */
     public suspend fun arrived(webCookies: String): SignedIn = arrivedAt(SIKOLA_HOST, webCookies) { live.signedIn() }
 

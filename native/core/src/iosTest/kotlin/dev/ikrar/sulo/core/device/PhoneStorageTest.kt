@@ -27,7 +27,7 @@ private class FakeKeychain : PhoneKeychain {
     override fun write(name: String, data: NSData): Int = trouble.also { if (it == 0) entries[name] = data.toBytes() }
     override fun delete(name: String): Int = if (trouble != 0) trouble else if (entries.remove(name) == null) -25300 else 0
     override fun deleteAll(): Int = trouble.also { if (it == 0) entries.clear() }
-    override fun newKey(): NSData = Random.nextBytes(32).toData()
+    override fun freshKey(): NSData = Random.nextBytes(32).toData()
     override fun seal(text: NSData, key: NSData, name: String): NSData = (mark(key, name) + turned(text.toBytes(), key.toBytes())).toData()
 
     override fun open(sealed: NSData, key: NSData, name: String): NSData? {

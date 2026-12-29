@@ -10,6 +10,8 @@ final class EntryModel {
     /// Which way the pages go by. Settled before a page changes, because the one that leaves goes the way it was last drawn with.
     private(set) var forward = true
     let opening: OpeningClock
+    /// Sulo is asking the site who signed in.
+    private(set) var arriving = false
     /// "Mau kunci Sulo juga?" waits for the pages.
     var offersLock = false
     /// Sulo's own setting and the phone's, as the pages last had it.
@@ -22,7 +24,7 @@ final class EntryModel {
         // "-tempat masuk-courses" starts at that step, and so on.
         let asked = UserDefaults.standard.string(forKey: "tempat")
         let at = EntryStep.entries.first { "masuk-\($0.name.lowercased())" == asked }
-        let store = EntryStore.companion.sample(stores: stores, you: you.store, clock: clock, start: start, at: at)
+        let store = sulo.map { $0.live.entry(stores: stores, you: you.store, isKnown: $0.isKnown()) } ?? EntryStore.companion.sample(stores: stores, you: you.store, clock: clock, start: start, at: at)
         self.store = store
         self.you = you
         let state = store.current()
@@ -53,9 +55,51 @@ final class EntryModel {
     func back() { _ = store.back() }
     func page(_ index: Int) { store.page(index: Int32(index)) }
     func openSignIn(_ account: Account) { store.openSignIn(account: account) }
-    func closeSignIn() { store.closeSignIn(note: .cancelled) }
-    func useOther() { store.useOther(name: EntryStore.companion.SAMPLE_NAME) }
-    func keepOld() { store.keepOld() }
+    func closeSignIn() { if !arriving { store.closeSignIn(note: .cancelled) } }
+
+    /// The official page let someone in, and it held `cookies`.
+    func arrived(_ account: Account, _ cookies: String) {
+        guard let sulo, !arriving else { return }
+        arriving = true
+        Task {
+            let result = try? await account == .sipakamase ? sulo.arrivedAtSipakamase(webCookies: cookies) : sulo.arrived(webCookies: cookies)
+            arriving = false
+            switch result {
+            case .ready:
+                let comesBack = state.open
+                store.signedIn(name: "", sameStudent: true)
+                if comesBack, account == .sikola { try? await sulo.live.opened() }
+            case .otherAccount: store.signedIn(name: "", sameStudent: false)
+            case .again: store.closeSignIn(note: .cancelled)
+            default: store.closeSignIn(note: .offline)
+            }
+        }
+    }
+
+    /// "Pakai akun ini": the data of the one before is gone before the new one's is read.
+    func useOther() {
+        guard let live = sulo?.live else { return store.useOther(name: EntryStore.companion.SAMPLE_NAME) }
+        Task {
+            if (try? await live.useOther())?.boolValue == true {
+                store.useOther(name: "")
+            } else if (try? await live.isKnown())?.boolValue == true {
+                keepOld()
+            } else {
+                // Half of it is gone, and what was to go must not stay.
+                leave()
+            }
+        }
+    }
+
+    /// "Batal": the other student's session does not stay on this phone.
+    func keepOld() {
+        store.keepOld()
+        guard let live = sulo?.live else { return }
+        Task { _ = try? await live.keepEarlier() }
+    }
+
+    /// Everything goes, so there is nothing to come back to either.
+    @ObservationIgnored var leave: () -> Void = {}
     func again() { store.again() }
     func withoutData() { store.withoutData() }
     func toggleCourse(_ id: String) { store.toggleCourse(id: id) }

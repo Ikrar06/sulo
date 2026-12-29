@@ -39,10 +39,11 @@ final class SubmitModel {
     init(tasks: TaskListStore, clock: SuloClock) {
         // Started with "-kiriman putus" the trial loses a file on its way, and so on: see SampleSend.
         let play = SampleSend.companion.of(word: UserDefaults.standard.string(forKey: "kiriman"))
-        let store = SubmitStore.companion.sample(tasks: tasks, clock: clock, play: play)
+        let store = sulo?.live.submit ?? SubmitStore.companion.sample(tasks: tasks, clock: clock, play: play)
         self.store = store
         self.clock = clock
         self.state = store.current()
+        PickedFiles.empty()
         subscription = store.observe { [weak self] next in
             MainActor.assumeIsolated { self?.show(next) }
         }
@@ -83,22 +84,4 @@ final class SubmitModel {
         sound.empty()
         store.leaveReceipt()
     }
-}
-
-/// Name and size only, off the main thread: a file in iCloud may have to be asked for. Without a size it cannot be read.
-private func look(at url: URL) async -> (String, Int64?) {
-    let allowed = url.startAccessingSecurityScopedResource()
-    defer { if allowed { url.stopAccessingSecurityScopedResource() } }
-    let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize
-    return (url.lastPathComponent, size.map(Int64.init))
-}
-
-/// What the picker gave, in the order it was chosen.
-func read(_ urls: [URL]) async -> [PickedFile] {
-    var files: [PickedFile] = []
-    for url in urls {
-        let (name, bytes) = await Task.detached { await look(at: url) }.value
-        files.append(PickedFile(name: name, bytes: bytes.map { KotlinLong(value: $0) }, type: "", source: ""))
-    }
-    return files
 }

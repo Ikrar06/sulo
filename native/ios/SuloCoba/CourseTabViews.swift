@@ -123,9 +123,17 @@ private struct MaterialsTab: View {
     private func open(_ file: CourseFile) {
         switch file.end {
         case .openPage: openOnSikola(file.link, onMissing)
-        case .saved: onMissing("Membuka materi")
+        case .saved: show(file)
         case .save: study.save(course.id, file.id)
         default: break
+        }
+    }
+
+    private func show(_ file: CourseFile) {
+        guard let sulo else { return onMissing("Membuka materi") }
+        Task {
+            let path = try? await sulo.savedFile(fileId: file.id)
+            if path == nil || !SavedFile.open(path: path!, name: file.name) { study.cannotOpen() }
         }
     }
 

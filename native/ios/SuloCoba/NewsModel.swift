@@ -10,7 +10,7 @@ final class NewsModel {
     @ObservationIgnored private var subscription: Subscription?
 
     init(tasks: TaskListStore, courses: CourseStore, clock: SuloClock, start: SampleStart) {
-        let store = NewsStore.companion.sample(tasks: tasks, courses: courses, clock: clock, start: start)
+        let store = sulo?.live.news ?? NewsStore.companion.sample(tasks: tasks, courses: courses, clock: clock, start: start)
         self.store = store
         self.state = store.current()
         // The store lives on the main thread and calls back there.

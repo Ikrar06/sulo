@@ -11,7 +11,7 @@ final class SkyModel {
     /// The iPhone pages whose sky is scrolled away, so that the clock above them stands on the page's own ground.
     private var covers: Set<UUID> = []
     @ObservationIgnored private let clock: SuloClock
-    @ObservationIgnored let others = SkyPictures.sample
+    private(set) var others = SkyPictures.sample
 
     init(clock: SuloClock) {
         self.clock = clock
@@ -34,6 +34,11 @@ final class SkyModel {
     var onCamera = false
     /// "Presensi berhasil", under a sky of its own, lies over it.
     var onStage = false
+
+    /// Asked whenever Sulo comes to the screen, so that a sky never changes under someone's eyes.
+    func bring(_ files: [String: String]) {
+        if files != others.files { others = SkyPictures(files: files) }
+    }
 
     func look() {
         let next = SkyMood.companion.at(now: clock.now(), dark: false)

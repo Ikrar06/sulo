@@ -10,7 +10,7 @@ final class StudyModel {
     @ObservationIgnored private var subscription: Subscription?
 
     init(clock: SuloClock, start: SampleStart, cover: GradeCover) {
-        let store = StudyStore.companion.sample(clock: clock, start: start, cover: cover)
+        let store = sulo?.live.study ?? StudyStore.companion.sample(clock: clock, start: start, cover: cover)
         self.store = store
         self.state = store.current()
         // The store lives on the main thread and calls back there.
