@@ -150,6 +150,6 @@ public object EntryTexts {
     public const val OPEN_SETTINGS: String = "Buka pengaturan"
     public fun lockFirst(phone: PhoneKind): String = "Pasang kunci layar di ${phone.yours} dulu"
     public const val OFFER: String = "Mau kunci Sulo juga?"
-    public fun offerLine(phone: PhoneKind): String = "Nilai dan KRS-mu sekarang selalu ada di ${phone.title} ini."
+    public fun offerLine(phone: PhoneKind): String = "Nilai dan KRS-mu tersimpan di ${phone.title} ini."
     public const val OFFER_ON: String = "Nyalakan kunci"
 }

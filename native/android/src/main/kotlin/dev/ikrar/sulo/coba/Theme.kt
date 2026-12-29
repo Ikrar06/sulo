@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
@@ -304,12 +305,14 @@ private val Instrument = FontFamily(face(500), face(600), face(700))
 
 object Type {
     /** Tracking in pixels at the drawn size, as Figma gives it; it grows with the text. */
-    private fun of(size: Double, weight: Int, tracking: Double = 0.0, line: Double = size * 1.22) = TextStyle(
+    private fun of(size: Double, weight: Int, tracking: Double = 0.0, line: Double = size * 1.22, breaks: LineBreak = LineBreak.Heading) = TextStyle(
         fontFamily = Instrument,
         fontSize = size.sp,
         fontWeight = FontWeight(weight),
         letterSpacing = (tracking / size).em,
         lineHeight = line.sp,
+        // Lines of about the same length, so that no single word is left over on the last one.
+        lineBreak = breaks,
     )
 
     val large = of(39.0, 600, -2.0, 39.0)
@@ -319,14 +322,14 @@ object Type {
     val section = of(18.0, 600, -0.4)
     val heading = of(16.0, 600)
     val row = of(16.5, 600, -0.3)
-    val body = of(16.0, 500, 0.0, 22.7)
+    val body = of(16.0, 500, 0.0, 22.7, LineBreak.Paragraph)
     val button = of(16.5, 600)
     val time = of(14.5, 600)
     val timeDone = of(14.5, 500)
     val caption = of(14.0, 500)
 
     /** A remark under what it is about: where a figure is from, how old it is, whom to ask. */
-    val note = of(12.0, 500, 0.0, 16.5)
+    val note = of(12.0, 500, 0.0, 16.5, LineBreak.Paragraph)
     val pill = of(14.0, 600)
     val tab = of(15.0, 600)
     val rail = of(12.0, 500)
@@ -334,14 +337,14 @@ object Type {
     val avatar = of(18.0, 600)
     val toast = of(15.5, 500)
     val toastAction = of(15.5, 600)
-    val field = of(16.5, 600)
+    val field = of(16.5, 600, breaks = LineBreak.Simple)
     val emptyTitle = of(22.0, 600, -0.7, 28.0)
     val emptyHint = of(15.5, 500, 0.0, 22.0)
     val emptyTitleLarge = of(27.5, 600, -0.875, 35.0)
     val emptyHintLarge = of(19.375, 500, 0.0, 27.5)
     val tag = of(14.0, 700)
     val step = of(16.5, 500)
-    val input = of(16.5, 500)
+    val input = of(16.5, 500, breaks = LineBreak.Simple)
     val lensHint = of(16.5, 600, -0.33)
     val panelTitle = of(30.0, 600, -1.2, 37.0)
     val sheetTitle = of(27.0, 600, -1.1, 31.0)

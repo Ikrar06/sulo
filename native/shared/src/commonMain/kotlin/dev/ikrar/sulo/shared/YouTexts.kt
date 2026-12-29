@@ -77,7 +77,7 @@ public object YouTexts {
     public const val SOUND: String = "Suara notifikasi"
 
     public fun watchLine(phone: PhoneKind): String = when (phone) {
-        PhoneKind.ANDROID, PhoneKind.ANDROID_WIDE -> "Dicek sekitar tiap 15 menit, bisa lebih lama"
+        PhoneKind.ANDROID, PhoneKind.ANDROID_WIDE -> "Tiap 15 menit, kadang lebih lama"
         PhoneKind.IPHONE, PhoneKind.IPAD -> "${phone.title} yang menentukan kapan Sulo mengecek"
     }
 
@@ -105,7 +105,7 @@ public object YouTexts {
     // Kunci dan privasi
     public const val APP_LOCK: String = "Kunci aplikasi"
     public fun lockLine(way: LockWay): String = when (way) {
-        LockWay.ANDROID -> "Sidik jari atau kunci layar saat Sulo dibuka"
+        LockWay.ANDROID -> "Pakai sidik jari atau kunci layar"
         LockWay.FACE_ID -> "Face ID atau kode sandi saat Sulo dibuka"
         LockWay.TOUCH_ID -> "Touch ID atau kode sandi saat Sulo dibuka"
         LockWay.PASSCODE -> "Kode sandi saat Sulo dibuka"
@@ -113,7 +113,7 @@ public object YouTexts {
     public const val SHOW_GRADES: String = "Tampilkan nilai dan IPK"
     public const val SHOW_GRADES_LINE: String = "Kalau mati, muncul saat diketuk"
     public const val PRIVACY_MODE: String = "Mode privasi"
-    public const val PRIVACY_MODE_LINE: String = "Menyamarkan nama, nilai, dan presensi"
+    public const val PRIVACY_MODE_LINE: String = "Samarkan nama, nilai, presensi"
     public const val DATA_HERE: String = "Data di perangkat ini"
     public const val POLICY: String = "Kebijakan privasi"
     public const val LEAVE_AND_ERASE: String = "Keluar dan hapus data"
@@ -132,7 +132,7 @@ public object YouTexts {
     public const val ATTEND_LINE: String = "Hanya dari kode yang baru kamu pindai"
 
     // Kalender akademik
-    public const val CAMPUS_INTRO: String = "Diingatkan menjelang tanggal yang kamu pilih."
+    public const val CAMPUS_INTRO: String = "Pilih tanggal yang mau diingatkan."
     public const val IN_CALENDAR: String = "Di aplikasi kalendermu"
     public const val SUBSCRIBE: String = "Pasang kalender akademik"
     public const val SUBSCRIBE_LINE: String = "Ikut berubah kalau kampus merevisinya"
@@ -143,7 +143,7 @@ public object YouTexts {
     public const val MOTION: String = "Gerakan"
     public const val MOTION_HINT: String = "Ringan lebih tenang dan hemat daya."
     public const val APP_SOUNDS: String = "Suara di dalam Sulo"
-    public const val APP_SOUNDS_LINE: String = "Saat tugas terkumpul dan presensi tercatat"
+    public const val APP_SOUNDS_LINE: String = "Saat tugas atau presensi tercatat"
     public const val SAVED: String = "Materi tersimpan"
     public const val NONE_SAVED: String = "Belum ada materi di perangkat ini"
     public const val ERASE: String = "Hapus"
