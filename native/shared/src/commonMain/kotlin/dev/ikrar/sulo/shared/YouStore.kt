@@ -228,6 +228,13 @@ public class YouStore(
         look()
     }
 
+    /** SIKOLA's own name for the student, which came with signing in. Not in the report. */
+    internal fun named(name: String) {
+        if (name == this.name || accounts[Account.SIKOLA] == AccountStatus.NOT_CONNECTED) return
+        this.name = name
+        look()
+    }
+
     /** What the phone holds of the two others. Without them they are simply not connected. */
     internal fun holds(neosiaAt: Long?, neosia: AccountStatus, sipakamaseAt: Long?, sipakamase: AccountStatus) {
         this.neosiaAt = neosiaAt

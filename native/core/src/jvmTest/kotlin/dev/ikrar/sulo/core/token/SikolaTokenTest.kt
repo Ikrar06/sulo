@@ -1,5 +1,8 @@
 package dev.ikrar.sulo.core.token
 
+import dev.ikrar.sulo.core.account.studentName
+import dev.ikrar.sulo.core.storage.UserKeys
+import dev.ikrar.sulo.core.storage.readUser
 import dev.ikrar.sulo.core.model.ClientRefusal
 import dev.ikrar.sulo.core.model.RequestSource
 import dev.ikrar.sulo.core.platform.HttpReply
@@ -76,6 +79,23 @@ class SikolaTokenTest {
         world.token = NEXT_TOKEN
         assertFalse(world.tokens.obtain().makesWebSessions, "never paired with another token")
         assertNotEquals(since, readTokenNote(world.store).since)
+    }
+
+    @Test
+    fun theNameLiesInOnePlaceAlone() = runBlocking {
+        val world = TokenWorld()
+        val result = world.tokens.obtain()
+        assertEquals("Jebakan Nama", readUser(world.store, 7, UserKeys.studentName))
+        assertEquals(listOf("u:7:studentName"), world.store.data.filterValues { "jebakan nama" in it.lowercase() }.keys.toList())
+        assertFalse("jebakan nama" in listOf(world.log, world.sent, result).joinToString().lowercase())
+    }
+
+    @Test
+    fun aNameInCapitalsIsMadeReadable() {
+        assertEquals("Andi Siti-Nur Contoh", studentName(" ANDI  SITI-NUR CONTOH "))
+        assertEquals("Muh. A.B. Contoh", studentName("MUH. A.B. CONTOH"))
+        assertEquals("Andi de Contoh", studentName("Andi de Contoh"))
+        assertEquals("", studentName(" "))
     }
 
     @Test

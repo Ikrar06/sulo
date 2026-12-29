@@ -241,7 +241,7 @@ public object YouTexts {
         Point(PointIcon.EYE, "Tidak ada iklan atau pencatat pemakaian."),
     )
     public val privacyParts: List<Pair<String, String>> = listOf(
-        "Yang dibaca" to "Tugas, materi, presensi, nilai, dan kabarmu di SIKOLA. NEOSIA dan SIPAKAMASE hanya kalau kamu hubungkan.",
+        "Yang dibaca" to "Nama, tugas, materi, presensi, nilai, dan kabarmu di SIKOLA. NEOSIA dan SIPAKAMASE hanya kalau kamu hubungkan.",
         "Yang dikirim" to "Hanya yang kamu ketuk sendiri, seperti tugas dan kode presensi, langsung ke SIKOLA.",
         "Koneksi lain" to "Kalender akademik dan info versi baru diambil dari situs Sulo, tanpa membawa datamu.",
         "Menghapus data" to "Putuskan satu akun, atau keluar untuk menghapus semuanya.",

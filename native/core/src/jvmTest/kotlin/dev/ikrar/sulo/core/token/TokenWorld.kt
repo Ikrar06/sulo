@@ -114,7 +114,7 @@ class TokenWorld(site: String = Limits.SIKOLA_ORIGIN) : HttpClient, GateHost {
         }
         if (token == null || fields.valueOf("wstoken") != token) return refusal("invalidtoken")
         return when (fields.valueOf("wsfunction")) {
-            "core_webservice_get_site_info" -> json("""{"userid":$user,"fullname":"JEBAKAN Nama"}""")
+            "core_webservice_get_site_info" -> json("""{"userid":$user,"fullname":"JEBAKAN NAMA"}""")
             "tool_mobile_get_autologin_key" -> keyAnswer?.let(::refusal) ?: when {
                 request.agent != UserAgent.MOODLE_COMPATIBLE -> refusal("apprequired")
                 fields.valueOf("privatetoken") != PRIVATE -> refusal("invalidprivatetoken")

@@ -222,7 +222,7 @@ public class EntryStore(
             coursesLine = EntryTexts.coursesLine(isAnyRunning = now.isNotEmpty()),
             coursesButton = EntryTexts.withCourses(chosen),
             canGoOn = flow.step != EntryStep.COURSES || chosen > 0,
-            readyTitle = EntryTexts.ready(settings.nickname.ifEmpty { you.current().name.takeIf { it != YouTexts.YOU }.orEmpty() }),
+            readyTitle = EntryTexts.ready(settings.nickname.ifEmpty { you.current().name.takeIf { it != YouTexts.YOU }.orEmpty().substringBefore(' ') }),
             readyHead = when {
                 failed -> EntryTexts.NO_DATA
                 open.isEmpty() -> EntryTexts.NOTHING_OPEN

@@ -374,6 +374,20 @@ class LiveSuloTest {
     }
 
     @Test
+    fun sikolasNameStandsUntilTheStudentTypesOneAndGoesWithEverything() = runTest {
+        store.set("u:7:studentName", "\"Andi Contoh\"")
+        val sulo = sulo()
+        val you = kamu(sulo)
+        sulo.start()
+        assertEquals("Andi Contoh", you.current().name)
+        assertFalse(you.report("Android 16").any { "Andi" in it })
+        you.saveProfile("Didi", year = null)
+        assertEquals("Didi", you.current().name)
+        assertTrue(sulo.wipe(stopSchedules = {}, clearNotifications = {}))
+        assertNull(store.get("u:7:studentName"))
+    }
+
+    @Test
     fun disconnectingDeletesWhatNeosiaSaidAndNothingElse() = runTest {
         keepNeosia()
         val sulo = sulo().apply { start() }

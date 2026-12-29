@@ -622,6 +622,7 @@ public class LiveSulo internal constructor(
         val dates = core.calendar()
         val config = readRemoteConfig(store)
         val failures = failuresIn(readTechLog(store))
+        val name = readUser(store, user, UserKeys.studentName)
         val silent = silentIn(readPrefs(store).news)
         // Someone left, or another came, while this was read.
         if (currentUser(store) != user || at != era) return
@@ -634,6 +635,7 @@ public class LiveSulo internal constructor(
         courses.allowMaterials(areMaterialsAllowed(config))
         courses.allowScan(isAttendanceScanAllowed(config) && writeAllowed(config, WriteFeature.ATTENDANCE))
         account?.allow(ticks = writeAllowed(config, WriteFeature.COMPLETION), own = writeAllowed(config, WriteFeature.CALENDAR))
+        account?.named(name)
         account?.failed(failures)
         news.silence(silent)
         news.allowMark(writeAllowed(config, WriteFeature.NOTIFICATIONS_READ))

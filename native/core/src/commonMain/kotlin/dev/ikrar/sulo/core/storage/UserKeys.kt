@@ -37,6 +37,8 @@ public object UserKeys {
 
     /** SIKOLA's tasks alone; screens add the student's own with withOwnTasks. */
     public val tasks: UserKey<List<Task>> = list("tasks", Task.serializer())
+    /** For "Kamu", on this device alone: never in a log, a report or a notification. */
+    public val studentName: UserKey<String> = UserKey("studentName", String.serializer(), "")
     public val ownTasks: UserKey<List<OwnTask>> = list("ownTasks", OwnTask.serializer())
 
     /** By event id. */

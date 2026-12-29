@@ -1,8 +1,10 @@
 package dev.ikrar.sulo.core.token
 
 import dev.ikrar.sulo.core.account.isAccountPending
+import dev.ikrar.sulo.core.account.studentName
 import dev.ikrar.sulo.core.json.asInteger
 import dev.ikrar.sulo.core.json.asObject
+import dev.ikrar.sulo.core.json.asText
 import dev.ikrar.sulo.core.model.ClientRefusal
 import dev.ikrar.sulo.core.materials.isLecturersFile
 import dev.ikrar.sulo.core.model.RequestSource
@@ -30,7 +32,9 @@ import dev.ikrar.sulo.core.secret.Secret
 import dev.ikrar.sulo.core.secret.SecretSlot
 import dev.ikrar.sulo.core.secret.SecretKeeper
 import dev.ikrar.sulo.core.secret.SecureRandomSource
+import dev.ikrar.sulo.core.storage.UserKeys
 import dev.ikrar.sulo.core.storage.currentUser
+import dev.ikrar.sulo.core.storage.writeUser
 
 public enum class TokenResultKind {
     SAVED,
@@ -279,13 +283,18 @@ public class SikolaToken @PracticeOnly constructor(
         if (who.kind != OutcomeKind.OK) return who to failed(who)
         val user = who.data.asObject()?.get("userid").asInteger()?.takeIf { it > 0 }
             ?: return badResponse("site info").let { it to failed(it) }
+        val name = studentName(who.data.asObject()?.get("fullname").asText().orEmpty())
         val before = stored()?.takeIf { it.user == user && it.token.isSameAs(got.token) }
         val keys = TokenKeys(user, got.token, got.privateToken ?: before?.privateToken)
         val isSaved = try {
             secrets.ifKept(since) { vault ->
                 // The account can have changed while SIKOLA was answering.
                 val isOurs = (expected == null || user == expected) && currentUser(store) == expected && !isAccountPending(store)
-                if (isOurs) vault.write(SecretSlot.SIKOLA_TOKEN, keys.packed())
+                if (isOurs) {
+                    vault.write(SecretSlot.SIKOLA_TOKEN, keys.packed())
+                    // In here, so that a deletion that begins now takes the name along.
+                    if (name.isNotEmpty()) writeUser(store, user, UserKeys.studentName, name)
+                }
                 isOurs
             }
         } catch (_: Exception) {
