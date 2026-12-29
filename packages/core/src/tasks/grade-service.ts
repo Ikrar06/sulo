@@ -10,6 +10,7 @@
 // page that answers for another account is never stored (the attendance check). Grades stay on this device:
 // never in a notification, a copied list, a calendar file or a bug report.
 
+import { isWithin } from '../recent';
 import { ACCOUNT_PENDING_KEY, newPending } from '../account/pending';
 import type { MoodleClient } from '../moodle/client';
 import { HTML_ON_DEMAND_TTL_H, SIKOLA_ORIGIN } from '../moodle/limits';
@@ -159,8 +160,8 @@ export async function courseGradesForCurrent(deps: TaskGradeDeps, courseId: numb
   const grades = (await readUser(deps.store, userId, 'taskGrades')) ?? {};
   const gradedNow = () => ours.filter((t) => grades[String(t.cmId)]?.grade?.kind === 'graded').length;
   if (read?.unreadable) return { status: 'failed', reason: 'REPORT_UNREADABLE' };
-  if (!again && read?.fetchedAt != null && now - read.fetchedAt < TASK_GRADE_CACHE_SEC) return { status: 'ok', fetchedAt: read.fetchedAt, cached: true, graded: gradedNow(), markedDone: [] };
-  if (read && now - read.requestAt < TASK_GRADE_COOLDOWN_SEC) return { status: 'cooldown', retryAt: read.requestAt + TASK_GRADE_COOLDOWN_SEC };
+  if (!again && read?.fetchedAt != null && isWithin(read.fetchedAt, TASK_GRADE_CACHE_SEC, now)) return { status: 'ok', fetchedAt: read.fetchedAt, cached: true, graded: gradedNow(), markedDone: [] };
+  if (read && isWithin(read.requestAt, TASK_GRADE_COOLDOWN_SEC, now)) return { status: 'cooldown', retryAt: read.requestAt + TASK_GRADE_COOLDOWN_SEC };
   if ((await readSession(deps.store)).state === 'EXPIRED') return { status: 'failed', reason: 'SESSION_EXPIRED' };
   const saveRead = (r: GradeRead) => writeUserIfCurrent(deps.store, userId, 'gradeReads', { ...reads, [String(courseId)]: r });
   try {
@@ -217,7 +218,7 @@ export async function taskGradeForCurrent(deps: TaskGradeDeps, cmid: number, aga
 async function assignmentPage(deps: TaskGradeDeps, userId: UserId, task: Task, grades: TaskGrades, now: UnixSeconds): Promise<TaskGradeOutcome> {
   const cmid = task.cmId!;
   const entry = grades[String(cmid)];
-  if (entry && now - entry.requestAt < TASK_GRADE_COOLDOWN_SEC) return { status: 'cooldown', retryAt: entry.requestAt + TASK_GRADE_COOLDOWN_SEC };
+  if (entry && isWithin(entry.requestAt, TASK_GRADE_COOLDOWN_SEC, now)) return { status: 'cooldown', retryAt: entry.requestAt + TASK_GRADE_COOLDOWN_SEC };
   if ((await readSession(deps.store)).state === 'EXPIRED') return { status: 'failed', reason: 'SESSION_EXPIRED' };
   try {
     await saveAnswers(deps.store, userId, new Map([[cmid, { fetchedAt: entry?.fetchedAt ?? null, grade: entry?.grade ?? null, requestAt: now }]]));

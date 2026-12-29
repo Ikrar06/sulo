@@ -52,7 +52,7 @@ internal fun keepWait(state: KeeperState, connection: Connection, switches: Sipa
     !switches.enabled -> KeepWait.SOURCE_OFF
     !switches.keep -> KeepWait.KEEP_OFF
     !connection.isKept -> KeepWait.NOTHING_TO_WAIT_FOR
-    state.lastAutoAt != null && now - state.lastAutoAt < switches.keepIntervalMinutes * 60 - SLACK_SEC -> KeepWait.NOT_YET
+    state.lastAutoAt != null && now - state.lastAutoAt in 0 until switches.keepIntervalMinutes * 60 - SLACK_SEC -> KeepWait.NOT_YET
     state.usedOn(today) >= DAILY_MAX -> KeepWait.DAILY_MAX
     else -> null
 }
@@ -101,7 +101,7 @@ public fun workerRead(plan: KeepPlan?, isAllowed: Boolean, state: WorkerKeep, no
     if (plan == null || !isAllowed || plan.intervalMin < FASTEST_MIN) return null
     val used = (if (state.date == today) state.count else 0) + (if (plan.date == today) plan.usedToday else 0)
     val last = maxOf(state.lastAt, plan.lastAutoAt)
-    if (used >= DAILY_MAX || last > 0 && now - last < plan.intervalMin * 60 - SLACK_SEC) return null
+    if (used >= DAILY_MAX || last > 0 && now - last in 0 until plan.intervalMin * 60 - SLACK_SEC) return null
     val next = if (plan.next != state.planNext) plan.next else state.next
     return Fragment.entries[next.mod(Fragment.entries.size)]
 }

@@ -64,6 +64,8 @@ export async function fetchSlotHour(store: KeyValueStore, random: () => number =
 export function isPublicFetchDue(lastAttemptAt: UnixSeconds | null, now: UnixSeconds, localHour: number, slotHour?: number, minGapHours: number = PUBLIC_MIN_GAP_H): boolean {
   if (lastAttemptAt === null || lastAttemptAt <= 0) return true;
   const age = now - lastAttemptAt;
+  // Written while the clock was ahead.
+  if (age < 0) return true;
   if (age < minGapHours * HOUR) return false;
   if (minGapHours < PUBLIC_MIN_GAP_H) return true;
   if (slotHour === undefined || age >= PUBLIC_ANY_HOUR_AFTER_H * HOUR) return true;

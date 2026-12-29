@@ -340,7 +340,7 @@ async function build() {
     retryAfter: each([null, '', '120', ' 120 ', '0', 'soon', '99999999', new Date((NOW + 600) * 1000).toUTCString(), new Date((NOW - 600) * 1000).toUTCString()], (h) => parseRetryAfter(h, NOW)),
     afterFailure: each(backoffs.flatMap((state) => randoms.flatMap((random) => [null, 0, 60, 10 * H, 99 * H].map((retryAfter) => ({ state, random, retryAfter })))), (i) => afterFailure(i.state, NOW, i.retryAfter, () => i.random)),
     afterNetworkFailure: each(backoffs.flatMap((state) => randoms.map((random) => ({ state, random }))), (i) => afterNetworkFailure(i.state, NOW, () => i.random)),
-    backingOff: each(backoffs, (state) => isBackingOff(state, NOW)),
+    backingOff: each([...backoffs, { failures: 1, nextAllowedAt: NOW + 24 * H }, { failures: 1, nextAllowedAt: NOW + 96 * H }], (state) => isBackingOff(state, NOW)),
     reservations: await reservations(),
     quota: each([{ date: TODAY, used: 0 }, { date: TODAY, used: 149, calls: 999 }, { date: TODAY, used: 200, calls: 2000 }, { date: TODAY, used: 20, pausedUntil: NOW + 1 }, { date: TODAY, used: 20, pausedUntil: NOW }] as BudgetState[], (state) => ({ ...remainingQuota(state), rest: restKind(state, NOW) })),
     calls: [three, [calls.popupNotifications(7), calls.popupNotifications(7, 10), calls.enrolledCourses(), calls.enrolledCourses('inprogress')]].flat(),

@@ -7,6 +7,7 @@
 //
 // Pure: the caller passes the stored state and the clock's values.
 
+import { isWithin } from '../recent';
 import type { KeyValueStore, UnixSeconds } from '../types';
 import type { SipakamaseSourceConfig } from '../remote/sources';
 import { keeperRuns, type ConnState } from './connection';
@@ -47,7 +48,7 @@ export function planKeeper(state: KeeperState, conn: ConnState, config: Sipakama
   if (!config.enabled) return { due: false, reason: 'source_off' };
   if (!config.keep) return { due: false, reason: 'keep_off' };
   if (!keeperRuns(conn)) return { due: false, reason: 'not_waiting' };
-  if (state.lastAutoAt !== null && now - state.lastAutoAt < config.keepIntervalMinutes * 60 - KEEPER.slackSec) return { due: false, reason: 'not_yet' };
+  if (state.lastAutoAt !== null && isWithin(state.lastAutoAt, config.keepIntervalMinutes * 60 - KEEPER.slackSec, now)) return { due: false, reason: 'not_yet' };
   if (state.autoDate === today && state.autoCount >= KEEPER.dailyMax) return { due: false, reason: 'daily_max' };
   return { due: true, fragment: KEEP_ORDER[state.next % KEEP_ORDER.length]! };
 }
@@ -66,7 +67,7 @@ export function afterAuto(state: KeeperState, now: UnixSeconds, today: string): 
 export type RefreshPlan = { allowed: true; fragments: readonly FragmentId[] } | { allowed: false; retryAt: UnixSeconds };
 
 export function planRefresh(state: KeeperState, now: UnixSeconds): RefreshPlan {
-  if (state.lastRefreshAt !== null && now - state.lastRefreshAt < KEEPER.refreshGapSec) return { allowed: false, retryAt: state.lastRefreshAt + KEEPER.refreshGapSec };
+  if (state.lastRefreshAt !== null && isWithin(state.lastRefreshAt, KEEPER.refreshGapSec, now)) return { allowed: false, retryAt: state.lastRefreshAt + KEEPER.refreshGapSec };
   return { allowed: true, fragments: FRAGMENTS };
 }
 

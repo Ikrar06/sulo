@@ -31,6 +31,9 @@ describe('backoff sequence', () => {
     expect(isBackingOff({ failures: 1, nextAllowedAt: NOW + 1 }, NOW)).toBe(true);
     expect(isBackingOff({ failures: 1, nextAllowedAt: NOW }, NOW)).toBe(false);
     expect(isBackingOff({ failures: 0, nextAllowedAt: 0 }, NOW)).toBe(false);
+    // Longer than any wait there is: the clock was wrong when it was written.
+    expect(isBackingOff({ failures: 1, nextAllowedAt: NOW + 24 * 3600 }, NOW)).toBe(true);
+    expect(isBackingOff({ failures: 1, nextAllowedAt: NOW + 4 * 86_400 }, NOW)).toBe(false);
   });
 });
 

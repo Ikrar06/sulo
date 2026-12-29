@@ -17,6 +17,8 @@ function deps(respond: () => Response, store = memoryStore(), now = NOW, hour = 
 describe('when a public file is due', () => {
   it('fetches at once when never fetched', () => {
     expect(isPublicFetchDue(null, NOW, 3)).toBe(true);
+    // Written while the clock was ahead.
+    expect(isPublicFetchDue(NOW + 100 * H, NOW, 3)).toBe(true);
   });
 
   it('never twice within 24 hours', () => {

@@ -48,8 +48,9 @@ internal fun afterNetworkFailure(previous: BackoffState, now: Long, stepsMin: Li
     return BackoffState(failures = 0, nextAllowedAt = now + jittered(minutes * 60L, random), network = streak + 1)
 }
 
+/** No wait is longer than a day. One that seems to be was written while the phone's clock was wrong. */
 public fun isBackingOff(state: BackoffState, now: Long): Boolean =
-    (state.failures > 0 || (state.network ?: 0) > 0) && now < state.nextAllowedAt
+    (state.failures > 0 || (state.network ?: 0) > 0) && state.nextAllowedAt - now in 1..Limits.BACKOFF_MAX_H * HOUR
 
 /**
  * Whether the wait holds a hand-in (owner's decision, 26 Dec 2026). A dropped connection is the student's own line, not

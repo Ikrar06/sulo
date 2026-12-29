@@ -65,8 +65,10 @@ export function afterNetworkFailure(prev: BackoffState, now: UnixSeconds, random
   return { failures: 0, network: streak + 1, nextAllowedAt: now + Math.round(minutes * 60 * (0.5 + 0.5 * r)) };
 }
 
+/** No wait is longer than a day. One that seems to be was written while the device's clock was wrong. */
 export function isBackingOff(state: BackoffState, now: UnixSeconds): boolean {
-  return (state.failures > 0 || (state.network ?? 0) > 0) && now < state.nextAllowedAt;
+  const left = state.nextAllowedAt - now;
+  return (state.failures > 0 || (state.network ?? 0) > 0) && left > 0 && left <= BACKOFF_MAX_H * HOUR;
 }
 
 /**

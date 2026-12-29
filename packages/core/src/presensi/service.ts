@@ -5,6 +5,7 @@
 // Answers are cached 24 hours; "Perbarui" waits 2 minutes between requests.
 // Only monitored courses are kept.
 
+import { isWithin } from '../recent';
 import { ACCOUNT_PENDING_KEY, newPending } from '../account/pending';
 import { pageUserId } from './page-user';
 import { calls } from '../moodle/calls';
@@ -170,9 +171,9 @@ export function attendanceSummary(rows: readonly RecapRow[] | undefined, courses
  */
 export function mayRequest(cachedAt: UnixSeconds | null, lastRequestAt: UnixSeconds | null, now: UnixSeconds, force: boolean): PresensiOutcome | null {
   // Opening a view with a fresh copy: nothing to fetch.
-  if (!force && cachedAt !== null && now - cachedAt < PRESENSI_CACHE_SEC) return { status: 'fresh' };
+  if (!force && cachedAt !== null && isWithin(cachedAt, PRESENSI_CACHE_SEC, now)) return { status: 'fresh' };
   // The same target asked again within 2 minutes (each target has its own cooldown).
-  if (lastRequestAt !== null && now - lastRequestAt < PRESENSI_COOLDOWN_SEC) return { status: 'cooldown', retryAt: lastRequestAt + PRESENSI_COOLDOWN_SEC };
+  if (lastRequestAt !== null && isWithin(lastRequestAt, PRESENSI_COOLDOWN_SEC, now)) return { status: 'cooldown', retryAt: lastRequestAt + PRESENSI_COOLDOWN_SEC };
   return null;
 }
 

@@ -84,11 +84,11 @@ internal class GradeService(private val client: MoodleClient, private val store:
         if (readUser(store, userId, UserKeys.courses).none { it.id == courseId }) return failed(GradeReasons.NOT_A_COURSE)
         val read = readUser(store, userId, UserKeys.gradeReads)[courseId.toString()]
         if (read?.unreadable == true) return failed(GradeReasons.REPORT_UNREADABLE)
-        if (!isAgain && read?.fetchedAt != null && now - read.fetchedAt < CACHE_SEC) {
+        if (!isAgain && read?.fetchedAt != null && now - read.fetchedAt in 0 until CACHE_SEC) {
             val ours = gradableTasks(userId, now).filter { it.courseId == courseId }
             return GradeOutcome(GradeResult.OK, fetchedAt = read.fetchedAt, isCached = true, graded = gradedOf(userId, ours))
         }
-        if (read != null && now - read.requestAt < COOLDOWN_SEC) return GradeOutcome(GradeResult.COOLDOWN, retryAt = read.requestAt + COOLDOWN_SEC)
+        if (read != null && now - read.requestAt in 0 until COOLDOWN_SEC) return GradeOutcome(GradeResult.COOLDOWN, retryAt = read.requestAt + COOLDOWN_SEC)
         if (readSession(store).state == SessionState.EXPIRED) return failed(GradeReasons.SESSION_EXPIRED)
 
         // Before the request, so a page that never answers counts too.
@@ -121,7 +121,7 @@ internal class GradeService(private val client: MoodleClient, private val store:
         val now = clock.nowSeconds()
         val task = gradableTasks(userId, now).firstOrNull { it.cmId == cmId } ?: return failed(GradeReasons.NOT_A_TASK)
         val kept = readUser(store, userId, UserKeys.taskGrades)[cmId.toString()]
-        if (!isAgain && kept?.grade != null && kept.fetchedAt != null && now - kept.fetchedAt < CACHE_SEC) {
+        if (!isAgain && kept?.grade != null && kept.fetchedAt != null && now - kept.fetchedAt in 0 until CACHE_SEC) {
             return GradeOutcome(GradeResult.OK, kept.grade, kept.fetchedAt, isCached = true)
         }
         if (readUser(store, userId, UserKeys.gradeReads)[task.courseId.toString()]?.unreadable == true) return assignmentPage(userId, cmId, kept, now)
@@ -133,7 +133,7 @@ internal class GradeService(private val client: MoodleClient, private val store:
     }
 
     private suspend fun assignmentPage(userId: Long, cmId: Long, kept: TaskGradeEntry?, now: Long): GradeOutcome {
-        if (kept != null && now - kept.requestAt < COOLDOWN_SEC) return GradeOutcome(GradeResult.COOLDOWN, retryAt = kept.requestAt + COOLDOWN_SEC)
+        if (kept != null && now - kept.requestAt in 0 until COOLDOWN_SEC) return GradeOutcome(GradeResult.COOLDOWN, retryAt = kept.requestAt + COOLDOWN_SEC)
         if (readSession(store).state == SessionState.EXPIRED) return failed(GradeReasons.SESSION_EXPIRED)
         turn.run { saveAnswers(userId, mapOf(cmId to TaskGradeEntry(kept?.fetchedAt, now, kept?.grade))) }
         val page = page(userId, assignViewPath(cmId), now)
@@ -153,7 +153,7 @@ internal class GradeService(private val client: MoodleClient, private val store:
         if (readSession(store).state == SessionState.EXPIRED) return NOTHING
         val now = clock.nowSeconds()
         val last = readUser(store, userId, UserKeys.gradeSweep).at
-        if (last != null && now - last < SWEEP_GAP_SEC) return NOTHING
+        if (last != null && now - last in 0 until SWEEP_GAP_SEC) return NOTHING
         val room = remainingQuota(readBudget(store, clock), settings).posts - DAY_SPARE
         val due = if (room <= 0) emptyList() else dueCourses(userId, now, freshSec).take(room)
         if (due.isEmpty()) return NOTHING

@@ -66,7 +66,7 @@ internal suspend fun skipReason(request: SyncRequest, store: KeyValueStore, cloc
     if (request.trigger == SyncTrigger.ONBOARDING && meta.lastCourseListAt == null) return null
     // 0 is "never", as in 1.2.0.
     val last = meta.lastSyncAt?.takeIf { it != 0L } ?: return null
-    return SkipReason.FRESH.takeIf { clock.nowSeconds() - last < freshSeconds(request, syncMode(request.trigger, used)) }
+    return SkipReason.FRESH.takeIf { clock.nowSeconds() - last in 0 until freshSeconds(request, syncMode(request.trigger, used)) }
 }
 
 private fun blockedBy(request: SyncRequest, clock: Clock): SkipReason? {

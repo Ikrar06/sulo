@@ -8,6 +8,7 @@
 // limit the optional parts drop. The popup never triggers a sync. Pure:
 // client, store and clock are injected.
 
+import { isWithin } from '../recent';
 import { buildCourses, newInProgressIds } from '../courses/build';
 import { scoreCourse } from '../courses/active-score';
 import { callBatchOnceMore, type BatchOutcome, type CallResult, type MoodleClient } from '../moodle/client';
@@ -187,7 +188,7 @@ async function skipReason(deps: SyncDeps, now: UnixSeconds): Promise<SyncOutcome
     const meta = userId === null ? null : await readUser(deps.store, userId, 'sync');
     // Setup also needs the course list; without one it always runs.
     const usable = deps.trigger !== 'onboarding' || (meta?.lastCourseListAt ?? null) !== null;
-    if (usable && meta?.lastSyncAt && now - meta.lastSyncAt < freshFor * 60) return { status: 'skipped', reason: 'FRESH' };
+    if (usable && meta?.lastSyncAt && isWithin(meta.lastSyncAt, freshFor * 60, now)) return { status: 'skipped', reason: 'FRESH' };
   }
   return null;
 }
@@ -475,7 +476,7 @@ async function firstSyncRadar(deps: SyncDeps, userId: UserId, courses: readonly 
 /** The attendance recap when due (presensi/service.ts refreshRecap). */
 async function autoRecap(deps: SyncDeps, userId: UserId, courses: readonly CourseRecord[], now: UnixSeconds, firstForAccount: boolean): Promise<'ok' | 'failed'> {
   const data = await readPresensi(deps.store, userId);
-  if (data.recap !== null && now - data.recap.fetchedAt < PRESENSI_CACHE_SEC) return 'ok';
+  if (data.recap !== null && isWithin(data.recap.fetchedAt, PRESENSI_CACHE_SEC, now)) return 'ok';
   const out = await refreshRecap(
     { client: deps.client, store: deps.store, clock: deps.clock, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, userId, monitored: activeCourseIds(courses) },
     // A course structure to find the activity only in the first sync, at most one; otherwise the radar's structures or a known cmid, else tomorrow.

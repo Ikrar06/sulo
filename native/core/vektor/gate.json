@@ -357,7 +357,9 @@
 {"in":{"failures":0,"nextAllowedAt":1794535201,"network":1},"out":true},
 {"in":{"failures":0,"nextAllowedAt":1794535200,"network":2},"out":false},
 {"in":{"failures":1,"nextAllowedAt":0,"network":3},"out":false},
-{"in":{"failures":0,"nextAllowedAt":1794535205},"out":false}
+{"in":{"failures":0,"nextAllowedAt":1794535205},"out":false},
+{"in":{"failures":1,"nextAllowedAt":1794621600},"out":true},
+{"in":{"failures":1,"nextAllowedAt":1794880800},"out":false}
 ],
 "reservations": [
 {"in":{"state":null,"source":"manual","calls":0,"withCourseList":false},"out":{"ok":true,"state":{"date":"2026-11-13","used":1,"bySource":{"manual":1},"withCourseList":0,"recent":[1794535200]}}},

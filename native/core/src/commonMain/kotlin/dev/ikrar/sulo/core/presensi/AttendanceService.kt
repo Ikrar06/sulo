@@ -89,8 +89,8 @@ internal class AttendanceService(
 
     /** [isForced] is the user's own refresh, held back by nothing but the short wait. */
     private fun holdBack(cachedAt: Long?, askedAt: Long?, now: Long, isForced: Boolean): AttendanceOutcome? = when {
-        !isForced && cachedAt != null && now - cachedAt < ATTENDANCE_CACHE_SEC -> AttendanceOutcome(AttendanceResult.FRESH)
-        askedAt != null && now - askedAt < COOLDOWN_SEC -> AttendanceOutcome(AttendanceResult.COOLDOWN, retryAt = askedAt + COOLDOWN_SEC)
+        !isForced && cachedAt != null && now - cachedAt in 0 until ATTENDANCE_CACHE_SEC -> AttendanceOutcome(AttendanceResult.FRESH)
+        askedAt != null && now - askedAt in 0 until COOLDOWN_SEC -> AttendanceOutcome(AttendanceResult.COOLDOWN, retryAt = askedAt + COOLDOWN_SEC)
         else -> null
     }
 

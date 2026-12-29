@@ -43,7 +43,7 @@ public fun sesskeyInHtml(html: String): String? {
 public suspend fun trySesskeyFallback(client: MoodleClient, store: KeyValueStore, clock: Clock): FallbackResult {
     val now = clock.nowSeconds()
     val last = store.readJson<FallbackState>(FALLBACK_KEY)
-    if (last != null && now - last.lastPopupAttemptAt < Limits.SESSKEY_FALLBACK_GAP_H * 3600L) return FallbackResult(FallbackKind.TOO_SOON)
+    if (last != null && now - last.lastPopupAttemptAt in 0 until Limits.SESSKEY_FALLBACK_GAP_H * 3600L) return FallbackResult(FallbackKind.TOO_SOON)
     store.writeJson(FALLBACK_KEY, FallbackState(now))
     val page = client.fetchPage(MY_PAGE, RequestOptions(RequestSource.SESSKEY_FALLBACK))
     if (page.kind == OutcomeKind.LOGIN_REQUIRED) return FallbackResult(FallbackKind.LOGIN_REQUIRED)

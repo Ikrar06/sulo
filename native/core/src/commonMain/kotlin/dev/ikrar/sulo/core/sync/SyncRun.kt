@@ -207,7 +207,7 @@ internal class SyncRun(private val tools: SyncTools, private val request: SyncRe
 /** The attendance recap, once a day. */
 internal suspend fun SyncTools.recap(applied: Applied, isFirst: Boolean): Boolean {
     val last = readAttendance(store, applied.userId).recap?.fetchedAt
-    if (last != null && clock.nowSeconds() - last < ATTENDANCE_CACHE_SEC) return true
+    if (last != null && clock.nowSeconds() - last in 0 until ATTENDANCE_CACHE_SEC) return true
     val service = AttendanceService(client, store, clock, turn, applied.userId, activeCourseIds(applied.courses))
     // Looking for the activity may cost one request in a first sync; later the radar finds it.
     val outcome = service.refreshRecap(isForced = false, maxProbes = if (isFirst) 1 else 0)

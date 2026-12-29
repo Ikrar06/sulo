@@ -3,6 +3,7 @@
 // SESSKEY_FALLBACK_POPUP_GAP_H. There is no background fallback, because that
 // would fetch HTML without a user action (project rule: no background HTML scraping).
 
+import { isWithin } from '../recent';
 import type { Clock, KeyValueStore, UnixSeconds } from '../types';
 import { isValidSesskey } from '../sesskey';
 import type { MoodleClient } from './client';
@@ -36,7 +37,7 @@ export async function trySesskeyFallbackFromPopup(deps: {
 }): Promise<FallbackResult> {
   const now = deps.clock.now();
   const state = await deps.store.get<FallbackState>(FALLBACK_KEY);
-  if (state && now - state.lastPopupAttemptAt < SESSKEY_FALLBACK_POPUP_GAP_H * 3600) {
+  if (state && isWithin(state.lastPopupAttemptAt, SESSKEY_FALLBACK_POPUP_GAP_H * 3600, now)) {
     return { kind: 'too_soon' };
   }
   // Record the attempt before sending so failures also respect the gap.

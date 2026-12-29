@@ -43,6 +43,8 @@ internal fun isPublicReadDue(lastAttemptAt: Long?, now: Long, localHour: Int, sl
     if (lastAttemptAt == null || lastAttemptAt <= 0) return true
     val age = now - lastAttemptAt
     return when {
+        // Written while the clock was ahead.
+        age < 0 -> true
         age < minGapHours * HOUR -> false
         minGapHours < DAILY_GAP_H || age >= ANY_HOUR_AFTER_H * HOUR -> true
         else -> localHour >= slotHour

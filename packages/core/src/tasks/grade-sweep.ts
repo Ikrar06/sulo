@@ -12,6 +12,7 @@
 // Through the same client and service as "Lihat nilai" (tasks/grade-service.ts): allowlist, budget, queue,
 // backoff, the account check, grades only (never comments). Never throws.
 
+import { isWithin } from '../recent';
 import { activeCourseIds } from '../courses/active-score';
 import { readBudget, remainingQuota } from '../moodle/budget';
 import { readSession } from '../moodle/session';
@@ -70,7 +71,7 @@ export async function gradeSweep(deps: TaskGradeDeps, options: { fresh: number }
     if (userId === null || (await readSession(deps.store)).state === 'EXPIRED') return NONE;
     const now = deps.clock.now();
     const last = (await readUser(deps.store, userId, 'gradeSweep'))?.at ?? null;
-    if (last !== null && now - last < SWEEP_GAP_SEC) return NONE;
+    if (last !== null && isWithin(last, SWEEP_GAP_SEC, now)) return NONE;
     const room = remainingQuota(await readBudget(deps.store, deps.clock)).posts - DAY_SPARE;
     if (room <= 0) return NONE;
     const courses = await readUser(deps.store, userId, 'courses');
