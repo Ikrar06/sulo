@@ -160,7 +160,7 @@ public object YouTexts {
 
     /** Before it is connected: what one gets for it. */
     public fun whatFor(account: Account): String = when (account) {
-        Account.SIKOLA -> "Tugas, materi, presensi"
+        Account.SIKOLA -> "Tugas dan materi"
         Account.NEOSIA -> "Untuk jadwal, KRS, dan IPK"
         Account.SIPAKAMASE -> "Untuk kegiatan dan SKS MKPK"
     }

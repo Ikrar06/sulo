@@ -68,7 +68,7 @@ class YouStoreTest {
     fun asDrawn() = runTest {
         val s = World(this).you.current()
         assertEquals(listOf("Ikrar", "I", "Diperbarui 5 menit lalu"), listOf(s.name, s.initial, s.updated))
-        assertEquals(listOf("Tugas, materi, presensi", "Data 14 November", "Data hari ini"), s.accounts.map { it.line })
+        assertEquals(listOf("Tugas dan materi", "Data 14 November", "Data hari ini"), s.accounts.map { it.line })
         assertEquals("Mulai 3 hari sebelum tenggat", s.remindersLine)
         assertEquals("Nilai dan IPK disembunyikan", s.lockLine)
         assertEquals("Semua jenis", s.kindsLine)
