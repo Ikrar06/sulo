@@ -40,4 +40,6 @@ internal class PhoneParts(
     val versionCode: Int,
     /** The address of a practice server, in an app built to try things out. */
     val practiceSite: String? = null,
+    /** Its pages may be wide: then a tablet's skies are fetched as well. */
+    val isTablet: Boolean = false,
 )

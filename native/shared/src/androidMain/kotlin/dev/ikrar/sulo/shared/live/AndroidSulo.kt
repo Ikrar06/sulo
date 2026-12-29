@@ -60,6 +60,7 @@ private fun Context.phoneNow(isOpen: Boolean): PhoneState {
 }
 
 private const val SESSKEY = "sesskey"
+private const val TABLET_DP = 600
 private val SIKOLA_HOST = Limits.SIKOLA_ORIGIN.substringAfter("://")
 private val SIPAKAMASE_HOST = SIPAKAMASE_ORIGIN.substringAfter("://")
 
@@ -140,6 +141,9 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
 
     /** The look and the lock, before the first picture too. */
     public fun settings(): Settings = runBlocking { live.settings() }
+
+    /** Another sky's pictures by name. Asked whenever Sulo comes to the screen, so that a sky never changes under someone's eyes. */
+    public fun skies(): Map<String, File> = runBlocking { live.skies().mapValues { shelf.fileOf(FileFolder.SKY, it.value) } }
 
     public fun notices(phone: PhoneKind): NoticeStore = runBlocking { live.notices(phone, live.isKnown()) }
 
@@ -228,6 +232,7 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
                     neosia = NeosiaClient(neosiaClient.first, Secret(neosiaClient.second)),
                     versionCode = versionCode,
                     practiceSite = practiceSites[Account.SIKOLA],
+                    isTablet = app.resources.configuration.smallestScreenWidthDp >= TABLET_DP,
                 ),
                 CoroutineScope(SupervisorJob() + Dispatchers.Main),
             )

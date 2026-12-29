@@ -29,6 +29,8 @@ import dev.ikrar.sulo.core.prefs.readAppChoices
 import dev.ikrar.sulo.core.prefs.readPrefs
 import dev.ikrar.sulo.core.presensi.AttendanceVisit
 import dev.ikrar.sulo.core.remote.PublicData
+import dev.ikrar.sulo.core.remote.SkyPictures
+import dev.ikrar.sulo.core.remote.SkySurface
 import dev.ikrar.sulo.core.request.GateHost
 import dev.ikrar.sulo.core.request.NativeLimits
 import dev.ikrar.sulo.core.request.SikolaGate
@@ -58,6 +60,8 @@ import kotlin.random.Random
 import kotlinx.coroutines.delay
 
 private const val BEFORE_ASKING_AGAIN_MS = 3_000L
+
+private val SKIES = setOf(SkySurface.PAGE, SkySurface.WHOLE)
 
 /** The core, put together once for the whole app: one scheduler, one turn, one vault. */
 internal class LiveCore(private val parts: PhoneParts) {
@@ -93,7 +97,8 @@ internal class LiveCore(private val parts: PhoneParts) {
     val arrival = Arrival(tokens, webHost, turn)
     val reads: SikolaReads get() = sikola
     val materials = MaterialReads(tokens, store, clock, turn, parts.files)
-    val checks = PhoneChecks(PhoneSites(sikola, neosia, sipakamase, signIn, public), store, clock, turn, { readAppChoices(store).watch }, parts.versionCode)
+    val skies = SkyPictures(scheduler, store, clock, parts.files, if (parts.isTablet) SKIES + SkySurface.TABLET else SKIES)
+    val checks = PhoneChecks(PhoneSites(sikola, neosia, sipakamase, signIn, public, skies), store, clock, turn, { readAppChoices(store).watch }, parts.versionCode)
 
     /** The newer of what was downloaded and what this version was built with. */
     suspend fun calendar(): AcademicCalendar = public.calendar()

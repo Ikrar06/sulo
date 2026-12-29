@@ -38,7 +38,7 @@ import type { KeyValueStore, UnixSeconds } from '@sulo/core/types';
 import { NO_CONTEXT, type PopupContext } from '@sulo/core/view/popup-load';
 import { attendanceOf, nextClassCard, popupGroups, popupHero, popupShape, type PopupHero } from '@sulo/core/view/popup-page';
 import type { PopupView as View, TaskRow } from '@sulo/core/view/popup-view';
-import { todayLead } from '@sulo/core/view/today-lead';
+import { greet, todayLead } from '@sulo/core/view/today-lead';
 import { goodMomentToAsk } from '@sulo/core/view/you-page';
 import { useI18n } from '@sulo/ui/i18n';
 import type { MascotMood } from '@sulo/core/dashboard/mascot-mood';
@@ -147,7 +147,7 @@ export function PopupView(props: PopupViewProps) {
 
   const mood = skyMood(now, timeZone, useDark(props.theme ?? 'system'));
   const tasks = view.copyItems.map((item) => item.task);
-  const lead = todayLead({ now, timeZone, meetings: context.meetings, holidays: context.holidays, events: context.events, krs: context.krs, tasks });
+  const lead = greet(todayLead({ now, timeZone, meetings: context.meetings, holidays: context.holidays, events: context.events, krs: context.krs, tasks, greeted: context.greeting !== null }), context.greeting, locale);
   const words = { now, timeZone, m, w: todayWords(locale), p };
   const shape = popupShape(view, lead.kind, { never, lingering: lingering.size > 0 });
   const [lastDataOnly, setLastDataOnly] = useState(false);
@@ -332,8 +332,9 @@ export function PopupView(props: PopupViewProps) {
     buttons = dashboard;
   } else {
     const card = nextClassCard(lead, words);
+    const said = lead.kind === 'greeting' ? { title: lead.title, text: lead.line } : p.clear;
     body = (
-      <Message mood="happy" still={still} title={p.clear.title} text={p.clear.text} celebrate={celebrate}>
+      <Message mood="happy" still={still} title={said.title} text={said.text} celebrate={celebrate}>
         {card && (
           <div className="popup-next popup-glass">
             <GlassIcon name="time" size={46} />

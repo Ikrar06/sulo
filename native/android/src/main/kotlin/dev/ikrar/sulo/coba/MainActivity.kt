@@ -151,6 +151,9 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
 
     /** "Selamat datang kembali", after a long time away. */
     val welcome = sulo?.let { it.live.welcome(entry, it.lastOpened()) } ?: WelcomeStore.sample(store, news, notices, entry, clock, pause)
+    /** Null in the trial, which fetches none. */
+    fun skies(): Map<String, File>? = sulo?.skies()
+
     val lock = LockStore(you) { SystemClock.elapsedRealtime() / 1_000 }
 
     /** The whole film only at the very first start; after that the short one. */
@@ -462,6 +465,12 @@ class MainActivity : ComponentActivity() {
         super.attachBaseContext(base)
     }
 
+    private var sky by mutableStateOf(SkyPictures())
+
+    /** A name and never a path: any app may start this one with words of its own. */
+    private fun trialSkies(): Map<String, File> = intent.getStringExtra("tema")?.takeIf { it.matches(Regex("[a-z0-9-]+")) }
+        ?.let { File(getExternalFilesDir("tema"), it).listFiles() }.orEmpty().filter { it.extension == "webp" }.associateBy { it.nameWithoutExtension }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -472,8 +481,6 @@ class MainActivity : ComponentActivity() {
         if (model.opening.over) window.setBackgroundDrawableResource(R.color.page)
         // A page that is drawn again, after a rotation or a rest, has had them already.
         if (savedInstanceState == null && intent.isShare) model.receive(applicationContext, intent)
-        // A name and never a path: any app may start this one with words of its own.
-        val sky = SkyPictures(intent.getStringExtra("tema")?.takeIf { it.matches(Regex("[a-z0-9-]+")) }?.let { File(getExternalFilesDir("tema"), it) })
         setContent(window.decorView.ownMotion(lifecycle) { model.you.state.value.settings.motion }) {
             Look(model.you.state.collectAsState().value.settings) { CompositionLocalProvider(LocalPhoneLock provides phoneLock, LocalSkyPictures provides sky) { TrialApp(model) } }
         }
@@ -481,6 +488,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        val pictures = model.skies() ?: trialSkies()
+        if (pictures != sky.files) sky = SkyPictures(pictures)
         model.cameToScreen(applicationContext)
     }
 

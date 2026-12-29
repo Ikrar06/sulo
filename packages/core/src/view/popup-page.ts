@@ -173,13 +173,17 @@ export function popupHero(lead: TodayLead<LinkedMeeting>, input: HeroInput): Pop
       return [0, 6].includes(weekday(today)) ? hero(p.weekend, p.noClass, p.nextClass(inside(lead))) : hero(w.lead.next, `${day(lead.day)} ${clock(lead.meeting.start)}`, nameAndPlace(lead.meeting));
     case 'free':
       return hero(null, w.lead.free, null);
+    case 'greeting': {
+      const free = [0, 6].includes(weekday(today)) ? p.weekend : null;
+      return hero({ holiday: w.lead.holiday, break: w.lead.break, free }[lead.day], lead.title, lead.line);
+    }
   }
 }
 
 /** The glass card under "Semua beres": the next class, when the timetable knows one. */
 export function nextClassCard(lead: TodayLead<LinkedMeeting>, input: HeroInput): { title: string; line: string } | null {
   const { clock, day, nameAndPlace } = wording(input);
-  const next = lead.kind === 'later' ? { meeting: lead.meeting, name: input.p.today } : lead.kind === 'next' ? { meeting: lead.meeting, name: day(lead.day) } : (lead.kind === 'rest' || lead.kind === 'holiday') && lead.next ? { meeting: lead.next.meeting, name: day(lead.next.day) } : null;
+  const next = lead.kind === 'later' ? { meeting: lead.meeting, name: input.p.today } : lead.kind === 'next' ? { meeting: lead.meeting, name: day(lead.day) } : (lead.kind === 'rest' || lead.kind === 'holiday' || lead.kind === 'greeting') && lead.next ? { meeting: lead.next.meeting, name: day(lead.next.day) } : null;
   return next && { title: input.p.starts(next.name, clock(next.meeting.start)), line: nameAndPlace(next.meeting) };
 }
 

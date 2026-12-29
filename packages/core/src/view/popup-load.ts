@@ -12,6 +12,8 @@ import { holidayRanges } from '../neosia/schedule';
 import { readSnapshots } from '../neosia/store';
 import { krsStatus, krsWindow } from '../neosia/view';
 import { localParts } from '../reminders/zoned';
+import { readRemoteConfig } from '../remote/remote-config';
+import { greetingOn, parseThemes, type Greeting } from '../remote/theme';
 import type { UserData } from '../storage';
 import type { CourseId, KeyValueStore, UnixSeconds } from '../types';
 import { weeklyClasses } from './class-names';
@@ -23,13 +25,15 @@ export interface PopupContext extends Pick<LeadInput<LinkedMeeting>, 'meetings' 
   /** For where a piece of news leads. */
   tasks: readonly TaskItem[];
   followed: ReadonlySet<CourseId>;
+  /** For a day without classes (remote/theme.ts). */
+  greeting: Greeting | null;
 }
 
-export const NO_CONTEXT: PopupContext = { meetings: [], holidays: [], events: [], krs: null, attendance: null, tasks: [], followed: new Set() };
+export const NO_CONTEXT: PopupContext = { meetings: [], holidays: [], events: [], krs: null, attendance: null, tasks: [], followed: new Set(), greeting: null };
 
 export async function loadPopupContext(store: KeyValueStore, user: UserData | null, privacyMode: boolean, now: UnixSeconds, timeZone: string): Promise<PopupContext> {
   if (user === null) return NO_CONTEXT;
-  const [calendar, module] = await Promise.all([readCalendar(store), readModuleState(store)]);
+  const [calendar, module, config] = await Promise.all([readCalendar(store), readModuleState(store), readRemoteConfig(store)]);
   const events = calendar.kegiatan;
   const [snapshots, courseMap] = module.enabled ? await Promise.all([readSnapshots(store), readCourseMap(store)]) : [{}, {}];
   const opens = events.filter((k) => k.kategori === 'krs' && !k.perkiraan && k.audiens !== 'calon_mahasiswa');
@@ -41,5 +45,6 @@ export async function loadPopupContext(store: KeyValueStore, user: UserData | nu
     attendance: privacyMode ? null : (user.presensi?.recap?.rows.map(({ courseId, cmid }) => ({ courseId, cmid })) ?? null),
     tasks: buildTaskItems(user),
     followed: activeCourseIds(user.courses),
+    greeting: greetingOn(parseThemes(config.themes), localParts(now, timeZone).dateKey),
   };
 }

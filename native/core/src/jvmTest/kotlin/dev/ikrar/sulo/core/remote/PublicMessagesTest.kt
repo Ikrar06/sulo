@@ -1,5 +1,7 @@
 package dev.ikrar.sulo.core.remote
 
+import dev.ikrar.sulo.core.calendar.AcademicCalendar
+import dev.ikrar.sulo.core.calendar.Holiday
 import dev.ikrar.sulo.core.net.Scheduler
 import dev.ikrar.sulo.core.platform.FileFolder
 import dev.ikrar.sulo.core.platform.HttpClient
@@ -131,6 +133,38 @@ class SkyTest {
         assertEquals(listOf(listOf("lama"), listOf("lama", "wisuda-2027"), listOf("wisuda-2027"), listOf("lama")), listOf("2027-01-31", "2027-02-01", "2027-03-09", "2027-03-10").map { day -> themesToFetch(two, day).map { it.id } })
     }
 
+    private val said = """{"title":{"id":"Selamat Idulfitri","en":"Happy Eid"},"line":{"id":"Mohon maaf lahir dan batin","en":"Wishing you a joyful day"}}"""
+    private fun occasion(end: String? = "2027-03-11", greeting: String = said, holiday: String = "\"Hari Raya Idulfitri\"") =
+        """{"id":"idulfitri","start":"2027-03-10","end":${end?.let { "\"$it\"" } ?: "null"},"greeting":$greeting,"holiday":$holiday}"""
+
+    @Test
+    fun aGreetingNeedsNoPicturesAndLeavesTheSkyAlone() {
+        val all = read(theme(end = null), occasion())
+        assertEquals("wisuda-2027", themeOn(all, "2027-03-10")?.id)
+        val days = listOf("2027-03-09", "2027-03-10", "2027-03-11", "2027-03-12")
+        assertEquals(listOf(null, "Selamat Idulfitri", "Selamat Idulfitri", null), days.map { greetingOn(all, it)?.title?.id })
+        assertEquals(listOf("wisuda-2027"), themesToFetch(all, "2027-03-10").map { it.id })
+    }
+
+    @Test
+    fun onlyTheWrongPartOfAnOccasionIsDropped() {
+        for (wrong in listOf(said.replace("Selamat Idulfitri", "a".repeat(33)), said.replace("Mohon maaf lahir dan batin", "www.contoh.id"), said.replace("\"en\":\"Happy Eid\"", "\"x\":1"), "5", "null")) {
+            val one = read(occasion(greeting = wrong)).single()
+            assertEquals(null to "Hari Raya Idulfitri", one.greeting to one.holiday, wrong)
+        }
+        for (wrong in listOf("\"\"", "\" \"", "\"${"a".repeat(46)}\"", "\"https://contoh.id\"", "5", "null")) assertEquals(null, read(occasion(holiday = wrong)).single().holiday, wrong)
+        assertEquals(emptyList(), read(occasion(greeting = "5", holiday = "5"), occasion(end = null)))
+        assertEquals(listOf("Hari Raya Idulfitri", null), listOf("2027-03-23", "2027-03-24").map { read(occasion(end = it)).single().holiday })
+    }
+
+    @Test
+    fun aDayOffTakesThePlaceOfWhatTheFileCallsTheSameDays() {
+        fun day(id: String, start: String, end: String = start) = Holiday(id, id, start, end)
+        val file = AcademicCalendar("2026/2027", 1, "2027-08-31", "2026-11-01", "", "", "", emptyList(), listOf(day("sama", "2027-03-10"), day("panjang", "2027-03-11", "2027-03-12")), null, null)
+        assertEquals(listOf("sulo-idulfitri", "panjang"), file.withFreeDays(read(occasion())).holidays.map { it.id })
+        assertEquals(file, file.withFreeDays(read(theme())))
+    }
+
     private class Killed : Error()
 
     private class Sky : HttpClient {
@@ -170,6 +204,7 @@ class SkyTest {
         val now = assertNotNull(sky.current(SkySurface.PAGE))
         assertEquals(listOf(DAY_PICTURE, NIGHT_PICTURE, DAY_PICTURE).map { sha256Hex(it) + ".webp" }, listOf(SkyLight.LIGHT, SkyLight.DARK, SkyLight.MORNING).map(now::nameFor))
         assertNull(sky.current(SkySurface.TABLET))
+        assertEquals(mapOf("hari-terang" to now.nameFor(SkyLight.LIGHT), "hari-gelap" to now.nameFor(SkyLight.DARK)), sky.today())
         publish("[${theme(end = "\"2020-02-01\"")}]")
         assertNull(sky.current(SkySurface.PAGE))
         sky.refresh()

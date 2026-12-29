@@ -9,6 +9,9 @@ import java.net.URI
 
 private const val SIKOLA = "https://sikola-v2.unhas.ac.id"
 
+/** Sulo's own public data, to try a sky before it is published. Without an address the real one is read. */
+private val publicTwin = BuildConfig.SULO_DATA.takeIf { it.isNotEmpty() }?.let { mapOf("https://ikrar06.github.io" to it) }.orEmpty()
+
 /** The three sites' practice twins on the home network. This build never reaches the campus. */
 private class PracticeTwins(private val twins: Map<String, String>) : PracticeAddresses {
     init {
@@ -45,7 +48,7 @@ fun openSulo(context: Context): AndroidSulo? = opened ?: AndroidSulo.open(
     context, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE,
     calendar = context.assets.open("2026-2027.json").bufferedReader().use { it.readText() },
     neosiaClient = "0" to "latihan",
-    practice = PracticeTwins(mapOf(SIKOLA to BuildConfig.SIKOLA, "https://api.neosia.unhas.ac.id" to BuildConfig.NEOSIA_API, "https://sipakamase.unhas.ac.id" to BuildConfig.SIPAKAMASE)),
+    practice = PracticeTwins(mapOf(SIKOLA to BuildConfig.SIKOLA, "https://api.neosia.unhas.ac.id" to BuildConfig.NEOSIA_API, "https://sipakamase.unhas.ac.id" to BuildConfig.SIPAKAMASE) + publicTwin),
     neosiaScript = practiceScript(context.assets.open("neosia-main.js").bufferedReader().use { it.readText() }),
     practiceSites = mapOf(Account.SIKOLA to BuildConfig.SIKOLA, Account.NEOSIA to BuildConfig.NEOSIA, Account.SIPAKAMASE to BuildConfig.SIPAKAMASE),
 ).also { opened = it }

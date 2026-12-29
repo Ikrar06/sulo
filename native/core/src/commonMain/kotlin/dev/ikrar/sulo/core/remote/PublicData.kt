@@ -53,8 +53,10 @@ public class PublicData(
     private val files = PublicFiles(scheduler, store, clock, random)
     private val bundled = requireNotNull(parseCalendar(bundledCalendar)) { "the calendar built into the app is not valid" }
 
-    /** The newer of the last download and the copy in the app. */
-    public suspend fun calendar(): AcademicCalendar =
+    /** The newer of the last download and the copy in the app, with the days off the config names. */
+    public suspend fun calendar(): AcademicCalendar = published().withFreeDays(parseThemes(readRemoteConfig(store).themes))
+
+    private suspend fun published(): AcademicCalendar =
         store.get(CALENDAR_KEY)?.let(::parseCalendar)?.takeIf(bundled::isReplacedBy) ?: bundled
 
     /** [isOpened] when the app came to the foreground. */
@@ -92,8 +94,8 @@ public class PublicData(
 
     private suspend fun keep(text: String): CalendarRefresh {
         val incoming = parseCalendar(text) ?: return CalendarRefresh.INVALID
-        if (!calendar().isReplacedBy(incoming)) return CalendarRefresh.KEPT
-        val before = calendar()
+        if (!published().isReplacedBy(incoming)) return CalendarRefresh.KEPT
+        val before = published()
         val now = clock.nowSeconds()
         turn.run {
             store.set(CALENDAR_KEY, text)

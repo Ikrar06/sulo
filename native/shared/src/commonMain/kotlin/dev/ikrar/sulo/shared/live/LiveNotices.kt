@@ -15,6 +15,7 @@ import dev.ikrar.sulo.core.remote.SuloApp
 import dev.ikrar.sulo.core.remote.androidRelease
 import dev.ikrar.sulo.core.remote.broadcastsFor
 import dev.ikrar.sulo.core.remote.dismissRelease
+import dev.ikrar.sulo.core.remote.greetingOn
 import dev.ikrar.sulo.core.remote.iosRelease
 import dev.ikrar.sulo.core.remote.readDismissal
 import dev.ikrar.sulo.core.remote.readRemoteConfig
@@ -24,6 +25,7 @@ import dev.ikrar.sulo.core.storage.currentUser
 import dev.ikrar.sulo.core.storage.readUser
 import dev.ikrar.sulo.core.sync.readSyncStatus
 import dev.ikrar.sulo.core.time.Clock
+import dev.ikrar.sulo.core.time.localDate
 import dev.ikrar.sulo.core.view.StatusLine
 import dev.ikrar.sulo.core.view.readStatusLine
 import dev.ikrar.sulo.shared.Broadcast
@@ -63,6 +65,7 @@ internal class LiveNotices(private val store: KeyValueStore, private val clock: 
             newCourses = currentUser(store)?.let { readUser(store, it, UserKeys.onboarding).reviewSuggested.size } ?: 0,
             // The page itself holds the question back while something is wrong or a newer version waits.
             asks = decideAsk(store, now, AskMoment(isOnboarded = true, hasReleaseNotice = false, hasProblem = false)).ask != null,
+            greeting = config.greetingOn(clock.localDate())?.let { it.title.id to it.line.id },
         )
     }
 

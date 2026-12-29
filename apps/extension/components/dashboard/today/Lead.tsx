@@ -5,6 +5,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { GlassIcon, type GlassName } from '@/components/kit/GlassIcon';
 import { MiddleText } from '@/components/kit/MiddleText';
 import { daysBetween } from '@sulo/core/calendar/dates';
+import { popupWords } from '@sulo/core/i18n/ext2-popup';
 import { routeHash } from '@sulo/core/dashboard/routes';
 import { NEOSIA_HOME, NEOSIA_KRS } from '@sulo/core/links';
 import { SIKOLA_ORIGIN } from '@sulo/core/moodle/limits';
@@ -82,6 +83,8 @@ function leadText(lead: TodayLead<LinkedMeeting>, t: Today, today: string, now: 
       return { pill: w.lead.next, title: `${dayName(lead.day)} ${clock(lead.meeting.start)}`, line: w.comma(lead.meeting.displayName, roomOf(lead.meeting, w)) };
     case 'free':
       return { pill: null, title: w.lead.free, line: null };
+    case 'greeting':
+      return { pill: { holiday: w.lead.holiday, break: w.lead.break, free: null }[lead.day], title: lead.title, line: lead.line };
   }
 }
 
@@ -132,12 +135,21 @@ export function Lead({ lead, card, today, now, timeZone, nameOf, scanner, handIn
           </div>
         )}
       </div>
-      {card && <Card card={card} now={now} timeZone={timeZone} nameOf={nameOf} scanner={scanner} handInOf={handInOf} />}
+      {card?.kind === 'class' && lead.kind === 'greeting' && lead.next && <ClassCard next={lead.next} today={today} />}
+      {card && card.kind !== 'class' && <Card card={card} now={now} timeZone={timeZone} nameOf={nameOf} scanner={scanner} handInOf={handInOf} />}
     </div>
   );
 }
 
-function Card({ card, now, timeZone, nameOf, scanner, handInOf }: { card: TodayCard } & Pick<LeadProps, 'now' | 'timeZone' | 'nameOf' | 'scanner' | 'handInOf'>) {
+/** "Jumat mulai 10.20": the class the greeting left no line for. */
+function ClassCard({ next: { day, meeting }, today }: { next: { day: string; meeting: LinkedMeeting }; today: string }) {
+  const t = useToday();
+  const n = daysBetween(today, day);
+  const name = n === 1 ? t.w.lead.tomorrow : n < 7 ? t.weekday(day) : t.date(day);
+  return <GlassCard icon="time" title={popupWords(t.locale).starts(name, t.clock(meeting.start))} line={t.w.comma(meeting.displayName, roomOf(meeting, t.w))} />;
+}
+
+function Card({ card, now, timeZone, nameOf, scanner, handInOf }: { card: Exclude<TodayCard, { kind: 'class' }> } & Pick<LeadProps, 'now' | 'timeZone' | 'nameOf' | 'scanner' | 'handInOf'>) {
   const t = useToday();
   const c = t.w.card;
   switch (card.kind) {

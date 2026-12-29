@@ -210,6 +210,9 @@ public class LiveSulo internal constructor(
     /** What the student chose, before anything is drawn. */
     public suspend fun settings(): Settings = core.settings()
 
+    /** Another sky put into Sulo's public data: its pictures by name, once all of them are here. Empty: the ordinary sky. */
+    public suspend fun skies(): Map<String, String> = core.skies.today()
+
     /** Somebody signed in here before. */
     public suspend fun isKnown(): Boolean = currentUser(store) != null && !core.isWiping()
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { broadcastsFor, canClose, parseBroadcasts } from '@sulo/core/remote/broadcast';
 import { remoteConfigSchema } from '@sulo/core/remote/remote-config';
 import { drawRolloutNumber, reached, readRolloutNumber } from '@sulo/core/remote/rollout';
-import { parseThemes, pictureUrl, picturesFor, themeOn, themesToFetch } from '@sulo/core/remote/theme';
+import { freeDays, greetingOn, parseThemes, pictureUrl, picturesFor, themeOn, themesToFetch } from '@sulo/core/remote/theme';
 
 const both = (id: string, en = id) => ({ id, en });
 const NOW = 1_794_792_000;
@@ -141,4 +141,37 @@ describe('rollout', () => {
 it('keeps the rest of the config when one of the three is broken', () => {
   const read = remoteConfigSchema.safeParse({ enabled: true, minIntervalMinutes: 60, broadcasts: 'x', themes: 5, rollout: [] });
   expect(read.success).toBe(true);
+});
+
+const words = (id: string, en = id) => ({ id, en });
+const greeting = { title: words('Selamat Idulfitri', 'Happy Eid'), line: words('Mohon maaf lahir dan batin', 'Wishing you a joyful day') };
+const occasion = (over: object = {}) => ({ id: 'idulfitri', start: '2027-03-10', end: '2027-03-11', greeting, holiday: 'Hari Raya Idulfitri', ...over });
+
+describe('a greeting and a day off in a theme', () => {
+  it('needs no pictures, and leaves the sky of another one alone', () => {
+    const all = parseThemes([theme({ end: undefined }), occasion()]);
+    expect(themeOn(all, '2027-03-10')?.id).toBe('wisuda-2027');
+    expect(['2027-03-09', '2027-03-10', '2027-03-11', '2027-03-12'].map((d) => greetingOn(all, d)?.title.id ?? null)).toEqual([null, 'Selamat Idulfitri', 'Selamat Idulfitri', null]);
+    expect(freeDays(all)).toEqual([{ id: 'sulo-idulfitri', name: 'Hari Raya Idulfitri', start: '2027-03-10', end: '2027-03-11' }]);
+    expect(themesToFetch(all, '2027-03-10').map((t) => t.id)).toEqual(['wisuda-2027']);
+  });
+
+  it('drops only the part that is wrong', () => {
+    const long = { ...greeting, title: words('a'.repeat(33)) };
+    const linked = { ...greeting, line: words('Lihat www.contoh.id') };
+    for (const wrong of [long, linked, { title: greeting.title }, { ...greeting, line: { id: 'Hanya satu bahasa' } }, 'Halo', null]) {
+      const [one] = parseThemes([theme({ greeting: wrong })]);
+      expect([one?.id, one?.greeting]).toEqual(['wisuda-2027', null]);
+    }
+    for (const wrong of ['', ' ', 'a'.repeat(46), 'https://contoh.id', 5]) expect(freeDays(parseThemes([occasion({ holiday: wrong })]))).toEqual([]);
+    // Nothing usable is left.
+    expect(parseThemes([occasion({ greeting: 'x', holiday: 5 }), { id: 'kosong', start: '2027-03-10' }])).toEqual([]);
+  });
+
+  it('never lasts: without a last day neither counts, and a day off ends within two weeks', () => {
+    const open = parseThemes([theme({ end: undefined, greeting, holiday: 'Libur' })]);
+    expect([greetingOn(open, '2027-02-08'), freeDays(open)]).toEqual([null, []]);
+    expect(freeDays(parseThemes([occasion({ end: '2027-03-23' })]))).toHaveLength(1);
+    expect(freeDays(parseThemes([occasion({ end: '2027-03-24' })]))).toEqual([]);
+  });
 });

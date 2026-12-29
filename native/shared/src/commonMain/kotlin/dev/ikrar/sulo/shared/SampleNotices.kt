@@ -29,6 +29,7 @@ public enum class SampleNotice(internal val word: String, private val trouble: T
     COURSES("kuliah-baru"),
     ASKS("masukan"),
     UPDATED("diperbarui"),
+    GREETING("sapaan"),
     ;
 
     internal fun facts(now: Long, zone: TimeZone, phone: PhoneKind): NoticeFacts {
@@ -57,7 +58,7 @@ public enum class SampleNotice(internal val word: String, private val trouble: T
             REQUIRED, REQUIRED_SHUT -> NewVersion("2.1", 20_100, notes, required = true, readOnlyAllowed = this == REQUIRED, link = link)
             else -> null
         }
-        return NoticeFacts(trouble?.let { Trouble(it) }, listOfNotNull(message), version, newCourses = if (this == COURSES) 5 else 0, asks = this == ASKS)
+        return NoticeFacts(trouble?.let { Trouble(it) }, listOfNotNull(message), version, newCourses = if (this == COURSES) 5 else 0, asks = this == ASKS, greeting = if (this == GREETING) "Selamat Idulfitri" to "Mohon maaf lahir dan batin" else null)
     }
 
     public companion object {

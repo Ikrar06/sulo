@@ -44,6 +44,10 @@ public class SkyPictures(
         return if (own.all { it.fileName in here }) SkyFiles(theme.id, own.associate { it.light to it.fileName }) else null
     }
 
+    /** Every picture of today's sky by its name in Sulo's public data ("hari-terang"), with the file that holds it. */
+    public suspend fun today(): Map<String, String> =
+        surfaces.flatMap { surface -> current(surface)?.names.orEmpty().map { (light, file) -> "${surface.key}-${light.key}" to file } }.toMap()
+
     /** After the config was read. Pictures no theme names any more, or whose last day is over, go. */
     public suspend fun refresh() {
         val today = clock.localDate()

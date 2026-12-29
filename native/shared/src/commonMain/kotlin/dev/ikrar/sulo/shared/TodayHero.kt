@@ -29,6 +29,7 @@ internal data class TodayFacts(
     val privacy: Boolean = false,
     /** False for a course that was opened since its materials were read. */
     val hasNew: (String) -> Boolean = { true },
+    val greeting: Pair<String, String>? = null,
 ) {
     val now = calendar.now
     val zone = calendar.zone
@@ -99,12 +100,15 @@ internal fun topOf(f: TodayFacts): Top {
             Top(waitingHero(HeroKind.SOON, "${coming.slot.start - f.minute} menit lagi", coming), taskCard(f).takeIf { f.pressing } ?: freshCard(coming, f) ?: taskCard(f), coming.id)
         coming != null -> Top(waitingHero(HeroKind.LATER, "Kelas berikutnya", coming), taskCard(f), coming.id)
         f.krs != null && f.classes.isEmpty() -> Top(krsHero(f.krs, f), krsCard(f.krs))
-        f.holiday != null -> Top(Hero(HeroKind.HOLIDAY, "Hari libur", f.holiday.name, "Tidak ada kelas hari ini"), quietCard(f), cardMeeting = f.quietClass?.meeting?.id)
+        f.holiday != null -> Top(Hero(HeroKind.HOLIDAY, "Hari libur", f.holiday.name, "Tidak ada kelas hari ini").greeted(f), quietCard(f), cardMeeting = f.quietClass?.meeting?.id)
         f.classes.isNotEmpty() -> doneTop(f)
         f.calendar.classes.isEmpty() && f.study.neosiaAt == null -> noTimetableTop(f)
-        else -> Top(freeHero(f), quietCard(f), cardMeeting = f.quietClass?.meeting?.id)
+        else -> Top(freeHero(f).greeted(f), quietCard(f), cardMeeting = f.quietClass?.meeting?.id)
     }
 }
+
+/** Only where nothing of the student's own is said; the card under it names the next class or task as always. */
+private fun Hero.greeted(f: TodayFacts): Hero = f.greeting?.let { (title, line) -> copy(title = title, line = line) } ?: this
 
 private fun runningHero(meeting: WeeklyClass, f: TodayFacts): Hero {
     val (start, end) = meeting.slot.start to meeting.slot.end

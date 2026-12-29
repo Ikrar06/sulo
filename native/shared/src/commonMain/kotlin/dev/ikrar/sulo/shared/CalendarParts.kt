@@ -95,7 +95,7 @@ internal data class CalendarFacts(
     }.orEmpty()
 
     private fun row(holiday: Holiday) =
-        DatedRow(holiday.id, holiday.name, if (holiday.jointLeave) "Cuti bersama" else "Libur nasional")
+        DatedRow(holiday.id, holiday.name, if (holiday.jointLeave) "Cuti bersama" else "Hari libur")
 
     private fun row(event: AcademicEvent) = DatedRow(event.id, event.title, rangeLabel(event, today))
 

@@ -84,6 +84,8 @@ private fun appsIn(raw: JsonElement?): Set<SuloApp>? {
 /** Both languages, trimmed, neither empty nor longer than [max], and without a link. */
 internal fun bothLanguages(raw: JsonElement?, max: Int): BothLanguages? {
     val fields = raw.asObject() ?: return null
-    val both = BothLanguages(fields["id"].asText()?.trimSpace() ?: return null, fields["en"].asText()?.trimSpace() ?: return null)
-    return both.takeIf { listOf(both.id, both.en).all { it.isNotEmpty() && it.length <= max && !LINK.containsMatchIn(it) } }
+    return BothLanguages(publicLine(fields["id"].asText() ?: return null, max) ?: return null, publicLine(fields["en"].asText() ?: return null, max) ?: return null)
 }
+
+/** Trimmed; null when it is empty, longer than [max] or holds a link. */
+internal fun publicLine(text: String, max: Int): String? = text.trimSpace().takeIf { it.isNotEmpty() && it.length <= max && !LINK.containsMatchIn(it) }

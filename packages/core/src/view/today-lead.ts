@@ -8,6 +8,7 @@ import { holidayOn } from '../neosia/schedule';
 import { classesToday, classNow, nextClass } from '../neosia/today';
 import type { ClassMeeting, KrsStatus, KrsWindow } from '../neosia/view';
 import type { AttendanceStatus, PresensiData } from '../presensi/types';
+import type { Greeting } from '../remote/theme';
 import { localParts } from '../reminders/zoned';
 import type { CourseId, Task, UnixSeconds } from '../types';
 
@@ -40,7 +41,9 @@ export type TodayLead<M extends ClassMeeting = ClassMeeting> =
   | { kind: 'rest'; next: { meeting: M; day: string } | null }
   | { kind: 'next'; meeting: M; day: string }
   | { kind: 'nearest'; task: Task }
-  | { kind: 'free' };
+  | { kind: 'free' }
+  /** Told by the config, in place of a day without classes. */
+  | { kind: 'greeting'; day: 'holiday' | 'break' | 'free'; title: string; line: string; next: { meeting: M; day: string } | null };
 
 export interface LeadInput<M extends ClassMeeting> {
   now: UnixSeconds;
@@ -53,6 +56,8 @@ export interface LeadInput<M extends ClassMeeting> {
   krs: { window: KrsWindow | null; status: KrsStatus | null } | null;
   /** Tasks still to do. */
   tasks: readonly Task[];
+  /** A greeting stands in for the holiday (`greet`), so it is told without a timetable too. */
+  greeted?: boolean;
 }
 
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
@@ -80,7 +85,7 @@ function ahead(tasks: readonly Task[], now: UnixSeconds): Task[] {
   return tasks.filter((t) => t.dueAt !== null && t.dueAt >= now).sort((a, b) => a.dueAt! - b.dueAt! || a.name.localeCompare(b.name));
 }
 
-export function todayLead<M extends ClassMeeting>({ now, timeZone, meetings, holidays, events, krs, tasks }: LeadInput<M>): TodayLead<M> {
+export function todayLead<M extends ClassMeeting>({ now, timeZone, meetings, holidays, events, krs, tasks, greeted = false }: LeadInput<M>): TodayLead<M> {
   const { dateKey: today, minuteOfDay } = localParts(now, timeZone);
 
   const current = classNow(meetings, today, minuteOfDay, holidays);
@@ -102,7 +107,7 @@ export function todayLead<M extends ClassMeeting>({ now, timeZone, meetings, hol
   const pause = semesterBreak(events, today);
   const holiday = holidayOn(holidays, today);
   // Without a timetable there is no word about classes, so no holiday from them either.
-  if (holiday !== null && !pause && meetings.length > 0) return { kind: 'holiday', name: holiday, next };
+  if (holiday !== null && !pause && (meetings.length > 0 || greeted)) return { kind: 'holiday', name: holiday, next };
 
   const nearest = ahead(tasks, now)[0];
   if (nearest && localParts(nearest.dueAt!, timeZone).dateKey === today) return { kind: 'due', task: nearest };
@@ -113,6 +118,24 @@ export function todayLead<M extends ClassMeeting>({ now, timeZone, meetings, hol
   if (hadClass) return { kind: 'rest', next };
   if (next) return { kind: 'next', ...next };
   return nearest ? { kind: 'nearest', task: nearest } : { kind: 'free' };
+}
+
+/** Only where nothing of the student's own is said: a class, a deadline, the KRS and a finished day stay. */
+export function greet<M extends ClassMeeting>(lead: TodayLead<M>, greeting: Greeting | null, locale: 'id' | 'en'): TodayLead<M> {
+  if (greeting === null) return lead;
+  const said = { kind: 'greeting', title: greeting.title[locale], line: greeting.line[locale] } as const;
+  switch (lead.kind) {
+    case 'holiday':
+      return { ...said, day: 'holiday', next: lead.next };
+    case 'break':
+      return { ...said, day: 'break', next: null };
+    case 'next':
+      return { ...said, day: 'free', next: { meeting: lead.meeting, day: lead.day } };
+    case 'free':
+      return { ...said, day: 'free', next: null };
+    default:
+      return lead;
+  }
 }
 
 // ---------- The glass card ----------
@@ -149,6 +172,8 @@ export type TodayCard =
   | { kind: 'krs'; step: KrsStep }
   | { kind: 'survey' }
   | { kind: 'material'; courseId: CourseId; name: string }
+  /** The next class, which the greeting took the line of. */
+  | { kind: 'class' }
   | { kind: 'task'; task: Task };
 
 export interface CardInput {
@@ -191,10 +216,12 @@ export function todayCard(lead: TodayLead<ClassMeeting & { course: { id: CourseI
     if (card) return card;
   }
   if (lead.kind === 'krs' && neosia) return { kind: 'krs', step: krsStep(neosia) };
-  if (lead.kind === 'break' && neosia?.surveyFilled === false) return { kind: 'survey' };
+  if ((lead.kind === 'break' || (lead.kind === 'greeting' && lead.day === 'break')) && neosia?.surveyFilled === false) return { kind: 'survey' };
   // What the title already says is not said again beside it.
   const shown = lead.kind === 'due' || lead.kind === 'nearest' ? lead.task.eventId : null;
   const task = ahead(tasks, now).find((t) => t.eventId !== shown);
+  const isDueToday = task && localParts(task.dueAt!, timeZone).dateKey === localParts(now, timeZone).dateKey;
+  if (lead.kind === 'greeting' && lead.next && !isDueToday) return { kind: 'class' };
   // A far deadline is no news: the days below show it.
   return task && localParts(task.dueAt!, timeZone).dateKey <= addDays(localParts(now, timeZone).dateKey, 7) ? { kind: 'task', task } : null;
 }

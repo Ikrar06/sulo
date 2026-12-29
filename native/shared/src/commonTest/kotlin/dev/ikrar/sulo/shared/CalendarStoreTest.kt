@@ -188,7 +188,7 @@ class CalendarStoreTest {
         val s = stores(academic = campus.copy(holidays = listOf(Holiday("x", "Hari libur", date("2026-11-23"))))).calendar
         s.choose("2026-11-23")
         assertEquals("Ruang 105, bertepatan dengan hari libur", s.state.value.day.timed.single().line)
-        assertEquals("Libur nasional", s.state.value.day.dated.single().line)
+        assertEquals("Hari libur", s.state.value.day.dated.single().line)
         assertTrue(s.cell("2026-11-23").holiday)
     }
 

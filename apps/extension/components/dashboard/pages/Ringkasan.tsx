@@ -23,7 +23,8 @@ import { dismissSipakamaseInvite, mkpkCardShown, showSipakamaseInvite } from '@s
 import type { Task } from '@sulo/core/types';
 import { unseenMaterial } from '@sulo/core/view/course-seen';
 import { nextTask } from '@sulo/core/view/task-list';
-import { krsOpen, namedTask, semesterBreak, todayCard, todayLead } from '@sulo/core/view/today-lead';
+import { greetingOn, parseThemes } from '@sulo/core/remote/theme';
+import { greet, krsOpen, namedTask, semesterBreak, todayCard, todayLead } from '@sulo/core/view/today-lead';
 import { goodMomentToAsk } from '@sulo/core/view/you-page';
 import { importantDates, needsList, studyTiles, type Need } from '@sulo/core/view/today-parts';
 import { useDoneUndo } from '@sulo/ui/dashboard/done-undo';
@@ -51,7 +52,7 @@ import '../today/today.css';
 const FEW_TASKS = 3;
 
 export function RingkasanPage({ d, data, actions }: PageProps) {
-  const { w, date, dayAndDate } = useToday();
+  const { w, date, dayAndDate, locale } = useToday();
   const { now, today, calendar, prefs } = data;
   const user = data.user!;
   const { snapshots } = data.neosia;
@@ -84,7 +85,8 @@ export function RingkasanPage({ d, data, actions }: PageProps) {
   const facts = neosiaOn ? { paid: paymentPaid(snapshots), surveyFilled: surveyFilled(snapshots), status: krsStatus(snapshots) } : null;
   const pause = semesterBreak(calendar.kegiatan, today);
   const season = krsOpen(krs, today) ? 'krs' : pause ? 'break' : 'teaching';
-  const lead = todayLead({ now, timeZone, meetings, holidays: holidayRanges(calendar), events: calendar.kegiatan, krs, tasks: open });
+  const greeting = greetingOn(parseThemes(data.input.remoteConfig.themes), today);
+  const lead = greet(todayLead({ now, timeZone, meetings, holidays: holidayRanges(calendar), events: calendar.kegiatan, krs, tasks: open, greeted: greeting !== null }), greeting, locale);
   const card = todayCard(lead, { now, timeZone, tasks: open, presensi: prefs.privacyMode ? null : user.presensi, neosia: facts, newMaterial: (id) => unseenMaterial(user.snapshots[String(id)], data.coursesSeen[String(id)], now)?.name ?? null });
   // What the title or the card names is not repeated in the list.
   const named = namedTask(lead, card);

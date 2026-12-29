@@ -34,6 +34,8 @@ public data class NoticeFacts(
     val newCourses: Int = 0,
     /** The owner asks how Sulo is doing, and this student has used it long enough. */
     val asks: Boolean = false,
+    /** From the owner, for a day without classes: a title and a line. */
+    val greeting: Pair<String, String>? = null,
 )
 
 /**
@@ -64,6 +66,8 @@ public class NoticeStore(
         tasks.state.onEach { look() }.launchIn(scope)
         tellKabar()
     }
+
+    internal val greeting: Pair<String, String>? get() = facts.greeting
 
     /** For Swift, which needs something to draw before the first [observe] call comes back. */
     public fun current(): NoticeState = state.value

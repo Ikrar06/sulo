@@ -31,7 +31,7 @@ android {
             initWith(getByName("debug"))
             matchingFallbacks += "debug"
             applicationIdSuffix = ".latihan"
-            for (site in listOf("SIKOLA", "NEOSIA", "NEOSIA_API", "SIPAKAMASE")) {
+            for (site in listOf("SIKOLA", "NEOSIA", "NEOSIA_API", "SIPAKAMASE", "SULO_DATA")) {
                 buildConfigField("String", site, "\"${providers.environmentVariable("SULO_UJI_$site").getOrElse("").trimEnd('/')}\"")
             }
         }

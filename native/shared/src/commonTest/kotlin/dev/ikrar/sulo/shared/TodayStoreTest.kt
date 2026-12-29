@@ -51,12 +51,14 @@ class TodayStoreTest {
         scanOn: Boolean = true,
         academic: AcademicCalendar? = campus,
         loose: List<LooseClass> = emptyList(),
+        greeting: Pair<String, String>? = null,
     ): TodayStore {
         val clock = SuloClock { now }
         val list = TaskListStore(clock, zone, tasks, backgroundScope, submitOn = true)
         val shelf = CourseStore(list, { _, _ -> true }, clock, zone, courses, backgroundScope, scanOn = scanOn)
         val calendar = CalendarStore(list, shelf, clock, zone, academic, loose, study.neosiaAt, backgroundScope)
-        return TodayStore(list, shelf, calendar, clock, zone, study, backgroundScope)
+        val told = greeting?.let { NoticeStore(list, NewsStore(list, shelf, clock, zone, emptyList(), backgroundScope), PhoneKind.entries.first(), clock, zone, backgroundScope, NoticeFacts(greeting = it)) }
+        return TodayStore(list, shelf, calendar, clock, zone, study, backgroundScope, notices = told)
     }
 
     private fun Upcoming?.told() = this?.rows?.map { "${it.time} ${it.title}" }
@@ -244,6 +246,25 @@ class TodayStoreTest {
         // Tuesday's class falls on the holiday, so the one after it is named.
         now = at("2026-11-23T20:00")
         assertEquals("30 November mulai 13.00", today(tasks = emptyList()).current().card?.title)
+    }
+
+    @Test
+    fun aGreetingStandsOnlyOnADayWithoutClassesAndKeepsTheCard() = runTest {
+        val said = "Selamat Idulfitri" to "Mohon maaf lahir dan batin"
+        fun words(store: TodayStore) = store.current().hero.let { listOf(it.chip, it.title, it.line) }
+        now = at("2026-11-24T10:05")
+        val holiday = today(tasks = emptyList(), greeting = said)
+        assertEquals(listOf("Hari libur", said.first, said.second), words(holiday))
+        assertEquals("Senin mulai 13.00", holiday.current().card?.title)
+        now = at("2026-11-21T10:05")
+        assertEquals(listOf("Akhir pekan", said.first, said.second), words(today(greeting = said)))
+        // A class, a finished day and a deadline without a timetable are the student's own.
+        for (day in listOf("2026-11-16T13:48", "2026-11-16T09:00", "2026-11-16T18:00")) {
+            now = at(day)
+            assertEquals(words(today()), words(today(greeting = said)), day)
+        }
+        val bare = listOf(fluid.copy(slots = emptyList()))
+        assertEquals(words(today(courses = bare, study = StudyFacts())), words(today(courses = bare, study = StudyFacts(), greeting = said)))
     }
 
     @Test

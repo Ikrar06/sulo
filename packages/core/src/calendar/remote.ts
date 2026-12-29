@@ -7,10 +7,12 @@ import type { Scheduler } from '../net/scheduler';
 import { recordChanges } from '../radar/record.ts';
 import { localParts } from '../reminders/zoned.ts';
 import { fetchPublicJson } from '../remote/fetch-public';
+import { readRemoteConfig } from '../remote/remote-config';
+import { freeDays, parseThemes } from '../remote/theme';
 import type { Clock, KeyValueStore } from '../types';
 import bundledJson from './data/2026-2027.json';
 import { movedDates } from './moved.ts';
-import { calendarFileSchema, type CalendarFile } from './schema.ts';
+import { calendarFileSchema, type CalendarFile, type Libur } from './schema.ts';
 import { shouldAccept } from './status.ts';
 
 export const CALENDAR_KEY = 'global:calendar';
@@ -24,11 +26,22 @@ export function bundledCalendar(): CalendarFile {
   return bundledCache;
 }
 
-/** The newer of the stored download and the bundled copy. */
-export async function readCalendar(store: KeyValueStore): Promise<CalendarFile> {
+/** The newer of the stored download and the bundled copy, as published. */
+async function publishedCalendar(store: KeyValueStore): Promise<CalendarFile> {
   const bundled = bundledCalendar();
   const parsed = calendarFileSchema.safeParse(await store.get(CALENDAR_KEY));
   return parsed.success && shouldAccept(bundled, parsed.data) ? parsed.data : bundled;
+}
+
+/** With the days off the config names (remote/theme.ts): dates move, and some are only announced the day before. */
+export async function readCalendar(store: KeyValueStore): Promise<CalendarFile> {
+  const [file, config] = await Promise.all([publishedCalendar(store), readRemoteConfig(store)]);
+  const named = freeDays(parseThemes(config.themes));
+  if (named.length === 0) return file;
+  // What the file calls the same days is not said beside it.
+  const others = file.libur_nasional.filter((l) => !named.some((n) => n.start <= l.mulai && l.selesai <= n.end));
+  const added = named.map((n): Libur => ({ id: n.id, nama: n.name, mulai: n.start, selesai: n.end, jenis: 'libur_nasional', status_verifikasi: 'cocok_pdf', catatan: '' }));
+  return { ...file, libur_nasional: [...added, ...others] };
 }
 
 export interface CalendarRefreshDeps {
@@ -60,7 +73,7 @@ export async function refreshCalendar(deps: CalendarRefreshDeps): Promise<Calend
   if (outcome.kind === 'failed') return 'failed';
   const parsed = calendarFileSchema.safeParse(outcome.json);
   if (!parsed.success) return 'invalid';
-  const before = await readCalendar(deps.store);
+  const before = await publishedCalendar(deps.store);
   if (!shouldAccept(before, parsed.data)) return 'kept';
   await deps.store.set(CALENDAR_KEY, parsed.data);
   const now = deps.clock.now();
