@@ -110,10 +110,12 @@ private const val MINUTE = 60L
 
 /** In minutes of the day. */
 private const val NOON = 720
+private const val MOST_OF_A_YEAR = 300
 
 /** Two lines of a notification at most. */
 private const val NAME_MAX = 90
 private const val SHORT_NAME = 40
+private const val EACH_MOST = 3
 
 private fun name(text: String, most: Int = NAME_MAX): String = cutMiddle(text.trim().replace(Regex("\\s+"), " ")) { it.length <= most }
 
@@ -141,9 +143,12 @@ private fun NoticeFacts.dayOf(at: Long): String? {
         0 -> null
         1 -> "besok"
         in 2..6 -> weekday(day.dayOfWeek.ordinal)
-        else -> dateLabel(day, today)
+        else -> shortDate(day)
     }
 }
+
+/** The year only where the month alone would mislead. */
+private fun NoticeFacts.shortDate(day: LocalDate): String = localDate(now, zone).let { today -> dateLabel(day, if (today.daysUntil(day) in -MOST_OF_A_YEAR..MOST_OF_A_YEAR) day else today) }
 
 /** "23.59", "besok 23.59", "Rabu 23.59" */
 private fun NoticeFacts.moment(at: Long): String = listOfNotNull(dayOf(at), clockLabel(at, zone)).joinToString(" ")
@@ -154,7 +159,7 @@ private fun NoticeFacts.nearest(task: Task, isDaySaid: Boolean): String {
     return "Terdekat: ${name(task.name)}, ${day}pukul ${clockLabel(at, zone)}"
 }
 
-private fun NoticeFacts.date(day: String): String = LocalDate.parse(day).let { "${weekday(it.dayOfWeek.ordinal)}, ${dateLabel(it, localDate(now, zone))}" }
+private fun NoticeFacts.date(day: String): String = LocalDate.parse(day).let { "${weekday(it.dayOfWeek.ordinal)}, ${shortDate(it)}" }
 
 private class Said(val title: String, vararg lines: String?) {
     val lines = lines.filterNot { it.isNullOrBlank() }.filterNotNull().distinct()
@@ -297,20 +302,31 @@ private val COUNTED = mapOf(
 private fun NoticeFacts.news(notice: Notice): Said {
     val all = newsOf(notice)
     val course = courseName(notice.courseId)
-    val only = all.singleOrNull() ?: run {
-        val kind = all.map { it.kind }.distinct().singleOrNull()
-        val names = all.map { it.name }.filter { it.isNotBlank() }.distinct().map { name(it, SHORT_NAME) }
-        return Said("${notice.news.size} ${COUNTED[kind] ?: "kabar baru"}", listed(names, maxOf(names.size, notice.news.size)).takeIf { names.isNotEmpty() }, course)
+    val only = all.singleOrNull() ?: return several(notice, all, course)
+    return Said(fact(only, notice), name(only.name), NewsTexts.source(only.kind) ?: course.ifEmpty { "Dari SIKOLA" })
+}
+
+private fun NoticeFacts.several(notice: Notice, all: List<News>, course: String): Said {
+    val kind = all.map { it.kind }.distinct().singleOrNull()
+    val count = "${notice.news.size} ${COUNTED[kind] ?: "kabar baru"}"
+    // Of different kinds each says what it is: a grade must not hide behind the name of its task.
+    if (kind == null && all.size in 2..EACH_MOST) {
+        return Said(count, *all.map { fact(it, notice) + if (it.name.isBlank()) "" else ": ${name(it.name, SHORT_NAME)}" }.toTypedArray(), course)
     }
-    val due = only.due
-    val was = only.was
-    val title = when {
+    val names = all.map { it.name }.filter { it.isNotBlank() }.distinct().map { name(it, SHORT_NAME) }
+    return Said(count, listed(names, maxOf(names.size, notice.news.size)).takeIf { names.isNotEmpty() }, course)
+}
+
+/** "Nilai baru keluar", "Tenggat diundur ke Senin 23.59": without the name. */
+private fun NoticeFacts.fact(news: News, notice: Notice): String {
+    val due = news.due
+    val was = news.was
+    return when {
         // SIKOLA tells a grade and a comment with the same message.
-        notice.news.first().change.kind == ChangeKind.GRADE_FEEDBACK -> "Nilai atau komentar baru"
-        only.kind == NewsKind.TASK && due != null -> "Tugas baru, tenggat ${moment(due)}"
-        only.kind == NewsKind.DUE && due != null -> "Tenggat " + (if (was == null) "ditetapkan" else if (due < was) "dimajukan ke" else "diundur ke") + " ${moment(due)}"
-        only.kind == NewsKind.DUE -> "Tenggat dihapus dosen"
-        else -> NewsTexts.title(only.copy(name = ""))
+        notice.news.any { it.id == news.id && it.change.kind == ChangeKind.GRADE_FEEDBACK } -> "Nilai atau komentar baru"
+        news.kind == NewsKind.TASK && due != null -> "Tugas baru, tenggat ${moment(due)}"
+        news.kind == NewsKind.DUE && due != null -> "Tenggat " + (if (was == null) "ditetapkan" else if (due < was) "dimajukan ke" else "diundur ke") + " ${moment(due)}"
+        news.kind == NewsKind.DUE -> "Tenggat dihapus dosen"
+        else -> NewsTexts.title(news.copy(name = ""))
     }
-    return Said(title, name(only.name), NewsTexts.source(only.kind) ?: course.ifEmpty { "Dari SIKOLA" })
 }

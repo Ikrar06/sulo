@@ -136,10 +136,17 @@ class PhoneNoticeTest {
     }
 
     @Test
+    fun theYearIsLeftOutWhenTheMonthSaysEnough() {
+        fun due(day: String) = news(ChangeKind.TASK_ADDED, News("x", NewsKind.TASK, now, "Esai", due = at(day))).title
+        assertEquals("Tugas baru, tenggat 5 Januari 23.59", due("2027-01-05T23:59"))
+        assertEquals("Tugas baru, tenggat 5 November 2027 23.59", due("2027-11-05T23:59"))
+    }
+
+    @Test
     fun severalOfOneCourseAreCounted() {
         val files = listOf("Bab 1", "Bab 2", "Bab 3").map { News(it, NewsKind.MATERIAL, now, it) }
         assertEquals(listOf("3 materi baru", "Bab 1, Bab 2, dan 1 lainnya", "Mekanika Fluida"), news(ChangeKind.ADDED, *files.toTypedArray()).told())
-        assertEquals("2 kabar baru", news(ChangeKind.ADDED, files[0], News("g", NewsKind.GRADE, now, "Kuis")).title)
+        assertEquals(listOf("2 kabar baru", "Materi baru diunggah: Bab 1", "Nilai baru keluar: Kuis", "Mekanika Fluida"), news(ChangeKind.ADDED, files[0], News("g", NewsKind.GRADE, now, "Kuis")).told())
     }
 
     @Test
