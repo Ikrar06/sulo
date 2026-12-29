@@ -85,22 +85,27 @@ struct Instructions: View {
 
 /// A file with its name and one line under it.
 /// Without a title it follows another file under the same one.
-struct FileLine: View {
+struct FileLine<End: View>: View {
     let title: String?
     let file: TaskFile
     let line: String
+    @ViewBuilder var end: End
 
     var body: some View {
         VStack(alignment: .leading, spacing: 11) {
             if let title { Heading(text: title) }
-            HStack(spacing: 14) {
-                FileIcon(name: file.look.icon)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(file.name).font(Face.heading).foregroundStyle(Palette.text).lineLimit(2)
-                    Text(line).font(Face.caption).foregroundStyle(Palette.muted)
+            HStack(spacing: 0) {
+                HStack(spacing: 14) {
+                    FileIcon(name: file.look.icon)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(file.name).font(Face.heading).foregroundStyle(Palette.text).lineLimit(2).truncationMode(.middle)
+                        Text(line).font(Face.caption).foregroundStyle(Palette.muted)
+                    }
+                    Spacer(minLength: 0)
                 }
+                .accessibilityElement(children: .combine)
+                end
             }
-            .accessibilityElement(children: .combine)
         }
         .padding(.top, title == nil ? 11 : 15)
     }

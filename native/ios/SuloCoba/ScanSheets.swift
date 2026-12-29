@@ -6,6 +6,7 @@ import SwiftUI
 /// Everything a scan puts over the page it was started from.
 struct ScanSpace: ViewModifier {
     let scan: ScanModel
+    let onSignIn: () -> Void
     let onMissing: (String) -> Void
     @Environment(SkyModel.self) private var sky
     @Environment(\.openURL) private var openURL
@@ -16,8 +17,10 @@ struct ScanSpace: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .accessibilityHidden(scan.state.camera != nil || scan.state.moment != nil)
+            .accessibilityHidden(scan.state.camera != nil || scan.state.moment != nil || scan.page != nil)
             .overlay { if let view = scan.state.camera { ScanScreen(scan: scan, view: view).transition(.opacity) } }
+            .overlay { if let page = scan.page { CodePage(model: page, onClose: scan.closePage).transition(.opacity) } }
+            .animation(.easeOut(duration: 0.2), value: scan.page != nil)
             // It brings itself on, over the camera.
             .overlay { if let moment = scan.state.moment { ScanMomentView(moment: moment, hour: sky.hour, pictures: pictures, sound: sound, onClose: scan.close).transition(.asymmetric(insertion: .identity, removal: .opacity)) } }
             .animation(.easeOut(duration: 0.2), value: scan.state.camera != nil)
@@ -58,17 +61,18 @@ struct ScanSpace: ViewModifier {
         case .sikola:
             scan.close()
             if let url = URL(string: link), url.scheme != nil { openURL(url) } else { onMissing(Texts.shared.OPEN_SIKOLA) }
-        case .signIn: leave(for: words.SIGN_IN)
+        case .signIn:
+            scan.close()
+            Task {
+                // The sheet is still sliding away, and a page that opens during that would be dropped.
+                try? await Task.sleep(for: .milliseconds(600))
+                onSignIn()
+            }
         case .settings:
             scan.close()
             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
         default: scan.close()
         }
-    }
-
-    private func leave(for page: String) {
-        scan.close()
-        onMissing(page)
     }
 }
 

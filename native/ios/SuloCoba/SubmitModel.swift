@@ -15,6 +15,8 @@ final class SubmitModel {
     @ObservationIgnored var icons: [Int: CGPoint] = [:]
     @ObservationIgnored let pictures = WayPictures()
     @ObservationIgnored let sound = StageSound()
+    /// To sign in again without losing the sheet.
+    @ObservationIgnored weak var entry: EntryModel?
     /// Whether the window is as wide as an iPad's.
     @ObservationIgnored var wide = false
     @ObservationIgnored var window: UIWindow?
@@ -64,6 +66,11 @@ final class SubmitModel {
 
     func pick(_ taskId: String, _ files: [PickedFile]) { store.pick(taskId: taskId, files: files) }
     func add(_ files: [PickedFile]) { store.add(files: files) }
+    /// Another file in the place of [old], which is handed in.
+    func replace(_ taskId: String, _ old: TaskFile, _ files: [PickedFile]) { store.replace(taskId: taskId, old: old, files: files) }
+    func removeHandedIn(_ taskId: String, _ old: TaskFile) { store.removeHandedIn(taskId: taskId, old: old) }
+    /// Only asks; nothing goes to SIKOLA yet.
+    func askTakeBack(_ taskId: String) { store.askTakeBack(taskId: taskId) }
     func remove(_ place: Int) { store.remove(place: Int32(place)) }
     func ask(_ what: SubmitAsk) { store.ask(what: what) }
     func close() { store.close() }

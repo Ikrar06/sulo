@@ -188,6 +188,14 @@ public class PhoneSulo private constructor(
         return signedIn().also { if (it == SignedIn.AGAIN) withContext(Dispatchers.IO) { cookies.forget(host) } }
     }
 
+    /** "Masukkan kode": comes back when the page is closed. */
+    public suspend fun typeCode(courseId: String, visit: CodeVisit): Unit = live.typeCode(courseId) { path ->
+        val lent = withContext(Dispatchers.IO) { cookies.forWebView(SIKOLA_HOST) }
+        val back = withContext(Dispatchers.Main) { visit.show(page.at(path), lent) }
+        if (back != null) withContext(Dispatchers.IO) { cookies.takeBack(SIKOLA_HOST, lent, back) }
+        back != null
+    }
+
     /** Whoever plans the look also waits for the connection, so here there always is one. Without it the core waits by itself. */
     private fun phoneNow(isOpen: Boolean): PhoneState {
         val device = UIDevice.currentDevice.apply { batteryMonitoringEnabled = true }

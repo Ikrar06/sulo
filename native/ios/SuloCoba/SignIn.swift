@@ -17,10 +17,19 @@ struct SignIn: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onChange(of: entry.state.signIn, initial: true) { _, account in
+                if entry.overSheet { return }
                 // Of the two that are optional it is said first what is read. SIKOLA's own page comes at once.
                 if account == .sikola || account == nil { official = account } else { consent = account }
             }
-            .onChange(of: entry.state.other, initial: true) { other = entry.state.other }
+            .onChange(of: entry.state.other, initial: true) {
+                guard entry.overSheet, entry.state.other else { return other = entry.state.other }
+                Task {
+                    // Two sheets are still sliding away, and one that opens during that would be dropped.
+                    try? await Task.sleep(for: .milliseconds(1_200))
+                    entry.leftSheet()
+                    other = entry.state.other
+                }
+            }
             .onChange(of: entry.offersLock && entry.state.open && official == nil && entry.opening.over, initial: true) { _, now in if now { offer = true } }
             .sheet(item: $consent, onDismiss: {
                 if agreed { official = entry.state.signIn } else { entry.closeSignIn() }
@@ -64,7 +73,7 @@ private struct Consent: View {
     }
 }
 
-private struct OfficialSignIn: View {
+struct OfficialSignIn: View {
     let account: Account
     let entry: EntryModel
 
@@ -78,7 +87,7 @@ private struct OfficialSignIn: View {
 }
 
 /// The address the page is on, always in sight, and the way out of it.
-private struct AddressBar: View {
+struct AddressBar: View {
     let address: String
     var isEncrypted = true
     let onClose: () -> Void
@@ -124,7 +133,7 @@ private struct SitePage: View {
 }
 
 /// While a page is on its way, or when it did not come.
-private struct PageCover: View {
+struct PageCover: View {
     let failed: Bool
     let onAgain: () -> Void
 

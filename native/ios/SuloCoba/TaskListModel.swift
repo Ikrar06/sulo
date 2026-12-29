@@ -62,6 +62,7 @@ final class TaskListModel {
             tasks: store, news: news.store, notices: notices.store, entry: entry.store, clock: clock, start: SampleWelcome.companion.of(word: UserDefaults.standard.string(forKey: "kembali"))
         ))
         entry.leave = you.signOut
+        submit.entry = entry
         // Also a file whose transfer is still going on: shared files outlive the sheet that handed them over.
         you.eraseFiles = { [share] in
             share.close()

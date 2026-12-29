@@ -8,6 +8,7 @@ struct TaskDetailScreen: View {
     let onMissing: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var picking = false
+    @State private var replacing: TaskFile?
     @State private var sheet: DetailSheet?
     @State private var asked: TaskAction?
     /// Removed only once this page is gone, so it never stands empty while it slides away.
@@ -20,7 +21,7 @@ struct TaskDetailScreen: View {
 
     var body: some View {
         if let task = model.detail(id) {
-            let parts = DetailBlocks(model: model, task: task, wide: false, sheet: $sheet, picking: $picking, onMissing: onMissing)
+            let parts = DetailBlocks(model: model, task: task, wide: false, sheet: $sheet, picking: $picking, replacing: $replacing, onMissing: onMissing)
             GeometryReader { space in
                 let sheetTop = space.safeAreaInsets.top + skyBelowBar
                 ScrollView {
@@ -38,11 +39,13 @@ struct TaskDetailScreen: View {
             .overlay(alignment: .top) {
                 PageBar(title: task.name, more: Texts.shared.MORE, covered: covered, onBack: { dismiss() }, onMore: { sheet = .menu })
             }
+            // What was taken back or removed is said here, where it happened. Undoing a tick stays with the list.
+            .overlay(alignment: .bottom) { NoticeBar(words: model.state.canUndo ? "" : model.state.notice, onUndo: nil).padding(20) }
             .modifier(DetailSheets(model: model, task: task, wide: false, sheet: $sheet, asked: $asked, onRemove: {
                 removing = true
                 dismiss()
             }, onSikola: parts.toSikola))
-            .modifier(Submitting(submit: model.submit, taskId: id, picking: $picking, onSikola: parts.toSikola))
+            .modifier(Submitting(submit: model.submit, taskId: id, picking: $picking, replacing: replacing, onSikola: parts.toSikola))
             .onDisappear { if removing { model.removeOwn(id) } }
         }
     }
@@ -62,7 +65,7 @@ struct TaskDetailScreen: View {
                     SoftButton(label: Texts.shared.tick(done: task.done)) { model.toggle(task.id) }
                 } else {
                     parts.mainButton
-                    PlainButton(label: Texts.shared.tick(done: task.done)) { model.toggle(task.id) }.padding(.top, 4)
+                    PlainButton(label: parts.lastLabel, action: parts.last).padding(.top, 4)
                 }
             }
             .padding(.top, task.main == .onlyTick ? 26 : 0)
@@ -86,18 +89,19 @@ struct TaskDetailPanel: View {
     @State private var asked: TaskAction?
     @State private var menu = false
     @State private var picking = false
+    @State private var replacing: TaskFile?
     @State private var picked: TaskAction?
 
     var body: some View {
         if let task = model.detail(id) {
-            let parts = DetailBlocks(model: model, task: task, wide: true, sheet: $sheet, picking: $picking, onMissing: onMissing)
+            let parts = DetailBlocks(model: model, task: task, wide: true, sheet: $sheet, picking: $picking, replacing: $replacing, onMissing: onMissing)
             GeometryReader { space in
                 let inside = space.size.width - 2 * DetailPanel.shared.EDGE
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         Facts(task: task, besideName: 60)
                         actions(task, parts, inside).padding(.top, 21)
-                        if hasMine(task), inside >= DetailPanel.shared.TWO_COLUMNS { columns(parts, inside) } else { stacked(parts) }
+                        if hasMine(task), inside >= DetailPanel.shared.TWO_COLUMNS { columns(task, parts, inside) } else { stacked(parts) }
                     }
                     .padding(.horizontal, 32)
                     .padding(.vertical, 24)
@@ -111,7 +115,7 @@ struct TaskDetailPanel: View {
                 onRemoved()
                 model.removeOwn(id)
             }, onSikola: parts.toSikola))
-            .modifier(Submitting(submit: model.submit, taskId: id, picking: $picking, onSikola: parts.toSikola))
+            .modifier(Submitting(submit: model.submit, taskId: id, picking: $picking, replacing: replacing, onSikola: parts.toSikola))
             .sensoryFeedback(.impact(weight: .light), trigger: task.done)
         }
     }
@@ -121,10 +125,11 @@ struct TaskDetailPanel: View {
         task.personalDue != nil || task.reminder != nil || task.showsSteps || !task.explanation.isEmpty
     }
 
-    /// Two equal columns, each right under its own button.
-    private func columns(_ parts: DetailBlocks, _ inside: CGFloat) -> some View {
-        HStack(alignment: .top, spacing: DetailPanel.shared.GAP) {
-            VStack(alignment: .leading, spacing: 0) { parts.given; parts.note }.frame(width: DetailPanel.shared.column(inside: inside), alignment: .leading)
+    /// Two equal columns, each right under its own button. A file with "Ganti" and a cross needs more room for its name.
+    private func columns(_ task: TaskDetail, _ parts: DetailBlocks, _ inside: CGFloat) -> some View {
+        let first = task.canRemoveFile ? (inside - DetailPanel.shared.GAP) * 0.574 : DetailPanel.shared.column(inside: inside)
+        return HStack(alignment: .top, spacing: DetailPanel.shared.GAP) {
+            VStack(alignment: .leading, spacing: 0) { parts.given; parts.note }.frame(width: first, alignment: .leading)
             VStack(alignment: .leading, spacing: 0) { parts.mine; parts.explanation }.frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.top, 2)
@@ -159,12 +164,12 @@ struct TaskDetailPanel: View {
 
     /// Beside each other where every word fits, else under one another; always as wide as the cards below.
     private func actions(_ task: TaskDetail, _ parts: DetailBlocks, _ inside: CGFloat) -> some View {
-        let count: Int32 = task.main == .onlyTick ? 1 : task.main == .finish ? 3 : 2
+        let count: Int32 = (task.main == .onlyTick ? 1 : 2) + (task.main == .finish || task.canAddFile ? 1 : 0)
         let panel = DetailPanel.shared
         let row = panel.beside(inside: inside, buttons: count) ? AnyLayout(HStackLayout(spacing: panel.GAP)) : AnyLayout(VStackLayout(spacing: panel.STACKED_GAP))
         return row {
             parts.mainButton
-            SoftButton(label: Texts.shared.tick(done: task.done)) { model.toggle(task.id) }
+            SoftButton(label: parts.lastLabel, action: parts.last)
         }
     }
 }
@@ -177,10 +182,12 @@ struct DetailBlocks {
     let wide: Bool
     @Binding var sheet: DetailSheet?
     @Binding var picking: Bool
+    @Binding var replacing: TaskFile?
     let onMissing: (String) -> Void
 
     private func handIn() {
         let samples = model.submit.sample(more: false)
+        replacing = nil
         if samples.isEmpty { picking = true } else { model.submit.pick(task.id, samples) }
     }
 
@@ -194,12 +201,29 @@ struct DetailBlocks {
         if let grade = task.grade { GradeCard(grade: grade) }
         Instructions(task: task, wide: wide)
         ForEach(Array(task.files.enumerated()), id: \.offset) { i, file in
-            FileLine(title: i == 0 ? Texts.shared.ATTACHMENT : nil, file: file, line: Texts.shared.saved(file: file, wide: wide))
+            FileLine(title: i == 0 ? Texts.shared.ATTACHMENT : nil, file: file, line: Texts.shared.saved(file: file, wide: wide)) {}
         }
         ForEach(Array(task.handedInFiles.enumerated()), id: \.offset) { i, file in
-            FileLine(title: i == 0 ? task.filesTitle : nil, file: file, line: Texts.shared.size(file: file))
+            FileLine(title: i == 0 ? task.filesTitle : nil, file: file, line: Texts.shared.size(file: file)) { if task.canChange { changes(file) } }
         }
         if task.grade != nil { CommentLine(action: toSikola) }
+    }
+
+    /// "Ganti", and a cross where others stay.
+    private func changes(_ file: TaskFile) -> some View {
+        // The words end where the column does, not the ground around them that is pressed.
+        HStack(spacing: 0) {
+            ChangeEnd(says: TakeBackTexts.shared.replace(file: file)) { replace(file) }
+            if task.canRemoveFile { CrossEnd(says: TakeBackTexts.shared.remove(file: file)) { model.submit.removeHandedIn(task.id, file) } }
+        }
+        .padding(.trailing, -12)
+    }
+
+    private func replace(_ file: TaskFile) {
+        let samples = model.submit.sample(more: false)
+        guard samples.isEmpty else { return model.submit.replace(task.id, file, samples) }
+        replacing = file
+        picking = true
     }
 
     /// The student's own: deadline, reminder, steps.
@@ -226,10 +250,16 @@ struct DetailBlocks {
         case .finish:
             let gap: CGFloat = wide ? 0 : 26
             EmberButton(label: label) { model.submit.finish(task.id) }.padding(.top, gap)
-            SoftButton(label: SubmitTexts.shared.ADD, icon: "add", action: handIn).padding(.top, wide ? 0 : 10)
         case .handInOnSikola: EmberButton(label: label, icon: "external", action: toSikola).padding(.top, wide ? 0 : 26)
         case .openOnSikola: SoftButton(label: label, icon: "external", action: toSikola).padding(.top, wide ? 0 : 26)
         default: EmptyView()
         }
+        if task.main == .finish || task.canAddFile {
+            SoftButton(label: SubmitTexts.shared.ADD, icon: "add", action: handIn).padding(.top, wide ? 0 : 10)
+        }
     }
+
+    /// A tick cannot undo what SIKOLA holds; taking it back can.
+    var lastLabel: String { task.canChange ? TakeBackTexts.shared.OPEN : Texts.shared.tick(done: task.done) }
+    func last() { if task.canChange { model.submit.askTakeBack(task.id) } else { model.toggle(task.id) } }
 }

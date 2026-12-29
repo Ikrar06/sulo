@@ -72,7 +72,7 @@ struct RootView: View {
                 tabs
             }
         }
-        .modifier(ScanSpace(scan: model.scan) { missing = $0 })
+        .modifier(ScanSpace(scan: model.scan, onSignIn: { model.entry.openSignIn(.sikola) }) { missing = $0 })
         .environment(model.scan)
         // Everything is gone, so there is no page to come back to either.
         .onChange(of: model.you.left) {

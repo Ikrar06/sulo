@@ -14,6 +14,8 @@ final class EntryModel {
     private(set) var arriving = false
     /// "Mau kunci Sulo juga?" waits for the pages.
     var offersLock = false
+    /// The official page comes over an open sheet, which stays under it. The pages then leave showing it to that sheet.
+    private(set) var overSheet = false
     /// Sulo's own setting and the phone's, as the pages last had it.
     @ObservationIgnored var still = false
     @ObservationIgnored let store: EntryStore
@@ -55,6 +57,11 @@ final class EntryModel {
     func back() { _ = store.back() }
     func page(_ index: Int) { store.page(index: Int32(index)) }
     func openSignIn(_ account: Account) { store.openSignIn(account: account) }
+    func openSignInOverSheet() {
+        overSheet = true
+        openSignIn(.sikola)
+    }
+    func leftSheet() { overSheet = false }
     func closeSignIn() { if !arriving { store.closeSignIn(note: .cancelled) } }
 
     /// The official page let someone in, and it held `cookies`.

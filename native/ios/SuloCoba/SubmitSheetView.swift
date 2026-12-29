@@ -7,17 +7,20 @@ struct Submitting: ViewModifier {
     let submit: SubmitModel
     let taskId: String
     @Binding var picking: Bool
+    /// The handed-in file that what is picked takes the place of; nil: it is handed in anew or beside the others.
+    var replacing: TaskFile?
     let onSikola: () -> Void
     @State private var toSikola = false
 
     func body(content: Content) -> some View {
         content
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.data], allowsMultipleSelection: true) { result in
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.data], allowsMultipleSelection: replacing == nil) { result in
                 guard case let .success(urls) = result, !urls.isEmpty else { return }
                 Task {
                     // The picker is still sliding away, and a sheet opened during that would be dropped.
                     try? await Task.sleep(for: .milliseconds(400))
-                    submit.pick(taskId, await read(urls))
+                    let files = await read(urls)
+                    if let replacing { submit.replace(taskId, replacing, files) } else { submit.pick(taskId, files) }
                 }
             }
             .sheet(item: Binding(get: { submit.open(taskId) }, set: { if $0 == nil { submit.close() } }), onDismiss: closed) { open in
@@ -49,6 +52,7 @@ private struct SubmitSheetView: View {
     /// What the picker gives comes beside the files that are there already.
     @State private var adding = false
     @State private var stopped = 0
+    @State private var signing = false
     /// The name being typed, without its ending.
     @State private var typed = ""
     @FocusState private var typing: Bool
@@ -65,6 +69,10 @@ private struct SubmitSheetView: View {
             guard case let .success(urls) = result, !urls.isEmpty else { return }
             Task { take(await read(urls)) }
         }
+        .fullScreenCover(isPresented: $signing, onDismiss: signedIn) {
+            if let entry = submit.entry { OfficialSignIn(account: .sikola, entry: entry) }
+        }
+        .onChange(of: submit.entry?.state.signIn) { _, account in if account == nil { signing = false } }
         .task(id: sheet.stage) {
             guard sheet.stage == .sending else { return }
             let hour = submit.hour
@@ -88,6 +96,7 @@ private struct SubmitSheetView: View {
                 Text(sheet.hint).font(Face.emptyHint).lineSpacing(3).foregroundStyle(Palette.muted)
                     .padding(.top, sheet.files.isEmpty ? 0 : 16)
             }
+            if !sheet.points.isEmpty { Points(points: sheet.points) }
         }
         if !sheet.statement.isEmpty { Statement(words: sheet.statement, agreed: sheet.agreed) { submit.ask(.agree) } }
     }
@@ -144,8 +153,18 @@ private struct SubmitSheetView: View {
         case .pick: pick()
         case .openSikola: onSikola()
         case .name: submit.rename(typed)
+        case .signIn:
+            submit.entry?.openSignInOverSheet()
+            signing = submit.entry != nil
         default: submit.ask(ask)
         }
+    }
+
+    /// The sheet is still there, with "Coba lagi". Only another student's account has something to ask first.
+    private func signedIn() {
+        guard let entry = submit.entry else { return }
+        if entry.state.signIn != nil { entry.closeSignIn() }
+        if entry.state.other { submit.close() } else { entry.leftSheet() }
     }
 
     private func pick(more: Bool = false) {
@@ -193,9 +212,9 @@ private struct SheetFiles: View {
                         .opacity(submit.arrived == nil ? 1 : 0)
                 } end: {
                     if sheet.canChange {
-                        change
+                        ChangeEnd(action: onChange)
                     } else if line.canRemove {
-                        cross(line.file, i)
+                        CrossEnd(says: SubmitTexts.shared.remove(file: line.file)) { submit.remove(i) }
                     } else {
                         mark(line.mark)
                     }
@@ -204,25 +223,6 @@ private struct SheetFiles: View {
         }
     }
 
-    private var change: some View {
-        Button(action: onChange) {
-            Text(SubmitTexts.shared.CHANGE).font(Face.tab).foregroundStyle(Palette.link)
-                .padding(.horizontal, 12)
-                .frame(minHeight: 44)
-                .contentShape(.rect)
-        }
-        .buttonStyle(PressStyle())
-    }
-
-    private func cross(_ file: TaskFile, _ place: Int) -> some View {
-        Button { submit.remove(place) } label: {
-            Image("close").resizable().frame(width: 18, height: 18).foregroundStyle(Palette.muted)
-                .frame(width: 44, height: 44)
-                .contentShape(.rect)
-        }
-        .buttonStyle(PressStyle())
-        .accessibilityLabel(SubmitTexts.shared.remove(file: file))
-    }
 
     /// How far this one is, while they go one after another.
     @ViewBuilder
@@ -255,6 +255,39 @@ private struct SheetFiles: View {
             .contentShape(.rect)
         }
         .buttonStyle(PressStyle())
+    }
+}
+
+/// "Ganti" at the end of a file's line. [says]: what a screen reader hears, where the word alone does not name the file.
+struct ChangeEnd: View {
+    var says = SubmitTexts.shared.CHANGE
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(SubmitTexts.shared.CHANGE).font(Face.tab).foregroundStyle(Palette.link)
+                .fixedSize()
+                .padding(.horizontal, 12)
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(says)
+    }
+}
+
+struct CrossEnd: View {
+    let says: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image("close").resizable().frame(width: 18, height: 18).foregroundStyle(Palette.muted)
+                .frame(width: 44, height: 44)
+                .contentShape(.rect)
+        }
+        .buttonStyle(PressStyle())
+        .accessibilityLabel(says)
     }
 }
 
@@ -322,8 +355,9 @@ private struct Points: View {
         switch kind {
         case .task: "task"
         case .onTime, .late: "clock"
-        case .limits: "received"
+        case .limits, .stays: "received"
         case .beside: "add"
+        case .swap: "refresh"
         case .locks: "lock"
         default: "info"
         }

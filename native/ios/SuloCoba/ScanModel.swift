@@ -7,6 +7,8 @@ import Shared
 @Observable
 final class ScanModel {
     private(set) var state: ScanState
+    /// SIKOLA's page for a typed code, while it is open.
+    private(set) var page: CodePageModel?
     /// What the trial cannot open yet.
     @ObservationIgnored var missing: (String) -> Void = { _ in }
     @ObservationIgnored private let store: ScanStore
@@ -28,8 +30,24 @@ final class ScanModel {
     var plays: Bool { store.plays }
 
     func scan(_ courseId: String) { store.scan(courseId: courseId) }
-    /// The page itself comes with SIKOLA's session.
-    func code(_ courseId: String) { if courseId.isEmpty { store.askCode() } else { missing(ScanTexts.shared.PAGE) } }
+    func code(_ courseId: String) {
+        if courseId.isEmpty { return store.askCode() }
+        // The trial opens no page of SIKOLA.
+        guard let sulo else { return missing(ScanTexts.shared.PAGE) }
+        guard page == nil else { return }
+        let page = CodePageModel(page: sulo.page)
+        self.page = page
+        Task {
+            try? await sulo.typeCode(courseId: courseId, visit: page.visit)
+            page.visit.close(cookies: "")
+            if self.page === page { self.page = nil }
+        }
+    }
+    func closePage() {
+        guard let page else { return }
+        self.page = nil
+        Task { await page.close() }
+    }
     func again() { store.again() }
     func proceed() { store.proceed() }
     func askCode() { store.askCode() }
