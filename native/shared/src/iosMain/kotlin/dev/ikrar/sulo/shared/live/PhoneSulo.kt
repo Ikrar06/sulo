@@ -36,7 +36,11 @@ import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -176,8 +180,13 @@ public class PhoneSulo private constructor(
     public suspend fun useOther(): Boolean = onMain { live.useOther() }
     public suspend fun keepEarlier(): Boolean = onMain { live.keepEarlier() }
 
-    /** Looks again and again while Sulo is on the screen, until it is cancelled. */
-    public suspend fun whileOpen(isIn: () -> Boolean): Unit = onMain { live.whileOpen(isIn) { phoneNow(isOpen = true) } }
+    private var looking: Job? = null
+
+    /** Looks again and again while Sulo is on the screen, until [left]: a task cancelled in Swift goes on in Kotlin. */
+    public suspend fun whileOpen(isIn: () -> Boolean): Unit = onMain {
+        looking?.cancelAndJoin()
+        coroutineScope { looking = launch { live.whileOpen(isIn) { phoneNow(isOpen = true) } } }
+    }
 
     /** A material that is on this phone, for the app that opens it. */
     public suspend fun savedFile(fileId: String): String? = onMain { live.savedName(fileId)?.let { shelf.pathOf(FileFolder.MATERIALS, it) } }
@@ -186,6 +195,22 @@ public class PhoneSulo private constructor(
     public fun remindOn(board: PlanningBoard) {
         live.board = board
     }
+
+    private var planLook: (Int?) -> Unit = {}
+
+    /** Before anything else: who asks iOS to wake Sulo in so many seconds; null: not any more. */
+    public fun watchWith(plan: (Int?) -> Unit) {
+        planLook = plan
+    }
+
+    /** Sulo left the screen. */
+    public fun left() {
+        looking?.cancel()
+        live.left({ phoneNow(isOpen = false) }, planLook)
+    }
+
+    /** One look while Sulo is closed, which plans the next. */
+    public suspend fun lookInBackground(): Unit = onMain { planLook(live.inBackground { phoneNow(isOpen = false) }) }
 
     /** What is due now, and all that comes. Asks nothing of any site. */
     public suspend fun remind(): Unit = onMain { live.remind() }
@@ -197,7 +222,7 @@ public class PhoneSulo private constructor(
     /** "Keluar" and "Hapus semua data". True when all of it is gone; what is left goes when Sulo is opened again. */
     public suspend fun wipe(): Boolean = onMain {
         live.wipe(
-            stopSchedules = {},
+            stopSchedules = { onMain { planLook(null) } },
             clearNotifications = {
                 onMain {
                     (live.board as? PlanningBoard)?.plan(emptyList())

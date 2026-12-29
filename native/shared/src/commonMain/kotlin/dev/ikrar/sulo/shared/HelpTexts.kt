@@ -48,7 +48,7 @@ public object HelpTexts {
                     },
                 ),
                 HelpEntry("diam", "Kenapa pengingatnya tidak muncul?", "Pastikan notifikasi Sulo menyala di pengaturan perangkatmu, lalu cek Pengingat dan notifikasi di halaman Kamu."),
-                HelpEntry("berhenti", "Kenapa pantauannya berhenti?", "Setelah 7 hari tidak dibuka, Sulo berhenti mengecek. Buka lagi untuk melanjutkan."),
+                HelpEntry("berhenti", "Kenapa pantauannya berhenti?", "Setelah 14 hari tidak dibuka, Sulo berhenti mengecek. Buka lagi untuk melanjutkan."),
             ),
         ),
         HelpGroup(

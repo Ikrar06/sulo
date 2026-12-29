@@ -87,7 +87,7 @@ public object YouTexts {
             PhoneKind.IPHONE, PhoneKind.IPAD -> Point(PointIcon.REFRESH, "Makin sering Sulo kamu buka, makin sering ${phone.title} mengizinkannya.")
         },
         Point(PointIcon.LOCK, "Sesimu di SIKOLA ikut tetap aktif."),
-        Point(PointIcon.CLOCK, "Berhenti sendiri kalau Sulo tidak dibuka 7 hari."),
+        Point(PointIcon.CLOCK, "Berhenti sendiri kalau Sulo tidak dibuka 14 hari."),
         when (phone) {
             PhoneKind.ANDROID, PhoneKind.ANDROID_WIDE -> Point(PointIcon.BELL, "Kalau kabarnya sering telat, izinkan Sulo berjalan di latar belakang.")
             PhoneKind.IPHONE, PhoneKind.IPAD -> Point(PointIcon.BELL, "Kalau Sulo digeser dari daftar aplikasi, pengecekan berhenti sampai dibuka lagi.")

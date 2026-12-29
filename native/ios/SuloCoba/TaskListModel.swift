@@ -95,6 +95,7 @@ final class TaskListModel {
         watching?.cancel()
         watching = nil
         NoticeDesk.one.isOpen = false
+        sulo?.left()
     }
 
     // Notifications
@@ -121,7 +122,7 @@ final class TaskListModel {
 
     /// What the phone forbids, for the calm lines about it. The trial shows its own.
     private func phoneAllows() {
-        Task { you.store.phoneAllows(notices: await NoticeDesk.one.isAllowed(), checks: true) }
+        Task { you.store.phoneAllows(notices: await NoticeDesk.one.isAllowed(), checks: Watching.one.isAllowed) }
     }
 
     /// iOS asks once; later only its own settings can say yes.
