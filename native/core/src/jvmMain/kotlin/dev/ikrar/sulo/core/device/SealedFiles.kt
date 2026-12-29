@@ -1,8 +1,5 @@
 package dev.ikrar.sulo.core.device
 
-import dev.ikrar.sulo.core.secret.Secret
-import dev.ikrar.sulo.core.secret.SecretSlot
-import dev.ikrar.sulo.core.secret.SecretVault
 import java.io.File
 import java.io.IOException
 import java.security.GeneralSecurityException
@@ -11,8 +8,6 @@ import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /** The key everything secret is sealed with. On the phone it lives in the Keystore and cannot leave it. */
 public interface SealKey {
@@ -35,18 +30,17 @@ private val PAUSES_MS = listOf(150L, 600L)
  * is as good as not there: the student signs in again. A Keystore that only fails now throws an IOException, so that it
  * counts as trouble on the way and never as a session that is over.
  */
-public class SealedFiles(private val folder: File, private val key: SealKey, private val pause: (Long) -> Unit = Thread::sleep) {
+public class SealedFiles(private val folder: File, private val key: SealKey, private val pause: (Long) -> Unit = Thread::sleep) : SealedTexts {
     @Synchronized
-    public fun read(name: String): String? {
+    override fun read(name: String): String? {
         val file = fileOf(name)
         if (!file.exists()) return null
         val text = file.readText()
         return patiently { open(name, text) }
     }
 
-    /** Null deletes it. */
     @Synchronized
-    public fun write(name: String, value: String?) {
+    override fun write(name: String, value: String?) {
         val file = fileOf(name)
         if (value == null) {
             if (!file.delete() && file.exists()) throw IOException("cannot delete")
@@ -112,21 +106,4 @@ public class SealedFiles(private val folder: File, private val key: SealKey, pri
     private companion object {
         val NAME = Regex("[a-z0-9.-]+")
     }
-}
-
-/** The core's secrets among the sealed files. */
-public class SealedVault(private val files: SealedFiles) : SecretVault {
-    override suspend fun read(slot: SecretSlot): Secret? = withContext(Dispatchers.IO) { files.read(slot.key)?.let(::Secret) }
-    override suspend fun write(slot: SecretSlot, secret: Secret): Unit = withContext(Dispatchers.IO) { files.write(slot.key, secret.reveal()) }
-
-    /** Tries all of them before it says that one could not be deleted. */
-    override suspend fun remove(slots: List<SecretSlot>): Unit = withContext(Dispatchers.IO) {
-        slots.map { slot -> runCatching { files.write(slot.key, null) } }.forEach { it.getOrThrow() }
-    }
-}
-
-/** The cookies of the three sites among the sealed files. */
-public class SealedCookies(private val files: SealedFiles) : CookieVault {
-    override fun read(host: String): String? = files.read("cookies-$host")
-    override fun write(host: String, cookies: String?): Unit = files.write("cookies-$host", cookies)
 }

@@ -14,20 +14,21 @@ internal class LentCookies(val header: String?, val session: Int)
 
 /** One session for each host, by the cookies' names. One per app. */
 public class SiteCookies(private val vault: CookieVault) {
+    private val turn = newTurn()
+
     /** Counts the sessions of each host: a new one begins when the app deletes or replaces its cookies. */
     private var sessions: Map<String, Int> = emptyMap()
 
-    @Synchronized
-    internal fun lend(host: String): LentCookies =
+    internal fun lend(host: String): LentCookies = turn.hold {
         LentCookies(of(host).takeIf { it.isNotEmpty() }?.entries?.joinToString("; ") { "${it.key}=${it.value}" }, sessionOf(host))
+    }
 
     /**
      * What an answer set, as its Set-Cookie headers say it. Nothing when the session it was asked with is gone: an answer
      * that arrives after "Hapus semua data" or for the account before brings nothing back.
      */
-    @Synchronized
-    internal fun keep(host: String, lent: LentCookies, headers: List<String>) {
-        if (lent.session != sessionOf(host)) return
+    internal fun keep(host: String, lent: LentCookies, headers: List<String>): Unit = turn.hold {
+        if (lent.session != sessionOf(host)) return@hold
         val before = of(host)
         val after = headers.fold(before) { all, header ->
             val pair = header.substringBefore(';')
@@ -43,29 +44,25 @@ public class SiteCookies(private val vault: CookieVault) {
     }
 
     /** After signing in on the site's own page: the cookies the web view holds, as its "a=b; c=d". */
-    @Synchronized
-    public fun replace(host: String, cookies: String) {
+    public fun replace(host: String, cookies: String): Unit = turn.hold {
         begin(host)
         write(host, parse(cookies))
     }
 
     /** For the site's own page in the app's web view. */
-    @Synchronized
-    public fun forWebView(host: String): Map<String, String> = of(host)
+    public fun forWebView(host: String): Map<String, String> = turn.hold { of(host) }
 
     /**
      * After the site's own page in the app's web view: a session SIKOLA replaced meanwhile is the one to go on with. Nothing
      * when the cookies here are no longer those that were [lent]: they were deleted, or are of someone else.
      */
-    @Synchronized
-    public fun takeBack(host: String, lent: Map<String, String>, now: String) {
+    public fun takeBack(host: String, lent: Map<String, String>, now: String): Unit = turn.hold {
         val after = parse(now).filterKeys { it in lent }
-        if (lent.isEmpty() || of(host) != lent || after.keys != lent.keys || after == lent) return
+        if (lent.isEmpty() || of(host) != lent || after.keys != lent.keys || after == lent) return@hold
         write(host, after)
     }
 
-    @Synchronized
-    public fun forget(host: String) {
+    public fun forget(host: String): Unit = turn.hold {
         begin(host)
         vault.write(host, null)
     }

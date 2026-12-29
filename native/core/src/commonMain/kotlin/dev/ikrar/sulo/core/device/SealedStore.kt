@@ -13,7 +13,7 @@ private const val NAME = "data"
  * Data that may only lie on the phone encrypted: all of it in one sealed file, so what belongs together is never half
  * written. When the key is gone for good so is the data, and it is read again from its site.
  */
-public class SealedStore(private val files: SealedFiles) : KeyValueStore {
+public class SealedStore(private val files: SealedTexts) : KeyValueStore {
     private val turn = Mutex()
     private var known: Map<String, String>? = null
 
@@ -36,7 +36,7 @@ public class SealedStore(private val files: SealedFiles) : KeyValueStore {
         known = next
     }
 
-    private suspend fun <T> locked(task: () -> T): T = withContext(Dispatchers.IO) { turn.withLock { task() } }
+    private suspend fun <T> locked(task: () -> T): T = withContext(Dispatchers.Default) { turn.withLock { task() } }
 }
 
 /** One store to the core; what starts with [prefix] goes to [sealed] and nowhere else. */
