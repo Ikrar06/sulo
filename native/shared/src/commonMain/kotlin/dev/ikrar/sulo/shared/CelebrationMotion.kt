@@ -312,6 +312,8 @@ public object Landing {
         val whip = if (t < 0) 0.0 else exp(-3.6 * t)
         val glance = during(ms, LEFT_MS, RIGHT_MS, 110.0) - during(ms, RIGHT_MS + 20, DUCK_MS, 110.0)
         // On the way up the wind holds the tip down, on the way down it draws it up.
+        // Startled ears for the jump, glad ones after it.
+        val glad = smooth(0.0, 0.3, t)
         val wind = if (t < 0) drawn * (0.06 - 0.13 * part(ms, JUMP_MS, LAND - JUMP_MS)) else -0.07 * exp(-14 * t)
         return MascotPose(
             stretch = stretch + hop(ms, LAND + HOP_START, HOP_END - HOP_START, 1.0) + hop(ms, roundStart(ms) + ROUND_HOP, ROUND_HOP_MS, 0.7) * awake(ms),
@@ -323,6 +325,8 @@ public object Landing {
             wave = 0.013 * life,
             phase = s / 2.3,
             rise = 0.028 * (0.5 - 0.5 * sin(2 * PI * s / 3.4)) * life,
+            ear = 1.1 * smooth(JUMP_MS - 60, JUMP_MS + 60, ms) * (1 - glad) + 0.45 * glad,
+            bright = glad,
         )
     }
 
@@ -351,13 +355,13 @@ public object Landing {
         val t = ms - LAND
         if (t < 40) return peeping(ms)
         if (ms < STARRY_MS) {
-            // They pop open already turning, and swell as they go.
+            // They pop open with a quarter turn, then only sway: stood on a side, a star is a square and looks cross.
             val pop = overshoot(part(t, 40.0, 320.0), 2.2)
             val turning = (t - 40) / 1_000
             return MascotEyes(
                 EyeForm.STAR,
                 lid = 1 - 0.95 * smooth(STARRY_MS - 74, STARRY_MS, ms),
-                spin = 300 * turning,
+                spin = -90 * (1 - smooth(40.0, 440.0, t)) + STAR_TILT * sin(3.2 * turning),
                 scale = (0.25 + 0.75 * pop) * (1.05 - 0.05 * sin(2 * PI * turning / 0.64)),
             )
         }
@@ -401,50 +405,14 @@ public object Landing {
         )
     }
 
-    /** Star [i] of [Celebration]: out of the body to its place, and then it floats and glitters there. */
-    public fun star(i: Int, ms: Double): Spark {
-        val star = Celebration.stars[i]
-        val out = part(ms, LAND + 50 + 35 * i, 480.0)
-        val way = overshoot(out, 1.6)
-        val s = ms / 1_000 + i * 1.7
-        val life = part(ms, LAND + 700, 900.0) * awake(ms)
-        val x = star.x + star.size / 2
-        val y = star.y + star.size / 2
-        val side = if (i % 2 == 0) 1 else -1
-        return Spark(
-            x = HEART_X + (x - HEART_X) * way + 2.5 * sin(2 * PI * s / 5.3) * life,
-            // Up in a bow rather than straight.
-            y = HEART_Y + (y - HEART_Y) * way - 26 * arc(out) + 5 * sin(2 * PI * s / (2.7 + 0.35 * i)) * life,
-            size = star.size * way * (1 + 0.16 * sin(2 * PI * s / (1.9 + 0.3 * i)) * life),
-            turn = side * (180 * (easeOut(out) - 1) + 14 * sin(2 * PI * s / 3.9) * life),
-            shown = part(out, 0.0, 0.2),
-            tone = star.tone,
-        )
+    /** Bits of fire, thrown off as it comes up again from the landing: flat, it would not hide where they start. A hop later on throws fewer. */
+    public fun embers(ms: Double): List<Ember> {
+        if (ms < STARRY_MS) return Embers.at((ms - LAND - 80) / 1_000)
+        return if (ms < SLEEP_MS) Embers.at((ms - roundStart(ms) - ROUND_HOP - 60) / 1_000, power = 0.6) else emptyList()
     }
 
-    /** The burst: large stars near, small ones flung further; out fast, hanging a moment, then falling a little as they go. */
-    public fun burst(ms: Double): List<Spark> {
-        if (ms < STARRY_MS) return spread(ms - LAND - 20, 26, 1.0)
-        return if (ms < SLEEP_MS) spread(ms - roundStart(ms) - ROUND_HOP - 60, 8, 0.72) else emptyList()
-    }
-
-    internal fun spread(since: Double, count: Int, power: Double): List<Spark> = (0 until count).mapNotNull { i ->
-        val far = i % 2 == 1
-        val t = (since - 14 * i) / (1_050 + 300 * chance(i, 11))
-        if (t <= 0 || t >= 1) return@mapNotNull null
-        val angle = 2 * PI * i / count + 0.4 * (chance(i, 12) - 0.5)
-        val way = (if (far) 178 + 46 * chance(i, 13) else 118 + 30 * chance(i, 13)) * power * easeOut(part(t, 0.0, 0.62))
-        val fall = part(t, 0.5, 0.5)
-        val large = if (far) 15 + 9 * chance(i, 14) else 27 + 12 * chance(i, 14)
-        Spark(
-            x = HEART_X + way * sin(angle + PI / 2),
-            y = HEART_Y + way * 0.9 * sin(angle) + 34 * fall * fall,
-            size = large * overshoot(part(t, 0.0, 0.25), 1.7) * (1 - 0.5 * fall),
-            turn = (if (far) -1 else 1) * 200 * t,
-            shown = 1 - part(t, 0.68, 0.32),
-            tone = tone(i),
-        )
-    }
+    /** Where they start: the middle of its box. */
+    public const val EMBERS_Y: Double = Celebration.MASCOT_Y + Mascot.FOOT_Y - Embers.FOOT
 }
 
 internal fun part(at: Double, from: Double, length: Double) = ((at - from) / length).coerceIn(0.0, 1.0)

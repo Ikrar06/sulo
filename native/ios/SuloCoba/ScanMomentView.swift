@@ -124,7 +124,7 @@ private struct Shaken: View {
     }
 }
 
-/// What moves around the card: behind it the rings, the stars and the far squares; before it Sulo and the near ones.
+/// What moves around the card: behind it the rings, the embers and the far squares; before it Sulo and the near ones.
 private struct FlightArt: View {
     let clock: FlightClock
     let scale: CGFloat
@@ -149,7 +149,7 @@ private struct FlightArt: View {
                         for wave in flight.waves(since: since) { ring(wave, context) }
                     }
                     for bit in flight.bits(ms: ms, since: since, front: front) where bit.shown > 0 { square(bit, context) }
-                    if !front { context.stars(flight.stars(since: since), origin: .zero, unit: scale) }
+                    if !front { context.embers(flight.embers(since: since), middle: CGPoint(x: Landing.shared.HEART_X * scale, y: Landing.shared.EMBERS_Y * scale), unit: scale) }
                 }
                 .frame(width: (art.WIDTH + 2 * side) * scale, height: (art.HEIGHT + above + below) * scale)
                 .offset(x: -side * scale, y: -above * scale)

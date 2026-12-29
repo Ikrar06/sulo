@@ -198,7 +198,7 @@ private fun Modifier.touches(clock: FlightClock, sound: StageSound?) = pointerIn
 /** Stars that stay behind on the way up. */
 @Composable
 private fun Shaken(clock: FlightClock) {
-    val painter = remember { MascotPainter() }
+    val painter = rememberMascotPainter()
     Canvas(Modifier.fillMaxSize()) {
         if (clock.since < ScanFlight.LAUNCH_MS) return@Canvas
         with(painter) { stars(TakeOff.sparks(ScanFlight.climb(clock.since), size.height / density.toDouble()), Offset(size.width / 2, 0f), density) }
@@ -224,7 +224,7 @@ private fun toneOf(tone: StarTone) = when (tone) {
 
 @Composable
 private fun Behind(clock: FlightClock) {
-    val painter = remember { MascotPainter() }
+    val painter = rememberMascotPainter()
     Canvas(Art) {
         ScanFlight.waves(clock.since).forEach {
             val across = it.radius.toFloat() * density
@@ -233,13 +233,13 @@ private fun Behind(clock: FlightClock) {
             drawOval(Color.White, middle - Offset(across, high), Size(2 * across, 2 * high), alpha = it.shown.toFloat(), style = Stroke(it.thick.toFloat() * density))
         }
         bits(ScanFlight.bits(clock.ms, clock.since, front = false))
-        with(painter) { stars(ScanFlight.stars(clock.since), Offset.Zero, density) }
+        with(painter) { embers(ScanFlight.embers(clock.since), Offset(Landing.HEART_X.toFloat(), Landing.EMBERS_Y.toFloat()) * density, density) }
     }
 }
 
 @Composable
 private fun Before(clock: FlightClock) {
-    val painter = remember { MascotPainter() }
+    val painter = rememberMascotPainter()
     Canvas(Art) {
         val foot = Offset((Celebration.MASCOT_X + Mascot.FOOT_X).toFloat(), (Celebration.MASCOT_Y + Mascot.FOOT_Y).toFloat())
         with(painter) { mascot(ScanFlight.mascot(clock.ms, clock.since), foot * density, density) }

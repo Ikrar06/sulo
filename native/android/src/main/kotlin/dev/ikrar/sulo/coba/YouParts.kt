@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -259,9 +260,9 @@ fun AccountTile(account: Account) {
 /** Sulo's own icon, as it stands on the home screen. */
 @Composable
 fun SuloTile(modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(8.76.dp)
-    Box(modifier.size(38.dp).shade(shape, Fixed.shade, 0.4f, 6.dp, 12.dp, (-6).dp).clip(shape).background(Brush.verticalGradient(listOf(Color(0xFF2F7BEA), Color(0xFF8CCBFF)))), contentAlignment = Alignment.Center) {
-        Image(painterResource(R.drawable.mascot), contentDescription = null, modifier = Modifier.size(27.dp))
+    // The picture carries 4 dp of air on every side, for the rows that show it as an icon.
+    Box(modifier.size(38.dp).shade(RoundedCornerShape(8.72.dp), Fixed.shade, 0.4f, 6.dp, 12.dp, (-6).dp), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.app_tile), contentDescription = null, modifier = Modifier.requiredSize(46.dp))
     }
 }
 

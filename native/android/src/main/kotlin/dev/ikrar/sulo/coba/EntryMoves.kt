@@ -77,7 +77,7 @@ fun Modifier.arrives(how: () -> Arrival) = graphicsLayer {
 /** Sulo at [scale] of the size it is drawn in. It may leave its own room: nothing cuts it off. */
 @Composable
 fun LiveSulo(scale: Float, modifier: Modifier = Modifier, moment: () -> MascotMoment) {
-    val painter = remember { MascotPainter() }
+    val painter = rememberMascotPainter()
     Canvas(modifier.size((Celebration.MASCOT_WIDTH * scale).dp, (Celebration.MASCOT_HEIGHT * scale).dp).clearAndSetSemantics {}) {
         val unit = scale * density
         with(painter) {

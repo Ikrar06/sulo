@@ -107,7 +107,7 @@ struct UpdateGateScreen: View {
         ZStack {
             GeometryReader { space in Sky(shape: space.size.width >= Way.wideFrom ? .wide : .full) }.ignoresSafeArea()
             SkyPage { wide in
-                Image("mascot-sleepy").resizable().frame(width: 150, height: 152.5).padding(.top, wide ? 0 : 104).accessibilityHidden(true)
+                StillSulo(mood: .sleepy, scale: 0.7075).padding(.top, wide ? 0 : 96)
             } title: {
                 SkyTitle(title: gate.title, line: gate.line)
             } content: {

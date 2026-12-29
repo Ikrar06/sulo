@@ -349,9 +349,9 @@ function eyesAt(ms: number): SuloEyes {
     };
   }
   if (ms < ALIVE_MS) {
-    // They pop open already turning, and swell as they go.
+    // They pop open with a quarter turn, then only sway: stood on a side, a star is a square and looks cross.
     const turning = (t - 40) / 1000;
-    return { ...EYES, from: 'star', to: 'star', lid: 1 - 0.95 * smooth(ALIVE_MS - 74, ALIVE_MS, ms), spin: 300 * turning, scale: (0.25 + 0.75 * overshoot(part(t, 40, 320), 2.2)) * (1.05 - 0.05 * wave(turning / 0.64)) };
+    return { ...EYES, from: 'star', to: 'star', lid: 1 - 0.95 * smooth(ALIVE_MS - 74, ALIVE_MS, ms), spin: -90 * (1 - smooth(40, 440, t)) + STAR_TILT * Math.sin(3.2 * turning), scale: (0.25 + 0.75 * overshoot(part(t, 40, 320), 2.2)) * (1.05 - 0.05 * wave(turning / 0.64)) };
   }
   if (ms >= SLEEP_MS) return { ...EYES, from: 'star', to: 'star', lid: 0.05 + 0.95 * smooth(SLEEP_MS, SLEEP_MS + 120, ms), spin: STAR_TILT };
   // Its own eyes: down at the ticket, up at the embers, at you, and a hop.

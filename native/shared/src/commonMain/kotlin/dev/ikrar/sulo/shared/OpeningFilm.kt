@@ -80,6 +80,8 @@ public class OpeningFilm(public val brief: Boolean) {
                 puff = 0.05 * landed,
                 wave = 0.02 * alive,
                 phase = s / 0.9,
+                ear = 0.45 * glad,
+                bright = 0.8 * glad,
             ),
             eyes = MascotEyes(
                 from = EyeForm.WIDE,

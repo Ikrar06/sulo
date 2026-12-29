@@ -80,12 +80,12 @@ public object EntryMotion {
         val up = smooth(1_800.0, 2_000.0, ms % 4_600) * (1 - smooth(3_000.0, 3_200.0, ms % 4_600))
         return MascotMoment(
             0.0, 0.0, 0.0,
-            MascotPose(stretch = -0.07 * sunk + 0.012 * sin(2 * PI * s / 3.6), lean = 0.012 * sin(2 * PI * s / 5), droop = 0.13 * sunk * (1 - 0.35 * up), wave = 0.008, phase = s / 3),
-            MascotEyes(lid = (1 - 0.34 * sunk * (1 - up)) * (1 - 0.95 * bump(ms % 4_600, 1_780.0, 170.0)), lookY = sunk * (0.75 - 1.2 * up)),
+            MascotPose(stretch = -0.07 * sunk + 0.012 * sin(2 * PI * s / 3.6), lean = 0.012 * sin(2 * PI * s / 5), droop = 0.13 * sunk * (1 - 0.35 * up), wave = 0.008, phase = s / 3, ear = -0.55 * sunk, blue = 0.85 * sunk),
+            MascotEyes(lid = (1 - 0.34 * sunk * (1 - up)) * (1 - 0.95 * bump(ms % 4_600, 1_780.0, 170.0)), lookY = sunk * (0.75 - 1.2 * up), cut = 0.24 * sunk, slant = -16.0 * sunk),
         )
     }
 
-    /** "Semua siap": up from under the screen and down on its place, as at "Terkumpul" but without the stars. */
+    /** "Semua siap": up from under the screen and down on its place, as at "Terkumpul" but without the embers. */
     public fun ready(ms: Double): MascotMoment = Landing.mascot(joy(ms), 700.0, hides = false)
 
     private fun joy(ms: Double) = ms - READY_LAND_MS + CelebrationMotion.LAND_MS

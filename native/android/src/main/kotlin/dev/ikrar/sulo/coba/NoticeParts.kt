@@ -32,6 +32,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.ikrar.sulo.shared.MascotMood
 import dev.ikrar.sulo.shared.Account
 import dev.ikrar.sulo.shared.NewThing
 import dev.ikrar.sulo.shared.NoticeAct
@@ -134,7 +135,7 @@ fun UpdateGateScreen(gate: UpdateGate, wide: Boolean, onPress: (NoticeButton) ->
         Sky(if (wide) SkyShape.WIDE else SkyShape.FULL, Modifier.fillMaxSize())
         SkyPage(
             wide,
-            picture = { Image(painterResource(R.drawable.mascot_sleepy), contentDescription = null, Modifier.padding(top = if (wide) 0.dp else 96.dp).size(150.dp, 152.5.dp)) },
+            picture = { StillSulo(MascotMood.SLEEPY, 0.7075f, Modifier.padding(top = if (wide) 0.dp else 96.dp)) },
             title = { SkyTitle(gate.title, gate.line) },
             buttons = {
                 gate.buttons.forEach { button ->

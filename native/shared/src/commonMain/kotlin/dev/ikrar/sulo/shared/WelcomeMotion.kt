@@ -43,6 +43,9 @@ public object WelcomeMotion {
                 wave = pose.wave * up + 0.006 * down,
                 // Slow breaths, as someone asleep.
                 rise = pose.rise * up + 0.035 * (0.5 - 0.5 * cos(2 * PI * s / 1.9)) * down,
+                flick = pose.flick * up + 0.006 * down,
+                ear = pose.ear * up - 0.35 * down,
+                dim = 0.5 * down,
             ),
             eyes = awake.eyes.copy(lid = lid.coerceIn(0.05, 1.0), lookX = awake.eyes.lookX * up, lookY = awake.eyes.lookY * up + 0.5 * down),
         )
@@ -55,7 +58,7 @@ public object WelcomeMotion {
         val eyes = idle.eyes
         return idle.copy(
             y = idle.y - 40 * arc(part(joy, HOP, HOP_MS)),
-            pose = idle.pose.copy(stretch = idle.pose.stretch - 0.1 * bump(joy, HOP - 40, 200.0) + 0.08 * arc(part(joy, HOP, HOP_MS)) + settle),
+            pose = idle.pose.copy(stretch = idle.pose.stretch - 0.1 * bump(joy, HOP - 40, 200.0) + 0.08 * arc(part(joy, HOP, HOP_MS)) + settle, ear = idle.pose.ear + 0.4 * happy, bright = 0.8 * happy),
             // Wide eyes have come back to their own form before the glad ones begin.
             eyes = if (happy > 0) eyes.copy(from = EyeForm.OPEN, to = EyeForm.HAPPY, change = happy) else eyes,
         )

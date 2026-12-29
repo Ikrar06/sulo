@@ -44,7 +44,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -173,7 +175,8 @@ private fun Reason(icon: ImageVector, text: String) {
 @Composable
 private fun OfferPicture(now: () -> Double) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        LiveSulo(0.8f, Modifier.offset(y = 16.dp)) { EntryMotion.sulo(now()) }
+        // The card lets the sky through, but not Sulo: it is drawn down to the edge of the card and no further.
+        LiveSulo(0.8f, Modifier.drawWithContent { clipRect(-size.width, -size.height, 2 * size.width) { this@drawWithContent.drawContent() } }.offset(y = 16.dp)) { EntryMotion.sulo(now()) }
         Column(Modifier.fillMaxWidth().clip(CardGlass).background(colors.page.copy(alpha = 0.86f)).padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 AccountTile(Account.NEOSIA)

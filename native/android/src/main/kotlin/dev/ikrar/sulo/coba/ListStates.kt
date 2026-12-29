@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.ikrar.sulo.shared.MascotMood
 import dev.ikrar.sulo.shared.DetailSkeleton
 import dev.ikrar.sulo.shared.ListShows
 import dev.ikrar.sulo.shared.SkeletonRow
@@ -98,7 +99,7 @@ fun EmptyList(state: TaskListState, large: Boolean, bottom: Dp, modifier: Modifi
 private fun Art(shows: ListShows, scale: Float) {
     when (shows) {
         ListShows.NONE_YET -> Image(painterResource(R.drawable.tasks_glass), null, Modifier.size(92.dp * scale))
-        ListShows.ALL_CLEAR -> Image(painterResource(R.drawable.mascot), null, Modifier.size(150.dp * scale, 152.6.dp * scale))
+        ListShows.ALL_CLEAR -> StillSulo(MascotMood.HAPPY, 0.7075f * scale)
         ListShows.NO_MATCH -> Icon(Icons.search, null, Modifier.size(44.dp * scale), tint = colors.text)
         ListShows.LOADING, ListShows.LIST, ListShows.NOTHING_HERE -> Unit
     }

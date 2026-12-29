@@ -38,7 +38,7 @@ struct EmptyList: View {
     @ViewBuilder private var art: some View {
         switch state.shows {
         case .noneYet: Image("tasks-glass").resizable().frame(width: 92 * scale, height: 92 * scale).accessibilityHidden(true)
-        case .allClear: Image("mascot").resizable().frame(width: 150 * scale, height: 152.6 * scale).accessibilityHidden(true)
+        case .allClear: StillSulo(mood: .happy, scale: 0.7075 * scale)
         case .noMatch: Image("search").resizable().frame(width: 44 * scale, height: 44 * scale).foregroundStyle(Palette.text).accessibilityHidden(true)
         default: EmptyView()
         }

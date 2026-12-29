@@ -82,7 +82,7 @@ struct HandedInView: View {
         let width = min(size.width - 44, (size.width >= Way.wideFrom ? 346 : 420) * scale)
         return VStack(spacing: 0) {
             ZStack(alignment: .top) {
-                Stars(clock: clock, scale: scale)
+                Sparks(clock: clock, scale: scale)
                 // Behind the ticket until it has jumped out from there, before it from then on.
                 if clock.behind { Sulo(clock: clock, scale: scale, hides: true) }
                 VStack(spacing: 18 * scale) { cards(scale, screen) }.frame(width: width).padding(.top, 226 * scale)
@@ -101,7 +101,7 @@ struct HandedInView: View {
         let scale = wideTicket * fit
         return HStack(spacing: 0) {
             ZStack {
-                Stars(clock: clock, scale: wideArt * fit)
+                Sparks(clock: clock, scale: wideArt * fit)
                 Sulo(clock: clock, scale: wideArt * fit, hides: false)
             }
             VStack(spacing: 18 * scale) {
@@ -147,13 +147,13 @@ private struct ArtFrame<Art: View>: View {
     }
 }
 
-/// Behind the ticket, so that no star ever lies on something to read.
-private struct Stars: View {
+/// Behind the ticket, so that none ever lies on something to read.
+private struct Sparks: View {
     let clock: StageClock
     let scale: CGFloat
     /// How far the burst is flung out of the frame.
     private let side: CGFloat = 70
-    private let above: CGFloat = 110
+    private let above: CGFloat = 260
     private let below: CGFloat = 170
 
     var body: some View {
@@ -161,9 +161,7 @@ private struct Stars: View {
         let art = Celebration.shared
         ArtFrame(scale: scale) {
             Canvas { context, _ in
-                let origin = CGPoint(x: side * scale, y: above * scale)
-                context.stars(art.stars.indices.map { Landing.shared.star(i: Int32($0), ms: ms) }, origin: origin, unit: scale)
-                context.stars(Landing.shared.burst(ms: ms), origin: origin, unit: scale)
+                context.embers(Landing.shared.embers(ms: ms), middle: CGPoint(x: (side + Landing.shared.HEART_X) * scale, y: (above + Landing.shared.EMBERS_Y) * scale), unit: scale)
             }
             .frame(width: (art.WIDTH + 2 * side) * scale, height: (art.HEIGHT + above + below) * scale)
             .offset(x: -side * scale, y: -above * scale)

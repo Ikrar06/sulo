@@ -32,22 +32,14 @@ class CelebrationMotionTest {
         assertEquals(0.0, body.pose.lean, 1e-9)
         assertEquals(EyeForm.STAR, body.eyes.from)
         assertEquals(1.0, body.eyes.lid, 1e-9)
-        assertTrue(Landing.burst(rest).isEmpty())
-        Celebration.stars.forEachIndexed { i, star ->
-            val drawn = Landing.star(i, rest)
-            assertEquals(star.x + star.size / 2, drawn.x, 1e-6)
-            assertEquals(star.y + star.size / 2, drawn.y, 1e-6)
-            assertEquals(star.size, drawn.size, 1e-6)
-            assertEquals(1.0, drawn.shown)
-        }
+        assertTrue(Landing.embers(rest).isEmpty())
     }
 
     @Test
     fun itDoesNotMoveAnyMoreOnceTheClockMayStop() {
         val rest = CelebrationMotion.REST_MS
-        fun body(ms: Double) = Landing.mascot(ms, DEEP, true).let { Mascot.draw(it.pose, it.eyes) }.let { it.back + it.face + it.leftEye }
+        fun body(ms: Double) = Landing.mascot(ms, DEEP, true).let { Mascot.draw(it.pose, it.eyes) }.let { it.outline + it.mesh + it.eyes[0].points }
         body(rest).zip(body(rest + 500)).forEach { (now, later) -> assertEquals(now, later, 1e-3f) }
-        assertEquals(Landing.star(2, rest).y, Landing.star(2, rest + 500).y, 1e-6)
     }
 
     @Test
@@ -146,7 +138,7 @@ class CelebrationMotionTest {
         // Its eyes are over the edge, its foot is not.
         peeping.forEach { body ->
             assertTrue(body.y > 0)
-            assertTrue(body.y + Mascot.draw(body.pose, body.eyes).leftEye.filterIndexed { i, _ -> i % 2 == 1 }.max() < 0)
+            assertTrue(body.y + Mascot.draw(body.pose, body.eyes).eyes[0].bottom * Mascot.DRAWN < 0)
         }
         assertTrue(peeping.any { it.eyes.lookX < -0.8 } && peeping.any { it.eyes.lookX > 0.8 })
         assertTrue(before.minOf { Landing.mascot(it, DEEP, true).y } < -30)
@@ -180,11 +172,17 @@ class CelebrationMotionTest {
     }
 
     @Test
-    fun theStarsComeOneAfterAnotherOutOfTheBody() {
-        val starts = Celebration.stars.indices.map { i -> frames.first { Landing.star(i, it).shown > 0.0 } }
-        assertEquals(starts.sorted(), starts)
-        assertTrue(starts.first() > land)
-        assertTrue(Landing.burst(land + 300).size >= 16)
+    fun embersFlyAsItComesUpFromTheLanding() {
+        assertTrue(Landing.embers(land).isEmpty())
+        assertTrue(Landing.embers(land + 500).size >= 16)
+        assertTrue(Landing.embers(land + 2_000).isEmpty())
+    }
+
+    @Test
+    fun itsStarsStandUprightSoItNeverLooksCross() {
+        generateSequence(land + 500) { it + 16 }.takeWhile { it < CelebrationMotion.ALIVE_MS }.forEach { ms ->
+            assertTrue(abs(Landing.mascot(ms, DEEP, true).eyes.spin) <= 8.0, "at $ms")
+        }
     }
 
     @Test
@@ -198,17 +196,10 @@ class CelebrationMotionTest {
 
     @Test
     fun nothingJumpsBetweenTwoFrames() {
-        fun points(moment: MascotMoment) = Mascot.draw(moment.pose, moment.eyes).let { it.back + it.face }.map { it.toDouble() }
+        fun points(moment: MascotMoment) = Mascot.draw(moment.pose, moment.eyes).outline.map { it * Mascot.DRAWN }
         // Within the body no point goes further than this in a 120th of a second, not even when it hits the ticket.
         frames.zipWithNext { a, b ->
             points(Landing.mascot(a, DEEP, true)).zip(points(Landing.mascot(b, DEEP, true))).forEach { (from, to) -> assertTrue(abs(to - from) < 20, "body at $a") }
-        }
-        frames.filter { it > land + 60 }.zipWithNext { a, b ->
-            Celebration.stars.indices.forEach { i ->
-                val from = Landing.star(i, a)
-                val to = Landing.star(i, b)
-                assertTrue(hypot(to.x - from.x, to.y - from.y) < 14, "star $i at $a")
-            }
         }
     }
 

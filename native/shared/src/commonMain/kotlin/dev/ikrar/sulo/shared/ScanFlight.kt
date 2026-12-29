@@ -85,6 +85,7 @@ public object ScanFlight {
                 wave = 0.013 * life,
                 phase = s / 2.1,
                 rise = 0.03 * (0.5 - 0.5 * cos(2 * PI * s / 2.6)) * life,
+                ear = 0.5 * up * free,
             ),
             eyes = MascotEyes(
                 EyeForm.OPEN, EyeForm.WIDE, change = up * free,
@@ -115,6 +116,9 @@ public object ScanFlight {
                 puff = 0.10 * crouch,
                 wave = still.pose.wave + 0.022 * away * steady,
                 phase = still.pose.phase + since / 420 * away,
+                flick = still.pose.flick + 0.022 * away * steady,
+                ear = still.pose.ear * (1 - away) + 1.1 * away,
+                bright = 0.35 * away,
             ),
             eyes = MascotEyes(
                 EyeForm.OPEN, EyeForm.WIDE, change = maxOf(still.eyes.change * (1 - crouch), away),
@@ -154,12 +158,8 @@ public object ScanFlight {
     /** The button that leads away, 0 to 1. */
     public fun home(since: Double): Double = out(share(since, LAND_MS + 260, 260.0))
 
-    /** The six stars around it and those that burst out. */
-    public fun stars(since: Double): List<Spark> {
-        if (since < LAND_MS) return emptyList()
-        val at = landing(since)
-        return Celebration.stars.indices.map { Landing.star(it, at) } + Landing.burst(at)
-    }
+    /** What it throws off as it lands. */
+    public fun embers(since: Double): List<Ember> = if (since < LAND_MS) emptyList() else Landing.embers(landing(since))
 
     /** The two rings at the landing, and the one under the stamp. */
     public fun waves(since: Double): List<Wave> = listOf(LAND_MS to 250.0, LAND_MS + 110 to 190.0, STAMP_MS to 150.0).mapNotNull { (from, far) ->
@@ -185,7 +185,7 @@ public object ScanFlight {
             val fromX = (column - 4) * CELL * whole + 1.5 * sin(ms / 9 + i) * shaken * (1 - loose)
             val fromY = (row - 4) * CELL * whole
             val toX = wide * cos(angle)
-            val toY = (26 + 20 * dice(i, 3)) * sin(angle) + 0.24 * toX + 7 * sin(ms / 700 + i)
+            val toY = (26 + 20 * dice(i, 3)) * sin(angle) + 0.24 * toX + 7 * sin(ms / 700 + i) - ABOVE_THE_EYES
             val left = 1 - taken
             Bit(
                 x = Landing.HEART_X + (fromX + (toX - fromX) * way) * left,
@@ -199,6 +199,9 @@ public object ScanFlight {
     }
 
     private const val CELL = 17.0
+
+    /** They pass before its forehead, never before its eyes. */
+    private const val ABOVE_THE_EYES = 34.0
 
     /** Looks like a code and is none: column and row of every filled square. */
     private val modules: List<Pair<Int, Int>> = listOf(

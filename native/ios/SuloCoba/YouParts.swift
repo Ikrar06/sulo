@@ -309,11 +309,10 @@ struct AccountTile: View {
 /// Sulo's own icon, as it stands on the home screen.
 struct SuloTile: View {
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 8.76, style: .continuous)
-        Image("mascot").resizable().scaledToFit().frame(width: 27, height: 27)
+        // The picture carries 4 points of air on every side, for the rows that show it as an icon.
+        Image("app-tile").resizable().frame(width: 46, height: 46)
             .frame(width: 38, height: 38)
-            .background(Palette.icon, in: shape)
-            .shade(shape, Palette.shade, 0.4, y: 6, blur: 12, spread: -6)
+            .shade(RoundedRectangle(cornerRadius: 8.72, style: .continuous), Palette.shade, 0.4, y: 6, blur: 12, spread: -6)
             .frame(width: 46, height: 46)
             .accessibilityHidden(true)
     }

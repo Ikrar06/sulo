@@ -157,7 +157,7 @@ fun Opening(clock: OpeningClock, wide: Boolean, ready: Boolean, onHand: () -> Un
     if (clock.over) return
     val film = clock.film
     val touch = if (film.brief) Modifier else Modifier.skips(clock)
-    val painter = remember { MascotPainter() }
+    val painter = rememberMascotPainter()
     val name = remember { Wordmark.letters.map { glyph -> outline(glyph.outlines) } }
     val plain = colorResource(clock.colour)
     val resources = LocalResources.current

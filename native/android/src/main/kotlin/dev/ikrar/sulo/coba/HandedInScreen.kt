@@ -235,7 +235,7 @@ fun SkyClimb(way: Way, now: () -> Double, shown: () -> Double, glints: Boolean) 
         if (rises) (ahead() ?: load(resources, way)).let { listOf(it.deck, it.start) } else emptyList()
     }
     LaunchedEffect(rises) { if (!rises) flight.pictures = null }
-    val painter = remember { MascotPainter() }
+    val painter = rememberMascotPainter()
     val streak = remember { Path() }
     val top = WindowInsets.statusBars.getTop(LocalDensity.current)
     Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = shown().toFloat() }) {
@@ -343,7 +343,7 @@ private fun Narrow(receipt: Receipt, now: () -> Double, onMissing: (String) -> U
         val scroll = rememberScrollState()
         Box(Modifier.weight(1f).fillMaxWidth().then(if (scroll.canScrollForward) Modifier.softEdge() else Modifier).verticalScroll(scroll).statusBarsPadding().padding(top = 8.dp), contentAlignment = Alignment.TopCenter) {
             Box(contentAlignment = Alignment.TopCenter) {
-                Stars(1f, now)
+                Sparks(1f, now)
                 // Behind the ticket until it has jumped out from there, before it from then on.
                 Sulo(1f, BEHIND, now) { Landing.behind(it) }
                 Column(Modifier.padding(start = 22.dp, top = 226.dp, end = 22.dp).widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -367,7 +367,7 @@ private fun Wide(receipt: Receipt, now: () -> Double, onMissing: (String) -> Uni
         Box(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = tall).safeDrawingPadding(), contentAlignment = Alignment.Center) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 Box {
-                    Stars(WIDE_ART * fit, now)
+                    Sparks(WIDE_ART * fit, now)
                     Sulo(WIDE_ART * fit, BELOW, now) { true }
                 }
                 val density = LocalDensity.current
@@ -387,15 +387,14 @@ private fun Modifier.appears(now: () -> Double) = graphicsLayer { alpha = Celebr
 
 private fun Modifier.art(scale: Float) = size((Celebration.WIDTH * scale).dp, (Celebration.HEIGHT * scale).dp).clearAndSetSemantics {}
 
-/** Behind the ticket, so that no star ever lies on something to read. */
+/** Behind the ticket, so that none ever lies on something to read. */
 @Composable
-private fun Stars(scale: Float, now: () -> Double) {
-    val painter = remember { MascotPainter() }
+private fun Sparks(scale: Float, now: () -> Double) {
+    val painter = rememberMascotPainter()
     Canvas(Modifier.art(scale)) {
         val ms = now()
         with(painter) {
-            stars(Celebration.stars.indices.map { Landing.star(it, ms) }, Offset.Zero, scale * density)
-            stars(Landing.burst(ms), Offset.Zero, scale * density)
+            embers(Landing.embers(ms), Offset(Landing.HEART_X.toFloat(), Landing.EMBERS_Y.toFloat()) * (scale * density), scale * density)
         }
     }
 }
@@ -403,7 +402,7 @@ private fun Stars(scale: Float, now: () -> Double) {
 /** Sulo itself, while it is [here]. */
 @Composable
 private fun Sulo(scale: Float, deep: Double, now: () -> Double, here: (Double) -> Boolean) {
-    val painter = remember { MascotPainter() }
+    val painter = rememberMascotPainter()
     Canvas(Modifier.art(scale)) {
         val ms = now()
         if (ms < CelebrationMotion.TICKET_MS || !here(ms)) return@Canvas
@@ -419,7 +418,7 @@ private fun FlyingFiles(files: List<TaskFile>, now: () -> Double, scale: Float) 
     val flight = LocalFlight.current
     val plain = LocalDensity.current
     val unit = scale * plain.density
-    val painter = remember { MascotPainter() }
+    val painter = rememberMascotPainter()
     var corner by remember { mutableStateOf(Offset.Zero) }
     var root by remember { mutableStateOf(IntSize.Zero) }
 

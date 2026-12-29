@@ -21,7 +21,7 @@ class OpeningFilmTest {
         for (film in films) {
             val first = film.mascot(0.0)!!
             assertTrue(abs(first.x) + abs(first.y) + abs(first.tilt) < 1e-9)
-            val (still, drawn) = Mascot.draw(MascotPose(), MascotEyes()).front to Mascot.draw(first.pose, first.eyes).front
+            val (still, drawn) = Mascot.draw(MascotPose(), MascotEyes()).outline to Mascot.draw(first.pose, first.eyes).outline
             assertTrue(still.indices.all { abs(still[it] - drawn[it]) < 0.01 })
             assertEquals(1.0, film.plain(0.0, 0.0))
             // The middle of the drawing is the middle of every screen.
