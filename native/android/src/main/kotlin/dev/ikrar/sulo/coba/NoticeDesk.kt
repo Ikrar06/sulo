@@ -37,6 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 private const val TO = "sulo.to"
 private const val ID = "sulo.id"
 private const val HANDS_IN = "sulo.handsIn"
+private const val SEAL = "sulo.seal"
 private const val REMIND = "dev.ikrar.sulo.REMIND"
 /** The shortest that Android grants without a permission. */
 private const val LATE_MS = 600_000L
@@ -52,8 +53,14 @@ private fun tied(text: String): String {
     return if (from < 2 || text.length - from > TIED_MOST) text else text.take(from) + text.drop(from).replace(' ', '\u00A0')
 }
 
-/** What a tap on a notification asks for; null for every other start. */
-fun Intent.noticeTap(): NoticeTap? {
+/**
+ * What a tap on a notification asks for; null for every other start. Any app may start Sulo with words of its own,
+ * but only Sulo can make a pending intent that Android says is Sulo's.
+ */
+fun Intent.noticeTap(own: String): NoticeTap? {
+    @Suppress("DEPRECATION")
+    val seal = runCatching { getParcelableExtra<PendingIntent>(SEAL) }.getOrNull()
+    if (seal?.creatorPackage != own) return null
     val to = getStringExtra(TO) ?: return null
     return NoticePlace.entries.firstOrNull { it.name == to }?.let { NoticeTap(it, getStringExtra(ID).orEmpty()) }
 }
@@ -152,6 +159,7 @@ class NoticeDesk(private val context: Context, private val sound: suspend () -> 
     private fun toSulo(tap: NoticeTap, id: String, handsIn: Boolean = false): PendingIntent {
         val intent = Intent(Intent.ACTION_VIEW, Uri.fromParts("sulo", id, if (handsIn) "kirim" else null), context, MainActivity::class.java)
             .putExtra(TO, tap.to.name).putExtra(ID, tap.id).putExtra(HANDS_IN, handsIn)
+            .putExtra(SEAL, PendingIntent.getBroadcast(context, 2, Intent(SEAL).setPackage(context.packageName), PendingIntent.FLAG_IMMUTABLE))
         return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 

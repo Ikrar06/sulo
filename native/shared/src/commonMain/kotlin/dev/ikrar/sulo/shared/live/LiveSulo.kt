@@ -400,7 +400,12 @@ public class LiveSulo internal constructor(
     /** Only after [isReady]. The phone's network holds the cookies of the official page now. */
     public suspend fun signedIn(): SignedIn = when (core.arrival.signedIn()) {
         ArrivalKind.READY -> SignedIn.READY
-        ArrivalKind.OTHER_ACCOUNT -> SignedIn.OTHER_ACCOUNT.also { isAsked = true }
+        ArrivalKind.OTHER_ACCOUNT -> {
+            isAsked = true
+            // What the first account was told is hidden with the rest, until the question is answered.
+            remind()
+            SignedIn.OTHER_ACCOUNT
+        }
         ArrivalKind.SIGN_IN -> SignedIn.AGAIN
         ArrivalKind.LATER -> SignedIn.LATER
     }
@@ -408,7 +413,12 @@ public class LiveSulo internal constructor(
     /** "Pakai akun ini": the data of the one before is deleted. */
     public suspend fun useOther(): Boolean = clear {
         isAsked = false
-        core.useOther().also { if (it) forgetShown() }
+        core.useOther().also { isOther ->
+            if (isOther) {
+                forgetShown()
+                board?.let { core.reminding.silence(it) }
+            }
+        }
     }
 
     /** "Batal": the one before stays, and signs in again. */

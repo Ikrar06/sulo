@@ -79,6 +79,12 @@ internal class Reminding(
         board.remove(facts::isOver)
     }
 
+    /** Nothing of whoever was here before stays, and a look that is under way cannot put it back. */
+    suspend fun silence(board: NoticeBoard): Unit = one.withLock {
+        board.wakeAt(null)
+        board.remove { true }
+    }
+
     /** "3 jam lagi" takes the place of "1 hari lagi", and one summary that of the last. */
     private fun isReplaced(old: String, new: String): Boolean {
         val about = parseNotificationId(new)

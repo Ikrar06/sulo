@@ -580,6 +580,17 @@ class LiveSuloTest {
     private suspend fun ask(): Unit = store.set("global:accountPending", """{"userId":8,"detectedAt":1,"lastCheckAt":1,"deferredAt":null}""")
 
     @Test
+    fun theOtherAccountSeesNoNotificationOfTheFirst() = runTest {
+        keepOne()
+        val sulo = sulo().apply { start() }
+        val board = Board().also { sulo.board = it }
+        ask()
+        board.shown += PhoneNotice("changes|x", ChannelKind.NEWS, "Nilai baru keluar", listOf("Kuis"))
+        assertTrue(sulo.useOther())
+        assertEquals(emptyList(), board.shown)
+    }
+
+    @Test
     fun takingTheOtherAccountEmptiesWhatIsShown() = runTest {
         keepOne()
         val sulo = sulo().apply { start() }

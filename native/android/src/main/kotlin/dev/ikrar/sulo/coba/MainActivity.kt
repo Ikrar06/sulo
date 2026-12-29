@@ -600,6 +600,6 @@ class MainActivity : ComponentActivity() {
     /** Opened again from the list of recent apps, the same intent comes back: that is no tap. */
     private fun follow(intent: Intent) {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
-        intent.noticeTap()?.let { model.follow(it, intent.handsIn, wide = resources.configuration.screenWidthDp >= TwoPanels.value) }
+        intent.noticeTap(packageName)?.let { model.follow(it, intent.handsIn, wide = resources.configuration.screenWidthDp >= TwoPanels.value) }
     }
 }
