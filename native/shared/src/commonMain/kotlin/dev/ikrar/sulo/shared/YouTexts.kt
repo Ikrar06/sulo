@@ -59,7 +59,7 @@ public object YouTexts {
 
     // Pengingat
     public const val NOTICES_OFF: String = "Notifikasi Sulo mati"
-    public const val NOTICES_OFF_LINE: String = "Nyalakan di pengaturan perangkat"
+    public const val NOTICES_OFF_LINE: String = "Pengingat belum bisa muncul"
     public const val REMIND_ME: String = "Ingatkan aku soal tenggat"
     public const val WHEN: String = "Kapan diingatkan"
     public const val NEWS: String = "Kabar baru dari SIKOLA"

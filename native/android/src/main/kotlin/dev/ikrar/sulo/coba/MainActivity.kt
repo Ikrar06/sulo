@@ -37,6 +37,7 @@ import dev.ikrar.sulo.shared.EntryNote
 import dev.ikrar.sulo.shared.EntryStore
 import dev.ikrar.sulo.shared.GradeCover
 import dev.ikrar.sulo.shared.LockStore
+import dev.ikrar.sulo.shared.NewsOpens
 import dev.ikrar.sulo.shared.NewsStore
 import dev.ikrar.sulo.shared.NoticeStore
 import dev.ikrar.sulo.shared.SampleClock
@@ -54,9 +55,12 @@ import dev.ikrar.sulo.shared.TaskListStore
 import dev.ikrar.sulo.shared.TodayStore
 import dev.ikrar.sulo.shared.live.AndroidSulo
 import dev.ikrar.sulo.shared.live.NeosiaWeb
+import dev.ikrar.sulo.shared.live.NoticePlace
+import dev.ikrar.sulo.shared.live.NoticeTap
 import dev.ikrar.sulo.shared.live.OfficialPage
 import dev.ikrar.sulo.shared.live.SignedIn
 import java.io.File
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -234,8 +238,10 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     /** Whenever Sulo comes to the screen: first what the phone holds, then what is new. */
     fun cameToScreen(context: Context) {
         val live = sulo?.live ?: return
+        noticeDesk(context, sulo).isOpen = true
+        phoneAllows(context)
         val opening = viewModelScope.launch {
-            if (store.isLoading()) live.start()
+            live.start()
             if (entry.state.value.open) live.opened()
         }
         watching?.cancel()
@@ -250,7 +256,90 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
     fun leftScreen(context: Context) {
         watching?.cancel()
         watching = null
-        sulo?.left(context) { Watching.plan(context, it) }
+        sulo ?: return
+        noticeDesk(context, sulo).isOpen = false
+        sulo.left(context) { Watching.plan(context, it) }
+    }
+
+    /** What the phone forbids, for the calm lines about it. The trial shows its own. */
+    fun phoneAllows(context: Context) {
+        if (sulo != null) you.phoneAllows(notices = context.mayNotify(), checks = context.mayWorkClosed())
+    }
+
+    /** The student just said yes or no: what is due may come now. */
+    fun answeredNotices(context: Context) {
+        phoneAllows(context)
+        viewModelScope.launch { sulo?.remind() }
+    }
+
+    /** "Kumpulkan" on a notification: the task whose page opens the file picker at once. */
+    var handsIn by mutableStateOf<String?>(null)
+    private var following: Job? = null
+
+    /** A tap on a notification, once the pages know what it is about. */
+    fun follow(tap: NoticeTap, handsIn: Boolean, wide: Boolean) {
+        welcome.leave()
+        scan.state.value.camera?.let { scan.close() }
+        following?.cancel()
+        following = viewModelScope.launch {
+            entry.state.first { it.open }
+            store.state.first { !store.isLoading() }
+            this@TrialModel.handsIn = null
+            lead(tap, wide)
+            if (handsIn && tap.to == NoticePlace.TASK) this@TrialModel.handsIn = tap.id
+        }
+    }
+
+    private fun lead(tap: NoticeTap, wide: Boolean) {
+        closeNews()
+        closeYou()
+        when (tap.to) {
+            NoticePlace.TODAY -> switchTo(Tab.TODAY)
+            NoticePlace.TASKS -> switchTo(Tab.TASKS)
+            NoticePlace.TASK -> leadToTask(tap.id, wide)
+            NoticePlace.NEWS -> leadToNews(tap.id, wide)
+            NoticePlace.ALL_NEWS -> openNews()
+            NoticePlace.COURSE -> leadToCourse(tap.id, CourseTab.MATERIALS, wide)
+            NoticePlace.CALENDAR -> leadToDay(tap.id, wide)
+            NoticePlace.SIGN_IN -> Account.entries.firstOrNull { it.name == tap.id }?.let(::signIn) ?: openYou()
+            NoticePlace.ACCOUNTS -> openYou()
+            NoticePlace.NEOSIA -> {
+                openYou()
+                openYouPage(YouPage.NEOSIA)
+            }
+        }
+    }
+
+    private fun leadToTask(id: String, wide: Boolean) = when {
+        // Gone from SIKOLA since.
+        store.detail(id) == null -> switchTo(Tab.TASKS)
+        wide -> showTask(id)
+        else -> {
+            switchTo(Tab.TASKS)
+            open(id)
+        }
+    }
+
+    private fun leadToCourse(id: String, at: CourseTab, wide: Boolean) {
+        if (wide) {
+            beside(CoursePlace(id, at))
+            showTab(Tab.COURSES)
+        } else {
+            openCourse(id, at)
+        }
+    }
+
+    /** To what it is about; what is read inside Kabar opens there. */
+    private fun leadToNews(id: String, wide: Boolean) {
+        val row = news.find(id) ?: return openNews()
+        if (row.opens != NewsOpens.ARTICLE) news.open(id)
+        when (row.opens) {
+            NewsOpens.TASK -> leadToTask(row.target, wide)
+            NewsOpens.COURSE -> leadToCourse(row.target, row.tab, wide)
+            NewsOpens.CALENDAR -> leadToDay(row.target, wide)
+            NewsOpens.STUDY -> if (wide) showStudy() else openStudy()
+            NewsOpens.ARTICLE, NewsOpens.LINK, NewsOpens.NOTHING -> openNews(id)
+        }
     }
 
     /** The official page let someone in, and the web view holds [cookies]. */
@@ -307,7 +396,7 @@ class TrialModel(start: SampleStart, play: SampleSend, firstTab: Tab, moment: St
             you.signOut()
         } else {
             you.leave()
-            viewModelScope.launch { you.left(live.wipe(stopSchedules = { stopWatching() }, clearNotifications = {})) }
+            viewModelScope.launch { you.left(live.wipe(stopSchedules = { stopWatching() }, clearNotifications = { sulo?.forgetNotices() })) }
         }
         switchTo(Tab.TODAY)
         chosenNews = null
@@ -481,6 +570,8 @@ class MainActivity : ComponentActivity() {
         if (model.opening.over) window.setBackgroundDrawableResource(R.color.page)
         // A page that is drawn again, after a rotation or a rest, has had them already.
         if (savedInstanceState == null && intent.isShare) model.receive(applicationContext, intent)
+        if (savedInstanceState == null) follow(intent)
+        if (savedInstanceState == null && intent.hasExtra("notif")) showSamples(applicationContext, intent.getStringExtra("notif"))
         setContent(window.decorView.ownMotion(lifecycle) { model.you.state.value.settings.motion }) {
             Look(model.you.state.collectAsState().value.settings) { CompositionLocalProvider(LocalPhoneLock provides phoneLock, LocalSkyPictures provides sky) { TrialApp(model) } }
         }
@@ -503,5 +594,12 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.isShare) model.receive(applicationContext, intent)
+        follow(intent)
+    }
+
+    /** Opened again from the list of recent apps, the same intent comes back: that is no tap. */
+    private fun follow(intent: Intent) {
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        intent.noticeTap()?.let { model.follow(it, intent.handsIn, wide = resources.configuration.screenWidthDp >= TwoPanels.value) }
     }
 }

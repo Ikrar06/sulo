@@ -51,4 +51,7 @@ fun openSulo(context: Context): AndroidSulo? = opened ?: AndroidSulo.open(
     practice = PracticeTwins(mapOf(SIKOLA to BuildConfig.SIKOLA, "https://api.neosia.unhas.ac.id" to BuildConfig.NEOSIA_API, "https://sipakamase.unhas.ac.id" to BuildConfig.SIPAKAMASE) + publicTwin),
     neosiaScript = practiceScript(context.assets.open("neosia-main.js").bufferedReader().use { it.readText() }),
     practiceSites = mapOf(Account.SIKOLA to BuildConfig.SIKOLA, Account.NEOSIA to BuildConfig.NEOSIA, Account.SIPAKAMASE to BuildConfig.SIPAKAMASE),
-).also { opened = it }
+).also {
+    opened = it
+    it.remindOn(noticeDesk(context, it))
+}

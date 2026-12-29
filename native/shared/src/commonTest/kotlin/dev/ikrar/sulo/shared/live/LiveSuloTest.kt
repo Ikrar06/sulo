@@ -26,6 +26,7 @@ import dev.ikrar.sulo.core.signin.NeosiaClient
 import dev.ikrar.sulo.core.storage.StoreTurn
 import dev.ikrar.sulo.core.storage.UserEdits
 import dev.ikrar.sulo.core.tasks.OwnTask
+import dev.ikrar.sulo.core.tasks.of
 import dev.ikrar.sulo.core.time.Clock
 import dev.ikrar.sulo.shared.CalendarFilter
 import dev.ikrar.sulo.shared.DoorAnswer
@@ -37,6 +38,7 @@ import dev.ikrar.sulo.shared.ScanSheetKind
 import dev.ikrar.sulo.shared.StudyShow
 import dev.ikrar.sulo.shared.StudyStore
 import dev.ikrar.sulo.shared.Account
+import dev.ikrar.sulo.core.notify.ChannelKind
 import dev.ikrar.sulo.shared.AutoStep
 import dev.ikrar.sulo.shared.AccountStatus
 import dev.ikrar.sulo.shared.NewsCategory
@@ -161,6 +163,73 @@ class LiveSuloTest {
 
     private suspend fun keepOne() {
         UserEdits(store, StoreTurn()).ownTasks { listOf(OwnTask(-5, "Baca bab 3", courseId = null, dueAt = NOW + 90_000, createdAt = NOW)) }
+    }
+
+    private class Board : NoticeBoard {
+        override var isOpen = false
+        val shown = mutableListOf<PhoneNotice>()
+        val woken = mutableListOf<Long?>()
+        override suspend fun show(notice: PhoneNotice) { shown += notice }
+        override fun wakeAt(at: Long?) { woken += at }
+        override fun remove(isOver: (id: String) -> Boolean) { shown.removeAll { isOver(it.id) } }
+    }
+
+    private suspend fun keepDue(inSeconds: Long) {
+        UserEdits(store, StoreTurn()).ownTasks { listOf(OwnTask(-5, "Baca bab 3", courseId = null, dueAt = NOW + inSeconds, createdAt = NOW - 90_000)) }
+    }
+
+    @Test
+    fun theNextReminderIsWaitedForAndSaidInTime() = runTest {
+        keepDue(4 * 3_600L)
+        val sulo = sulo()
+        val board = Board().also { sulo.board = it }
+        sulo.remind()
+        val at = board.woken.last()
+        assertTrue(at != null && at > NOW && at < NOW + 4 * 3_600L, "waits until $at")
+        assertEquals(0, sent)
+    }
+
+    @Test
+    fun aTickOnTheNotificationIsKeptAndTakesItAway() = runTest {
+        keepDue(3 * 3_600L)
+        val sulo = sulo()
+        val board = Board().also { sulo.board = it }
+        sulo.remind()
+        val said = PhoneNotice("task|-5|x", ChannelKind.DUE, "Tenggat", emptyList(), taskId = "-5")
+        board.shown += said
+        sulo.snoozeTask(-5)
+        assertEquals(NOW + 3_600, sulo.tasks.find("-5")?.snoozedUntil)
+        assertTrue(said in board.shown)
+        sulo.tickTask(-5)
+        assertEquals(true, sulo.tasks.find("-5")?.done)
+        assertEquals(emptyList(), board.shown)
+        assertEquals(0, sent)
+    }
+
+    @Test
+    fun aLaterReminderTakesThePlaceOfTheEarlier() = runTest {
+        keepDue(3 * 3_600L)
+        val sulo = sulo()
+        val board = Board().also { sulo.board = it }
+        sulo.remind()
+        // Snoozed until a moment ago, so it is due again now.
+        board.shown += PhoneNotice("task|-5|t:-5:4320:1", ChannelKind.DUE, "Lama", emptyList(), taskId = "-5")
+        UserEdits(store, StoreTurn()).taskState { mapOf("-5" to it.of(-5).copy(snoozedUntil = NOW - 60)) }
+        sulo.remind()
+        assertEquals(1, board.shown.count { it.taskId == "-5" })
+        assertTrue(board.shown.none { it.title == "Lama" })
+    }
+
+    @Test
+    fun nothingIsLeftOfWhoeverLeft() = runTest {
+        keepDue(3 * 3_600L)
+        val sulo = sulo()
+        val board = Board().also { sulo.board = it }
+        board.shown += PhoneNotice("task|-5|x", ChannelKind.DUE, "Tenggat", emptyList(), taskId = "-5")
+        assertTrue(sulo.wipe(stopSchedules = {}, clearNotifications = {}))
+        runCurrent()
+        assertEquals(emptyList(), board.shown)
+        assertNull(board.woken.last())
     }
 
     private suspend fun allowScan(isOn: Boolean) = store.set(

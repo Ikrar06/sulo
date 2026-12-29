@@ -6,6 +6,9 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- "Pantau tugas baru" waits for a connection, and looks less often when the data is counted. As in 1.2.0. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Reminders and news, asked for once at "Mau diingatkan?". The alarm is set again after the phone restarts. As in 1.2.0. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Declared by WorkManager for long work, of which Sulo has none. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
@@ -38,6 +41,15 @@
                 <data android:mimeType="text/csv" />
             </intent-filter>
         </activity>
+        <!-- Reminders that are due, and the buttons on them. The phone itself may still reach it. -->
+        <receiver android:name=".NoticeReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
         <!-- A saved material opens in the student's own app for it, which may read that one file and nothing else. -->
         <provider
             android:name="androidx.core.content.FileProvider"

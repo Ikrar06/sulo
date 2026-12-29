@@ -121,7 +121,7 @@ public object EntryTexts {
     // Pengingat
     public const val REMINDERS: String = "Mau diingatkan?"
     public const val REMINDERS_LINE: String = "Contohnya akan tampil seperti ini"
-    public val example: EntryNotice = EntryNotice("Laporan aliran pipa, 3 jam lagi", "Mekanika Fluida, tenggat 20.40")
+    public val example: EntryNotice = EntryNotice("Tenggat 23.59, 3 jam lagi", "Laporan aliran pipa, Mekanika Fluida")
     public const val BEFORE: String = "Ingatkan sebelum tenggat"
     public const val ALLOW: String = "Izinkan pengingat"
 

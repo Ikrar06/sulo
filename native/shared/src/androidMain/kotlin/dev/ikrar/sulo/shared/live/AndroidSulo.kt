@@ -145,6 +145,24 @@ public class AndroidSulo private constructor(public val live: LiveSulo, public v
     /** Another sky's pictures by name. Asked whenever Sulo comes to the screen, so that a sky never changes under someone's eyes. */
     public fun skies(): Map<String, File> = runBlocking { live.skies().mapValues { shelf.fileOf(FileFolder.SKY, it.value) } }
 
+    /** Before anything else: where Sulo's notifications go. */
+    public fun remindOn(board: NoticeBoard) {
+        live.board = board
+    }
+
+    /** What is due now, and the next alarm. Asks nothing of any site. */
+    public suspend fun remind(): Unit = live.remind()
+
+    /** All of them go, and nothing is waited for. */
+    public fun forgetNotices() {
+        live.board?.wakeAt(null)
+        live.board?.remove { true }
+    }
+
+    /** The buttons of a notification. */
+    public suspend fun snooze(taskId: Long): Unit = live.snoozeTask(taskId)
+    public suspend fun tick(taskId: Long): Unit = live.tickTask(taskId)
+
     public fun notices(phone: PhoneKind): NoticeStore = runBlocking { live.notices(phone, live.isKnown()) }
 
     /** Looks again and again while Sulo is on the screen, until it is cancelled. */

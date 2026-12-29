@@ -15,6 +15,7 @@ import dev.ikrar.sulo.core.tasks.HandInLimits
 import dev.ikrar.sulo.core.tasks.OwnTask
 import dev.ikrar.sulo.core.tasks.TaskDetails
 import dev.ikrar.sulo.core.tasks.isOwnTask
+import dev.ikrar.sulo.core.tasks.applyPersonalDue
 import dev.ikrar.sulo.core.tasks.withOwnTasks
 import dev.ikrar.sulo.core.write.recordOf
 import dev.ikrar.sulo.shared.FormRules
@@ -41,6 +42,10 @@ internal class KeptTasks(
     val grades: Map<String, AssignGrade> = emptyMap(),
     val readAt: Long? = null,
 )
+
+/** Those of [ids] as the reminders see them: with the student's own deadline where there is one. */
+internal fun KeptTasks.pending(ids: Set<String>): List<Task> =
+    applyPersonalDue(withOwnTasks(tasks, own), states).tasks.filter { it.eventId.toString() in ids }
 
 internal suspend fun readTasks(store: KeyValueStore, user: Long): KeptTasks = KeptTasks(
     courses = readUser(store, user, UserKeys.courses),

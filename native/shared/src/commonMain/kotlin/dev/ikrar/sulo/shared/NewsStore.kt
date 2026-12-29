@@ -90,6 +90,9 @@ public class NewsStore(
         look()
     }
 
+    /** One of them wherever it stands, also behind a filter. */
+    public fun find(id: String): NewsRow? = loaded?.firstOrNull { it.id == id }?.let(::rowOf)
+
     /** The student tapped this one. */
     public fun open(id: String) {
         // Really opened now, so a swipe before it cannot be taken back any more.

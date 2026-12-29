@@ -256,10 +256,10 @@ private class NoticeEar(private val context: Context) {
     fun play(sound: NoticeSound) {
         hush()
         val file = when (sound) {
-            NoticeSound.ONE -> R.raw.notif_1
-            NoticeSound.TWO -> R.raw.notif_2
-            NoticeSound.THREE -> R.raw.notif_3
-            NoticeSound.FOUR -> R.raw.notif_4
+            NoticeSound.ONE -> R.raw.sulo_notif_1
+            NoticeSound.TWO -> R.raw.sulo_notif_2
+            NoticeSound.THREE -> R.raw.sulo_notif_3
+            NoticeSound.FOUR -> R.raw.sulo_notif_4
             NoticeSound.DEVICE -> {
                 ringtone = RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.also {
                     // By itself it would follow the volume of calls.

@@ -274,7 +274,10 @@ object Fixed {
     val due = Color(0xFFEA5418)
 
     /** The eight course tiles, the same in both looks. Teal and pink are flat in Figma. */
-    fun tile(color: CourseColor): Brush = Brush.verticalGradient(
+    fun tile(color: CourseColor): Brush = Brush.verticalGradient(tileColors(color))
+
+    /** From top to bottom. */
+    fun tileColors(color: CourseColor): List<Color> =
         when (color) {
             CourseColor.ORANGE -> listOf(Color(0xFFFF8A50), Color(0xFFE0450F))
             CourseColor.YELLOW -> listOf(Color(0xFFFFC24D), Color(0xFFD98200))
@@ -284,8 +287,7 @@ object Fixed {
             CourseColor.PURPLE -> listOf(Color(0xFFA98BFF), Color(0xFF6C48E0))
             CourseColor.PINK -> listOf(Color(0xFFD64A8B), Color(0xFFD64A8B))
             CourseColor.RED -> listOf(Color(0xFFFF7D74), Color(0xFFD42B34))
-        },
-    )
+        }
 
     /** The main button. White on it stays above 4.5:1 from end to end. */
     val ember = Brush.verticalGradient(listOf(Color(0xFFDD4B12), Color(0xFFC73706)))

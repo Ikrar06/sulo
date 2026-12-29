@@ -48,6 +48,9 @@ private object Skins {
     fun of(resources: android.content.res.Resources): List<Bitmap> = read ?: all.map { BitmapFactory.decodeResource(resources, it) }.also { read = it }
 }
 
+/** Outside a page, for a picture of its own. */
+fun mascotPainter(resources: android.content.res.Resources) = MascotPainter(Skins.of(resources))
+
 @Composable
 fun rememberMascotPainter(): MascotPainter {
     val resources = LocalResources.current

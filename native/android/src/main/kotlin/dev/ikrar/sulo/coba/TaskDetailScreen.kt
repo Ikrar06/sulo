@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -79,12 +80,20 @@ private fun rememberTask(store: TaskListStore, id: String): TaskDetail? {
 @Composable
 private fun rememberCalls(store: TaskListStore, submit: SubmitStore, task: TaskDetail, open: (DetailSheet) -> Unit, onMissing: (String) -> Unit): DetailCalls {
     val context = LocalContext.current
+    val pick = rememberFilePicker(submit, onMissing) { submit.pick(task.id, it) }
+    val asked = LocalHandsIn.current
+    val covered = LocalLocked.current
+    LaunchedEffect(asked?.handsIn, covered) {
+        if (covered || asked?.handsIn != task.id) return@LaunchedEffect
+        asked.handsIn = null
+        pick()
+    }
     return DetailCalls(
         store,
         task,
         open,
         toSikola = { if (task.link.isEmpty() || !context.openPage(task.link)) onMissing(Texts.OPEN_SIKOLA) },
-        submit = rememberFilePicker(submit, onMissing) { submit.pick(task.id, it) },
+        submit = pick,
         finish = { submit.finish(task.id) },
         replace = rememberReplacing(submit, task.id, onMissing),
         remove = { submit.removeHandedIn(task.id, it) },

@@ -58,6 +58,7 @@ import dev.ikrar.sulo.shared.NewsCategory
 import dev.ikrar.sulo.shared.Settings
 import kotlin.random.Random
 import kotlinx.coroutines.delay
+import kotlinx.datetime.TimeZone
 
 private const val BEFORE_ASKING_AGAIN_MS = 3_000L
 
@@ -92,6 +93,7 @@ internal class LiveCore(private val parts: PhoneParts) {
 
     private val webSession = WebSession(tokens, webHost)
     val edits = UserEdits(store, turn)
+    val reminding = Reminding(this, turn) { TimeZone.of(clock.timeZone()) }
     val writes = UserWrites(SikolaWriter(gate), store, clock, turn, webSession)
     val visit = AttendanceVisit(gate, webSession)
     val arrival = Arrival(tokens, webHost, turn)

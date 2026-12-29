@@ -186,8 +186,39 @@ public class LiveSulo internal constructor(
                 }
                 unwritten -= 1
                 if (unwritten == 0 && isStale) show()
+                // A task done or a reminder moved: what the phone waits for may be another one now.
+                if (unwritten == 0) scope.launch { remind() }
             }
         }
+    }
+
+    /** The phone's notifications. Set once, before anything else. */
+    internal var board: NoticeBoard? = null
+
+    /** Says what is due and sets the phone's next alarm. Asks nothing of any site. */
+    internal suspend fun remind() {
+        val board = board ?: return
+        if (clearing?.isActive == true || core.isWiping()) return
+        try {
+            core.reminding.run(board)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The storage did not answer. The next look, tap or opening does it over.
+        }
+    }
+
+    /** "Tunda 1 jam" on a notification. */
+    internal suspend fun snoozeTask(id: Long): Unit = fromNotice { core.reminding.snooze(core.edits, id) }
+
+    /** "Selesai" on a notification: in Sulo alone. */
+    internal suspend fun tickTask(id: Long): Unit = fromNotice { core.reminding.tick(core.edits, id) }
+
+    private suspend fun fromNotice(edit: suspend () -> Unit) {
+        if (clearing?.isActive == true || core.isWiping()) return
+        edit()
+        show()
+        remind()
     }
 
     /** On its way to SIKOLA, once it can no longer be undone here. */
@@ -218,11 +249,13 @@ public class LiveSulo internal constructor(
 
     /** What is on the phone already, before anything is asked. What was cut short the last time is finished first. */
     public suspend fun start() {
+        if (hasStarted) return
         showCalendar()
         val filter = store.get(FILTER_KEY)
         calendar.restore(CalendarFilter.entries.firstOrNull { it.name == filter } ?: CalendarFilter.ALL)
         scan.introduce(store.get(SCAN_INTRODUCED) != null)
         if (!isSettled()) return
+        hasStarted = true
         // After "Keluar" nothing is written until someone signs in.
         if (currentUser(store) != null) noteStart(store, clock.now())
         try {
@@ -233,7 +266,11 @@ public class LiveSulo internal constructor(
             // The next start does it over.
         }
         show()
+        remind()
     }
+
+    /** A look in the background fills the pages too, but is no start. */
+    private var hasStarted = false
 
     /** One account and no other's session: before anything is shown or asked. What could not be cleared is tried again the next time. */
     private suspend fun isSettled(): Boolean = isReady() && (!core.isAsking() || !isAsked && keepEarlier())
@@ -427,7 +464,7 @@ public class LiveSulo internal constructor(
             }
         }
         clearing = now
-        return now.await()
+        return now.await().also { scope.launch { remind() } }
     }
 
     /** The first reading, part by part. */
@@ -448,6 +485,7 @@ public class LiveSulo internal constructor(
         showCalendar()
         if (at != era) return false
         show()
+        remind()
         val worked = round.sikola?.isGood == true
         if (worked) {
             tell(SyncStage.TASKS, done)
@@ -476,12 +514,14 @@ public class LiveSulo internal constructor(
         val round = core.checks.check(cause)
         showCalendar()
         if (at != era) return null
+        if (round.isPauseNews) board?.show(Reminding.PAUSED)
         if (round.kind != RoundKind.CHECKED) return round
         // The session turned out to be someone else's.
         if (round.sikola?.status == SyncResult.ACCOUNT_MISMATCH) keepEarlier()
         show()
         if (round.sikola?.isGood == true) account?.answers(Account.SIKOLA)
         if (round.sikola?.isSignedOut == true) onSessionEnded()
+        remind()
         return round
     }
 

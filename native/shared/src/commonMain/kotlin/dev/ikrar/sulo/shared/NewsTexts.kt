@@ -149,16 +149,18 @@ public object NewsTexts {
         return if (others.any { it.isUpperCase() }) name else name.replaceFirstChar { it.lowercase() }
     }
 
+    /** Where news comes from that is of no course. */
+    internal fun source(kind: NewsKind): String? = when (kind) {
+        NewsKind.SULO -> FROM_SULO
+        NewsKind.PERIOD_OPENS, NewsKind.PERIOD_CLOSES, NewsKind.PERIOD_MOVED -> "Kalender akademik"
+        in FROM_NEOSIA -> "Dari NEOSIA"
+        in FROM_SIPAKAMASE -> "Dari SIPAKAMASE"
+        else -> null
+    }
+
     /** [course] as it is called here. */
     internal fun line(news: News, course: String, now: Long, zone: TimeZone): String {
-        val from = when (news.kind) {
-            NewsKind.SULO -> FROM_SULO
-            NewsKind.PERIOD_OPENS, NewsKind.PERIOD_CLOSES, NewsKind.PERIOD_MOVED -> "Kalender akademik"
-            in FROM_NEOSIA -> "Dari NEOSIA"
-            in FROM_SIPAKAMASE -> "Dari SIPAKAMASE"
-            NewsKind.COMMENT -> news.name.ifEmpty { course }
-            else -> course
-        }
+        val from = source(news.kind) ?: if (news.kind == NewsKind.COMMENT) news.name.ifEmpty { course } else course
         val due = news.due?.let { whenDue(it, now, zone) }
         val rest = when {
             news.kind == NewsKind.DUE && due != null -> "jadi $due"

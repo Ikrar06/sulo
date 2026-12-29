@@ -50,7 +50,7 @@ android {
 
 dependencies {
     implementation(project(":shared"))
-    "latihanImplementation"(project(":core"))
+    implementation(project(":core"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.foundation)
     implementation(libs.compose.material3)

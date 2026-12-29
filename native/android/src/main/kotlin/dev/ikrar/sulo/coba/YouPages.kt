@@ -1,15 +1,24 @@
 package dev.ikrar.sulo.coba
 
+import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS
 import android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS
 import android.provider.Settings.EXTRA_APP_PACKAGE
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -71,15 +80,36 @@ fun HeldCard(onClose: () -> Unit, modifier: Modifier = Modifier) {
 fun Context.openNoticeSettings() = startActivity(Intent(ACTION_APP_NOTIFICATION_SETTINGS).putExtra(EXTRA_APP_PACKAGE, packageName))
 fun Context.openAppSettings() = startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
+/** False before the first question, and again once the phone would not show it any more. */
+private fun Context.mayAskAgain() = Build.VERSION.SDK_INT >= 33 && (this as? Activity)?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == true
+
+/** The phone's own question, where it has one. Answered before, it comes back at once. */
+@Composable
+fun rememberNoticeAsk(onAnswer: (Boolean) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val answer by rememberUpdatedState(onAnswer)
+    val asking = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { answer(it) }
+    return { if (Build.VERSION.SDK_INT < 33 || context.mayNotify()) answer(context.mayNotify()) else asking.launch(Manifest.permission.POST_NOTIFICATIONS) }
+}
+
 @Composable
 private fun Reminders(state: YouState, calls: YouCalls) {
     val context = LocalContext.current
     val store = calls.store
     val by = state.settings.reminders
+    var couldAsk by remember { mutableStateOf(false) }
+    val phone = rememberNoticeAsk { isAllowed ->
+        // Whoever has just said no is not sent on to the settings as well.
+        if (!isAllowed && !couldAsk && !context.mayAskAgain()) context.openNoticeSettings() else calls.model.answeredNotices(context)
+    }
+    val ask = {
+        couldAsk = context.mayAskAgain()
+        phone()
+    }
     if (state.noticesOff) {
         StatusCard(
-            YouTexts.NOTICES_OFF, YouTexts.NOTICES_OFF_LINE, YouTexts.OPEN, ember = false, Modifier.padding(bottom = 14.dp),
-            colors.lateGround, colors.lateInk, colors.lateInk, onButton = context::openNoticeSettings,
+            YouTexts.NOTICES_OFF, YouTexts.NOTICES_OFF_LINE, YouTexts.TURN_ON, ember = false, Modifier.padding(bottom = 14.dp),
+            colors.lateGround, colors.lateInk, colors.lateInk, onButton = ask,
         )
     }
     SwitchCard(YouTexts.REMIND_ME, by.on, store::remind)

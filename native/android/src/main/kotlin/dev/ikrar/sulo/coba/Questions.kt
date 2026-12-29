@@ -209,9 +209,10 @@ private fun Reminding(model: TrialModel, wide: Boolean, onSky: Boolean) {
     Frame(
         EntryTexts.REMINDERS, EntryTexts.REMINDERS_LINE, onSky,
         buttons = {
+            val ask = rememberNoticeAsk { model.entry.next() }
             EmberButton(EntryTexts.ALLOW, Modifier.fillMaxWidth()) {
                 model.you.remind(true)
-                model.entry.next()
+                ask()
             }
             PlainButton(EntryTexts.LATER, Modifier.padding(top = 6.dp)) { model.entry.skip() }
         },

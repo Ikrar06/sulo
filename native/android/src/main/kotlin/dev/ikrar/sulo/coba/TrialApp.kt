@@ -37,6 +37,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,14 +65,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** From this width on, list and detail sit side by side (tablets, open foldables). */
-private val TwoPanels = 840.dp
+val TwoPanels = 840.dp
 private const val SLIDE_MS = 320
 private const val LEAVE_MS = 220
+
+/** Who knows which task a notification's "Kumpulkan" was for. */
+val LocalHandsIn = staticCompositionLocalOf<TrialModel?> { null }
 
 @Composable
 fun TrialApp(model: TrialModel) {
     val flight = remember { Flight() }
-    CompositionLocalProvider(LocalFlight provides flight, LocalSavedFile provides model.savedFile) { UnderOneSky(model.clock) { Layers(model) } }
+    CompositionLocalProvider(LocalFlight provides flight, LocalSavedFile provides model.savedFile, LocalHandsIn provides model) { UnderOneSky(model.clock) { Layers(model) } }
 }
 
 /** From back to front: the way in or Sulo itself, an official page, the lock, and the opening over all of it. */
