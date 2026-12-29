@@ -163,14 +163,49 @@ public class PhoneSulo private constructor(
     /** Read once, before Sulo marks this opening. */
     public fun lastOpened(): Long? = runBlocking { live.lastOpened() }
 
+    /** Kotlin goes on wherever it was woken when Swift calls it, and the pages belong to the main thread. So Swift comes in through here. */
+    private suspend fun <T> onMain(task: suspend () -> T): T = withContext(Dispatchers.Main) { task() }
+
+    /** First what the phone holds. */
+    public suspend fun start(): Unit = onMain { live.start() }
+
+    /** Then what is new. */
+    public suspend fun opened(): Unit = onMain { live.opened() }
+
+    /** "Pakai akun ini" and "Batal", once SIKOLA let another student in. */
+    public suspend fun useOther(): Boolean = onMain { live.useOther() }
+    public suspend fun keepEarlier(): Boolean = onMain { live.keepEarlier() }
+
     /** Looks again and again while Sulo is on the screen, until it is cancelled. */
-    public suspend fun whileOpen(isIn: () -> Boolean): Unit = live.whileOpen(isIn) { phoneNow(isOpen = true) }
+    public suspend fun whileOpen(isIn: () -> Boolean): Unit = onMain { live.whileOpen(isIn) { phoneNow(isOpen = true) } }
 
     /** A material that is on this phone, for the app that opens it. */
-    public suspend fun savedFile(fileId: String): String? = live.savedName(fileId)?.let { shelf.pathOf(FileFolder.MATERIALS, it) }
+    public suspend fun savedFile(fileId: String): String? = onMain { live.savedName(fileId)?.let { shelf.pathOf(FileFolder.MATERIALS, it) } }
+
+    /** Before anything else: where Sulo's notifications go. */
+    public fun remindOn(board: PlanningBoard) {
+        live.board = board
+    }
+
+    /** What is due now, and all that comes. Asks nothing of any site. */
+    public suspend fun remind(): Unit = onMain { live.remind() }
+
+    /** The buttons of a notification. */
+    public suspend fun snooze(taskId: Long): Unit = onMain { live.snoozeTask(taskId) }
+    public suspend fun tick(taskId: Long): Unit = onMain { live.tickTask(taskId) }
 
     /** "Keluar" and "Hapus semua data". True when all of it is gone; what is left goes when Sulo is opened again. */
-    public suspend fun wipe(): Boolean = live.wipe(stopSchedules = {}, clearNotifications = {})
+    public suspend fun wipe(): Boolean = onMain {
+        live.wipe(
+            stopSchedules = {},
+            clearNotifications = {
+                onMain {
+                    (live.board as? PlanningBoard)?.plan(emptyList())
+                    live.board?.remove { true }
+                }
+            },
+        )
+    }
 
     /** The official page let the student in. [webCookies]: what the web view holds for SIKOLA, as "a=b; c=d". */
     public suspend fun arrived(webCookies: String): SignedIn = arrivedAt(SIKOLA_HOST, webCookies) { live.signedIn() }
@@ -178,22 +213,24 @@ public class PhoneSulo private constructor(
     /** The same for SIPAKAMASE. */
     public suspend fun arrivedAtSipakamase(webCookies: String): SignedIn = arrivedAt(SIPAKAMASE_HOST, webCookies) { live.sipakamaseSignedIn() }
 
-    private suspend fun arrivedAt(host: String, webCookies: String, signedIn: suspend () -> SignedIn): SignedIn {
-        if (!live.isReady()) return SignedIn.LATER
+    private suspend fun arrivedAt(host: String, webCookies: String, signedIn: suspend () -> SignedIn): SignedIn = onMain {
+        if (!live.isReady()) return@onMain SignedIn.LATER
         try {
             withContext(Dispatchers.IO) { cookies.replace(host, webCookies) }
         } catch (_: IllegalStateException) {
-            return SignedIn.LATER
+            return@onMain SignedIn.LATER
         }
-        return signedIn().also { if (it == SignedIn.AGAIN) withContext(Dispatchers.IO) { cookies.forget(host) } }
+        signedIn().also { if (it == SignedIn.AGAIN) withContext(Dispatchers.IO) { cookies.forget(host) } }
     }
 
     /** "Masukkan kode": comes back when the page is closed. */
-    public suspend fun typeCode(courseId: String, visit: CodeVisit): Unit = live.typeCode(courseId) { path ->
-        val lent = withContext(Dispatchers.IO) { cookies.forWebView(SIKOLA_HOST) }
-        val back = withContext(Dispatchers.Main) { visit.show(page.at(path), lent) }
-        if (back != null) withContext(Dispatchers.IO) { cookies.takeBack(SIKOLA_HOST, lent, back) }
-        back != null
+    public suspend fun typeCode(courseId: String, visit: CodeVisit): Unit = onMain {
+        live.typeCode(courseId) { path ->
+            val lent = withContext(Dispatchers.IO) { cookies.forWebView(SIKOLA_HOST) }
+            val back = onMain { visit.show(page.at(path), lent) }
+            if (back != null) withContext(Dispatchers.IO) { cookies.takeBack(SIKOLA_HOST, lent, back) }
+            back != null
+        }
     }
 
     /** Whoever plans the look also waits for the connection, so here there always is one. Without it the core waits by itself. */
@@ -231,6 +268,7 @@ public class PhoneSulo private constructor(
                     versionCode = parts.versionCode,
                     practiceSite = parts.practiceSites[Account.SIKOLA],
                     isTablet = device.userInterfaceIdiom == UIUserInterfaceIdiomPad,
+                    thinking = Dispatchers.Default,
                 ),
                 CoroutineScope(SupervisorJob() + Dispatchers.Main),
             )

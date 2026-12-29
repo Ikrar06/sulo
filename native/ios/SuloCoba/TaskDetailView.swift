@@ -46,6 +46,7 @@ struct TaskDetailScreen: View {
                 dismiss()
             }, onSikola: parts.toSikola))
             .modifier(Submitting(submit: model.submit, taskId: id, picking: $picking, replacing: replacing, onSikola: parts.toSikola))
+            .modifier(HandsIn(model: model, taskId: id, go: parts.handIn))
             .onDisappear { if removing { model.removeOwn(id) } }
         }
     }
@@ -116,6 +117,7 @@ struct TaskDetailPanel: View {
                 model.removeOwn(id)
             }, onSikola: parts.toSikola))
             .modifier(Submitting(submit: model.submit, taskId: id, picking: $picking, replacing: replacing, onSikola: parts.toSikola))
+            .modifier(HandsIn(model: model, taskId: id, go: parts.handIn))
             .sensoryFeedback(.impact(weight: .light), trigger: task.done)
         }
     }
@@ -175,6 +177,21 @@ struct TaskDetailPanel: View {
 }
 
 /// The blocks of a detail; the page and the panel only put them in a different order.
+/// "Kumpulkan" on a notification, not before the lock is open.
+private struct HandsIn: ViewModifier {
+    let model: TaskListModel
+    let taskId: String
+    let go: () -> Void
+
+    func body(content: Content) -> some View {
+        content.onChange(of: model.handsIn == taskId && model.lock.state.shows == .open, initial: true) { _, isAsked in
+            guard isAsked else { return }
+            model.handsIn = nil
+            go()
+        }
+    }
+}
+
 @MainActor
 struct DetailBlocks {
     let model: TaskListModel
@@ -185,7 +202,7 @@ struct DetailBlocks {
     @Binding var replacing: TaskFile?
     let onMissing: (String) -> Void
 
-    private func handIn() {
+    func handIn() {
         let samples = model.submit.sample(more: false)
         replacing = nil
         if samples.isEmpty { picking = true } else { model.submit.pick(task.id, samples) }

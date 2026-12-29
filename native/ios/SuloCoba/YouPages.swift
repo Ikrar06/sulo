@@ -30,7 +30,7 @@ struct YouPageOf: View {
     @ViewBuilder private var reminders: some View {
         let by = state.settings.reminders
         if state.noticesOff {
-            StatusCard(title: texts.NOTICES_OFF, line: texts.NOTICES_OFF_LINE, button: texts.TURN_ON, amber: true) { openLink(UIApplication.openNotificationSettingsURLString) }
+            StatusCard(title: texts.NOTICES_OFF, line: texts.NOTICES_OFF_LINE, button: texts.TURN_ON, amber: true) { Task { await calls.model.allowNotices() } }
                 .padding(.bottom, 14)
         }
         SwitchCard(title: texts.REMIND_ME, on: by.on, onChange: you.remind)

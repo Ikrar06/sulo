@@ -28,8 +28,10 @@ import dev.ikrar.sulo.core.write.writeAllowed
 import dev.ikrar.sulo.shared.HandIn
 import dev.ikrar.sulo.shared.colorsOf
 import dev.ikrar.sulo.shared.initialsOf
+import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 
 /** The phone's notifications. */
@@ -51,6 +53,7 @@ public interface NoticeBoard {
 internal class Reminding(
     private val core: LiveCore,
     private val turn: StoreTurn,
+    private val thinking: CoroutineContext,
     private val zone: () -> TimeZone,
 ) {
     private val store = core.store
@@ -60,15 +63,15 @@ internal class Reminding(
 
     suspend fun run(board: NoticeBoard): Unit = one.withLock {
         val user = currentUser(store)
-        if (user == null || readPending(store) != null) {
-            board.wakeAt(null)
-            board.remove { true }
-            return@withLock
-        }
+        if (user == null || readPending(store) != null) return@withLock clear(board)
         val now = core.clock.nowSeconds()
-        val facts = factsOf(user, now)
-        val request = CycleRequest(now, zone().id, readCampusDates(store, core.calendar()), endedElsewhere())
-        val result = runNotifyCycle(store, turn, request) { _, notice ->
+        val dates = readCampusDates(store, core.calendar())
+        val ended = endedElsewhere()
+        val request = { at: Long -> CycleRequest(at, zone().id, dates, ended) }
+        // The phone said these itself. Going through them once more notes them down as told.
+        for (at in readPlan(store).filter { it <= now }) runNotifyCycle(store, turn, request(at)) { _, _ -> }
+        val facts = heldFor(user).at(now)
+        val result = runNotifyCycle(store, turn, request(now)) { _, notice ->
             if (!board.isOpen || notice.kind !in SEEN_IN_SULO) {
                 val said = facts.say(notice)
                 board.remove { isReplaced(it, said.id) }
@@ -77,13 +80,26 @@ internal class Reminding(
         }
         board.wakeAt(result.nextAt)
         board.remove(facts::isOver)
+        if (board is PlanningBoard) {
+            val ahead = withContext(thinking) {
+                val kept = heldFor(user)
+                noticesAhead(store, result.nextAt, now, request).map { (at, notice) -> PlannedNotice(at, kept.at(at).say(notice)) }
+            }
+            keepPlan(store, if (board.plan(ahead)) ahead.map { it.at } else emptyList())
+        }
+    }
+
+    private suspend fun clear(board: NoticeBoard) {
+        board.wakeAt(null)
+        board.remove { true }
+        if (board is PlanningBoard) {
+            board.plan(emptyList())
+            keepPlan(store, emptyList())
+        }
     }
 
     /** Nothing of whoever was here before stays, and a look that is under way cannot put it back. */
-    suspend fun silence(board: NoticeBoard): Unit = one.withLock {
-        board.wakeAt(null)
-        board.remove { true }
-    }
+    suspend fun silence(board: NoticeBoard): Unit = one.withLock { clear(board) }
 
     /** "3 jam lagi" takes the place of "1 hari lagi", and one summary that of the last. */
     private fun isReplaced(old: String, new: String): Boolean {
@@ -102,10 +118,12 @@ internal class Reminding(
         edits.taskState { all -> all + (eventId.toString() to all.of(eventId).copy(doneManually = true, doneAt = now)) }
     }
 
-    private suspend fun factsOf(user: Long, now: Long): Facts {
-        val kept = readTasks(store, user)
-        val log = readUser(store, user, UserKeys.changes)
-        return Facts(kept, log, now, zone(), writeAllowed(readRemoteConfig(store), WriteFeature.SUBMIT))
+    private suspend fun heldFor(user: Long) =
+        Held(readTasks(store, user), readUser(store, user, UserKeys.changes), zone(), writeAllowed(readRemoteConfig(store), WriteFeature.SUBMIT))
+
+    /** What the phone holds, read once for any number of moments. */
+    private class Held(private val kept: KeptTasks, private val log: List<ChangeLogEntry>, private val zone: TimeZone, private val maySubmit: Boolean) {
+        fun at(now: Long) = Facts(kept, log, now, zone, maySubmit)
     }
 
     /** SIKOLA's own session is the core's to judge. */

@@ -80,10 +80,12 @@ final class TaskListModel {
     func cameToScreen() {
         guard let sulo else { return }
         sky.bring(sulo.skies())
+        NoticeDesk.one.isOpen = true
+        phoneAllows()
         watching?.cancel()
         watching = Task { [entry] in
-            try? await sulo.live.start()
-            if entry.state.open { try? await sulo.live.opened() }
+            try? await sulo.start()
+            if entry.state.open { try? await sulo.opened() }
             guard !Task.isCancelled else { return }
             try? await sulo.whileOpen { KotlinBoolean(bool: MainActor.assumeIsolated { entry.state.open }) }
         }
@@ -92,6 +94,49 @@ final class TaskListModel {
     func leftScreen() {
         watching?.cancel()
         watching = nil
+        NoticeDesk.one.isOpen = false
+    }
+
+    // Notifications
+
+    /// Where a tap on one leads, once the pages know what it is about. Whoever leads there empties it.
+    var led: NoticeTap?
+    /// "Kumpulkan" on a notification: the task whose page opens the file picker at once.
+    var handsIn: String?
+    @ObservationIgnored private var following: Task<Void, Never>?
+
+    func follow(_ tap: NoticeTap, handsIn: Bool) {
+        welcome.leave()
+        if scan.state.camera != nil { scan.close() }
+        following?.cancel()
+        following = Task {
+            while !entry.state.open || store.isLoading() {
+                try? await Task.sleep(for: .milliseconds(60))
+                if Task.isCancelled { return }
+            }
+            self.handsIn = handsIn && tap.to == .task ? tap.id : nil
+            led = tap
+        }
+    }
+
+    /// What the phone forbids, for the calm lines about it. The trial shows its own.
+    private func phoneAllows() {
+        Task { you.store.phoneAllows(notices: await NoticeDesk.one.isAllowed(), checks: true) }
+    }
+
+    /// iOS asks once; later only its own settings can say yes.
+    func allowNotices() async {
+        if await !askForNotices() { openLink(UIApplication.openNotificationSettingsURLString) }
+    }
+
+    /// False when iOS will not ask any more, because it did before.
+    @discardableResult
+    func askForNotices() async -> Bool {
+        guard let sulo, await NoticeDesk.one.ask() else { return false }
+        phoneAllows()
+        // What is due may come now.
+        try? await sulo.remind()
+        return true
     }
 
     /// Back in view, or a minute later: every page tells how long ago SIKOLA was read.

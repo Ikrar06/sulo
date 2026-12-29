@@ -112,6 +112,21 @@ struct RootView: View {
         .onWelcome(model) { act in
             (tab, todayPath, taskPath) = act == .news ? (todayPlace, [.news], taskPath) : (tasksPlace, todayPath, [])
         }
+        .onNotice(model, go: lead)
+    }
+
+    /// Where a tap on a notification leads: the page of its own tab, with nothing over it.
+    private func lead(_ place: NoticeLead) {
+        switch place {
+        case .today: (tab, todayPath) = (todayPlace, [])
+        case .tasks: (tab, taskPath) = (tasksPlace, [])
+        case .task(let id): (tab, taskPath) = (tasksPlace, [.task(id)])
+        case .news: (tab, todayPath) = (todayPlace, [.news])
+        case .course(let id, let part): (tab, studyPath) = (coursesPlace, [.part(id, part)])
+        case .calendar: show(calendarPlace)
+        case .study: (tab, studyPath) = (coursesPlace, [.study])
+        case .you(let page): (tab, todayPath) = (todayPlace, [.you] + (page.map { [.setting($0)] } ?? []))
+        }
     }
 
     /// Led there from another tab: a day of the calendar is on its first page.
@@ -148,11 +163,73 @@ private extension View {
         }
     }
 
+    /// A tap on a notification, turned into a place. Signing in is the same on every device.
+    func onNotice(_ model: TaskListModel, go: @escaping (NoticeLead) -> Void) -> some View {
+        onChange(of: model.led, initial: true) { _, tap in
+            guard let tap else { return }
+            model.led = nil
+            if tap.to == .signIn, let account = Account.entries.first(where: { $0.name == tap.id }) { return model.entry.openSignIn(account) }
+            go(NoticeLead(tap, model))
+        }
+    }
+
     /// Every page draws its own back button; a task also takes the tab bar's place.
     func ownBar(hidesTabs: Bool) -> some View {
         navigationBarBackButtonHidden()
             .toolbarBackground(.hidden, for: .navigationBar)
             .toolbar(hidesTabs ? .hidden : .automatic, for: .tabBar)
+    }
+}
+
+/// A place in Sulo that a notification may be about.
+private enum NoticeLead {
+    case today, tasks, task(String), news, course(String, CourseTab), calendar, study, you(YouPage?)
+
+    @MainActor
+    init(_ tap: NoticeTap, _ model: TaskListModel) {
+        self = switch tap.to {
+        case .task: Self.task(tap.id, model)
+        case .tasks: .tasks
+        case .news: Self.about(tap.id, model)
+        case .allNews: .news
+        case .course: Self.course(tap.id, model)
+        case .calendar: Self.day(tap.id, model)
+        case .signIn, .accounts: .you(nil)
+        case .neosia: .you(.neosia)
+        default: .today
+        }
+    }
+
+    /// Gone from SIKOLA since: then the list.
+    @MainActor
+    private static func task(_ id: String, _ model: TaskListModel) -> NoticeLead { model.detail(id) == nil ? .tasks : .task(id) }
+
+    @MainActor
+    private static func course(_ id: String, _ model: TaskListModel, _ part: CourseTab = .materials) -> NoticeLead {
+        model.study.opened(id)
+        return .course(id, part)
+    }
+
+    @MainActor
+    private static func day(_ key: String, _ model: TaskListModel) -> NoticeLead {
+        model.calendar.lookAt(key)
+        return .calendar
+    }
+
+    /// To what the news is about; what is read inside Kabar is found there.
+    @MainActor
+    private static func about(_ id: String, _ model: TaskListModel) -> NoticeLead {
+        guard let row = model.news.store.find(id: id) else { return .news }
+        let place: NoticeLead = switch row.opens {
+        case .task: task(row.target, model)
+        case .course: course(row.target, model, row.tab)
+        case .calendar: day(row.target, model)
+        case .study: .study
+        default: .news
+        }
+        if case .news = place { return place }
+        model.news.open(id)
+        return place
     }
 }
 
@@ -336,6 +413,26 @@ private struct SideBySideView: View {
             chosen = $0
         })
         .onWelcome(model) { if $0 == .news { openNews(nil) } else { show(tasksPlace) } }
+        .onNotice(model, go: lead)
+    }
+
+    private func lead(_ place: NoticeLead) {
+        switch place {
+        case .today: show(todayPlace)
+        case .tasks: show(tasksPlace)
+        case .task(let id):
+            chosen = id
+            show(tasksPlace)
+        case .news: openNews(nil)
+        case .course(let id, _):
+            study = .course(id)
+            show(coursesPlace)
+        case .calendar: show(calendarPlace)
+        case .study: showStudy()
+        case .you(let page):
+            you = true
+            setting = page ?? .reminders
+        }
     }
 
     private var today: some View {

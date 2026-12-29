@@ -65,7 +65,7 @@ struct Questions: View {
         case .courses: Courses(entry: model.entry, onSky: onSky)
         case .nickname: Nickname(entry: model.entry, you: model.you, onSky: onSky)
         case .letters: Letters(entry: model.entry, you: model.you, onSky: onSky)
-        default: Reminding(entry: model.entry, you: model.you, onSky: onSky)
+        default: Reminding(entry: model.entry, you: model.you, onSky: onSky) { await model.askForNotices() }
         }
     }
 }
@@ -207,6 +207,7 @@ private struct Reminding: View {
     let entry: EntryModel
     let you: YouModel
     let onSky: Bool
+    let ask: () async -> Void
     @State private var clock = PageClock()
     @State private var watch = false
 
@@ -221,7 +222,10 @@ private struct Reminding: View {
         } buttons: {
             EmberButton(label: texts.ALLOW) {
                 you.remind(true)
-                entry.next()
+                Task {
+                    await ask()
+                    entry.next()
+                }
             }
             PlainButton(label: texts.LATER) { entry.skip() }
         }

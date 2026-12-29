@@ -6,6 +6,11 @@ import UIKit
 @main
 final class SuloCobaApp: UIResponder, UIApplicationDelegate {
     static let model = TaskListModel()
+
+    func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
+        NoticeDesk.one.start()
+        return true
+    }
 }
 
 /// Named in Info.plist and not in code: the system remembers a scene's delegate across updates of the app, and asks only for new scenes.

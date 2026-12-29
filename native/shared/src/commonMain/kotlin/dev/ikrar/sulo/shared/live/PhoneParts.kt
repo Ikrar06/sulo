@@ -1,5 +1,7 @@
 package dev.ikrar.sulo.shared.live
 
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import dev.ikrar.sulo.core.platform.FileShelf
 import dev.ikrar.sulo.core.platform.HttpClient
 import dev.ikrar.sulo.core.platform.KeyValueStore
@@ -42,4 +44,6 @@ internal class PhoneParts(
     val practiceSite: String? = null,
     /** Its pages may be wide: then a tablet's skies are fetched as well. */
     val isTablet: Boolean = false,
+    /** Where long thinking goes on, away from the screen. */
+    val thinking: CoroutineContext = EmptyCoroutineContext,
 )

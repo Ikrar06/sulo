@@ -137,6 +137,7 @@ class LiveSuloTest {
     /** Requests to a campus site; Sulo's own public files do not count. */
     private var sent = 0
     private var beforeAnswer: suspend () -> Unit = {}
+    private var time = NOW
 
     private fun TestScope.sulo(store: KeyValueStore = this@LiveSuloTest.store, client: NeosiaClient = NeosiaClient("2", Secret("JEBAKAN-klien"))) = LiveSulo(
         PhoneParts(
@@ -149,7 +150,7 @@ class LiveSuloTest {
             },
             store = store, vault = NoVault, files = NoFiles, sessions = sessions,
             clock = object : Clock {
-                override fun nowSeconds(): Long = NOW
+                override fun nowSeconds(): Long = time
                 override fun timeZone(): String = "UTC"
             },
             random = { ByteArray(it) { index -> index.toByte() } },
@@ -230,6 +231,86 @@ class LiveSuloTest {
         runCurrent()
         assertEquals(emptyList(), board.shown)
         assertNull(board.woken.last())
+    }
+
+    /** An iPhone: given everything ahead, never woken. */
+    private class Ahead(private val board: Board = Board(), var takes: Boolean = true) : PlanningBoard, NoticeBoard by board {
+        val shown get() = board.shown
+        var planned = emptyList<PlannedNotice>()
+        override suspend fun plan(notices: List<PlannedNotice>): Boolean {
+            planned = if (takes) notices else emptyList()
+            return takes
+        }
+        fun tasks() = planned.filter { it.notice.taskId == "-5" }
+    }
+
+    @Test
+    fun aPhoneThatIsNeverWokenKnowsAllThatComes() = runTest {
+        keepDue(2 * 86_400L)
+        val sulo = sulo()
+        val board = Ahead().also { sulo.board = it }
+        sulo.remind()
+        val times = board.tasks().map { it.at }
+        assertTrue(times.size >= 2, "only $times")
+        assertEquals(times.sorted(), times)
+        assertTrue(times.all { it > NOW && it < NOW + 2 * 86_400L })
+        // Only thought through: nothing counts as told before its time has come.
+        time = NOW + 60
+        sulo.remind()
+        assertEquals(times, board.tasks().map { it.at })
+        assertEquals(0, sent)
+    }
+
+    @Test
+    fun whatThePhoneSaidItselfIsNotSaidAgain() = runTest {
+        keepDue(2 * 86_400L)
+        val sulo = sulo()
+        val board = Ahead().also { sulo.board = it }
+        sulo.remind()
+        val (first, second) = board.tasks().map { it.at }
+        board.shown.clear()
+        time = first + 600
+        sulo.remind()
+        assertEquals(emptyList(), board.shown.filter { it.taskId == "-5" }.map { it.id })
+        assertEquals(second, board.tasks().first().at)
+    }
+
+    @Test
+    fun whatThePhoneRefusedIsStillSaidLater() = runTest {
+        keepDue(2 * 86_400L)
+        val sulo = sulo()
+        val board = Ahead(takes = false).also { sulo.board = it }
+        sulo.remind()
+        val at = board.also { it.takes = true }.let { sulo.remind(); it.tasks().first().at }
+        board.takes = false
+        sulo.remind()
+        board.shown.clear()
+        time = at + 600
+        sulo.remind()
+        assertEquals(1, board.shown.count { it.taskId == "-5" })
+    }
+
+    @Test
+    fun aTaskThatIsDoneIsTakenOutOfWhatComes() = runTest {
+        keepDue(2 * 86_400L)
+        val sulo = sulo()
+        val board = Ahead().also { sulo.board = it }
+        sulo.remind()
+        assertTrue(board.tasks().isNotEmpty())
+        sulo.tickTask(-5)
+        assertEquals(emptyList(), board.tasks().map { it.at })
+    }
+
+    @Test
+    fun nothingComesAnyMoreAfterSigningOut() = runTest {
+        keepDue(2 * 86_400L)
+        val sulo = sulo()
+        val board = Ahead().also { sulo.board = it }
+        sulo.remind()
+        assertTrue(sulo.wipe(stopSchedules = {}, clearNotifications = {}))
+        runCurrent()
+        assertEquals(emptyList(), board.planned)
+        assertNull(store.get("global:noticePlan"))
     }
 
     private suspend fun allowScan(isOn: Boolean) = store.set(

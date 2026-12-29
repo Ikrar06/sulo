@@ -75,7 +75,7 @@ final class EntryModel {
             case .ready:
                 let comesBack = state.open
                 store.signedIn(name: "", sameStudent: true)
-                if comesBack, account == .sikola { try? await sulo.live.opened() }
+                if comesBack, account == .sikola { try? await sulo.opened() }
             case .otherAccount: store.signedIn(name: "", sameStudent: false)
             case .again: store.closeSignIn(note: .cancelled)
             default: store.closeSignIn(note: .offline)
@@ -85,11 +85,11 @@ final class EntryModel {
 
     /// "Pakai akun ini": the data of the one before is gone before the new one's is read.
     func useOther() {
-        guard let live = sulo?.live else { return store.useOther(name: EntryStore.companion.SAMPLE_NAME) }
+        guard let sulo else { return store.useOther(name: EntryStore.companion.SAMPLE_NAME) }
         Task {
-            if (try? await live.useOther())?.boolValue == true {
+            if (try? await sulo.useOther())?.boolValue == true {
                 store.useOther(name: "")
-            } else if (try? await live.isKnown())?.boolValue == true {
+            } else if sulo.isKnown() {
                 keepOld()
             } else {
                 // Half of it is gone, and what was to go must not stay.
@@ -101,8 +101,8 @@ final class EntryModel {
     /// "Batal": the other student's session does not stay on this phone.
     func keepOld() {
         store.keepOld()
-        guard let live = sulo?.live else { return }
-        Task { _ = try? await live.keepEarlier() }
+        guard let sulo else { return }
+        Task { _ = try? await sulo.keepEarlier() }
     }
 
     /// Everything goes, so there is nothing to come back to either.

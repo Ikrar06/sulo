@@ -93,7 +93,7 @@ internal class LiveCore(private val parts: PhoneParts) {
 
     private val webSession = WebSession(tokens, webHost)
     val edits = UserEdits(store, turn)
-    val reminding = Reminding(this, turn) { TimeZone.of(clock.timeZone()) }
+    val reminding = Reminding(this, turn, parts.thinking) { TimeZone.of(clock.timeZone()) }
     val writes = UserWrites(SikolaWriter(gate), store, clock, turn, webSession)
     val visit = AttendanceVisit(gate, webSession)
     val arrival = Arrival(tokens, webHost, turn)

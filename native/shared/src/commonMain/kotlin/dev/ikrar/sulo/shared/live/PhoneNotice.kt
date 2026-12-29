@@ -25,6 +25,8 @@ import dev.ikrar.sulo.shared.cutMiddle
 import dev.ikrar.sulo.shared.dateLabel
 import dev.ikrar.sulo.shared.localDate
 import dev.ikrar.sulo.shared.weekday
+import kotlin.experimental.ExperimentalObjCName
+import kotlin.native.ObjCName
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import kotlinx.datetime.atStartOfDayIn
@@ -32,6 +34,9 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 
+/** Swift has another NoticeAct, of the messages inside Sulo. */
+@OptIn(ExperimentalObjCName::class)
+@ObjCName("PhoneNoticeAct")
 public enum class NoticeAct(public val label: String) {
     /** Opens the page to hand in; nothing is ever sent from a notification. */
     SUBMIT("Kumpulkan"),
@@ -54,6 +59,8 @@ public data class NoticeTile(val initials: String, val color: CourseColor)
  * The wide picture of an opened notification: Sulo under a sky, for a deadline with its time. It never says more than
  * the title. The time left is not on it, because a picture does not change along.
  */
+@OptIn(ExperimentalObjCName::class)
+@ObjCName("NoticeSky")
 public data class NoticeCard(val sky: SkyMood, val mood: MascotMood, /** "23.59"; empty for a grade. */ val clock: String = "", /** "Malam ini" */ val day: String = "")
 
 /**
