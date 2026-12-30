@@ -10,5 +10,3 @@ for site in SIKOLA NEOSIA NEOSIA_API SIPAKAMASE; do
 done
 put NSAppTransportSecurity dict
 /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$plist"
-cp "$SRCROOT/../../packages/core/src/calendar/data/2026-2027.json" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"
-cp "$SRCROOT/../android/src/main/assets/neosia-main.js" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/"

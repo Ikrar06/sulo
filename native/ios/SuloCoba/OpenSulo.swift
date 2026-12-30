@@ -47,6 +47,9 @@ private func practiceScript(_ script: String, twin: String) -> String {
     return script.replacing(rule) { found in "\(found.1).protocol!==`\(scheme):`||\(found.1).host!==`\(authority)`" }
 }
 
+#endif
+
+#if LATIHAN || !DEBUG
 /// Whether the way out is one that nobody counts.
 private final class Line: @unchecked Sendable {
     private let monitor = NWPathMonitor()
@@ -54,25 +57,38 @@ private final class Line: @unchecked Sendable {
     var isUnmetered: Bool { monitor.currentPath.status == .satisfied && !monitor.currentPath.isExpensive && !monitor.currentPath.isConstrained }
 }
 
-@MainActor private func openSulo() -> PhoneSulo? {
-    func said(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: "SuloUji" + key) as? String ?? "" }
-    func file(_ name: String, _ kind: String) -> String {
-        guard let file = Bundle.main.url(forResource: name, withExtension: kind), let text = try? String(contentsOf: file, encoding: .utf8) else { fatalError("no \(name)") }
-        return text
-    }
+private func file(_ name: String, _ kind: String) -> String {
+    guard let file = Bundle.main.url(forResource: name, withExtension: kind), let text = try? String(contentsOf: file, encoding: .utf8) else { fatalError("no \(name)") }
+    return text
+}
+
+@MainActor private func open(client: (String, String), script: String, practice: (any CorePracticeAddresses)?, sites: [Account: String]) -> PhoneSulo {
     let line = Line()
     return PhoneSulo.companion.open(parts: PhoneSuloParts(
         keychain: SuloKeychain(), isUnmetered: { KotlinBoolean(bool: line.isUnmetered) },
         versionName: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
         versionCode: Int32(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 1,
-        calendar: file("2026-2027", "json"), neosiaClient: KotlinPair(first: "0", second: "latihan"),
-        neosiaScript: practiceScript(file("neosia-main", "js"), twin: said("NEOSIA_API")),
+        calendar: file("2026-2027", "json"), neosiaClient: KotlinPair(first: client.0 as NSString, second: client.1 as NSString),
+        neosiaScript: script, practice: practice, practiceSites: sites
+    ))
+}
+#endif
+
+#if LATIHAN
+@MainActor private func openSulo() -> PhoneSulo? {
+    func said(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: "SuloUji" + key) as? String ?? "" }
+    return open(
+        client: ("0", "latihan"),
+        script: practiceScript(file("neosia-main", "js"), twin: said("NEOSIA_API")),
         practice: PracticeTwins([
             ("https://sikola-v2.unhas.ac.id", said("SIKOLA")), ("https://api.neosia.unhas.ac.id", said("NEOSIA_API")), ("https://sipakamase.unhas.ac.id", said("SIPAKAMASE")),
         ]),
-        practiceSites: [.sikola: said("SIKOLA"), .neosia: said("NEOSIA"), .sipakamase: said("SIPAKAMASE")]
-    ))
+        sites: [.sikola: said("SIKOLA"), .neosia: said("NEOSIA"), .sipakamase: said("SIPAKAMASE")]
+    )
 }
-#else
+#elseif DEBUG
 @MainActor private func openSulo() -> PhoneSulo? { nil }
+#else
+/// The campus itself. NEOSIA's client values belong to "Masuk otomatis", which the iPhone does not offer yet.
+@MainActor private func openSulo() -> PhoneSulo? { open(client: ("", ""), script: file("neosia-main", "js"), practice: nil, sites: [:]) }
 #endif
