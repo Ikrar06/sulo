@@ -16,6 +16,7 @@ import dev.ikrar.sulo.core.device.SiteCookies
 import dev.ikrar.sulo.core.device.SiteHttp
 import dev.ikrar.sulo.core.device.SplitStore
 import dev.ikrar.sulo.core.neosia.NEOSIA_DATA_PREFIX
+import dev.ikrar.sulo.core.neosia.NEOSIA_ORIGIN
 import dev.ikrar.sulo.core.platform.FileFolder
 import dev.ikrar.sulo.core.platform.KeyValueStore
 import dev.ikrar.sulo.core.request.Limits
@@ -140,6 +141,8 @@ public class PhoneSuloParts(
     /** The academic calendar this version was built with. */
     public val calendar: String,
     public val neosiaClient: Pair<String, String>,
+    /** Goes into NEOSIA's pages, but never into its sign-in. */
+    public val neosiaScript: String,
     /** Only in an app built to try things out on practice servers. */
     public val practice: PracticeAddresses? = null,
     public val practiceSites: Map<Account, String> = emptyMap(),
@@ -147,7 +150,7 @@ public class PhoneSuloParts(
 
 /** Sulo on iPhone and iPad with the real sites behind it. One per process. */
 public class PhoneSulo private constructor(
-    public val live: LiveSulo, public val page: OfficialPage, public val sipakamase: OfficialPage,
+    public val live: LiveSulo, public val page: OfficialPage, public val sipakamase: OfficialPage, public val neosia: NeosiaWeb,
     private val cookies: SiteCookies, private val shelf: FolderShelf, private val isUnmetered: () -> Boolean,
 ) {
     /**
@@ -279,13 +282,14 @@ public class PhoneSulo private constructor(
             val cookies = SiteCookies(SealedCookies(texts))
             val shelf = FolderShelf("$root/files")
             val device = UIDevice.currentDevice
+            val sessions = KeychainSessions(texts, cookies)
             val live = LiveSulo(
                 PhoneParts(
                     http = SiteHttp(cookies, shelf, parts.versionName, "iPhone ${device.systemVersion}", { it }, parts.practice, ::stayAwake),
                     store = storeIn(root, texts, parts.keychain),
                     vault = SealedVault(texts),
                     files = shelf,
-                    sessions = KeychainSessions(texts, cookies),
+                    sessions = sessions,
                     clock = PhoneClock,
                     random = ::randomBytes,
                     calendar = parts.calendar,
@@ -299,7 +303,8 @@ public class PhoneSulo private constructor(
             )
             return PhoneSulo(
                 live, OfficialPage(parts.practiceSites[Account.SIKOLA] ?: Limits.SIKOLA_ORIGIN, Account.SIKOLA),
-                OfficialPage(parts.practiceSites[Account.SIPAKAMASE] ?: SIPAKAMASE_ORIGIN, Account.SIPAKAMASE), cookies, shelf, parts.isUnmetered,
+                OfficialPage(parts.practiceSites[Account.SIPAKAMASE] ?: SIPAKAMASE_ORIGIN, Account.SIPAKAMASE),
+                NeosiaWeb(live, parts.practiceSites[Account.NEOSIA] ?: NEOSIA_ORIGIN, parts.neosiaScript, sessions::forgetNeosia, Dispatchers.Main), cookies, shelf, parts.isUnmetered,
             )
         }
     }

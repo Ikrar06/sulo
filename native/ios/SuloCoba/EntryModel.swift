@@ -111,6 +111,12 @@ final class EntryModel {
     func withoutData() { store.withoutData() }
     func toggleCourse(_ id: String) { store.toggleCourse(id: id) }
 
+    /// NEOSIA's pages were read, or left halfway.
+    func neosiaRead() {
+        store.signedIn(name: "", sameStudent: true)
+        if !you.state.settings.lock { offersLock = true }
+    }
+
     func signedIn(_ account: Account, sameStudent: Bool) {
         store.signedIn(name: EntryStore.companion.SAMPLE_NAME, sameStudent: sameStudent)
         if account == .neosia, !you.state.settings.lock { offersLock = true }

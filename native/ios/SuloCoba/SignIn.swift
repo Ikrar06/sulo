@@ -80,6 +80,7 @@ struct OfficialSignIn: View {
     var body: some View {
         switch account {
         case .sikola where sulo != nil: SitePage(account: account, page: sulo!.page, entry: entry)
+        case .neosia where sulo != nil: NeosiaPages(neosia: sulo!.neosia, entry: entry)
         case .sipakamase where sulo != nil: SitePage(account: account, page: sulo!.sipakamase, entry: entry)
         default: SamplePage(account: account, entry: entry)
         }
@@ -135,6 +136,7 @@ private struct SitePage: View {
 /// While a page is on its way, or when it did not come.
 struct PageCover: View {
     let failed: Bool
+    var text = ""
     let onAgain: () -> Void
 
     var body: some View {
@@ -144,6 +146,7 @@ struct PageCover: View {
                 PlainButton(label: EntryTexts.shared.AGAIN, action: onAgain)
             } else {
                 ProgressView()
+                if !text.isEmpty { Text(text).font(Face.emptyHint).foregroundStyle(Palette.muted).multilineTextAlignment(.center).padding(.top, 6) }
             }
         }
         .padding(22)

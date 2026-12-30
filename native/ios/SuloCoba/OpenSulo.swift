@@ -39,6 +39,14 @@ private final class PracticeTwins: CorePracticeAddresses {
     }
 }
 
+/// The script knows only the campus's own address, so here it is told of the twin's instead.
+private func practiceScript(_ script: String, twin: String) -> String {
+    let rule = /(\w+)\.protocol!==`https:`\|\|\1\.hostname!==`api\.neosia\.unhas\.ac\.id`/
+    guard let twin = URL(string: twin), let scheme = twin.scheme, let host = twin.host(), script.matches(of: rule).count == 1 else { fatalError("the page script changed") }
+    let authority = twin.port.map { "\(host):\($0)" } ?? host
+    return script.replacing(rule) { found in "\(found.1).protocol!==`\(scheme):`||\(found.1).host!==`\(authority)`" }
+}
+
 /// Whether the way out is one that nobody counts.
 private final class Line: @unchecked Sendable {
     private let monitor = NWPathMonitor()
@@ -48,13 +56,17 @@ private final class Line: @unchecked Sendable {
 
 @MainActor private func openSulo() -> PhoneSulo? {
     func said(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: "SuloUji" + key) as? String ?? "" }
-    guard let file = Bundle.main.url(forResource: "2026-2027", withExtension: "json"), let calendar = try? String(contentsOf: file, encoding: .utf8) else { fatalError("no calendar") }
+    func file(_ name: String, _ kind: String) -> String {
+        guard let file = Bundle.main.url(forResource: name, withExtension: kind), let text = try? String(contentsOf: file, encoding: .utf8) else { fatalError("no \(name)") }
+        return text
+    }
     let line = Line()
     return PhoneSulo.companion.open(parts: PhoneSuloParts(
         keychain: SuloKeychain(), isUnmetered: { KotlinBoolean(bool: line.isUnmetered) },
         versionName: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
         versionCode: Int32(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "") ?? 1,
-        calendar: calendar, neosiaClient: KotlinPair(first: "0", second: "latihan"),
+        calendar: file("2026-2027", "json"), neosiaClient: KotlinPair(first: "0", second: "latihan"),
+        neosiaScript: practiceScript(file("neosia-main", "js"), twin: said("NEOSIA_API")),
         practice: PracticeTwins([
             ("https://sikola-v2.unhas.ac.id", said("SIKOLA")), ("https://api.neosia.unhas.ac.id", said("NEOSIA_API")), ("https://sipakamase.unhas.ac.id", said("SIPAKAMASE")),
         ]),

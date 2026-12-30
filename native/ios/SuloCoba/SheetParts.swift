@@ -32,13 +32,19 @@ struct SheetBody<Content: View>: View {
         }
         .presentationDetents([.height(height)])
         .presentationDragIndicator(.hidden)
-        .presentationCornerRadius(36)
+        .roundedSheet()
         .presentationBackground(Palette.sheet)
         .fittedOnPad()
     }
 }
 
 private extension View {
+    /// Since iOS 26 a sheet floats just inside the screen, and only the system knows how round this device's corners are.
+    @ViewBuilder
+    func roundedSheet() -> some View {
+        if #available(iOS 26, *) { self } else { presentationCornerRadius(36) }
+    }
+
     /// As tall as its content on an iPad too; iOS 17 has one fixed size for it.
     @ViewBuilder
     func fittedOnPad() -> some View {
