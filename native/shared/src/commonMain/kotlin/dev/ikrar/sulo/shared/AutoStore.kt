@@ -3,6 +3,7 @@ package dev.ikrar.sulo.shared
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -113,6 +114,14 @@ public class AutoStore(private val door: AutoDoor, private val scope: CoroutineS
         if (of(Account.NEOSIA).let { !it.isAllowed || it.stands == AutoStands.ON }) return then()
         this.then = then
         go(AutoStep.OFFER, Account.NEOSIA)
+    }
+
+    /** [offer] with what the phone holds by now. For Swift, where a suspending call may come back on another thread. */
+    public fun lookAndOffer(then: () -> Unit) {
+        scope.launch {
+            refresh()
+            offer(then)
+        }
     }
 
     /** The session of [account] ended and the student wants in. False: there is nothing to choose, so its own page opens. */
@@ -305,5 +314,7 @@ public class AutoStore(private val door: AutoDoor, private val scope: CoroutineS
     public companion object {
         /** The trial's: the password "salah" is refused, "putus" loses the line, "aneh" is answered oddly. */
         public fun sample(connected: () -> Set<Account>, scope: CoroutineScope): AutoStore = AutoStore(SampleAutoDoor(connected), scope).also { it.look() }
+
+        public fun sample(connected: () -> Set<Account>): AutoStore = sample(connected, MainScope())
     }
 }

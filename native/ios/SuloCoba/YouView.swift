@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The pages behind "Kamu".
 enum YouPage: String, CaseIterable, Hashable {
-    case reminders, lock, send, campus, more, help, about, privacy, sikola, neosia, sipakamase
+    case reminders, lock, auto, send, campus, more, help, about, privacy, sikola, neosia, sipakamase
 
     init(_ account: Account) {
         switch account {
@@ -18,6 +18,7 @@ enum YouPage: String, CaseIterable, Hashable {
         return switch self {
         case .reminders: texts.REMINDERS_TITLE
         case .lock: texts.LOCK
+        case .auto: AutoTexts.shared.TITLE
         case .send: texts.SEND
         case .campus: texts.CAMPUS
         case .more: texts.MORE
@@ -42,7 +43,7 @@ struct YouCalls {
 
     /// The card's button of an account: SIKOLA is read right here, the others need their own page.
     func press(_ row: AccountRow) {
-        if row.status == .connected, row.account == .sikola { you.refresh() } else { model.entry.openSignIn(row.account) }
+        if row.status == .connected, row.account == .sikola { you.refresh() } else { model.entry.signIn(row.account) }
     }
 }
 

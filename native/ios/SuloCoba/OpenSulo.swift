@@ -89,6 +89,13 @@ private func file(_ name: String, _ kind: String) -> String {
 #elseif DEBUG
 @MainActor private func openSulo() -> PhoneSulo? { nil }
 #else
-/// The campus itself. NEOSIA's client values belong to "Masuk otomatis", which the iPhone does not offer yet.
-@MainActor private func openSulo() -> PhoneSulo? { open(client: ("", ""), script: file("neosia-main", "js"), practice: nil, sites: [:]) }
+/// NEOSIA's own app names itself with these two when it signs in. Without them "Masuk otomatis" leaves NEOSIA out.
+private func neosiaClient() -> (String, String) {
+    guard let file = Bundle.main.url(forResource: "neosia-client", withExtension: "txt"), let text = try? String(contentsOf: file, encoding: .utf8) else { return ("", "") }
+    let lines = text.split(separator: "\n").map(String.init)
+    return lines.count == 2 ? (lines[0], lines[1]) : ("", "")
+}
+
+/// The campus itself.
+@MainActor private func openSulo() -> PhoneSulo? { open(client: neosiaClient(), script: file("neosia-main", "js"), practice: nil, sites: [:]) }
 #endif

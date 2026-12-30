@@ -59,6 +59,7 @@ struct RootView: View {
         .animation(.easeInOut(duration: 0.32), value: open)
         .modifier(NoticeSheets(model: model, shows: open && model.entry.opening.over && model.notices.state.gate == nil && model.welcome.state == nil))
         .modifier(SignIn(entry: model.entry, lock: model.lock))
+        .modifier(AutoLayer(model: model))
         .modifier(KnowsStillness(entry: model.entry))
         .environment(model.sky)
         .suloLook(model.you)
@@ -157,7 +158,7 @@ private extension View {
             model.welcome.lead = nil
             switch act {
             case .news, .tasks: go(act)
-            case .signIn: model.entry.openSignIn(.sikola)
+            case .signIn: model.entry.signIn(.sikola)
             default: break
             }
         }
@@ -168,7 +169,7 @@ private extension View {
         onChange(of: model.led, initial: true) { _, tap in
             guard let tap else { return }
             model.led = nil
-            if tap.to == .signIn, let account = Account.entries.first(where: { $0.name == tap.id }) { return model.entry.openSignIn(account) }
+            if tap.to == .signIn, let account = Account.entries.first(where: { $0.name == tap.id }) { return model.entry.signIn(account) }
             go(NoticeLead(tap, model))
         }
     }

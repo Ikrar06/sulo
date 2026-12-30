@@ -14,6 +14,7 @@ struct TodaySections: View {
     var body: some View {
         VStack(alignment: .leading, spacing: sectionGap) {
             if state.held { HeldCard { calls.model.today.waveHeld() }.padding(.horizontal, edge) }
+            if let account = calls.model.auto.needsPassword { AutoCard(account: account, auto: calls.model.auto).padding(.horizontal, edge) }
             if let row = state.notice {
                 NoticeRowView(row: row, onPress: { calls.press($0) }, onClose: { calls.model.notices.close(row) }).id(row.id).padding(.horizontal, edge)
             }

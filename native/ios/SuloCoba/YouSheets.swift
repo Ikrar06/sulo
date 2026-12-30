@@ -3,7 +3,7 @@ import Shared
 import SwiftUI
 
 enum YouSheet: String, Identifiable {
-    case profile, textSize, watch, kinds, morning, quiet, sound, subscribe, eraseSaved, neosiaAuto, target, load, dropNeosia, dropSipakamase, leave, report, whatsNew
+    case profile, textSize, watch, kinds, morning, quiet, sound, subscribe, eraseSaved, erasePasswords, neosiaAuto, target, load, dropNeosia, dropSipakamase, leave, report, whatsNew
     var id: String { rawValue }
 }
 
@@ -29,6 +29,9 @@ struct YouSheetView: View {
         case .sound: SoundSheet(you: you)
         case .subscribe: AcademicSheet(state: calls.model.calendar.state)
         case .eraseSaved: EraseSheet(title: texts.ERASE_SAVED, line: texts.ERASE_SAVED_LINE, button: texts.ERASE, action: you.forgetSaved)
+        case .erasePasswords:
+            let auto = AutoTexts.shared
+            EraseSheet(title: auto.ERASE_ALL_ASK, line: auto.ERASE_ALL_LINE, button: auto.ERASE) { calls.model.auto.store.turnOffAll() }
         case .neosiaAuto:
             SheetBody(title: texts.NEOSIA_AUTO_TITLE) {
                 YouWords(text: texts.NEOSIA_AUTO_INTRO).padding(.bottom, 16)
@@ -123,7 +126,7 @@ struct TextSizeChoice: View {
 }
 
 /// Says what goes and what stays, before anything goes.
-private struct EraseSheet: View {
+struct EraseSheet: View {
     let title: String
     let line: String
     let button: String

@@ -24,6 +24,7 @@ final class TaskListModel {
     let sky: SkyModel
     let you: YouModel
     let entry: EntryModel
+    let auto: AutoModel
     let lock: LockModel
     let welcome: WelcomeModel
     @ObservationIgnored private let store: TaskListStore
@@ -55,6 +56,8 @@ final class TaskListModel {
         )
         self.you = YouModel(stores: stores, clock: clock, start: start)
         self.entry = EntryModel(stores: stores, you: you, clock: clock, start: start)
+        self.auto = AutoModel(you: you)
+        entry.auto = auto
         self.lock = LockModel(you: you)
         // "-kembali kabar" opens after 17 days away: see SampleWelcome.
         let entered = entry.store
@@ -64,7 +67,8 @@ final class TaskListModel {
         entry.leave = you.signOut
         submit.entry = entry
         // Also a file whose transfer is still going on: shared files outlive the sheet that handed them over.
-        you.eraseFiles = { [share] in
+        you.eraseFiles = { [share, auto] in
+            auto.store.forget()
             share.close()
             PickedFiles.empty()
         }
@@ -152,10 +156,25 @@ final class TaskListModel {
 
     /// Files from another app, through the share extension. A camera that is still open makes way.
     func receive(_ urls: Set<UIOpenURLContext>) {
-        guard let url = urls.first?.url, share.receive(url) else { return }
+        guard let url = urls.first?.url else { return }
+        if ScanShortcut.isMeant(url) { return scanAtOnce() }
+        guard share.receive(url) else { return }
         // The file is what they came for.
         welcome.leave()
         if scan.state.camera != nil { scan.close() }
+    }
+
+    /// "Pindai presensi" from a widget: as the button in Kuliah, once the pages are there and Sulo is unlocked.
+    func scanAtOnce() {
+        welcome.leave()
+        following?.cancel()
+        following = Task {
+            while !entry.state.open || store.isLoading() || lock.state.shows != .open {
+                try? await Task.sleep(for: .milliseconds(60))
+                if Task.isCancelled { return }
+            }
+            scan.scan("")
+        }
     }
 
     func select(_ filter: TaskFilter) { store.select(filter: filter) }

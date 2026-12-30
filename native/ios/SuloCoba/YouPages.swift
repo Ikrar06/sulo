@@ -13,6 +13,7 @@ struct YouPageOf: View {
         switch page {
         case .reminders: reminders
         case .lock: lock
+        case .auto: AutoSettings(calls: calls)
         case .send: send
         case .campus: campus
         case .more: more
@@ -52,6 +53,7 @@ struct YouPageOf: View {
         SwitchLine(title: texts.APP_LOCK, line: texts.lockLine(way: LockWay.here), on: state.settings.lock, onChange: calls.model.lock.turn)
         SwitchLine(title: texts.SHOW_GRADES, line: texts.SHOW_GRADES_LINE, on: state.settings.showsGrades, onChange: you.showGrades)
         SwitchLine(title: texts.PRIVACY_MODE, line: texts.PRIVACY_MODE_LINE, on: state.settings.privacy, onChange: you.privacy)
+        if calls.model.auto.state.isThere { ValueRow(title: AutoTexts.shared.TITLE) { calls.open(.auto) } }
         section(texts.DATA_HERE)
         ValueRow(title: texts.POLICY) { calls.open(.privacy) }
         RedLine(text: texts.LEAVE_AND_ERASE) { calls.ask(.leave) }
@@ -92,11 +94,15 @@ struct YouPageOf: View {
         let connected = row.status != .notConnected
         StatusCard(title: row.head, line: row.headLine, button: row.headButton, ember: row.status != .connected) { calls.press(row) }
         if connected {
+            AutoLines(account: account, calls: calls)
             switch account {
             case .sikola:
                 SwitchLine(title: texts.WATCH, line: texts.WATCH_ACCOUNT_LINE, on: state.settings.watch, onChange: you.watch)
             case .neosia:
-                SwitchLine(title: texts.NEOSIA_AUTO, line: texts.NEOSIA_AUTO_LINE, on: state.settings.neosiaAuto) { if $0 { calls.ask(.neosiaAuto) } else { you.neosiaAuto(false) } }
+                // Not both: with "Masuk otomatis" Sulo reads NEOSIA by itself.
+                if !calls.model.auto.state.row(account: account).isAllowed {
+                    SwitchLine(title: texts.NEOSIA_AUTO, line: texts.NEOSIA_AUTO_LINE, on: state.settings.neosiaAuto) { if $0 { calls.ask(.neosiaAuto) } else { you.neosiaAuto(false) } }
+                }
                 section(texts.FOR_STUDY, 16)
                 ValueRow(title: texts.TARGET, value: texts.credits(count: state.settings.creditsAll)) { calls.ask(.target) }
                 ValueRow(title: texts.LOAD, value: texts.load(load: state.settings.mkpkLoad)) { calls.ask(.load) }

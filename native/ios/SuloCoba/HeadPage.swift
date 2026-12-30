@@ -5,6 +5,8 @@ import SwiftUI
 /// beside the way back once it has scrolled away.
 struct HeadPage<Content: View>: View {
     let title: String
+    /// For one that lies over the pages instead of behind another.
+    var onBack: (() -> Void)?
     @ViewBuilder let content: Content
     @Environment(\.dismiss) private var dismiss
     @Environment(SkyModel.self) private var sky
@@ -30,8 +32,8 @@ struct HeadPage<Content: View>: View {
             .ignoresSafeArea(edges: .top)
         }
         .background(Palette.page)
-        .background(SwipeBack())
-        .overlay(alignment: .top) { PageBar(title: title, more: "", covered: leftSky, onBack: { dismiss() }, onMore: nil) }
+        .background { if onBack == nil { SwipeBack() } }
+        .overlay(alignment: .top) { PageBar(title: title, more: "", covered: leftSky, onBack: { if let onBack { onBack() } else { dismiss() } }, onMore: nil) }
     }
 }
 

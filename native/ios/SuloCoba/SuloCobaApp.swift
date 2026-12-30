@@ -10,6 +10,7 @@ final class SuloCobaApp: UIResponder, UIApplicationDelegate {
     func application(_: UIApplication, didFinishLaunchingWithOptions _: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         NoticeDesk.one.start()
         Watching.one.start()
+        ScanShortcut.open = { Self.model.scanAtOnce() }
         return true
     }
 }

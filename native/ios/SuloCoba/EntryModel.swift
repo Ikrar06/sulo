@@ -20,6 +20,8 @@ final class EntryModel {
     @ObservationIgnored var still = false
     @ObservationIgnored let store: EntryStore
     @ObservationIgnored private let you: YouModel
+    /// Comes right after this one.
+    @ObservationIgnored var auto: AutoModel!
     @ObservationIgnored private var subscription: Subscription?
 
     init(stores: SuloStores, you: YouModel, clock: SuloClock, start: SampleStart) {
@@ -57,6 +59,23 @@ final class EntryModel {
     func back() { _ = store.back() }
     func page(_ index: Int) { store.page(index: Int32(index)) }
     func openSignIn(_ account: Account) { store.openSignIn(account: account) }
+    /// "Masuk lagi": once on the site's own page, or from now on by Sulo. The first time it is always the page.
+    func signIn(_ account: Account) {
+        let comesBack = state.open && you.state.row(account: account).status != .notConnected
+        if !comesBack || !auto.store.signInAgain(account: account) { openSignIn(account) }
+    }
+
+    /// NEOSIA was just connected. Then comes "Mau kunci Sulo juga?", but not after "Nanti saja".
+    private func offerAuto() {
+        auto.store.lookAndOffer { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let row = self.auto.store.current().row(account: .neosia)
+                if row.on || !row.isAllowed, !self.you.state.settings.lock { self.offersLock = true }
+            }
+        }
+    }
+
     func openSignInOverSheet() {
         overSheet = true
         openSignIn(.sikola)
@@ -114,11 +133,11 @@ final class EntryModel {
     /// NEOSIA's pages were read, or left halfway.
     func neosiaRead() {
         store.signedIn(name: "", sameStudent: true)
-        if !you.state.settings.lock { offersLock = true }
+        offerAuto()
     }
 
     func signedIn(_ account: Account, sameStudent: Bool) {
         store.signedIn(name: EntryStore.companion.SAMPLE_NAME, sameStudent: sameStudent)
-        if account == .neosia, !you.state.settings.lock { offersLock = true }
+        if account == .neosia { offerAuto() } else { auto.store.look() }
     }
 }
