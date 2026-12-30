@@ -74,6 +74,9 @@ public object YouTexts {
     public const val UNTIL: String = "Sampai"
     public const val AT_NIGHT: String = "Tetap ingatkan di jam tenang"
     public const val AT_NIGHT_LINE: String = "Hanya pengingat terakhir"
+    /** iPhone only. */
+    public const val CLASS_LIVE: String = "Kelas di layar kunci"
+    public const val CLASS_LIVE_LINE: String = "Hitung mundur saat kelas berlangsung"
     public const val SOUND: String = "Suara notifikasi"
 
     public fun watchLine(phone: PhoneKind): String = when (phone) {

@@ -5,6 +5,7 @@ import WidgetKit
 struct SuloWidgets: WidgetBundle {
     var body: some Widget {
         ScanWidget()
+        ClassActivity()
         if #available(iOS 18, *) { ScanControl() }
     }
 }

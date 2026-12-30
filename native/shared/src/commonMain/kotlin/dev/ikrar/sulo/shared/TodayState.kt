@@ -14,6 +14,20 @@ public data class Hero(
     val left: String = "",
 )
 
+/** The class that is on, for the iPhone's Lock Screen. [start] and [end] in unix seconds. */
+public data class ClassNow(
+    /** The class and the day. */
+    val key: String,
+    val title: String,
+    val initials: String,
+    val room: String,
+    /** "14.40" */
+    val until: String,
+    val start: Long,
+    val end: Long,
+    val scan: Boolean,
+)
+
 /** The glass icon at the start of a card or row. */
 public enum class TodayIcon { ATTENDANCE, MATERIAL, TASK, CLOCK, CALENDAR, SURVEY, ACTIVITY, GRADE, NOTICE, SULO,
 

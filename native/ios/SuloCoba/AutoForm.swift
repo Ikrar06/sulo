@@ -31,7 +31,7 @@ struct AutoForm: View {
                     .focused($field, equals: .name)
                     .submitLabel(.next)
                     .onSubmit { field = isShown ? .shown : .hidden }
-                    .modifier(Unlearned(kind: .username))
+                    .modifier(Unlearned())
                     .padding(.trailing, 16)
                     .fieldGround()
             }
@@ -77,7 +77,7 @@ struct AutoForm: View {
             }
             .submitLabel(.go)
             .onSubmit(save)
-            .modifier(Unlearned(kind: .password))
+            .modifier(Unlearned())
             Button {
                 let typing = field != nil
                 isShown.toggle()
@@ -95,11 +95,9 @@ struct AutoForm: View {
 }
 
 /// The keyboard neither learns nor corrects either of the two.
-/// iOS may offer to keep them in its own Passwords app. That is the student's choice, and Sulo cannot turn it off.
+/// Named a code that is used once, because iOS would offer to keep a password in its own app, from where it reaches other devices.
 private struct Unlearned: ViewModifier {
-    let kind: UITextContentType
-
     func body(content: Content) -> some View {
-        content.font(Face.input).foregroundStyle(Palette.text).textContentType(kind).textInputAutocapitalization(.never).autocorrectionDisabled()
+        content.font(Face.input).foregroundStyle(Palette.text).textContentType(.oneTimeCode).textInputAutocapitalization(.never).autocorrectionDisabled()
     }
 }

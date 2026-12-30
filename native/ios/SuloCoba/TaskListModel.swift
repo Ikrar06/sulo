@@ -27,6 +27,7 @@ final class TaskListModel {
     let auto: AutoModel
     let lock: LockModel
     let welcome: WelcomeModel
+    let classLive = ClassLiveModel()
     @ObservationIgnored private let store: TaskListStore
     @ObservationIgnored private var subscription: Subscription?
 
@@ -67,7 +68,8 @@ final class TaskListModel {
         entry.leave = you.signOut
         submit.entry = entry
         // Also a file whose transfer is still going on: shared files outlive the sheet that handed them over.
-        you.eraseFiles = { [share, auto] in
+        you.eraseFiles = { [share, auto, classLive] in
+            classLive.forget()
             auto.store.forget()
             share.close()
             PickedFiles.empty()
@@ -176,6 +178,9 @@ final class TaskListModel {
             scan.scan("")
         }
     }
+
+    /// What the Lock Screen may show. With Sulo's own lock on: nothing.
+    var classNow: ClassNow? { entry.state.open && !you.state.settings.lock ? today.store.classNow() : nil }
 
     func select(_ filter: TaskFilter) { store.select(filter: filter) }
     func toggle(_ id: String) { store.toggleDone(id: id) }

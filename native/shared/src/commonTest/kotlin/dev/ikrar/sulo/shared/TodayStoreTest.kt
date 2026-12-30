@@ -80,6 +80,22 @@ class TodayStoreTest {
     }
 
     @Test
+    fun theLockScreenGetsTheClassThatIsOn() = runTest {
+        val on = assertNotNull(today().classNow())
+        assertEquals(listOf("Mekanika Fluida", "MF", "Ruang 105", "14.40"), listOf(on.title, on.initials, on.room, on.until))
+        assertEquals(at("2026-11-16T13:00") to at("2026-11-16T14:40"), on.start to on.end)
+        assertTrue(on.scan)
+        assertFalse(assertNotNull(today(scanOn = false).classNow()).scan)
+        val covered = today()
+        covered.follow(Settings(privacy = true), held = false)
+        assertNull(covered.classNow())
+        now = at("2026-11-16T14:40")
+        assertNull(today().classNow())
+        now = at("2026-11-23T13:00")
+        assertTrue(on.key != today().classNow()?.key)
+    }
+
+    @Test
     fun attendanceIsOnlyMissingWhenJustRead() = runTest {
         val notYet = Meeting("m", 12, at("2026-11-16T13:00"), MeetingStatus.NOT_YET)
         fun card(course: Course) = today(courses = listOf(course)).current().card!!

@@ -42,6 +42,7 @@ struct YouPageOf: View {
         section(texts.NEWS)
         SwitchLine(title: texts.WATCH, line: state.watchLine, on: state.settings.watch, onWords: { calls.ask(.watch) }, onChange: you.watch)
         OpenLine(title: texts.KINDS, line: state.kindsLine) { calls.ask(.kinds) }
+        SwitchLine(title: texts.CLASS_LIVE, line: texts.CLASS_LIVE_LINE, on: calls.model.classLive.isOn) { calls.model.classLive.turn($0, calls.model.classNow) }
         section(texts.TIMES)
         SwitchLine(title: texts.MORNING, line: state.morningLine, on: state.settings.morningSummary, onWords: { calls.ask(.morning) }, onChange: you.morningSummary)
         SwitchLine(title: texts.QUIET, line: state.quietLine, on: by.quiet, onWords: { calls.ask(.quiet) }, onChange: you.quiet)

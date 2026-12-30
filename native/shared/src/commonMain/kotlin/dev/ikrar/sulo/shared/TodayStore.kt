@@ -97,11 +97,25 @@ public class TodayStore(
         look()
     }
 
+    /** Null as well while attendance is not to be seen by others, and while nothing is read yet. */
+    public fun classNow(): ClassNow? {
+        if (privacy || tasks.isLoading() || courses.isLoading()) return null
+        val f = facts()
+        val on = f.running ?: return null
+        val day = f.today.toEpochDays()
+        return ClassNow(
+            "${on.id} $day", on.title, initialsOf(on.title), on.slot.room, clockLabel(on.slot.end),
+            Deadlines.at(day, on.slot.start, zone), Deadlines.at(day, on.slot.end, zone), f.scanOn,
+        )
+    }
+
+    private fun facts() = TodayFacts(calendar.facts(), tasks.all().filter { !it.isPast }, courses.followed(), study.aimedAt(goals), courses.state.value.scanOn, tasks::canSubmit, tasks.countdown, privacy, courses::hasNew, notices?.greeting)
+
     private fun build(): TodayState {
         val refreshing = tasks.state.value.refreshing || courses.state.value.refreshing
         if (tasks.isLoading() || courses.isLoading()) return TodayState(refreshing = refreshing, studyShown = studyShown)
-        val study = study.aimedAt(goals)
-        val f = TodayFacts(calendar.facts(), tasks.all().filter { !it.isPast }, courses.followed(), study, courses.state.value.scanOn, tasks::canSubmit, tasks.countdown, privacy, courses::hasNew, notices?.greeting)
+        val f = facts()
+        val study = f.study
         val told = notices?.current()
         val inClass = f.running != null
         // A running class keeps its card: the trouble is told in the row then.
