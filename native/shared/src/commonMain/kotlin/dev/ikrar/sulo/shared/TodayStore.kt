@@ -109,6 +109,13 @@ public class TodayStore(
         )
     }
 
+    /** Null while nothing is read yet. */
+    public fun widgets(): WidgetFacts? {
+        if (tasks.isLoading() || courses.isLoading()) return null
+        val f = calendar.facts()
+        return widgetFactsOf(f, courses.followed(), f.classes.isNotEmpty() || study.neosiaAt != null, courses.state.value.scanOn)
+    }
+
     private fun facts() = TodayFacts(calendar.facts(), tasks.all().filter { !it.isPast }, courses.followed(), study.aimedAt(goals), courses.state.value.scanOn, tasks::canSubmit, tasks.countdown, privacy, courses::hasNew, notices?.greeting)
 
     private fun build(): TodayState {

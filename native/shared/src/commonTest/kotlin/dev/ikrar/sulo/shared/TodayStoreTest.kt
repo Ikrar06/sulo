@@ -96,6 +96,27 @@ class TodayStoreTest {
     }
 
     @Test
+    fun widgetsGetWhatOthersMaySee() = runTest {
+        val w = assertNotNull(today().widgets())
+        assertEquals(listOf("logbook", "report", "quiz", "late", "open"), w.tasks.map { it.id })
+        assertEquals(5, w.openTasks)
+        assertEquals("2026-11-01" to "2026-12-31", w.days.first().key to w.days.last().key)
+        val monday = w.days.first { it.key == "2026-11-16" }
+        assertEquals(at("2026-11-16T00:00"), monday.start)
+        assertEquals("Pekan ke-12", monday.week)
+        assertEquals(2, monday.deadlines)
+        val meeting = monday.classes.single()
+        assertEquals(listOf("Mekanika Fluida", "MF", "Ruang 105", "13.00", "14.40", "1"), listOf(meeting.title, meeting.initials, meeting.room, meeting.from, meeting.until, meeting.course))
+        assertEquals(at("2026-11-16T13:00") to at("2026-11-16T14:40"), meeting.start to meeting.end)
+        val holiday = w.days.first { it.key == "2026-11-24" }
+        assertEquals("Hari Contoh", holiday.holiday)
+        assertTrue(holiday.classes.isEmpty())
+        assertTrue(w.days.first { it.key == "2026-12-01" }.exam)
+        assertTrue(w.hasTimetable)
+        assertFalse(assertNotNull(today(courses = emptyList(), study = StudyFacts()).widgets()).hasTimetable)
+    }
+
+    @Test
     fun attendanceIsOnlyMissingWhenJustRead() = runTest {
         val notYet = Meeting("m", 12, at("2026-11-16T13:00"), MeetingStatus.NOT_YET)
         fun card(course: Course) = today(courses = listOf(course)).current().card!!

@@ -54,7 +54,7 @@ struct RootView: View {
     var body: some View {
         let open = model.entry.state.open
         ZStack {
-            if open { everything.modifier(FollowsClass(model: model)).transition(.opacity) } else { EntryScreen(model: model).transition(.opacity) }
+            if open { everything.modifier(FollowsClass(model: model)).modifier(FeedsWidgets(model: model)).transition(.opacity) } else { EntryScreen(model: model).transition(.opacity) }
         }
         .animation(.easeInOut(duration: 0.32), value: open)
         .modifier(NoticeSheets(model: model, shows: open && model.entry.opening.over && model.notices.state.gate == nil && model.welcome.state == nil))

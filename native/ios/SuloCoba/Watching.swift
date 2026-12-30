@@ -60,6 +60,7 @@ final class Watching {
         Task {
             do {
                 try await sulo?.lookInBackground()
+                if let pack = SuloCobaApp.model.widgetPack { await SuloCobaApp.model.widgets.deliver(pack) }
                 woken.end(true)
             } catch {
                 woken.end(false)

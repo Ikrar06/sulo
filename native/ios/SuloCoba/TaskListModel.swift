@@ -28,6 +28,7 @@ final class TaskListModel {
     let lock: LockModel
     let welcome: WelcomeModel
     let classLive = ClassLiveModel()
+    let widgets = WidgetDesk()
     @ObservationIgnored private let store: TaskListStore
     @ObservationIgnored private var subscription: Subscription?
 
@@ -68,8 +69,9 @@ final class TaskListModel {
         entry.leave = you.signOut
         submit.entry = entry
         // Also a file whose transfer is still going on: shared files outlive the sheet that handed them over.
-        you.eraseFiles = { [share, auto, classLive] in
+        you.eraseFiles = { [share, auto, classLive, widgets] in
             classLive.forget()
+            widgets.show(WidgetPack(kind: .empty), atOnce: true)
             auto.store.forget()
             share.close()
             PickedFiles.empty()
@@ -89,9 +91,9 @@ final class TaskListModel {
         NoticeDesk.one.isOpen = true
         phoneAllows()
         watching?.cancel()
-        watching = Task { [entry] in
+        watching = Task { [entry, widgets] in
             try? await sulo.start()
-            if entry.state.open { try? await sulo.opened() }
+            if entry.state.open { try? await sulo.opened() } else { widgets.show(WidgetPack(kind: .empty)) }
             guard !Task.isCancelled else { return }
             try? await sulo.whileOpen { KotlinBoolean(bool: MainActor.assumeIsolated { entry.state.open }) }
         }
@@ -101,6 +103,7 @@ final class TaskListModel {
         watching?.cancel()
         watching = nil
         NoticeDesk.one.isOpen = false
+        widgets.leave()
         sulo?.left()
     }
 
@@ -160,6 +163,7 @@ final class TaskListModel {
     func receive(_ urls: Set<UIOpenURLContext>) {
         guard let url = urls.first?.url else { return }
         if ScanShortcut.isMeant(url) { return scanAtOnce() }
+        if let (place, id) = WidgetLink.read(url) { return follow(NoticeTap(to: place.notice, id: id), handsIn: false) }
         guard share.receive(url) else { return }
         // The file is what they came for.
         welcome.leave()
@@ -181,6 +185,12 @@ final class TaskListModel {
 
     /// What the Lock Screen may show. With Sulo's own lock on: nothing.
     var classNow: ClassNow? { entry.state.open && !you.state.settings.lock ? today.store.classNow() : nil }
+
+    /// Null while nothing is read yet.
+    var widgetPack: WidgetPack? {
+        guard entry.state.open else { return nil }
+        return you.state.settings.lock ? WidgetPack(kind: .locked) : today.store.widgets().map(WidgetPack.init)
+    }
 
     func select(_ filter: TaskFilter) { store.select(filter: filter) }
     func toggle(_ id: String) { store.toggleDone(id: id) }
@@ -215,6 +225,19 @@ final class TaskListModel {
         store.refresh()
         while state.refreshing, !Task.isCancelled {
             try? await Task.sleep(for: .milliseconds(60))
+        }
+    }
+}
+
+private extension WidgetLink.Place {
+    var notice: NoticePlace {
+        switch self {
+        case .task: .task
+        case .tasks: .tasks
+        case .course: .course
+        case .calendar: .calendar
+        case .today: .today
+        case .neosia: .neosia
         }
     }
 }

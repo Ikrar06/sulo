@@ -6,16 +6,12 @@ private let flame = Color(red: 0xFF / 255, green: 0x8A / 255, blue: 0x3D / 255)
 private let ember = Color(red: 0xD2 / 255, green: 0x41 / 255, blue: 0x0C / 255)
 private let night = Color(red: 0x0E / 255, green: 0x1D / 255, blue: 0x3D / 255)
 
-private extension Font {
-    static func sulo(_ size: CGFloat, _ weight: Font.Weight = .medium) -> Font { .custom("Instrument Sans", size: size).weight(weight) }
-}
-
 struct ClassActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ClassLive.self) { one in
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top, spacing: 12) {
-                    Names(one: one)
+                    ClassLines(one: one)
                     Spacer(minLength: 0)
                     Left(one: one, size: 28)
                 }
@@ -32,7 +28,7 @@ struct ClassActivity: Widget {
             .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { one in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading, priority: 1) { Names(one: one).padding(.leading, 6) }
+                DynamicIslandExpandedRegion(.leading, priority: 1) { ClassLines(one: one).padding(.leading, 6) }
                 DynamicIslandExpandedRegion(.trailing) { Left(one: one, size: 24).padding(.trailing, 6) }
                 DynamicIslandExpandedRegion(.bottom) {
                     if one.state.scan, !one.isStale { ScanLink(wide: true).padding(.top, 6) }
@@ -52,7 +48,7 @@ struct ClassActivity: Widget {
     }
 }
 
-private struct Names: View {
+private struct ClassLines: View {
     let one: ActivityViewContext<ClassLive>
 
     var body: some View {
